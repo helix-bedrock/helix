@@ -283,7 +283,7 @@ func (p *Player) cartographyCraft(id uint32, times byte, name string) uint8 {
 		c.results = append(c.results, craftResult{stack: made, left: int32(made.Count) * int32(times)})
 	}
 	for i := range c.results {
-		c.results[i].stack = withName(c.results[i].stack, name)
+		c.results[i].stack = c.results[i].stack.WithName(name)
 	}
 	// As at a table: the client is sent the item the server made.
 	st.refresh = true

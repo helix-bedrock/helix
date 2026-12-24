@@ -29,7 +29,7 @@ func seenStack(s *ItemStack) seenItem {
 	if s.Empty() {
 		return seenItem{}
 	}
-	data := itemDamage(*s)
+	data := s.Damage()
 	if data == 0 {
 		data = int32(s.Meta)
 	}

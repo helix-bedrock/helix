@@ -319,7 +319,7 @@ func (p *Player) placeCushion(r *world.Region, clicked cube.Pos, face int32, cli
 	}
 	yaw := cushionYaw(p.entity.Rotation().Yaw)
 	c := p.s.newCushion(color)
-	c.name = customName(held)
+	c.name = held.CustomName()
 	c.add(r, pos, yaw)
 	playSound(r, clicked, soundEvent{name: packet.SoundEventSpawn, pos: pos, extra: -1}, nil)
 	if !p.creative() {

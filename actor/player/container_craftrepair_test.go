@@ -27,7 +27,7 @@ func TestCraftRepair(t *testing.T) {
 	}
 	got := p.inventory.main[1]
 	// 200 + 150 - 250 - 250/20.
-	if got.Name != pick.Name || itemDamage(got) != 88 {
+	if got.Name != pick.Name || got.Damage() != 88 {
 		t.Fatalf("result %+v", got)
 	}
 	if e := got.Enchants(); len(e) != 1 || e[0].ID != enchantVanishing {
@@ -61,7 +61,7 @@ func TestCraftRepairRules(t *testing.T) {
 	named := spear.WithDamage(200).WithTag("display", map[string]any{"Name": "old"})
 	got := vanillaCraftRepair(p.s, []ItemStack{{}, named, spear.WithDamage(100)})
 	// Each way round leaves 50; the first is kept, name and all.
-	if itemDamage(got) != 50 || got.Tag["display"] == nil {
+	if got.Damage() != 50 || got.Tag["display"] == nil {
 		t.Fatalf("spear %+v", got)
 	}
 }

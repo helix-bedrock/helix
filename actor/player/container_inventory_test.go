@@ -54,7 +54,7 @@ func TestInventoryAPI(t *testing.T) {
 		t.Errorf("the server's item got lore %v", l)
 	}
 	inv.SetView(func(e *InventoryViewEvent) { e.Items[0] = e.Items[0].WithName("Shiny") })
-	if seen = inv.viewFor(p, []int{2}, []ItemStack{inv.Item(2)}); customName(seen[0]) != "Shiny" || len(seen[0].Lore()) != 1 {
+	if seen = inv.viewFor(p, []int{2}, []ItemStack{inv.Item(2)}); seen[0].CustomName() != "Shiny" || len(seen[0].Lore()) != 1 {
 		t.Errorf("own view: %+v", seen[0].Tag)
 	}
 	if left := inv.AddItem(ItemStack{Name: "minecraft:emerald", Count: 10}); !left.Empty() || inv.Item(2).Count != 64 || inv.Item(1).Count != 10 {

@@ -253,7 +253,7 @@ func (p *Player) stackResponse(id int32, touched []slotRef) protocol.ItemStackRe
 
 // addSlotInfo adds the final stack s of slot r to the response, under its container.
 func addSlotInfo(resp *protocol.ItemStackResponse, r slotRef, s ItemStack) {
-	info := protocol.StackResponseSlotInfo{Slot: r.slot, HotbarSlot: r.slot, Count: s.Count, StackNetworkID: s.NetID, CustomName: customName(s)}
+	info := protocol.StackResponseSlotInfo{Slot: r.slot, HotbarSlot: r.slot, Count: s.Count, StackNetworkID: s.NetID, CustomName: s.CustomName()}
 	name := protocol.FullContainerName{ContainerID: r.container}
 	if r.dynamic != 0 {
 		name.DynamicContainerID = protocol.Option(uint32(r.dynamic - 1)) //nolint:gosec // IDs are small
@@ -275,14 +275,6 @@ func containerIndex(l []protocol.StackResponseContainerInfo, name protocol.FullC
 		}
 	}
 	return -1
-}
-
-// customName is the name an anvil gave the item, which the response
-// carries.
-func customName(s ItemStack) string {
-	display, _ := s.Tag[nbtkey.Display].(map[string]any)
-	name, _ := display[nbtkey.Name].(string)
-	return name
 }
 
 // inventoryOf returns the inventory and slot a request's slot is in.

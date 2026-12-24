@@ -71,12 +71,12 @@ func vanillaCraftRepair(s *Host, grid []ItemStack) ItemStack {
 		a, _ := s.componentRepair(first, rule, second)
 		b, _ := s.componentRepair(second, rule, first)
 		result = a
-		if itemDamage(a) > itemDamage(b) {
+		if a.Damage() > b.Damage() {
 			result = b
 		}
 	} else {
 		limit := s.maxDamage(first.Name)
-		damage := max(itemDamage(first)+itemDamage(second)-limit-limit/craftRepairShare, 0)
+		damage := max(first.Damage()+second.Damage()-limit-limit/craftRepairShare, 0)
 		result = ItemStack{Name: first.Name, Count: 1}.WithDamage(damage)
 	}
 	return s.game.addCurses(result, first, second)

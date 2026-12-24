@@ -182,7 +182,7 @@ func TestCraftRocketsAndBooks(t *testing.T) {
 		t.Fatalf("book refused: %d", s)
 	}
 	copies, original := p.inventory.main[20], p.inventory.main[21]
-	if g, _ := tagInt(copies.Tag, bookGenerationTag); copies.Count != 2 || g != 1 || customName(copies) != "mine" {
+	if g, _ := tagInt(copies.Tag, bookGenerationTag); copies.Count != 2 || g != 1 || copies.CustomName() != "mine" {
 		t.Errorf("copies %+v", copies)
 	}
 	if original.Count != 1 || !original.StacksWith(book) {
@@ -228,7 +228,7 @@ func TestCrafterMakesSpecials(t *testing.T) {
 			count uint8
 			check func(ItemStack) bool
 		}{
-			itemname.IronPickaxe:   {map[int]ItemStack{2: worn(200), 7: worn(200)}, 1, func(s ItemStack) bool { return itemDamage(s) > 0 && itemDamage(s) < 200 }},
+			itemname.IronPickaxe:   {map[int]ItemStack{2: worn(200), 7: worn(200)}, 1, func(s ItemStack) bool { return s.Damage() > 0 && s.Damage() < 200 }},
 			blockname.DecoratedPot: {map[int]ItemStack{1: brick, 3: brick, 5: brick, 7: brick}, 1, func(s ItemStack) bool { return s.Tag == nil }},
 			itemname.Shield: {map[int]ItemStack{0: {Name: itemname.Shield, Count: 1}, 1: {Name: itemname.Banner, Meta: 4, Count: 1}}, 1, func(s ItemStack) bool {
 				return s.Tag[nbtkey.Base] == int32(4)

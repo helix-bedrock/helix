@@ -734,7 +734,7 @@ func (g *gameplay) enchantWeight(l enchantList, book bool) int32 {
 func (s *Host) AddEnchant(it ItemStack, id, level int16) (ItemStack, bool) {
 	var one enchantList
 	one.lists[0] = []EnchantLevel{{ID: id, Level: level}}
-	before := flatEnchants(it)
+	before := it.Enchants()
 	s.game.applyEnchants(&it, one)
-	return it, !slices.Equal(before, flatEnchants(it))
+	return it, !slices.Equal(before, it.Enchants())
 }

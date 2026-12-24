@@ -414,7 +414,7 @@ func (p *Player) consumedAnywhere(src slotRef, used ItemStack) uint8 {
 	}
 	found := false
 	item := p.craftItem(used)
-	if _, enchanted := used.Tag[nbtkey.Ench]; !enchanted && itemDamage(used) == 0 && !itemLocked(used) {
+	if _, enchanted := used.Tag[nbtkey.Ench]; !enchanted && used.Damage() == 0 && !itemLocked(used) {
 		for i := range c.anywhere {
 			e := &c.anywhere[i]
 			if !e.ingredient.Matches(item) {

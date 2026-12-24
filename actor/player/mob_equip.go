@@ -334,7 +334,7 @@ func (s *Host) lootTool(it ItemStack) *loot.Tool {
 	if it.Empty() {
 		return nil
 	}
-	t := &loot.Tool{Name: it.Name, Count: int32(it.Count), Durability: s.maxDamage(it.Name) + 1 - itemDamage(it)}
+	t := &loot.Tool{Name: it.Name, Count: int32(it.Count), Durability: s.maxDamage(it.Name) + 1 - it.Damage()}
 	it.EachEnchant(func(id, lvl int16) {
 		if e, ok := s.game.enchant(id); ok {
 			t.Enchants = append(t.Enchants, loot.Enchant{ID: identifier.Short(e.Name), Level: int32(lvl)})

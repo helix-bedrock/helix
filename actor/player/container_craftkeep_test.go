@@ -54,8 +54,8 @@ func TestEveryDataKeepingRecipe(t *testing.T) {
 		if p.s.handsOnData(got) {
 			want = "mine"
 		}
-		if customName(got) != want {
-			t.Fatalf("%s: named %q, want %q", r.RecipeID, customName(got), want)
+		if got.CustomName() != want {
+			t.Fatalf("%s: named %q, want %q", r.RecipeID, got.CustomName(), want)
 		}
 	}
 }

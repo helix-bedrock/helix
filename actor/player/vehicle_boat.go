@@ -623,7 +623,7 @@ func (p *Player) placeBoat(r *world.Region, clicked cube.Pos, face int32, click 
 		}
 	}
 	b := p.s.newBoat(wood, chest)
-	b.name = customName(held)
+	b.name = held.CustomName()
 	b.add(r, pos, p.entity.Rotation().Yaw+boatTurn)
 	if !p.creative() {
 		p.useHeld()

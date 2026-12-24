@@ -341,7 +341,7 @@ func (p *Player) useEmptyMap(held ItemStack) bool {
 	}
 	if display, ok := held.Tag[nbtkey.Display].(map[string]any); ok {
 		if name, ok := display[nbtkey.Name].(string); ok {
-			filled = withName(filled, name)
+			filled = filled.WithName(name)
 		}
 	}
 	p.mapIndex++

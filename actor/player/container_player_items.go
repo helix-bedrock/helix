@@ -208,7 +208,7 @@ func (inv *playerItems) add(reg *registry.Registry, s ItemStack, ids func() int3
 	if maxStack == 0 {
 		return s
 	}
-	if maxStack == 1 || itemDamage(s) > 0 {
+	if maxStack == 1 || s.Damage() > 0 {
 		i := inv.freeSlot()
 		if i < 0 {
 			return s

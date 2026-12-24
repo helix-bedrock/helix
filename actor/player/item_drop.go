@@ -366,7 +366,7 @@ func vanillaPickUp(p *Player, i *ItemActor) {
 // canStackInOffhand.
 func (p *Player) offhandTakes(s ItemStack) bool {
 	off := p.inventory.offhand[0]
-	return !off.Empty() && off.StacksWith(s) && off.Count < s.MaxStack(p.s.reg) && itemDamage(s) == 0
+	return !off.Empty() && off.StacksWith(s) && off.Count < s.MaxStack(p.s.reg) && s.Damage() == 0
 }
 
 // Give puts a stack in the player's offhand and inventory, as BDS does when

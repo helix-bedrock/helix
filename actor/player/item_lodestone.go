@@ -366,7 +366,7 @@ func (p *Player) useCompassOnLodestone(r *world.Region, u *BlockUse) bool {
 	})
 	if display, ok := held.Tag[nbtkey.Display].(map[string]any); ok {
 		if name, ok := display[nbtkey.Name].(string); ok && name != "" {
-			made = withName(made, name)
+			made = made.WithName(name)
 		}
 	}
 	if !p.linkCompass(r, u.Pos, &made) {

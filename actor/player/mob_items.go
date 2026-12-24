@@ -404,7 +404,7 @@ func (r itemRules) SameItem(a, b behavior.Item) bool { return a.Name == b.Name }
 
 // Damage is the stack's Damage tag.
 func (r itemRules) Damage(it behavior.Item) int16 {
-	return int16(min(itemDamage(realStack(it)), 1<<15-1)) //nolint:gosec // clamped
+	return int16(min(realStack(it).Damage(), 1<<15-1)) //nolint:gosec // clamped
 }
 
 // Wearable is the armour slot the item goes in.
@@ -418,7 +418,7 @@ func (r itemRules) Wearable(it behavior.Item) (int, bool) {
 
 // Bound reports curse of binding on the stack.
 func (r itemRules) Bound(it behavior.Item) bool {
-	for _, e := range flatEnchants(realStack(it)) {
+	for _, e := range realStack(it).Enchants() {
 		if e.ID == enchantBinding {
 			return true
 		}

@@ -1,7 +1,6 @@
 package player
 
 import (
-	"maps"
 	"slices"
 	"strings"
 	"unicode/utf8"
@@ -196,12 +195,6 @@ func (p *Player) useGrindstone(r *world.Region, u *BlockUse) bool {
 	return true
 }
 
-// repairCost is what anvils have added to an item's price.
-func repairCost(s ItemStack) int32 {
-	v, _ := s.Tag[nbtkey.RepairCost].(int32)
-	return v
-}
-
 // damageable reports whether an item has durability and is not marked unbreakable.
 func (p *Player) damageable(s ItemStack) bool {
 	if s.Empty() || p.maxDamage(s.Name) <= 0 {
@@ -249,7 +242,7 @@ func (s *Host) repairRuleFor(item string, other ItemStack) *repairRule {
 func (s *Host) repairAmount(rule *repairRule, item string, other ItemStack) int32 {
 	switch rule.amount {
 	case repairAmountOther:
-		return s.maxDamage(other.Name) - itemDamage(other)
+		return s.maxDamage(other.Name) - other.Damage()
 	case repairAmountQuarter:
 		return s.maxDamage(item) / anvilMaterialShare
 	}
@@ -259,7 +252,7 @@ func (s *Host) repairAmount(rule *repairRule, item string, other ItemStack) int3
 // componentRepair is BDS's repair through the component: damage falls by the amount, up
 // to the damage left, once per item of other. It reports how many of other went.
 func (s *Host) componentRepair(item ItemStack, rule *repairRule, other ItemStack) (ItemStack, int32) {
-	amount, damage := s.repairAmount(rule, item.Name, other), itemDamage(item)
+	amount, damage := s.repairAmount(rule, item.Name, other), item.Damage()
 	var used int32
 	for step := min(amount, damage); step > 0 && used < int32(other.Count); step = min(amount, damage) {
 		damage -= step
@@ -296,7 +289,7 @@ func vanillaAnvil(p *Player, first, second ItemStack, name string) AnvilResult {
 	}
 	result := first
 	book := second.Name == itemname.EnchantedBook && second.Tag[nbtkey.Ench] != nil
-	prior := repairCost(first) + repairCost(second)
+	prior := first.RepairCost() + second.RepairCost()
 	var cost, used int32
 	if !second.Empty() {
 		if first.Name == itemname.FilledMap || first.Name == itemname.EmptyMap {
@@ -309,13 +302,13 @@ func vanillaAnvil(p *Player, first, second ItemStack, name string) AnvilResult {
 	}
 	var renamed int32
 	if cost > 0 || second.Empty() {
-		switch old := customName(first); {
+		switch old := first.CustomName(); {
 		case name != "" && name != old:
-			result = withName(result, name)
+			result = result.WithName(name)
 			cost++
 			renamed = 1
 		case name == "" && old != "":
-			result = withName(result, "")
+			result = result.WithName("")
 			cost++
 			renamed = 1
 		}
@@ -333,7 +326,7 @@ func vanillaAnvil(p *Player, first, second ItemStack, name string) AnvilResult {
 	case total >= int32(p.Tuning(TuneAnvilTooExpensive)) && !creative:
 		tooExpensive = true
 	}
-	price := max(repairCost(result), repairCost(second))
+	price := max(result.RepairCost(), second.RepairCost())
 	if !nameOnly {
 		price = 2*price + 1
 	}
@@ -356,8 +349,8 @@ func (p *Player) anvilCombine(first, second ItemStack, book bool) (result ItemSt
 			cost = used << 1
 		}
 		if same && p.maxDamage(result.Name) > 0 {
-			bonus := min(int32(p.Tuning(TuneAnvilRepairableBonus))*p.maxDamage(result.Name)/100, itemDamage(result))
-			if d := itemDamage(result); d > bonus {
+			bonus := min(int32(p.Tuning(TuneAnvilRepairableBonus))*p.maxDamage(result.Name)/100, result.Damage())
+			if d := result.Damage(); d > bonus {
 				result = result.WithDamage(d - bonus)
 			}
 			used = int32(result.Count)
@@ -372,7 +365,7 @@ func (p *Player) anvilCombine(first, second ItemStack, book bool) (result ItemSt
 	if p.damageable(result) && p.s.game.rules().repair[result.Name][second.Name] {
 		share := max(int32(p.Tuning(TuneAnvilMaterialShare)), 1)
 		step := func(damage int32) int32 { return min(p.maxDamage(result.Name)/share, damage) }
-		damage := itemDamage(result)
+		damage := result.Damage()
 		if step(damage) <= 0 {
 			return result, 0, 0, false
 		}
@@ -388,32 +381,14 @@ func (p *Player) anvilCombine(first, second ItemStack, book bool) (result ItemSt
 	var repaired int32
 	if !book && p.damageable(result) {
 		limit := p.maxDamage(result.Name)
-		damage := max(itemDamage(first)+itemDamage(second)-limit-int32(p.Tuning(TuneAnvilMergeBonus))*limit/100, 0)
-		if damage < itemDamage(result) {
+		damage := max(first.Damage()+second.Damage()-limit-int32(p.Tuning(TuneAnvilMergeBonus))*limit/100, 0)
+		if damage < result.Damage() {
 			result = result.WithDamage(damage)
 			repaired = int32(p.Tuning(TuneAnvilMergeCost))
 		}
 	}
 	merged, extra := p.anvilMerge(first, second, result, book)
 	return merged, extra + repaired, int32(result.Count), true
-}
-
-// withName is s with an anvil's name, or none.
-func withName(s ItemStack, name string) ItemStack {
-	display, _ := s.Tag[nbtkey.Display].(map[string]any)
-	display = maps.Clone(display)
-	if display == nil {
-		display = map[string]any{}
-	}
-	if name == "" {
-		delete(display, nbtkey.Name)
-	} else {
-		display[nbtkey.Name] = name
-	}
-	if len(display) == 0 {
-		return s.WithTag(nbtkey.Display, nil)
-	}
-	return s.WithTag(nbtkey.Display, display)
 }
 
 // craftAnvil is the anvil's action: the server works out the result by itself, and the
@@ -529,14 +504,7 @@ func (g *gameplay) keepCurses(result ItemStack, inputs ...ItemStack) (out ItemSt
 // grindstoneChanges reports whether a blockname.Grindstone did anything to an item: its
 // enchantments or price differ.
 func (g *gameplay) grindstoneChanges(input, result ItemStack) bool {
-	return repairCost(input) != repairCost(result) || !slices.EqualFunc(flatEnchants(input), flatEnchants(result), func(a, b EnchantLevel) bool { return a == b })
-}
-
-// flatEnchants is an item's enchantments in the order it saves them.
-func flatEnchants(s ItemStack) []EnchantLevel {
-	var out []EnchantLevel
-	s.EachEnchant(func(id, level int16) { out = append(out, EnchantLevel{ID: id, Level: level}) })
-	return out
+	return input.RepairCost() != result.RepairCost() || !slices.EqualFunc(input.Enchants(), result.Enchants(), func(a, b EnchantLevel) bool { return a == b })
 }
 
 // grindstoneExperience is what an item's enchantments pay back: each one's minimum cost
@@ -595,7 +563,7 @@ func (p *Player) grindstoneMerged(first, second ItemStack) ItemStack {
 	if rule := p.s.repairRuleFor(first.Name, second); rule != nil {
 		a, _ := p.s.componentRepair(first, rule, second)
 		b, _ := p.s.componentRepair(second, rule, first)
-		if itemDamage(a) > itemDamage(b) {
+		if a.Damage() > b.Damage() {
 			return b
 		}
 		return a
@@ -605,7 +573,7 @@ func (p *Player) grindstoneMerged(first, second ItemStack) ItemStack {
 		base = second
 	}
 	limit := p.maxDamage(first.Name)
-	return base.WithDamage(max(itemDamage(first)+itemDamage(second)-limit-limit/max(int32(p.Tuning(TuneGrindstoneBonusShare)), 1), 0))
+	return base.WithDamage(max(first.Damage()+second.Damage()-limit-limit/max(int32(p.Tuning(TuneGrindstoneBonusShare)), 1), 0))
 }
 
 // craftGrindstone is the blockname.Grindstone's action. The client names the price it expects,
@@ -622,7 +590,7 @@ func (p *Player) craftGrindstone(a *protocol.CraftGrindstoneRecipeStackRequestAc
 	first, second := st.work.ui[grindstoneFirstSlot], st.work.ui[grindstoneSecondSlot]
 	g := p.s.game
 	out := g.sys.Grindstone(p, first, second)
-	if out.Result.Empty() || repairCost(out.Result) != a.Cost {
+	if out.Result.Empty() || out.Result.RepairCost() != a.Cost {
 		return protocol.ItemStackResponseStatusInvalidCraftRequest, nil
 	}
 	if g.grindstoneEv.Has() {
@@ -660,7 +628,7 @@ func (p *Player) mendable() []*ItemStack {
 	inv := &p.inventory
 	var picks []*ItemStack
 	consider := func(s *ItemStack) {
-		if s.Empty() || itemDamage(*s) <= 0 || !p.damageable(*s) {
+		if s.Empty() || s.Damage() <= 0 || !p.damageable(*s) {
 			return
 		}
 		mends := false
@@ -684,8 +652,8 @@ func (p *Player) mendable() []*ItemStack {
 // mendStack is BDS's sum: the item takes up to twice the value in repair, and half of
 // what it took comes off the value. It returns what is left.
 func mendStack(s *ItemStack, value int32) int32 {
-	repair := min(value*2, itemDamage(*s))
-	*s = s.WithDamage(itemDamage(*s) - repair)
+	repair := min(value*2, s.Damage())
+	*s = s.WithDamage(s.Damage() - repair)
 	return value - repair/2
 }
 

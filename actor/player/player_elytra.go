@@ -113,7 +113,7 @@ func (p *Player) elytraFlies(s ItemStack) bool {
 	if !ok || d.MaxDamage <= 0 {
 		return true
 	}
-	return itemDamage(s) < int32(d.MaxDamage)-1
+	return s.Damage() < int32(d.MaxDamage)-1
 }
 
 // chestElytra is the elytra the player wears, if it flies.

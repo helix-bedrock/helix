@@ -48,12 +48,6 @@ func (g *gameplay) wear(b *BreakInfo) int32 {
 	return 0
 }
 
-// itemDamage is the damage saved in an item's tag (BDS's int "Damage").
-func itemDamage(s ItemStack) int32 {
-	d, _ := s.Tag[nbtkey.Damage].(int32)
-	return d
-}
-
 // hurtHeld damages the held item by n as BDS's hurtAndBreak does: nothing
 // for an unbreakable item, each enchantment's DamageChance may skip it, and
 // past its max damage the item breaks with the break sound.
@@ -146,7 +140,7 @@ func (g *gameplay) applyWear(s *ItemStack, n int32) (changed, broke bool) {
 	if n <= 0 || s.Empty() || !ok {
 		return false, false
 	}
-	damage := itemDamage(*s) + n
+	damage := s.Damage() + n
 	// A fresh map, not the stack's: a copied ItemStack shares its tag map, and the copy
 	// (a kit, an event's item, the stack a plugin gave out) must not wear with it.
 	tag := make(map[string]any, len(s.Tag)+1)
