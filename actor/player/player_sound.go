@@ -2,10 +2,13 @@ package player
 
 import (
 	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/entity/path"
+	"github.com/helix-bedrock/entity/physics"
 	"github.com/helix-bedrock/helix/game/gameevent"
 
 	"github.com/helix-bedrock/helix-data/entityname"
 	"github.com/helix-bedrock/helix/actor/mob"
+	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
@@ -197,4 +200,50 @@ func (p *Player) waterSounds(r *world.Region, was, now mob.Wet) {
 		return
 	}
 	playSound(r, world.BlockAt(at), soundEvent{name: name, pos: at, extra: -1}.by(entityname.Player), nil)
+}
+
+// waterEntry is whether a dropped item, primed TNT, a falling block or a vehicle is in water. Those
+// splash as mobs do when they get into it, as measured on BDS 1.26.70, where arrows, snowballs and
+// experience orbs do not. Mobs and players keep their own (mob.Wet).
+type waterEntry struct {
+	// in is whether the last look found it in water, and looked whether there was one: what appears
+	// under water, new or loaded, makes no splash.
+	in, looked bool
+}
+
+// look takes whether e, with its middle at at and moving at vel, is in water now, and makes the splash
+// when it has just got in: the sound and the game event. Runs: e's region, after its move.
+func (w *waterEntry) look(s *Host, e *world.Entity, now bool, at, vel mgl32.Vec3) {
+	quiet := w.in || !w.looked
+	w.in, w.looked = now, true
+	r := e.Region()
+	if quiet || !now || r == nil {
+		return
+	}
+	playSound(r, world.BlockAt(at), soundEvent{name: packet.SoundEventSplash, pos: at, extra: mob.SplashData(vel[0], vel[1], vel[2])}, nil)
+	s.postGameEvent(r, gameevent.Splash, at, nil, 0, false)
+}
+
+// bodyInWater reports whether a body with the box lo to hi counts as in water: the box is made smaller
+// first, as a mob's is. A dropped item is in water with its whole box (touchesWater).
+func (s *Host) bodyInWater(r *world.Region, lo, hi mgl32.Vec3) bool {
+	b := physics.Body{Box: physics.Box{Min: path.Vec3{X: lo[0], Y: lo[1], Z: lo[2]}, Max: path.Vec3{X: hi[0], Y: hi[1], Z: hi[2]}}}
+	_, box := b.LiquidBoxes()
+	return s.touchesWater(r, mgl32.Vec3{box.Min.X, box.Min.Y, box.Min.Z}, mgl32.Vec3{box.Max.X, box.Max.Y, box.Max.Z})
+}
+
+// touchesWater reports whether the box lo to hi reaches into a block with water, however high it stands.
+func (s *Host) touchesWater(r *world.Region, lo, hi mgl32.Vec3) bool {
+	from, to := world.BlockAt(lo), world.BlockAt(hi)
+	for x := from[0]; x <= to[0]; x++ {
+		for y := from[1]; y <= to[1]; y++ {
+			for z := from[2]; z <= to[2]; z++ {
+				pos := cube.Pos{x, y, z}
+				if k, _ := liquidAt(s.reg, r, pos); k == registry.MaterialWater || s.inWater(r, blockCenter(pos)) {
+					return true
+				}
+			}
+		}
+	}
+	return false
 }

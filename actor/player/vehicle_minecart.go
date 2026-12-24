@@ -120,6 +120,8 @@ type Minecart struct {
 	stackedAt []vehicle.Solid
 	// stay keeps it from going straight back through the nether portal it came out of.
 	stay portalStay
+	// water is whether it is in water, for the splash it makes getting in.
+	water waterEntry
 	// fall is how far it has fallen (countFall).
 	fall float32
 }
@@ -272,6 +274,7 @@ func (m *Minecart) tick(e *world.Entity) {
 	}
 	m.railSensor(r, pos)
 	lo, hi = vehicle.CartBox(pos)
+	m.water.look(m.s, e, m.s.bodyInWater(r, lo, hi), lo.Add(hi).Mul(0.5), m.cart.Vel)
 	if m.cart.OnGround {
 		m.s.restOnOre(r, pos, lo[1])
 	}

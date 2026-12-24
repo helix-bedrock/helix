@@ -62,6 +62,8 @@ type PrimedTNT struct {
 	saved     map[string]any
 	// stay keeps it from going straight back through the nether portal it came out of.
 	stay portalStay
+	// water is whether it is in water, for the splash it makes getting in.
+	water waterEntry
 }
 
 // Entity returns the TNT's entity.
@@ -138,7 +140,9 @@ func (t *PrimedTNT) tick(e *world.Entity) {
 		return
 	}
 	t.move(r, e)
-	if lo, hi, ok := t.BlastBox(); ok && t.s.vehiclePortal(r, e, lo, hi, &t.stay) {
+	lo, hi := cubeBox(e.Position(), TNTHalfSize)
+	t.water.look(t.s, e, t.s.bodyInWater(r, lo, hi), e.Position(), t.vel)
+	if t.s.vehiclePortal(r, e, lo, hi, &t.stay) {
 		return
 	}
 	if !t.lit {

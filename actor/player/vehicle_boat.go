@@ -151,6 +151,8 @@ type Boat struct {
 	saved map[string]any
 	// stay keeps it from going straight back through the nether portal it came out of.
 	stay portalStay
+	// water is whether it is in water, for the splash it makes getting in.
+	water waterEntry
 }
 
 // Entity returns the boat's entity.
@@ -330,6 +332,7 @@ func (b *Boat) tick(e *world.Entity) {
 		return
 	}
 	lo, hi = vehicle.BoatBox(e.Position())
+	b.water.look(b.s, e, b.s.bodyInWater(r, lo, hi), lo.Add(hi).Mul(0.5), b.motion.Vel)
 	if len(b.seats.Riders()) == 0 && b.s.vehiclePortal(r, e, lo, hi, &b.stay) {
 		return
 	}

@@ -99,6 +99,8 @@ type ItemActor struct {
 	start mgl32.Vec3
 	// stay keeps it from going straight back through the nether portal it came out of.
 	stay portalStay
+	// water is whether it is in water, for the splash it makes getting in.
+	water waterEntry
 }
 
 // ItemLifetimeForever is a lifetime that never ends.
@@ -396,6 +398,8 @@ func (i *ItemActor) tick(e *world.Entity) {
 	}
 	if !st.rest {
 		i.place(r, e, st.pos, st.hitY)
+		lo, hi := cubeBox(e.Position(), ItemHalfSize)
+		i.water.look(i.s, e, i.s.touchesWater(r, lo, hi), e.Position(), i.vel)
 		if st.stops {
 			i.vel = mgl32.Vec3{}
 		}

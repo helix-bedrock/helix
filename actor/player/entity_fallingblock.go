@@ -56,6 +56,8 @@ const (
 // FallingBlock is a block falling as an entity: BDS's FallingBlockActor. Runs: owner of its
 // entity.
 type FallingBlock struct {
+	// water is whether it is in water, for the splash it makes getting in.
+	water  waterEntry
 	s      *Host
 	entity *world.Entity
 	vel    mgl32.Vec3
@@ -211,13 +213,15 @@ func (f *FallingBlock) tick(e *world.Entity) {
 	f.time++
 	fromY := e.Position()[1]
 	onGround := f.move(r, e)
-	f.vel = f.vel.Mul(looseDrag)
 	pos := e.Position()
+	// BDS takes its speed before the drag, unlike an item's or primed TNT's.
+	lo, hi := cubeBox(pos, fallingHalf)
+	f.water.look(f.s, e, f.s.bodyInWater(r, lo, hi), pos, f.vel)
+	f.vel = f.vel.Mul(looseDrag)
 	if dy := pos[1] - fromY; dy < 0 {
 		f.fallen -= dy
 	}
 	if onGround {
-		lo, _ := cubeBox(pos, fallingHalf)
 		f.s.restOnOre(r, pos, lo[1])
 	}
 	at := world.BlockAt(pos)
