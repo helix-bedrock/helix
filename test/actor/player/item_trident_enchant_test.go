@@ -87,8 +87,9 @@ func TestTridentEnchantments(t *testing.T) {
 			}
 		}
 	})
-	wet := meleeHit(t, w, entityname.IronGolem, tri.WithEnchant(player.EnchantImpaling, 5))
-	plain := meleeHit(t, w, entityname.IronGolem, tri)
+	// It falls into the water first.
+	wet := meleeHitWhen(t, w, entityname.IronGolem, tri.WithEnchant(player.EnchantImpaling, 5), (*player.Mob).Wet)
+	plain := meleeHitWhen(t, w, entityname.IronGolem, tri, (*player.Mob).Wet)
 	if dry.lost != 9 || wet.lost != 21 || plain.lost != 9 {
 		t.Errorf("swing: Impaling V dry %v, wet %v; plain wet %v", dry.lost, wet.lost, plain.lost)
 	}
