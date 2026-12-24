@@ -23,20 +23,18 @@ import (
 // Helix differs where its operator list does (package ops): /op writes the target's XUID only
 // when Xbox Live vouched for it, and with online mode off makes the target an operator until
 // it leaves without writing anything. /deop takes the player's entries out of the list where
-// BDS writes "member". Helix's own addition: a name of a player who is not online is accepted,
-// /op adding an entry bound to the first Xbox Live account that joins with that name, /deop
-// taking that name's entries out.
+// BDS writes "member".
 
 // opSpec is /op.
 var opSpec = command.Spec{
 	Name: commandname.Op, Permission: command.Admin,
-	Overloads: []command.Runnable{opOverload{}, opNameOverload{}},
+	Overloads: []command.Runnable{opOverload{}},
 }
 
 // deopSpec is /deop.
 var deopSpec = command.Spec{
 	Name: commandname.Deop, Permission: command.Admin,
-	Overloads: []command.Runnable{deopOverload{}, deopNameOverload{}},
+	Overloads: []command.Runnable{deopOverload{}},
 }
 
 // permissionSpec is /permission, the console's: reload reads permissions.json again, list prints
@@ -51,19 +49,9 @@ type opOverload struct {
 	Player command.Targets
 }
 
-// opNameOverload is /op <player> with the name of a player who is not online.
-type opNameOverload struct {
-	Player string
-}
-
 // deopOverload is /deop <player>, players online.
 type deopOverload struct {
 	Player command.Targets
-}
-
-// deopNameOverload is /deop <player> with the name of a player who is not online.
-type deopNameOverload struct {
-	Player string
 }
 
 // permissionFile is /permission <reload|list>.
@@ -120,31 +108,6 @@ func makeOperator(p *player.Player) {
 	}
 }
 
-// Run adds an entry for a player who is not online, bound when it joins.
-func (c opNameOverload) Run(src command.Source, out *command.Output) {
-	name := strings.TrimSpace(c.Player)
-	if strings.HasPrefix(name, "@") || name == "" {
-		out.Fail(command.KeyNoTarget)
-		return
-	}
-	list, ok := operators(src, out)
-	if !ok {
-		return
-	}
-	for _, e := range list.List() {
-		if e.Level == ops.Operator && strings.EqualFold(e.Name, name) {
-			out.Fail(messagekey.CommandsOpFailed, name)
-			return
-		}
-	}
-	if err := list.Add(ops.Entry{Name: name, Level: ops.Operator}); err != nil {
-		out.Fail(messagekey.CommandsOpFailed, name)
-		out.Errorf("Could not save the operator list: %v", err)
-		return
-	}
-	out.Success(messagekey.CommandsOpSuccess, name)
-}
-
 // Run makes each target a member.
 func (c deopOverload) Run(src command.Source, out *command.Output) {
 	if _, ok := operators(src, out); !ok {
@@ -164,28 +127,6 @@ func makeMember(p *player.Player) {
 	if p.GivePermission(player.PermissionMember) {
 		p.MessageTranslated(messagekey.CommandsDeopMessage)
 	}
-}
-
-// Run takes a name that is not online out of the list.
-func (c deopNameOverload) Run(src command.Source, out *command.Output) {
-	name := strings.TrimSpace(c.Player)
-	if strings.HasPrefix(name, "@") || name == "" {
-		out.Fail(command.KeyNoTarget)
-		return
-	}
-	list, ok := operators(src, out)
-	if !ok {
-		return
-	}
-	removed, err := list.Remove(name)
-	if err != nil {
-		out.Errorf("Could not save the operator list: %v", err)
-	}
-	if !removed {
-		out.Fail(messagekey.CommandsDeopFailed, name)
-		return
-	}
-	out.Success(messagekey.CommandsDeopSuccess, name)
 }
 
 // report gives the runner BDS's lines: failedKey with the names that failed, then doneKey with
