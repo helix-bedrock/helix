@@ -17,9 +17,8 @@ import (
 //     thin small-leaved bamboo above), bone meal (grows with air above), mayPlace
 //   - BambooStalkBlock: random tick (as the sapling's, then grows on top while the
 //     column is shorter than 12 + a hash of x and z mod 5), the new top's state,
-//     onPlace (the stalk under a new top gets small leaves, the one under that
-//     none, thick once the column has leaves two down), bone meal (one block on top
-//     while shorter than that height), mayPlace.
+//     onPlace (the leaves move up with a new top, bambooPlaced), bone meal (one block
+//     on top while shorter than that height), mayPlace.
 //   - KelpBlock: onPlace (on anything but kelp, a random age below 25 and a growth
 //     tick), tick (with a water source above and an age below 25, kelp one older on
 //     top, which gets its own growth tick), the growth tick (its delay one more than
@@ -168,9 +167,11 @@ func (t *Ticker) newBambooTop(r *world.Region, pos cube.Pos) uint32 {
 	return k.stalk[thin][leafNone][0]
 }
 
-// bambooPlaced is the stalk's onPlace for a new top at pos: a sapling under it becomes bare
-// bamboo; a stalk under it gets small leaves, thick unless it is thin with no bamboo under
-// it, and a bamboo two down loses its leaves and turns thick.
+// bambooPlaced is the stalk's onPlace for a new top at pos: a sapling under it becomes thin bare
+// bamboo, and with two bamboos or more under it the leaves move up. Under a thick stalk the three
+// below it get large, small and no leaves, all thick. Else, once the bamboo two down has leaves, the
+// one below gets small leaves and the two under that none, all thick; a bare one two down keeps the
+// column thin, with small leaves on the one below.
 func (t *Ticker) bambooPlaced(r *world.Region, pos cube.Pos) {
 	k := t.bambooKit
 	if above, ok := r.Block(pos.Side(cube.FaceUp), 0); ok && t.state(above).kind == kindBamboo {
@@ -189,16 +190,24 @@ func (t *Ticker) bambooPlaced(r *world.Region, pos cube.Pos) {
 	if bs.kind != kindBamboo {
 		return
 	}
-	twoDown := down.Side(cube.FaceDown)
-	b2, ok := r.Block(twoDown, 0)
-	stalkTwoDown := ok && t.state(b2).kind == kindBamboo
-	if bs.crop == thin && !stalkTwoDown {
+	b2, ok := r.Block(down.Side(cube.FaceDown), 0)
+	if !ok || t.state(b2).kind != kindBamboo {
+		return
+	}
+	leaves := [...]int{leafSmall, leafNone, leafNone}
+	switch {
+	case bs.crop == thick:
+		leaves = [...]int{leafLarge, leafSmall, leafNone}
+	case t.state(b2).facing == leafNone:
 		t.set(r, down, k.stalk[thin][leafSmall][0])
 		return
 	}
-	t.set(r, down, k.stalk[thick][leafSmall][0])
-	if stalkTwoDown {
-		t.set(r, twoDown, k.stalk[thick][leafNone][0])
+	for _, leaf := range leaves {
+		if b, ok := r.Block(down, 0); !ok || t.state(b).kind != kindBamboo {
+			return
+		}
+		t.set(r, down, k.stalk[thick][leaf][0])
+		down = down.Side(cube.FaceDown)
 	}
 }
 
