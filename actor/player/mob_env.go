@@ -13,6 +13,7 @@ import (
 	"github.com/helix-bedrock/helix/block/shape"
 	"github.com/helix-bedrock/helix/game/daytime"
 	"github.com/helix-bedrock/helix/game/gameevent"
+	"github.com/helix-bedrock/helix/internal/nbtnum"
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
@@ -251,7 +252,7 @@ func (s *Host) SetBlock(r *world.Region, p behavior.Pos, b behavior.PlacedBlock,
 				case float64:
 					id = s.withState(id, k, int32(n))
 				case bool:
-					id = s.withState(id, k, boolByte(n))
+					id = s.withState(id, k, nbtnum.Bool(n))
 				default:
 					id = s.withState(id, k, v)
 				}

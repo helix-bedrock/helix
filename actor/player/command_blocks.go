@@ -10,6 +10,7 @@ import (
 	"github.com/helix-bedrock/helix/block/attach"
 	"github.com/helix-bedrock/helix/block/blockuse"
 	"github.com/helix-bedrock/helix/command"
+	"github.com/helix-bedrock/helix/internal/nbtnum"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
 	"github.com/helix-bedrock/world/nbtkey"
@@ -69,7 +70,7 @@ func stateValueAs(old, typed any) (any, bool) {
 		return n, ok
 	case uint8:
 		on, ok := typed.(bool)
-		return boolByte(on), ok
+		return nbtnum.Bool(on), ok
 	}
 	return nil, false
 }
@@ -118,8 +119,8 @@ func (h *Host) PlaceCommandBlock(r *world.Region, pos cube.Pos, id uint32) bool 
 		return false
 	}
 	// A door set by a command gets its upper half too.
-	if up, isDoor := h.reg.Blocks.States(id)[statename.UpperBlockBit]; isDoor && up == boolByte(false) && attach.Door.Of(h.reg.Blocks, id) {
-		r.SetBlock(pos.Add(cube.Pos{0, 1, 0}), 0, h.withState(id, statename.UpperBlockBit, boolByte(true)))
+	if up, isDoor := h.reg.Blocks.States(id)[statename.UpperBlockBit]; isDoor && up == nbtnum.Bool(false) && attach.Door.Of(h.reg.Blocks, id) {
+		r.SetBlock(pos.Add(cube.Pos{0, 1, 0}), 0, h.withState(id, statename.UpperBlockBit, nbtnum.Bool(true)))
 	}
 	return true
 }
@@ -183,7 +184,7 @@ func (h *Host) halfAlone(r *world.Region, pos cube.Pos, block uint32) bool {
 		return false
 	}
 	upper, other := blocks.States(block)[statename.UpperBlockBit], pos.Side(cube.FaceUp)
-	if upper == boolByte(true) {
+	if upper == nbtnum.Bool(true) {
 		other = pos.Side(cube.FaceDown)
 	}
 	b, ok := r.Block(other, 0)

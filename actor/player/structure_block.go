@@ -4,6 +4,7 @@ import (
 	"maps"
 
 	"github.com/helix-bedrock/helix/game/structure"
+	"github.com/helix-bedrock/helix/internal/nbtnum"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
@@ -206,7 +207,7 @@ func (sb *StructureBlock) SaveData(pos cube.Pos) map[string]any {
 	m[nbtkey.X], m[nbtkey.Y], m[nbtkey.Z] = int32(pos[0]), int32(pos[1]), int32(pos[2]) //nolint:gosec // block coordinates fit int32
 	m[nbtkey.StructureMode] = sb.Mode
 	m[nbtkey.StructureRedstoneSaveMode] = sb.RedstoneSaveMode
-	m[nbtkey.StructureIsPowered] = boolByte(sb.powered)
+	m[nbtkey.StructureIsPowered] = nbtnum.Bool(sb.powered)
 	for i, axis := range [...]string{nbtkey.X, nbtkey.Y, nbtkey.Z} {
 		m[axis+nbtkey.StructureOffset] = sb.Offset[i]
 		m[axis+nbtkey.StructureSize] = sb.Size[i]
@@ -216,12 +217,12 @@ func (sb *StructureBlock) SaveData(pos cube.Pos) map[string]any {
 		m[nbtkey.StructureFilteredName] = sb.FilteredName
 	}
 	m[nbtkey.StructureDataField] = sb.DataField
-	m[nbtkey.StructureIgnoreEntities] = boolByte(sb.IgnoreEntities)
-	m[nbtkey.StructureIncludePlayers] = boolByte(sb.IncludePlayers)
-	m[nbtkey.StructureRemoveBlocks] = boolByte(sb.RemoveBlocks)
-	m[nbtkey.StructureKeepVoid] = boolByte(sb.KeepStructureVoid)
+	m[nbtkey.StructureIgnoreEntities] = nbtnum.Bool(sb.IgnoreEntities)
+	m[nbtkey.StructureIncludePlayers] = nbtnum.Bool(sb.IncludePlayers)
+	m[nbtkey.StructureRemoveBlocks] = nbtnum.Bool(sb.RemoveBlocks)
+	m[nbtkey.StructureKeepVoid] = nbtnum.Bool(sb.KeepStructureVoid)
 	m[nbtkey.StructureLastTouched] = sb.LastTouched
-	m[nbtkey.StructureShowBoundingBox] = boolByte(sb.ShowBoundingBox && sb.Mode != StructureModeCorner)
+	m[nbtkey.StructureShowBoundingBox] = nbtnum.Bool(sb.ShowBoundingBox && sb.Mode != StructureModeCorner)
 	m[nbtkey.StructureRotation] = sb.Rotation
 	m[nbtkey.StructureMirror] = sb.Mirror
 	m[nbtkey.StructureAnimationMode] = sb.AnimationMode

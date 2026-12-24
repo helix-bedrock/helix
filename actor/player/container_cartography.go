@@ -6,6 +6,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/helix-bedrock/helix/game/crafting"
+	"github.com/helix-bedrock/helix/game/worldmap"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
 
@@ -121,34 +122,30 @@ func (s *Host) mapExtend(items []ItemStack, cartography bool) (ItemStack, uint8)
 	if cartography {
 		want = 1
 	}
-	if !ok || !paper || n < want || (!cartography && at != mapExtendMiddle) || m.Meta > mapMetaLocator {
+	if !ok || !paper || n < want || (!cartography && at != mapExtendMiddle) || m.Meta > worldmap.MetaLocator {
 		return ItemStack{}, protocol.ItemStackResponseStatusMismatchedRecipeForInputGridItems
 	}
-	d := s.mapByID(mapID(m))
+	d := s.maps.ByID(worldmap.ItemID(m))
 	if d == nil {
 		return ItemStack{}, protocol.ItemStackResponseStatusInvalidCraftRequest
 	}
-	d.mu.Lock()
-	locked, scale, parentID, x, z := d.locked, d.scale, d.parent, d.x, d.z
-	d.mu.Unlock()
-	parent := s.mapByID(parentID)
-	if locked || scale >= mapMaxScale || parent == nil {
+	is := d.Info()
+	parent := s.maps.ByID(is.Parent)
+	if is.Locked || is.Scale >= worldmap.MaxScale || parent == nil {
 		return ItemStack{}, protocol.ItemStackResponseStatusInvalidCraftRequest
 	}
-	if !mapFlag(m, mapTagInit) {
-		parent.mu.Lock()
-		parent.setOrigin(scale+1, x, z)
-		parent.mu.Unlock()
+	if !worldmap.ItemFlag(m, worldmap.TagSettled) {
+		parent.Recentre(is.Scale+1, is.X, is.Z)
 	}
-	out := mapResult(m).WithTag(mapTagUUID, parent.id)
-	return out.WithTag(mapTagInit, uint8(1)), protocol.ItemStackResponseStatusOK
+	out := mapResult(m).WithTag(worldmap.TagID, parent.ID())
+	return out.WithTag(worldmap.TagSettled, uint8(1)), protocol.ItemStackResponseStatusOK
 }
 
 // mapClone is map cloning: a map and empty maps make that many more of the map.
 func (s *Host) mapClone(items []ItemStack) (ItemStack, uint8) {
 	m, _, rest, ok := mapInputs(items)
 	n, empty := onlyOf(rest, itemname.EmptyMap)
-	if !ok || !empty || n == 0 || s.mapByID(mapID(m)) == nil {
+	if !ok || !empty || n == 0 || s.maps.ByID(worldmap.ItemID(m)) == nil {
 		return ItemStack{}, protocol.ItemStackResponseStatusMismatchedRecipeForInputGridItems
 	}
 	out := mapResult(m)
@@ -160,20 +157,17 @@ func (s *Host) mapClone(items []ItemStack) (ItemStack, uint8) {
 func (s *Host) mapUpgrade(items []ItemStack) (ItemStack, uint8) {
 	m, _, rest, ok := mapInputs(items)
 	n, compass := onlyOf(rest, itemname.Compass)
-	if !ok || !compass || n != 1 || mapFlag(m, mapTagPlayers) {
+	if !ok || !compass || n != 1 || worldmap.ItemFlag(m, worldmap.TagPlayers) {
 		return ItemStack{}, protocol.ItemStackResponseStatusMismatchedRecipeForInputGridItems
 	}
-	d := s.mapByID(mapID(m))
+	d := s.maps.ByID(worldmap.ItemID(m))
 	if d == nil {
 		return ItemStack{}, protocol.ItemStackResponseStatusInvalidCraftRequest
 	}
-	d.mu.Lock()
-	locked := d.locked
-	d.mu.Unlock()
-	if locked {
+	if d.Info().Locked {
 		return ItemStack{}, protocol.ItemStackResponseStatusInvalidCraftRequest
 	}
-	return mapResult(m).WithTag(mapTagPlayers, uint8(1)), protocol.ItemStackResponseStatusOK
+	return mapResult(m).WithTag(worldmap.TagPlayers, uint8(1)), protocol.ItemStackResponseStatusOK
 }
 
 // mapLock is map locking: a map that is not locked, with a glass pane, becomes a locked copy
@@ -186,24 +180,21 @@ func (p *Player) mapLock(items []ItemStack) (ItemStack, uint8) {
 	if !ok || !pane || n != 1 {
 		return ItemStack{}, protocol.ItemStackResponseStatusMismatchedRecipeForInputGridItems
 	}
-	d := s.mapByID(mapID(m))
+	d := s.maps.ByID(worldmap.ItemID(m))
 	if d == nil {
 		return ItemStack{}, protocol.ItemStackResponseStatusInvalidCraftRequest
 	}
-	d.mu.Lock()
-	locked := d.locked
-	d.mu.Unlock()
-	if locked {
+	if d.Info().Locked {
 		return ItemStack{}, protocol.ItemStackResponseStatusInvalidCraftRequest
 	}
 	id := rand.Int64N(mapLockedIDRange) //nolint:gosec // an ID, not a secret
-	for s.mapByID(id) != nil {
+	for s.maps.ByID(id) != nil {
 		id = rand.Int64N(mapLockedIDRange) //nolint:gosec // an ID, not a secret
 	}
-	p.requests.craft.after.lockedMap = lockedClone(d, id)
-	out := mapResult(m).WithTag(mapTagUUID, id)
-	out = out.WithTag(mapTagInit, uint8(1))
-	out.Meta = mapMetaLocked
+	p.requests.craft.after.lockedMap = d.LockedCopy(id)
+	out := mapResult(m).WithTag(worldmap.TagID, id)
+	out = out.WithTag(worldmap.TagSettled, uint8(1))
+	out.Meta = worldmap.MetaLocked
 	return out, protocol.ItemStackResponseStatusOK
 }
 

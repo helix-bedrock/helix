@@ -14,9 +14,9 @@ import (
 	"math"
 	"slices"
 
-	"github.com/helix-bedrock/entity/family"
-
 	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/entity/family"
+	"github.com/helix-bedrock/helix/internal/nbtnum"
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/world/cube"
@@ -253,19 +253,11 @@ func (v *Vehicle) Metadata(r Rider) protocol.EntityMetadata {
 	d := v.Data(r)
 	return protocol.EntityMetadata{
 		protocol.EntityDataKeySeatOffset:                       d.Offset,
-		protocol.EntityDataKeySeatLockPassengerRotation:        boolByte(d.Lock),
+		protocol.EntityDataKeySeatLockPassengerRotation:        nbtnum.Bool(d.Lock),
 		protocol.EntityDataKeySeatLockPassengerRotationDegrees: d.LockDegrees,
-		protocol.EntityDataKeySeatRotationOffset:               boolByte(d.Rotates),
+		protocol.EntityDataKeySeatRotationOffset:               nbtnum.Bool(d.Rotates),
 		protocol.EntityDataKeySeatRotationOffsetDegrees:        d.RotateBy,
 	}
-}
-
-// boolByte is a flag as actor data writes it.
-func boolByte(b bool) uint8 {
-	if b {
-		return 1
-	}
-	return 0
 }
 
 // Link is the link that tells a client a rider got on or off a vehicle with this unique ID.

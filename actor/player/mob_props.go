@@ -5,6 +5,7 @@ import (
 	"sort"
 
 	"github.com/helix-bedrock/entity/definition"
+	"github.com/helix-bedrock/helix/internal/nbtnum"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
 )
@@ -137,7 +138,7 @@ func (o *Mob) saveProperties(data map[string]any) {
 		case definition.PropertyFloat:
 			out[p.Name] = v.Number
 		case definition.PropertyBool:
-			out[p.Name] = boolByte(v.Number != 0)
+			out[p.Name] = nbtnum.Bool(v.Number != 0)
 		default:
 			out[p.Name] = int32(v.Number)
 		}

@@ -8,6 +8,7 @@ import (
 	"github.com/helix-bedrock/helix-data/entityname"
 	"github.com/helix-bedrock/helix-data/statename"
 	"github.com/helix-bedrock/helix/command"
+	"github.com/helix-bedrock/helix/internal/nbtnum"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
@@ -29,7 +30,7 @@ func commandWorld(t *testing.T) (*Player, *world.Dimension) {
 // block entity.
 func placeCommand(t *testing.T, p *Player, r *world.Region, pos cube.Pos, name string, face cube.Face, conditional bool) *CommandBlock {
 	t.Helper()
-	setNamed(t, p, r, pos, name, map[string]any{statename.FacingDirection: int32(face), statename.ConditionalBit: boolByte(conditional)})
+	setNamed(t, p, r, pos, name, map[string]any{statename.FacingDirection: int32(face), statename.ConditionalBit: nbtnum.Bool(conditional)})
 	cb, ok := CommandBlockAt(r, pos)
 	if !ok {
 		t.Fatalf("no command block entity at %v", pos)

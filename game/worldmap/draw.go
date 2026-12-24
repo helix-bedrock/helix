@@ -1,20 +1,21 @@
-package player
+package worldmap
 
 import (
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
+	"github.com/helix-bedrock/world/mcdb"
 )
 
 // How a map draws the Nether.
 const (
-	// mapNetherNoise is BDS's nether pixel hash bit: stone where set, else dirt.
-	mapNetherNoise = 0x100000
+	// netherNoise is BDS's nether pixel hash bit: stone where set, else dirt.
+	netherNoise = 0x100000
 )
 
-// mapSample is one block a pixel is drawn from: its colour, the block's height and how deep
+// sample is one block a pixel is drawn from: its colour, the block's height and how deep
 // the water over it is.
-type mapSample struct {
-	colour mapColour
+type sample struct {
+	colour colour
 	block  uint32
 	height int
 	depth  int
@@ -22,13 +23,13 @@ type mapSample struct {
 
 // sampleColumn finds the block a column shows on a map: the highest that has a colour, and
 // below water how deep the water goes. False where the chunk is not loaded.
-func (s *Host) sampleColumn(r *world.Region, x, z int) (mapSample, bool) {
+func (p *Palette) sampleColumn(r *world.Region, x, z int) (sample, bool) {
 	h, ok := r.Height(x, z)
 	if !ok {
-		return mapSample{}, false
+		return sample{}, false
 	}
 	rng := r.Dimension().Range()
-	air := s.reg.Blocks.Air()
+	air := p.blocks.Air()
 	// The height map passes plants and the like; they still draw, so start over them.
 	y := min(h, rng[1])
 	for y < rng[1] {
@@ -41,15 +42,15 @@ func (s *Host) sampleColumn(r *world.Region, x, z int) (mapSample, bool) {
 	for ; y > rng[0]; y-- {
 		pos := cube.Pos{x, y, z}
 		b, _ := r.Block(pos, 0)
-		c := s.colourAt(r, pos, b)
+		c := p.colourAt(r, pos, b)
 		if c.none() {
 			continue
 		}
-		sm := mapSample{colour: c, block: b, height: y}
-		if s.mapPalette.water[b] {
+		sm := sample{colour: c, block: b, height: y}
+		if p.water[b] {
 			for d := y - 1; d > rng[0]; d-- {
 				under, _ := r.Block(cube.Pos{x, d, z}, 0)
-				if !s.mapPalette.water[under] {
+				if !p.water[under] {
 					break
 				}
 				sm.depth++
@@ -57,64 +58,64 @@ func (s *Host) sampleColumn(r *world.Region, x, z int) (mapSample, bool) {
 		}
 		return sm, true
 	}
-	return mapSample{block: air, height: rng[0]}, true
+	return sample{block: air, height: rng[0]}, true
 }
 
-// renderMap draws the map around a player, BDS's render: each pixel the most common colour of
+// render draws the map around a player, BDS's render: each pixel the most common colour of
 // its blocks, shaded by the height against the pixel north of it (water by its depth) and a
 // checkerboard, within a circle around the player; the Nether draws noise.
-func (s *Host) renderMap(r *world.Region, d *mapData, px, pz int32) {
+func (p *Palette) render(r *world.Region, d *Map, px, pz int32) {
 	scale := int32(1) << d.scale
-	radius := int32(mapSize) / scale
-	nether := r.Dimension() == s.nether
+	radius := int32(Size) / scale
+	nether := d.dim == mcdb.Nether
 	if nether {
 		radius /= 2
 	}
-	cx := (px-d.x)/scale + mapHalf
-	cz := (pz-d.z)/scale + mapHalf
+	cx := (px-d.x)/scale + half
+	cz := (pz-d.z)/scale + half
 	xStart := int32(-1)
 	if cx-radius >= 0 {
 		xStart = cx - radius
 	}
 	xStart++
-	if cx-radius >= mapSize-1 {
-		xStart = mapSize - 1
+	if cx-radius >= Size-1 {
+		xStart = Size - 1
 	}
-	xEnd := min(max(cx+radius, 0), mapSize)
+	xEnd := min(max(cx+radius, 0), Size)
 	zStart := int32(-1)
 	if cz-radius-1 >= 0 {
 		zStart = cz - radius - 1
 	}
-	if cz-radius-1 >= mapSize {
-		zStart = mapSize - 1
+	if cz-radius-1 >= Size {
+		zStart = Size - 1
 	}
-	zEnd := min(max(cz+radius, 0), mapSize)
+	zEnd := min(max(cz+radius, 0), Size)
 	samples := scale * scale
 	for x := xStart; x < xEnd; x++ {
 		var prev float32
 		havePrev := false
 		for z := zStart; z < zEnd; z++ {
-			if z < -1 || z >= mapSize {
+			if z < -1 || z >= Size {
 				continue
 			}
-			wx, wz := scale*(x-mapHalf+d.x/scale), scale*(d.z/scale+z-mapHalf)
+			wx, wz := scale*(x-half+d.x/scale), scale*(d.z/scale+z-half)
 			if _, ok := r.Height(int(wx), int(wz)); !ok {
 				continue
 			}
-			var colour mapColour
+			var colour colour
 			var height float32
 			var depth int32
 			water := false
 			if nether {
 				hash := wx + 231871*wz
-				if (hash*(1926993*hash+11))&mapNetherNoise != 0 {
-					colour = mapNetherStone
+				if (hash*(1926993*hash+11))&netherNoise != 0 {
+					colour = netherStone
 				} else {
-					colour = mapNetherDirt
+					colour = netherDirt
 				}
 				height = 100
 			} else {
-				colour, height, depth, water = s.pixelBlocks(r, int(wx), int(wz), int(scale))
+				colour, height, depth, water = p.pixelBlocks(r, int(wx), int(wz), int(scale))
 			}
 			if !havePrev {
 				prev = height
@@ -144,16 +145,16 @@ func (s *Host) renderMap(r *world.Region, d *mapData, px, pz int32) {
 			if z < 0 || dist >= radius*radius || (checker == 0 && dist > (radius-2)*(radius-2)) {
 				continue
 			}
-			d.setPixel(x, z, mapPixel(colour, mapShades[shade]))
+			d.setPixel(x, z, pixel(colour, shades[shade]))
 		}
 	}
 }
 
 // pixelBlocks samples the blocks of one pixel: the colour most of them have, their mean
 // height, their total water depth and whether the colour is water's.
-func (s *Host) pixelBlocks(r *world.Region, wx, wz, scale int) (mapColour, float32, int32, bool) {
+func (p *Palette) pixelBlocks(r *world.Region, wx, wz, scale int) (colour, float32, int32, bool) {
 	type count struct {
-		colour mapColour
+		colour colour
 		block  uint32
 		n      int
 	}
@@ -162,7 +163,7 @@ func (s *Host) pixelBlocks(r *world.Region, wx, wz, scale int) (mapColour, float
 	var depth int32
 	for dx := range scale {
 		for dz := range scale {
-			sm, ok := s.sampleColumn(r, wx+dx, wz+dz)
+			sm, ok := p.sampleColumn(r, wx+dx, wz+dz)
 			if !ok {
 				continue
 			}
@@ -187,18 +188,18 @@ func (s *Host) pixelBlocks(r *world.Region, wx, wz, scale int) (mapColour, float
 			best = c
 		}
 	}
-	return best.colour, height, depth, s.mapPalette.water[best.block] && best.n > 0
+	return best.colour, height, depth, p.water[best.block] && best.n > 0
 }
 
-// mapPixel is a colour shaded as BDS stores a pixel: red, green and blue bytes, opaque.
-func mapPixel(c mapColour, shade float32) uint32 {
+// pixel is a colour shaded as BDS stores a pixel: red, green and blue bytes, opaque.
+func pixel(c colour, shade float32) uint32 {
 	part := func(v float32) uint32 { return uint32(min(max(v*shade, 0), 1) * 255) }
 	return part(c[0]) | part(c[1])<<8 | part(c[2])<<16 | 0xff000000
 }
 
 // setPixel changes a pixel and marks it for every player the map follows. Runs: under mu.
-func (d *mapData) setPixel(x, z int32, v uint32) {
-	i := x + z*mapSize
+func (d *Map) setPixel(x, z int32, v uint32) {
+	i := x + z*Size
 	if d.pixels[i] == v {
 		return
 	}
@@ -214,10 +215,10 @@ func (d *mapData) setPixel(x, z int32, v uint32) {
 }
 
 // The shades of a pixel: darker, normal and lighter, BDS's 180, 220 and 255 out of 255.
-var mapShades = [3]float32{0.7058824, 0.8627451, 1}
+var shades = [3]float32{0.7058824, 0.8627451, 1}
 
 // BDS's nether map colours: dirt and stone.
 var (
-	mapNetherDirt  = mapColour{0.5921569, 0.42745098, 0.3019608, 1}
-	mapNetherStone = mapColour{0.4392157, 0.4392157, 0.4392157, 1}
+	netherDirt  = colour{0.5921569, 0.42745098, 0.3019608, 1}
+	netherStone = colour{0.4392157, 0.4392157, 0.4392157, 1}
 )

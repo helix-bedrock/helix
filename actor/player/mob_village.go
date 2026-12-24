@@ -87,10 +87,7 @@ func (v *villages) store() village.Store {
 
 // levelStore is where the world keeps its level keys, nil when it keeps none.
 func (s *Host) levelStore() mcdb.WorldStore {
-	if s.maps == nil {
-		return nil
-	}
-	return s.maps.store
+	return s.maps.Levels()
 }
 
 // saveVillages saves the villages of every dimension. Runs: anywhere.

@@ -7,6 +7,7 @@ import (
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix/block/circuit"
 	"github.com/helix-bedrock/helix/game/item"
+	"github.com/helix-bedrock/helix/internal/nbtnum"
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
@@ -401,7 +402,7 @@ func (c *Chest) blockEvent(r *world.Region) {
 	}
 	r.Broadcast(c.pos, &packet.BlockEvent{
 		Position:  blockPos(c.pos),
-		EventType: chestEventOpen, EventData: int32(boolByte(c.open)),
+		EventType: chestEventOpen, EventData: int32(nbtnum.Bool(c.open)),
 	}, nil)
 }
 

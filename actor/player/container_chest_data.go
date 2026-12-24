@@ -10,6 +10,7 @@ import (
 	"github.com/helix-bedrock/helix/block/blockuse"
 	"github.com/helix-bedrock/helix/game/direction"
 	"github.com/helix-bedrock/helix/game/item"
+	"github.com/helix-bedrock/helix/internal/nbtnum"
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
@@ -317,7 +318,7 @@ func (c *Chest) NetworkData(pos cube.Pos) map[string]any {
 	m[nbtkey.X], m[nbtkey.Y], m[nbtkey.Z] = int32(pos[0]), int32(pos[1]), int32(pos[2]) //nolint:gosec // block coordinates fit int32
 	switch {
 	case c.paired || c.pending:
-		m[nbtkey.PairLead] = boolByte(c.lead)
+		m[nbtkey.PairLead] = nbtnum.Bool(c.lead)
 		m[nbtkey.PairX], m[nbtkey.PairZ] = int32(c.partner[0]), int32(c.partner[2]) //nolint:gosec // block coordinates fit int32
 	case c.unpaired:
 		m[nbtkey.ForceUnpair] = uint8(1)
@@ -342,7 +343,7 @@ func (c *Chest) SaveData(pos cube.Pos) map[string]any {
 			items = append(items, s.NBT(i, true))
 		}
 	}
-	m[nbtkey.Items], m[nbtkey.Findable] = items, boolByte(c.findable)
+	m[nbtkey.Items], m[nbtkey.Findable] = items, nbtnum.Bool(c.findable)
 	if c.machine != nil {
 		delete(m, nbtkey.Findable)
 		if c.machine.hopper {
@@ -356,13 +357,6 @@ func (c *Chest) SaveData(pos cube.Pos) map[string]any {
 		}
 	}
 	return m
-}
-
-func boolByte(b bool) uint8 {
-	if b {
-		return 1
-	}
-	return 0
 }
 
 // cardinalState is the block state a chest faces by.

@@ -61,7 +61,7 @@ const (
 
 // mobFields are the values every mob saves from its own state, flags and actor data.
 var mobFields = []mobField{
-	{nbtkey.Persistent, func(o *Mob) any { return boolByte(o.m.Persistent()) }, func(o *Mob, v any) {
+	{nbtkey.Persistent, func(o *Mob) any { return nbtnum.Bool(o.m.Persistent()) }, func(o *Mob, v any) {
 		if savedTrue(v) {
 			o.m.SetPersistent()
 		}
@@ -73,9 +73,9 @@ var mobFields = []mobField{
 	}},
 	{airTag, func(o *Mob) any { air, _ := o.m.Air(); return air }, nil},
 	// A dead mob has no save at all; loadMob drops the ones BDS wrote.
-	{mobKeyDead, func(*Mob) any { return boolByte(false) }, nil},
-	{mobKeySurface, func(o *Mob) any { return boolByte(o.surface) }, func(o *Mob, v any) { o.surface = savedTrue(v) }},
-	{mobKeyNaturalSpawn, func(o *Mob) any { return boolByte(o.naturalSpawn) }, func(o *Mob, v any) { o.naturalSpawn = savedTrue(v) }},
+	{mobKeyDead, func(*Mob) any { return nbtnum.Bool(false) }, nil},
+	{mobKeySurface, func(o *Mob) any { return nbtnum.Bool(o.surface) }, func(o *Mob, v any) { o.surface = savedTrue(v) }},
+	{mobKeyNaturalSpawn, func(o *Mob) any { return nbtnum.Bool(o.naturalSpawn) }, func(o *Mob, v any) { o.naturalSpawn = savedTrue(v) }},
 	{mobKeyTarget, func(o *Mob) any { return int64(o.m.Target()) }, nil},
 	{mobKeyOwner, func(o *Mob) any { return int64(o.m.Owner()) }, func(o *Mob, v any) {
 		if id, ok := v.(int64); ok && behavior.ID(id) != behavior.NoID {
@@ -121,7 +121,7 @@ var mobTypeFields = map[string][]mobField{
 		o.m.SetFlag(behavior.FlagResting, savedTrue(v))
 	}}},
 	entityname.Vex: {
-		{mobKeySpawnedByNight, func(o *Mob) any { return boolByte(o.surface) }, nil},
+		{mobKeySpawnedByNight, func(o *Mob) any { return nbtnum.Bool(o.surface) }, nil},
 		{mobKeyVexItem, func(o *Mob) any {
 			if o.items.stacks[mob.EquipMainhand].Empty() {
 				return nil
@@ -134,7 +134,7 @@ var mobTypeFields = map[string][]mobField{
 		if v, ok := o.saved[mobKeySpawnedByNight]; ok {
 			return v
 		}
-		return boolByte(false)
+		return nbtnum.Bool(false)
 	}, nil}},
 	entityname.Shulker: {
 		{mobKeyShulkerFace, func(o *Mob) any { face, _, _, _, _ := o.m.ShulkerSave(); return face }, func(o *Mob, v any) {
@@ -173,7 +173,7 @@ func flagField(key string, flag int) mobField {
 
 // saveFlag saves an actor flag as a byte, 0 or 1.
 func saveFlag(flag int) func(o *Mob) any {
-	return func(o *Mob) any { return boolByte(o.m.Flag(flag)) }
+	return func(o *Mob) any { return nbtnum.Bool(o.m.Flag(flag)) }
 }
 
 // dataField is an actor data value saved as an int, 0 when the mob has none.

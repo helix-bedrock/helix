@@ -114,3 +114,11 @@ func List(v any) []any {
 	}
 	return nil
 }
+
+// Bool is a yes or no as saves hold it: 1 or 0.
+func Bool(b bool) uint8 {
+	if b {
+		return 1
+	}
+	return 0
+}

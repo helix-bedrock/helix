@@ -10,6 +10,7 @@ import (
 
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix/command"
+	"github.com/helix-bedrock/helix/internal/nbtnum"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
@@ -353,18 +354,18 @@ func (cb *CommandBlock) SaveData(pos cube.Pos) map[string]any {
 		params[i] = p
 	}
 	m[cbKeyLastOutputParams] = params
-	m[cbKeyTrackOutput] = boolByte(cb.TrackOutput)
+	m[cbKeyTrackOutput] = nbtnum.Bool(cb.TrackOutput)
 	m[cbKeySuccessCount] = cb.SuccessCount
 	m[cbKeyTickDelay] = cb.TickDelay
-	m[cbKeyExecuteOnFirstTick] = boolByte(cb.ExecuteOnFirstTick)
+	m[cbKeyExecuteOnFirstTick] = nbtnum.Bool(cb.ExecuteOnFirstTick)
 	m[cbKeyVersion] = cb.Version
 	m[cbKeyLastExecution] = cb.LastExecution
-	m[cbKeyPowered] = boolByte(cb.powered)
-	m[cbKeyAuto] = boolByte(cb.auto)
-	m[cbKeyConditionMet] = boolByte(cb.conditionMet)
+	m[cbKeyPowered] = nbtnum.Bool(cb.powered)
+	m[cbKeyAuto] = nbtnum.Bool(cb.auto)
+	m[cbKeyConditionMet] = nbtnum.Bool(cb.conditionMet)
 	m[cbKeyLPCommandMode] = cb.lpMode
-	m[cbKeyLPConditionalMode] = boolByte(cb.lpConditional)
-	m[cbKeyLPRedstoneMode] = boolByte(cb.lpRedstone)
+	m[cbKeyLPConditionalMode] = nbtnum.Bool(cb.lpConditional)
+	m[cbKeyLPRedstoneMode] = nbtnum.Bool(cb.lpRedstone)
 	return m
 }
 
@@ -467,7 +468,7 @@ func (s *Host) commandBlockState(block uint32, mode int32, conditional bool) (ui
 	}
 	blocks := s.reg.Blocks
 	states := maps.Clone(blocks.States(block))
-	states[statename.ConditionalBit] = boolByte(conditional)
+	states[statename.ConditionalBit] = nbtnum.Bool(conditional)
 	return blocks.StateID(commandModeBlocks[mode], states)
 }
 

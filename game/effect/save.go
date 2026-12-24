@@ -1,6 +1,10 @@
 package effect
 
-import "slices"
+import (
+	"slices"
+
+	"github.com/helix-bedrock/helix/internal/nbtnum"
+)
 
 // Keys of an effect in a saved entity's ActiveEffects, as BDS 1.26.60 writes them
 // (MobEffectInstance save, load).
@@ -37,7 +41,7 @@ func (e *Instance) NBT() map[string]any {
 	m := map[string]any{
 		tagID: uint8(e.ID), tagAmplifier: uint8(min(max(e.Amplifier, 0), 255)), //nolint:gosec // clamped, BDS saves bytes
 		tagDuration: e.Duration, tagEasy: e.Duration, tagNormal: e.Duration, tagHard: e.Duration,
-		tagAmbient: boolByte(e.Ambient), tagParticles: boolByte(!e.Hidden), tagAnimation: uint8(0),
+		tagAmbient: nbtnum.Bool(e.Ambient), tagParticles: nbtnum.Bool(!e.Hidden), tagAnimation: uint8(0),
 	}
 	if len(e.stored) > 0 {
 		list := make([]any, 0, len(e.stored))
@@ -47,13 +51,6 @@ func (e *Instance) NBT() map[string]any {
 		m[tagStored] = list
 	}
 	return m
-}
-
-func boolByte(b bool) uint8 {
-	if b {
-		return 1
-	}
-	return 0
 }
 
 // Load reads the effects BDS saved, in ID order. BDS adds each saved effect in turn, so a

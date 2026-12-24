@@ -6,6 +6,7 @@ import (
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/statename"
+	"github.com/helix-bedrock/helix/game/worldmap"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
@@ -179,22 +180,6 @@ type wallMap struct {
 	x, z, size int32
 }
 
-// tile is the map's place, with ok clear while any of it is unexplored. Once it was found
-// explored that is kept, as BDS.
-func (d *mapData) tile() wallMap {
-	d.mu.Lock()
-	defer d.mu.Unlock()
-	if !d.explored {
-		for _, v := range d.pixels {
-			if v == 0 {
-				return wallMap{}
-			}
-		}
-		d.explored, d.dirty = true, true
-	}
-	return wallMap{ok: true, x: d.x, z: d.z, size: mapSize << d.scale}
-}
-
 // beside reports whether the map o shows what lies dx maps east and dz maps south of t, at the
 // same scale.
 func (t wallMap) beside(o wallMap, dx, dz int32) bool {
@@ -234,7 +219,7 @@ func (p *Player) awardMapRoom(r *world.Region, pos cube.Pos) {
 			k := col - mapWallReach
 			frames[row][col] = -1
 			if o, ok := FrameAt(r, pos.Add(cube.Pos{right[0] * k, mapWallReach - row, right[2] * k})); ok && o.item.IsMap() {
-				frames[row][col] = mapID(o.item)
+				frames[row][col] = worldmap.ItemID(o.item)
 				n++
 			}
 		}
@@ -245,8 +230,9 @@ func (p *Player) awardMapRoom(r *world.Region, pos cube.Pos) {
 	var wall [mapWallSpan][mapWallSpan]wallMap
 	for row := range frames {
 		for col, id := range frames[row] {
-			if d := p.s.mapByID(id); d != nil {
-				wall[row][col] = d.tile()
+			if d := p.s.maps.ByID(id); d != nil {
+				x, z, size, ok := d.Tile()
+				wall[row][col] = wallMap{ok: ok, x: x, z: z, size: size}
 			}
 		}
 	}

@@ -3,6 +3,7 @@ package player
 import (
 	"sync/atomic"
 
+	"github.com/helix-bedrock/helix/internal/nbtnum"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
@@ -207,7 +208,7 @@ func (p *Player) showStandIns(m *Menu) {
 		}
 		if m.kind == MenuDoubleChest {
 			other := m.at[1-i]
-			data[nbtkey.PairLead] = boolByte(i == 0)
+			data[nbtkey.PairLead] = nbtnum.Bool(i == 0)
 			data[nbtkey.PairX], data[nbtkey.PairZ] = int32(other[0]), int32(other[2]) //nolint:gosec // block coordinates fit int32
 		}
 		p.send(&packet.UpdateBlock{Position: blockPos(pos), NewBlockRuntimeID: hash, Flags: world.UpdateBlockFlags},

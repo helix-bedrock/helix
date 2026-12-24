@@ -1,4 +1,4 @@
-package player
+package worldmap
 
 import (
 	"encoding/json"
@@ -19,19 +19,15 @@ import (
 	wgrand "github.com/helix-bedrock/worldgen/rand"
 )
 
-// Map colours as BDS 1.26.60's map render reads them (MapItem render): each block's
-// minecraft:map_color component or BlockType colour, from helix-data's map_colors table
-// (data.MapColors), times the biome tint its tint method names.
-
 // The tint methods, BDS's order.
 const (
-	tintNone = iota
-	tintDefaultFoliage
-	tintBirchFoliage
-	tintEvergreenFoliage
-	tintDryFoliage
-	tintGrass
-	tintWater
+	tintNone             = 0
+	tintDefaultFoliage   = 1
+	tintBirchFoliage     = 2
+	tintEvergreenFoliage = 3
+	tintDryFoliage       = 4
+	tintGrass            = 5
+	tintWater            = 6
 )
 
 // BDS's fixed tints and swamp grass.
@@ -48,19 +44,19 @@ const (
 	swampNoiseCold  = -0.1
 )
 
-// mapColour is an RGBA colour, each part 0 to 1, as BDS's mce::Color.
-type mapColour [4]float32
+// colour is an RGBA colour, each part 0 to 1, as BDS's mce::Color.
+type colour [4]float32
 
 // none reports whether the colour is BDS's NIL, which the render looks through.
-func (c mapColour) none() bool { return c == mapColour{} }
+func (c colour) none() bool { return c == colour{} }
 
-// blockMapColour is what one block state draws on a map.
-type blockMapColour struct {
-	colour mapColour
+// blockColour is what one block state draws on a map.
+type blockColour struct {
+	colour colour
 	tint   uint8
 	// log is set for logs: top when pillar_axis is y, side otherwise.
 	log       bool
-	top, side mapColour
+	top, side colour
 	// bed takes the colour of its bed block entity.
 	bed bool
 }
@@ -74,33 +70,34 @@ type biomeTint struct {
 	swampGrass            bool
 }
 
-// mapPalette is every state's map colour and every biome's tints.
-type mapPalette struct {
-	states []blockMapColour
+// Palette is every state's map colour and every biome's tints.
+type Palette struct {
+	blocks *registry.Blocks
+	states []blockColour
 	biomes map[int16]biomeTint
 	water  []bool
 	swamp  *noise.SimplexOctaves
 }
 
-func byteColour(c [4]float32) mapColour {
-	return mapColour{c[0] / 255, c[1] / 255, c[2] / 255, c[3] / 255}
+func byteColour(c [4]float32) colour {
+	return colour{c[0] / 255, c[1] / 255, c[2] / 255, c[3] / 255}
 }
 
-// loadMapPalette reads the map colours of the registry's blocks and the tints of its biomes.
-func loadMapPalette(reg *registry.Registry) (*mapPalette, error) {
+// LoadPalette reads the map colours of the registry's blocks and the tints of its biomes.
+func LoadPalette(reg *registry.Registry) (*Palette, error) {
 	colours, err := data.MapColors()
 	if err != nil {
-		return nil, fmt.Errorf("player: map colours: %w", err)
+		return nil, fmt.Errorf("worldmap: colours: %w", err)
 	}
 	n := reg.Blocks.Count()
-	p := &mapPalette{states: make([]blockMapColour, n), water: make([]bool, n), biomes: map[int16]biomeTint{}}
+	p := &Palette{blocks: reg.Blocks, states: make([]blockColour, n), water: make([]bool, n), biomes: map[int16]biomeTint{}}
 	for id := range uint32(n) {
 		p.water[id] = reg.Blocks.Properties(id).Material == registry.MaterialWater
 		e, ok := colours[reg.Blocks.Name(id)]
 		if !ok {
 			continue
 		}
-		c := blockMapColour{colour: byteColour(e.Colour), tint: e.Tint, bed: e.Bed}
+		c := blockColour{colour: byteColour(e.Colour), tint: e.Tint, bed: e.Bed}
 		if e.Top != nil && e.Side != nil {
 			c.log, c.top, c.side = true, byteColour(*e.Top), byteColour(*e.Side)
 		}
@@ -109,39 +106,16 @@ func loadMapPalette(reg *registry.Registry) (*mapPalette, error) {
 	for _, b := range reg.Biomes.All() {
 		p.biomes[b.ID] = biomeTint{temperature: b.Temperature, downfall: b.Downfall, water: uint32(b.MapWaterColour)} //nolint:gosec // an ARGB colour
 	}
-	if err := p.loadMapTints(reg); err != nil {
+	if err := p.loadTints(reg); err != nil {
 		return nil, err
 	}
 	p.swamp = noise.NewSimplexOctaves(wgrand.NewMT(swampNoiseSeed), 1, false)
 	return p, nil
 }
 
-// biomeTintsDoc is the part of a biome file the map tints are read from.
-type biomeTintsDoc struct {
-	Biome struct {
-		Description struct {
-			Identifier string `json:"identifier"`
-		} `json:"description"`
-		Components struct {
-			Tints *struct {
-				Foliage string          `json:"foliage"`
-				Grass   json.RawMessage `json:"grass"`
-			} `json:"minecraft:map_tints"`
-		} `json:"components"`
-	} `json:"minecraft:biome"`
-}
-
-// The kinds of a biome's grass colour on maps.
-const (
-	// grassNoise is the two colours of a swamp.
-	grassNoise = "noise"
-	// grassTint is one colour.
-	grassTint = "tint"
-)
-
-// loadMapTints reads the minecraft:map_tints of the vanilla biome files, BDS's
+// loadTints reads the minecraft:map_tints of the vanilla biome files, BDS's
 // CustomMapTintBiomeJsonComponent: a foliage colour and a grass tint or noise.
-func (p *mapPalette) loadMapTints(reg *registry.Registry) error {
+func (p *Palette) loadTints(reg *registry.Registry) error {
 	const dir = "vanilla/biomes"
 	entries, err := fs.ReadDir(files.Files(), dir)
 	if err != nil {
@@ -184,6 +158,29 @@ func (p *mapPalette) loadMapTints(reg *registry.Registry) error {
 	return nil
 }
 
+// biomeTintsDoc is the part of a biome file the map tints are read from.
+type biomeTintsDoc struct {
+	Biome struct {
+		Description struct {
+			Identifier string `json:"identifier"`
+		} `json:"description"`
+		Components struct {
+			Tints *struct {
+				Foliage string          `json:"foliage"`
+				Grass   json.RawMessage `json:"grass"`
+			} `json:"minecraft:map_tints"`
+		} `json:"components"`
+	} `json:"minecraft:biome"`
+}
+
+// The kinds of a biome's grass colour on maps.
+const (
+	// grassNoise is the two colours of a swamp.
+	grassNoise = "noise"
+	// grassTint is one colour.
+	grassTint = "tint"
+)
+
 // hexColour reads "#rrggbb".
 func hexColour(s string) (uint32, bool) {
 	s = strings.TrimPrefix(s, "#")
@@ -217,7 +214,7 @@ var (
 )
 
 // tintOf is one biome's colour for a tint method at a block, BDS's callbacks.
-func (p *mapPalette) tintOf(method uint8, b biomeTint, x, z int) uint32 {
+func (p *Palette) tintOf(method uint8, b biomeTint, x, z int) uint32 {
 	switch method {
 	case tintDefaultFoliage:
 		if b.hasFoliage {
@@ -267,9 +264,9 @@ func tintSamples(method uint8) [][2]int {
 }
 
 // tint is the colour a tint method gives at pos, the mean of its samples' biomes.
-func (p *mapPalette) tint(r *world.Region, method uint8, pos cube.Pos) mapColour {
+func (p *Palette) tint(r *world.Region, method uint8, pos cube.Pos) colour {
 	if method == tintNone || method > tintWater {
-		return mapColour{1, 1, 1, 1}
+		return colour{1, 1, 1, 1}
 	}
 	var sum [3]float32
 	samples := tintSamples(method)
@@ -282,30 +279,29 @@ func (p *mapPalette) tint(r *world.Region, method uint8, pos cube.Pos) mapColour
 		sum[2] += float32(c & 0xff)
 	}
 	n := float32(len(samples)) * 255
-	return mapColour{min(sum[0]/n, 1), min(sum[1]/n, 1), min(sum[2]/n, 1), 1}
+	return colour{min(sum[0]/n, 1), min(sum[1]/n, 1), min(sum[2]/n, 1), 1}
 }
 
 // colourAt is the map colour of the block at pos, NIL where it draws nothing.
-func (s *Host) colourAt(r *world.Region, pos cube.Pos, state uint32) mapColour {
-	p := s.mapPalette
+func (p *Palette) colourAt(r *world.Region, pos cube.Pos, state uint32) colour {
 	if int(state) >= len(p.states) {
-		return mapColour{}
+		return colour{}
 	}
 	e := p.states[state]
 	switch {
 	case e.log:
-		if axis, _ := s.reg.Blocks.States(state)[statename.PillarAxis].(string); axis == "y" {
+		if axis, _ := p.blocks.States(state)[statename.PillarAxis].(string); axis == "y" {
 			return e.top
 		}
 		return e.side
 	case e.bed:
-		return s.bedMapColour(r, pos, state)
+		return p.bedColour(r, pos, state)
 	}
 	if e.colour.none() || e.tint == tintNone {
 		return e.colour
 	}
 	t := p.tint(r, e.tint, pos)
-	return mapColour{e.colour[0] * t[0], e.colour[1] * t[1], e.colour[2] * t[2], e.colour[3] * t[3]}
+	return colour{e.colour[0] * t[0], e.colour[1] * t[1], e.colour[2] * t[2], e.colour[3] * t[3]}
 }
 
 // bedDyeColours are BDS's bed map colours by dye.
@@ -316,22 +312,29 @@ var bedDyeColours = [16][4]float32{
 	{102, 76, 51, 255}, {102, 127, 51, 255}, {153, 51, 51, 255}, {25, 25, 25, 255},
 }
 
-// bedMapColour is a bed's map colour: none without its block entity, white for the head,
+// Dyed is a block entity that knows the dye its block shows on a map: a bed.
+type Dyed interface {
+	// MapDye is the number of the dye.
+	MapDye() uint8
+}
+
+// bedColour is a bed's map colour: none without its block entity, white for the head,
 // else its colour.
-func (s *Host) bedMapColour(r *world.Region, pos cube.Pos, state uint32) mapColour {
+func (p *Palette) bedColour(r *world.Region, pos cube.Pos, state uint32) colour {
 	be, ok := r.BlockEntity(pos)
 	if !ok {
-		return mapColour{}
+		return colour{}
 	}
-	bed, ok := be.(*bedEntity)
+	bed, ok := be.(Dyed)
 	if !ok {
-		return mapColour{}
+		return colour{}
 	}
-	if blockuse.BedIsHead(s.reg.Blocks, state) {
+	if blockuse.BedIsHead(p.blocks, state) {
 		return byteColour(bedDyeColours[0])
 	}
-	if int(bed.color) >= len(bedDyeColours) {
-		return mapColour{}
+	dye := bed.MapDye()
+	if int(dye) >= len(bedDyeColours) {
+		return colour{}
 	}
-	return byteColour(bedDyeColours[bed.color])
+	return byteColour(bedDyeColours[dye])
 }

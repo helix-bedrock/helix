@@ -3,6 +3,7 @@ package player
 import (
 	"maps"
 
+	"github.com/helix-bedrock/helix/internal/nbtnum"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
 
@@ -36,7 +37,7 @@ func (c *Chest) barrelOpen(r *world.Region, open bool) {
 		return
 	}
 	states := maps.Clone(blocks.States(b))
-	states[statename.OpenBit] = boolByte(open)
+	states[statename.OpenBit] = nbtnum.Bool(open)
 	id, ok := blocks.StateID(blockname.Barrel, states)
 	if !ok {
 		return

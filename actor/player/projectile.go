@@ -11,6 +11,7 @@ import (
 	"github.com/helix-bedrock/helix/block/attach"
 	"github.com/helix-bedrock/helix/block/shape"
 	"github.com/helix-bedrock/helix/game/direction"
+	"github.com/helix-bedrock/helix/internal/nbtnum"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
@@ -672,7 +673,7 @@ func (t *Projectile) saveEntity(e *world.Entity) (chunk.Entity, bool) {
 	data[nbtkey.Pos] = []float32{pos[0], pos[1], pos[2]}
 	data[nbtkey.Motion] = []float32{t.vel[0], t.vel[1], t.vel[2]}
 	data[nbtkey.Rotation] = []float32{t.rot.Yaw, t.rot.Pitch}
-	data[actorKeyIsGlobal] = boolByte(t.global)
+	data[actorKeyIsGlobal] = nbtnum.Bool(t.global)
 	delete(data, projectileKeyInGround)
 	delete(data, projectileKeyPickup)
 	delete(data, projectileKeyStuckAt)

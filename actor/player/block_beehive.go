@@ -14,6 +14,7 @@ import (
 	"github.com/helix-bedrock/helix-data/statename"
 	"github.com/helix-bedrock/helix/actor/mob"
 	"github.com/helix-bedrock/helix/game/gameevent"
+	"github.com/helix-bedrock/helix/internal/nbtnum"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/chunk"
@@ -180,7 +181,7 @@ func (h *Beehive) SaveData(pos cube.Pos) map[string]any {
 	}
 	m[nbtkey.ID] = nbtkey.BlockEntityBeehive
 	m[nbtkey.X], m[nbtkey.Y], m[nbtkey.Z] = int32(pos[0]), int32(pos[1]), int32(pos[2]) //nolint:gosec // block coordinates fit int32
-	m[hiveSpawnTag] = boolByte(h.spawnBees)
+	m[hiveSpawnTag] = nbtnum.Bool(h.spawnBees)
 	m[hiveOccupantsTag] = h.occupantList()
 	return m
 }

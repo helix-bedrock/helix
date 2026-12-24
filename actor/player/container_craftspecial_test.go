@@ -9,6 +9,7 @@ import (
 	"github.com/helix-bedrock/helix-data/itemname"
 	"github.com/helix-bedrock/helix/game/effect"
 	"github.com/helix-bedrock/helix/game/item"
+	"github.com/helix-bedrock/helix/game/worldmap"
 	"github.com/helix-bedrock/helix/internal/nbtnum"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
@@ -216,14 +217,14 @@ func TestCrafterMakesRockets(t *testing.T) {
 func TestCrafterMakesSpecials(t *testing.T) {
 	t.Parallel()
 	p, d := machineWorld(t)
-	p.s.maps = newMapStore(nil)
+	p.s.maps = worldmap.NewStore(nil, p.s.log)
 	c, chest, at := crafterAt(t, p, d)
 	worn := func(damage int32) ItemStack {
 		return ItemStack{Name: itemname.IronPickaxe, Count: 1}.WithDamage(damage)
 	}
 	brick := ItemStack{Name: itemname.Brick, Count: 1}
 	onRegion(d, func(r *world.Region) {
-		charted := ItemStack{Name: itemname.FilledMap, Count: 1}.WithTag(mapTagUUID, p.s.createMaps(mcdb.Overworld, at, 0).id)
+		charted := ItemStack{Name: itemname.FilledMap, Count: 1}.WithTag(worldmap.TagID, p.s.maps.Create(mcdb.Overworld, at, 0).ID())
 		for name, c2 := range map[string]struct {
 			grid  map[int]ItemStack
 			count uint8
@@ -235,7 +236,7 @@ func TestCrafterMakesSpecials(t *testing.T) {
 				return s.Tag[nbtkey.Base] == int32(4)
 			}},
 			itemname.FilledMap: {map[int]ItemStack{0: charted, 1: {Name: itemname.EmptyMap, Count: 1}, 2: {Name: itemname.EmptyMap, Count: 1}}, 3, func(s ItemStack) bool {
-				return mapID(s) == mapID(charted)
+				return worldmap.ItemID(s) == worldmap.ItemID(charted)
 			}},
 		} {
 			inv := c.Inventory(r)

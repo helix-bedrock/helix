@@ -8,6 +8,7 @@ import (
 
 	"github.com/helix-bedrock/entity/eventname"
 	"github.com/helix-bedrock/helix/game/direction"
+	"github.com/helix-bedrock/helix/internal/nbtnum"
 
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/entity/definition"
@@ -233,7 +234,7 @@ func (s *Host) buildCopperGolem(r *world.Region, head, body cube.Pos, bodyName s
 		return false
 	}
 	blocks := s.reg.Blocks
-	chestName := copperChests[stage][boolByte(waxed)]
+	chestName := copperChests[stage][nbtnum.Bool(waxed)]
 	chest, ok := blocks.Block(chestName)
 	if !ok {
 		return false

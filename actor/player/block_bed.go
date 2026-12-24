@@ -79,6 +79,9 @@ type bedEntity struct {
 	pet atomic.Int64
 }
 
+// MapDye is the dye the bed shows on a map.
+func (b *bedEntity) MapDye() uint8 { return b.color }
+
 // newBedEntity is a bed's block entity with no pet on it.
 func newBedEntity() *bedEntity {
 	e := &bedEntity{}

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"slices"
 
+	"github.com/helix-bedrock/helix/internal/nbtnum"
 	"github.com/helix-bedrock/protocol/nbt"
 )
 
@@ -183,7 +184,7 @@ func (b *Board) encodeLocked() map[string]any {
 	}
 	criteria := make([]any, 0, len(b.criteria))
 	for _, c := range b.criteria {
-		criteria = append(criteria, map[string]any{tagName: c.Name, tagReadOnly: boolByte(c.ReadOnly), tagRenderType: c.RenderType})
+		criteria = append(criteria, map[string]any{tagName: c.Name, tagReadOnly: nbtnum.Bool(c.ReadOnly), tagRenderType: c.RenderType})
 	}
 	entries := make([]any, 0, len(b.identities))
 	for _, id := range b.sortedIDsLocked() {
@@ -243,14 +244,6 @@ func num(v any) int64 {
 		return int64(n)
 	case uint8:
 		return int64(n)
-	}
-	return 0
-}
-
-// boolByte is a flag as NBT writes it: 1 for true, 0 for false.
-func boolByte(v bool) uint8 {
-	if v {
-		return 1
 	}
 	return 0
 }

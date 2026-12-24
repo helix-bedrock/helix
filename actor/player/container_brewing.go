@@ -2,6 +2,7 @@ package player
 
 import (
 	"github.com/helix-bedrock/helix/game/crafting"
+	"github.com/helix-bedrock/helix/internal/nbtnum"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
@@ -342,7 +343,7 @@ func (c *Chest) showBottles(r *world.Region, pos cube.Pos) {
 	states := blocks.States(block)
 	same := true
 	for i, name := range bottleStates {
-		want := boolByte(!c.items[brewBottleA+i].Empty())
+		want := nbtnum.Bool(!c.items[brewBottleA+i].Empty())
 		if v, _ := states[name].(uint8); v != want {
 			same = false
 		}
@@ -355,7 +356,7 @@ func (c *Chest) showBottles(r *world.Region, pos cube.Pos) {
 		next[k] = v
 	}
 	for i, name := range bottleStates {
-		next[name] = boolByte(!c.items[brewBottleA+i].Empty())
+		next[name] = nbtnum.Bool(!c.items[brewBottleA+i].Empty())
 	}
 	if id, ok := blocks.StateID(blockname.BrewingStand, next); ok && r.SetBlock(pos, 0, id) {
 		r.UpdateNeighbours(pos)

@@ -51,7 +51,7 @@ file-min world/location.go 53
 file-min world/particle.go 47
 file-min world/sound.go 20
 name-banned world/generator/types.go 0
-pkg-max actor/player 103000
+pkg-max actor/player 102000
 pkg-min server/chat 103
 unprefixed actor/mob 90
 unprefixed world 60

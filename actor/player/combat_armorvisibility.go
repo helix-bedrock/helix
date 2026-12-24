@@ -1,6 +1,7 @@
 package player
 
 import (
+	"github.com/helix-bedrock/helix/internal/nbtnum"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
 )
@@ -88,5 +89,5 @@ func (p *Player) loadArmorVisibility(data map[string]any) {
 
 // saveArmorVisibility saves the flag, as BDS does.
 func (p *Player) saveArmorVisibility(data map[string]any) {
-	data[hideArmorTag] = boolByte(p.armor.hidden)
+	data[hideArmorTag] = nbtnum.Bool(p.armor.hidden)
 }

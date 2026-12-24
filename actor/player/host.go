@@ -13,6 +13,7 @@ import (
 	"github.com/helix-bedrock/helix/block/sculk"
 	"github.com/helix-bedrock/helix/game/item"
 	"github.com/helix-bedrock/helix/game/raid"
+	"github.com/helix-bedrock/helix/game/worldmap"
 
 	"github.com/helix-bedrock/helix/command"
 
@@ -339,8 +340,8 @@ type Host struct {
 	spawning *spawning
 	// mobScratch holds the mob runtime's entity scan buffers (mobScratch).
 	mobScratch sync.Pool
-	// maps is every loaded map; mapPalette what blocks and biomes draw on them.
-	maps *mapStore
+	// maps is every loaded map; worldmap.Palette what blocks and biomes draw on them.
+	maps *worldmap.Store
 	// trackers are the lodestone tracking records compasses point by.
 	trackers *trackDB
 	// structures are the saved structures structure blocks and /structure share.
@@ -349,7 +350,7 @@ type Host struct {
 	queue structureQueue
 	// functions are the world's functions and what runs them.
 	functions  functionQueue
-	mapPalette *mapPalette
+	mapPalette *worldmap.Palette
 	// globalTicks counts the global owner's ticks, for saving maps.
 	globalTicks uint64
 	// tuning is the live value of every Tune.
@@ -425,10 +426,10 @@ func NewHost(conf HostConfig, setup *Setup) (*Host, error) {
 		operators:          conf.Operators,
 	}
 	h.mobFoods = mobFoodTable(h.foods)
-	if h.mapPalette, err = loadMapPalette(conf.Registry); err != nil {
+	if h.mapPalette, err = worldmap.LoadPalette(conf.Registry); err != nil {
 		return nil, err
 	}
-	h.maps = newMapStore(conf.WorldStore)
+	h.maps = worldmap.NewStore(conf.WorldStore, h.log)
 	h.trackers = newTrackDB(conf.WorldStore)
 	h.structures = newStructureStore(conf.WorldStore)
 	if conf.Items != nil {
@@ -688,7 +689,7 @@ func (h *Host) Close(reason int32) {
 	h.wg.Wait()
 	h.functions.close()
 	h.global.close()
-	h.saveMaps()
+	h.maps.Save()
 	h.saveVillages()
 	h.savePOIs()
 	h.held.Stop()

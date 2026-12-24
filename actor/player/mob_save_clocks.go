@@ -6,6 +6,7 @@ import (
 	"github.com/helix-bedrock/entity/sensor"
 	"github.com/helix-bedrock/entity/state"
 	"github.com/helix-bedrock/helix/actor/mob"
+	"github.com/helix-bedrock/helix/internal/nbtnum"
 )
 
 // The keys BDS saves a mob's counting components under.
@@ -44,12 +45,12 @@ func saveClocks(data map[string]any, c mob.SavedClocks) {
 	}
 	if t := c.Timer; t != nil {
 		data[mobKeyTimerDue] = int64(t.Due) //nolint:gosec // a tick of the world
-		data[mobKeyTimerFired] = boolByte(t.Fired)
+		data[mobKeyTimerFired] = nbtnum.Bool(t.Fired)
 	}
 	if len(c.Spawns) > 0 {
 		list := make([]any, 0, len(c.Spawns))
 		for _, s := range c.Spawns {
-			list = append(list, map[string]any{mobKeySpawnWait: s.Wait, mobKeySpawnDone: boolByte(s.Done)})
+			list = append(list, map[string]any{mobKeySpawnWait: s.Wait, mobKeySpawnDone: nbtnum.Bool(s.Done)})
 		}
 		data[mobKeySpawns] = list
 	}
@@ -63,7 +64,7 @@ func saveClocks(data map[string]any, c mob.SavedClocks) {
 	}
 	if f := c.Fuse; f != nil {
 		data[fuseKey] = uint8(f.Left) //nolint:gosec // BDS saves it as a byte
-		data[fuseLitKey] = boolByte(f.Lit)
+		data[fuseLitKey] = nbtnum.Bool(f.Lit)
 	}
 }
 

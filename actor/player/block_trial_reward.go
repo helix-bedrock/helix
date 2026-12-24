@@ -4,6 +4,7 @@ import (
 	"math/rand/v2"
 
 	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/helix/internal/nbtnum"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
@@ -38,7 +39,7 @@ func (t *TrialSpawner) ejectReward(r *world.Region, pos cube.Pos, block uint32, 
 		}
 	}
 	playSound(r, pos, s.blockSound(packet.SoundEventTrialSpawnerEjectItem, at, block), nil)
-	levelEvent(r, pos, blockVec(pos), packet.LevelEventParticlesTrialSpawnerEjecting, int32(boolByte(ominous)))
+	levelEvent(r, pos, blockVec(pos), packet.LevelEventParticlesTrialSpawnerEjecting, int32(nbtnum.Bool(ominous)))
 	t.registered = t.registered[:len(t.registered)-1]
 	r.SaveBlockEntity(pos)
 }

@@ -56,7 +56,7 @@ func (s *Host) inRain(r *world.Region, top mgl32.Vec3) bool {
 func (s *Host) globalTick() {
 	s.globalTicks++
 	if s.globalTicks%mapSaveTicks == 0 {
-		s.saveMaps()
+		s.maps.Save()
 		s.saveVillages()
 		s.savePOIs()
 	}

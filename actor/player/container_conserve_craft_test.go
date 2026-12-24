@@ -9,8 +9,10 @@ import (
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/itemname"
 	"github.com/helix-bedrock/helix/game/item"
+	"github.com/helix-bedrock/helix/game/worldmap"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
+	"github.com/helix-bedrock/world/mcdb"
 )
 
 // craftCase is a station with what one craft in it takes and gives.
@@ -59,9 +61,9 @@ func craftCases(t *testing.T, p *Player) []craftCase {
 		}
 	}
 	worn := ItemStack{Name: itemname.DiamondSword, Count: 1, Tag: map[string]any{"Damage": int32(700)}}
-	mapped := ItemStack{Name: itemname.FilledMap, Count: 1, Tag: map[string]any{mapTagUUID: int64(5)}}
-	p.s.maps = newMapStore(nil)
-	p.s.addMap(&mapData{id: 5, parent: -1})
+	mapped := ItemStack{Name: itemname.FilledMap, Count: 1, Tag: map[string]any{worldmap.TagID: int64(5)}}
+	p.s.maps = worldmap.NewStore(nil, p.s.log)
+	p.s.maps.Add(worldmap.New(5, mcdb.Overworld))
 	return []craftCase{
 		{name: "cartography", kind: ContainerCartography, result: ItemStack{Name: itemname.FilledMap, Count: 2}, head: recipe(specialRecipeID(t, p, mapCloneCartography)), slots: []craftCaseSlot{
 			{protocol.ContainerCartographyInput, cartographyInputSlot, mapped, 1},

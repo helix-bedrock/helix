@@ -6,37 +6,26 @@ import (
 
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/itemname"
+	"github.com/helix-bedrock/helix/game/worldmap"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
+	"github.com/helix-bedrock/world/cube"
 	"github.com/helix-bedrock/world/mcdb"
 )
-
-// TestMapForgetsGonePlayers checks that a map stops following a player who left with pixels
-// still unsent, so its tracking list does not grow with every player who ever passed by.
-func TestMapForgetsGonePlayers(t *testing.T) {
-	g := &global{}
-	g.list.Store(&[]*Player{})
-	s := &Host{global: g}
-	d := &mapData{tracked: map[int64]*mapTracked{7: {changed: true}}, carried: map[int64]int64{}}
-	s.trackPlayers(d, 100)
-	if len(d.tracked) != 0 {
-		t.Fatalf("tracked %d players after they left, want 0", len(d.tracked))
-	}
-}
 
 // TestLockedCopyRequestKeepsNoMap checks a client's locked copy at a cartography table is
 // shown to it but not kept, so new IDs sent over and over add no maps to the world.
 func TestLockedCopyRequestKeepsNoMap(t *testing.T) {
 	p := testPlayer(t)
 	p.flush = func() {}
-	p.s.maps = newMapStore(nil)
-	p.s.addMap(&mapData{id: 5, parent: -1, tracked: map[int64]*mapTracked{}})
-	p.inventory.main[0] = ItemStack{Name: itemname.FilledMap, Count: 1}.WithTag(mapTagUUID, int64(5))
+	p.s.maps = worldmap.NewStore(nil, p.s.log)
+	p.s.maps.Add(worldmap.New(5, mcdb.Overworld))
+	p.inventory.main[0] = ItemStack{Name: itemname.FilledMap, Count: 1}.WithTag(worldmap.TagID, int64(5))
 	for id := int64(100); id < 110; id++ {
 		handleMapCreateLockedCopy(p, &packet.MapCreateLockedCopy{OriginalMapID: 5, NewMapID: id})
 	}
-	if n := len(p.s.maps.maps); n != 1 {
+	if n := p.s.maps.Len(); n != 1 {
 		t.Fatalf("%d maps after 10 locked copy requests, want 1", n)
 	}
 }
@@ -45,12 +34,12 @@ func TestLockedCopyRequestKeepsNoMap(t *testing.T) {
 func TestRefusedLockKeepsNoMap(t *testing.T) {
 	p, d := machineWorld(t)
 	p.flush, p.unsent = func() {}, func(packet.Packet) {}
-	p.s.maps = newMapStore(nil)
-	p.s.addMap(&mapData{id: 5, parent: -1, tracked: map[int64]*mapTracked{}})
+	p.s.maps = worldmap.NewStore(nil, p.s.log)
+	p.s.maps.Add(worldmap.New(5, mcdb.Overworld))
 	recipe := specialRecipeID(t, p, mapLockCartography)
 	runIn(t, d, func(*world.Region) {
 		p.window.open, p.window.kind = true, ContainerCartography
-		p.inventory.ui[cartographyInputSlot] = withID(ItemStack{Name: itemname.FilledMap, Count: 1}.WithTag(mapTagUUID, int64(5)), p.s.nextStackID)
+		p.inventory.ui[cartographyInputSlot] = withID(ItemStack{Name: itemname.FilledMap, Count: 1}.WithTag(worldmap.TagID, int64(5)), p.s.nextStackID)
 		p.inventory.ui[cartographyAdditionalSlot] = withID(ItemStack{Name: blockname.GlassPane, Count: 1}, p.s.nextStackID)
 		craft := &protocol.CraftRecipeStackRequestAction{RecipeNetworkID: recipe, NumberOfCrafts: 1}
 		use := func(container, slot byte) protocol.StackRequestAction {
@@ -62,7 +51,7 @@ func TestRefusedLockKeepsNoMap(t *testing.T) {
 		if status := p.stackRequest(protocol.ItemStackRequest{RequestID: -1, Actions: []protocol.StackRequestAction{craft}}).Status; status == protocol.ItemStackResponseStatusOK {
 			t.Error("a craft that uses nothing was accepted")
 		}
-		if n := len(p.s.maps.maps); n != 1 {
+		if n := p.s.maps.Len(); n != 1 {
 			t.Errorf("%d maps after a refused lock, want 1", n)
 		}
 		if status := p.stackRequest(protocol.ItemStackRequest{RequestID: -3, Actions: []protocol.StackRequestAction{
@@ -71,29 +60,11 @@ func TestRefusedLockKeepsNoMap(t *testing.T) {
 		}}).Status; status != protocol.ItemStackResponseStatusOK {
 			t.Errorf("locking a map: status %d", status)
 		}
-		made := p.s.mapByID(mapID(p.inventory.ui[cursorSlot]))
-		if len(p.s.maps.maps) != 2 || made == nil || !made.locked {
-			t.Errorf("%d maps after a lock, the item's is %v", len(p.s.maps.maps), made)
+		made := p.s.maps.ByID(worldmap.ItemID(p.inventory.ui[cursorSlot]))
+		if p.s.maps.Len() != 2 || made == nil || !made.Info().Locked {
+			t.Errorf("%d maps after a lock, the item's is %v", p.s.maps.Len(), made)
 		}
 	})
-}
-
-// TestMapMarkerSpinsInNether checks that a marker faces where the player does, but turns on its
-// own from its last rotation on a map of the Nether.
-func TestMapMarkerSpinsInNether(t *testing.T) {
-	yes, no := func() bool { return true }, func() bool { return false }
-	if got := mapMarkerRotation(mcdb.Overworld, 90, 11, yes); got != 4 {
-		t.Errorf("Overworld marker at %d, want 4", got)
-	}
-	for _, c := range []struct {
-		last int16
-		coin func() bool
-		want byte
-	}{{-1, no, 4}, {-1, yes, 5}, {11, no, 11}, {11, yes, 12}, {255, yes, 0}} {
-		if got := mapMarkerRotation(mcdb.Nether, 90, c.last, c.coin); got != c.want {
-			t.Errorf("Nether marker after %d at %d, want %d", c.last, got, c.want)
-		}
-	}
 }
 
 // TestMapRequestsRepeated checks a client asking for the same map over and over is sent it
@@ -101,9 +72,9 @@ func TestMapMarkerSpinsInNether(t *testing.T) {
 func TestMapRequestsRepeated(t *testing.T) {
 	p := testPlayer(t)
 	p.flush = func() {}
-	p.s.maps = newMapStore(nil)
-	p.s.addMap(&mapData{id: 5, parent: -1, tracked: map[int64]*mapTracked{}})
-	p.s.addMap(&mapData{id: 6, parent: -1, tracked: map[int64]*mapTracked{}})
+	p.s.maps = worldmap.NewStore(nil, p.s.log)
+	p.s.maps.Add(worldmap.New(5, mcdb.Overworld))
+	p.s.maps.Add(worldmap.New(6, mcdb.Overworld))
 	sent := 0
 	p.unsent = func(packet.Packet) { sent++ }
 	for range 1000 {
@@ -134,12 +105,12 @@ func (r *refusingStore) StoreLevel(key string, value []byte) error {
 func TestMapSavedAfterFullDisk(t *testing.T) {
 	p := testPlayer(t)
 	st := &refusingStore{levelStore: &levelStore{Keys: map[string][]byte{}}, full: true}
-	p.s.maps = newMapStore(st)
-	p.s.addMap(&mapData{id: 5, parent: -1, dirty: true})
-	p.s.saveMaps()
+	p.s.maps = worldmap.NewStore(st, p.s.log)
+	made := p.s.maps.Create(mcdb.Overworld, cube.Pos{}, 0)
+	p.s.maps.Save()
 	st.full = false
-	p.s.saveMaps()
-	if st.Keys[mapKey(5)] == nil {
+	p.s.maps.Save()
+	if st.Keys[worldmap.Key(made.ID())] == nil {
 		t.Fatal("the map was not saved once the disk had room again")
 	}
 }

@@ -223,17 +223,10 @@ func poiInstanceTag(p *POI) map[string]any {
 	return map[string]any{
 		nbtkey.VillagePOIX: int32(p.Pos[0]), nbtkey.VillagePOIY: int32(p.Pos[1]), nbtkey.VillagePOIZ: int32(p.Pos[2]), //nolint:gosec // world positions fit
 		nbtkey.Name: p.Def.Name, nbtkey.VillagePOIInitEvent: p.Def.InitEvent, nbtkey.VillagePOIType: int32(p.Def.Kind),
-		nbtkey.VillagePOIUseBox: boolByte(p.Def.UseBox), nbtkey.VillagePOIRadius: p.Def.Radius,
+		nbtkey.VillagePOIUseBox: nbtnum.Bool(p.Def.UseBox), nbtkey.VillagePOIRadius: p.Def.Radius,
 		nbtkey.VillagePOIOwners: int64(len(p.owners)), nbtkey.VillagePOICapacity: int64(p.Def.Capacity), nbtkey.VillagePOIWeight: int64(p.Def.Weight),
 		nbtkey.VillagePOISound: p.Def.Sound, nbtkey.VillagePOISkip: uint8(0),
 	}
-}
-
-func boolByte(b bool) uint8 {
-	if b {
-		return 1
-	}
-	return 0
 }
 
 // saved is one village's keys as read.

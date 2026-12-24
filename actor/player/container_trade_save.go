@@ -5,6 +5,7 @@ import (
 
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/helix/game/item"
+	"github.com/helix-bedrock/helix/internal/nbtnum"
 )
 
 // offersTag is MerchantRecipeList's tag: the recipes and each tier's experience.
@@ -17,7 +18,7 @@ func offersTagOf(t *villagerTrades, network bool) map[string]any {
 		m := map[string]any{
 			tradeKeyBuyA: off.buyA.NBT(0, false), tradeKeySell: off.sell.NBT(0, false),
 			tradeKeyOfferTier: off.tier, tradeKeyUses: off.uses, tradeKeyMaxUses: off.maxUses, tradeKeyTraderExp: off.traderExp,
-			tradeKeyRewardExp: boolByte(off.rewardExp), tradeKeyDemand: off.dem, tradeKeyCountA: off.baseA, tradeKeyCountB: off.baseB,
+			tradeKeyRewardExp: nbtnum.Bool(off.rewardExp), tradeKeyDemand: off.dem, tradeKeyCountA: off.baseA, tradeKeyCountB: off.baseB,
 			tradeKeyMultiplierA: off.multA, tradeKeyMultiplierB: off.multB,
 		}
 		if !off.buyB.Empty() {
@@ -52,7 +53,7 @@ func (o *Mob) saveTrades(data map[string]any) {
 	data[tradeKeyOffers] = o.offersTag(false)
 	data[tradeKeyRiches] = o.trades.riches
 	if o.m.Resupplying() {
-		data[tradeKeyResupplied] = boolByte(o.trades.resupplied)
+		data[tradeKeyResupplied] = nbtnum.Bool(o.trades.resupplied)
 	} else {
 		delete(data, tradeKeyResupplied)
 	}

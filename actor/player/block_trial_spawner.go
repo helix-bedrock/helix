@@ -237,7 +237,7 @@ func (t *TrialSpawner) trialBlock(block uint32) (state int32, ominous bool) {
 // setBlock sets the spawner's state and ominous flag; block is its block now.
 func (t *TrialSpawner) setBlock(r *world.Region, pos cube.Pos, block uint32, state int32, ominous bool) {
 	next := t.s.withState(block, statename.TrialSpawnerState, state)
-	next = t.s.withState(next, statename.Ominous, boolByte(ominous))
+	next = t.s.withState(next, statename.Ominous, nbtnum.Bool(ominous))
 	if next != block {
 		r.SetBlock(pos, 0, next)
 	}
@@ -579,7 +579,7 @@ func (t *TrialSpawner) spawnMob(r *world.Region, pos cube.Pos, now int64, cfg *t
 		return
 	}
 	t.tracked = append(t.tracked, made)
-	data := int32(boolByte(ominous))
+	data := int32(nbtnum.Bool(ominous))
 	levelEvent(r, b, at, packet.LevelEventParticlesTrialSpawnerSpawning, data)
 	playSound(r, b, soundEvent{name: packet.SoundEventTrialSpawnerSpawnMob, pos: at, extra: -1}, nil)
 	levelEvent(r, pos, blockVec(pos), packet.LevelEventParticlesTrialSpawnerSpawning, data)

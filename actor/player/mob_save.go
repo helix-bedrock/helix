@@ -14,6 +14,7 @@ import (
 	"github.com/helix-bedrock/helix-data/entityname"
 	"github.com/helix-bedrock/helix/actor/mob"
 	"github.com/helix-bedrock/helix/game/item"
+	"github.com/helix-bedrock/helix/internal/nbtnum"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/chunk"
 	"github.com/helix-bedrock/world/mcdb"
@@ -97,9 +98,9 @@ func (o *Mob) saveActor(e *world.Entity, data map[string]any) {
 	} else {
 		delete(data, nbtkey.CustomName)
 	}
-	data[mobKeyCustomNameVisible] = boolByte(o.m.Flags().Has(mob.FlagAlwaysShowName))
-	data[nbtkey.OnGround] = boolByte(o.m.Body().OnGround)
-	data[actorKeyIsGlobal] = boolByte(o.isGlobal())
+	data[mobKeyCustomNameVisible] = nbtnum.Bool(o.m.Flags().Has(mob.FlagAlwaysShowName))
+	data[nbtkey.OnGround] = nbtnum.Bool(o.m.Body().OnGround)
+	data[actorKeyIsGlobal] = nbtnum.Bool(o.isGlobal())
 	if _, ok := data[nbtkey.FallDistance]; !ok {
 		data[nbtkey.FallDistance] = float32(0)
 	}
@@ -161,7 +162,7 @@ func (o *Mob) saveEquipment(data map[string]any) {
 func (o *Mob) slotNBT(slot int) map[string]any {
 	m := o.items.stacks[slot].NBT(0, false)
 	if !o.items.stacks[slot].Empty() {
-		m[nbtkey.WasPickedUp] = boolByte(o.items.picked[slot])
+		m[nbtkey.WasPickedUp] = nbtnum.Bool(o.items.picked[slot])
 	}
 	return m
 }
@@ -360,7 +361,7 @@ func (o *Mob) saveBreeding(data map[string]any) {
 	st := o.m.SaveState()
 	if st.HasAge {
 		data[nbtkey.Age] = st.Age
-		data[mobKeyGrowthPaused] = boolByte(st.GrowthPaused)
+		data[mobKeyGrowthPaused] = nbtnum.Bool(st.GrowthPaused)
 	} else {
 		delete(data, nbtkey.Age)
 		delete(data, mobKeyGrowthPaused)
@@ -415,8 +416,8 @@ const (
 // saveMobItems writes the pick-up roll and the inventory.
 func (o *Mob) saveMobItems(data map[string]any) {
 	can, set := o.m.PickUpLoot()
-	data[mobKeyCanPickUp] = boolByte(can)
-	data[mobKeyCanPickUpSet] = boolByte(set)
+	data[mobKeyCanPickUp] = nbtnum.Bool(can)
+	data[mobKeyCanPickUpSet] = nbtnum.Bool(set)
 	inv := o.m.Inventory()
 	if inv == nil {
 		return
@@ -495,7 +496,7 @@ func saveAnger(data map[string]any, st mob.SavedState) {
 	}
 	list := make([]any, 0, len(st.Nuisances))
 	for _, n := range st.Nuisances {
-		list = append(list, map[string]any{mobKeyNuisanceID: int64(n.ID), mobKeyNuisanceAnger: n.Anger, mobKeyNuisancePrio: boolByte(n.Priority)})
+		list = append(list, map[string]any{mobKeyNuisanceID: int64(n.ID), mobKeyNuisanceAnger: n.Anger, mobKeyNuisancePrio: nbtnum.Bool(n.Priority)})
 	}
 	data[mobKeyNuisances] = list
 }

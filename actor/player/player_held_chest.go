@@ -5,6 +5,7 @@ import (
 	"maps"
 
 	"github.com/helix-bedrock/helix/game/item"
+	"github.com/helix-bedrock/helix/internal/nbtnum"
 	"github.com/helix-bedrock/world/cube"
 	"github.com/helix-bedrock/world/nbtkey"
 )
@@ -63,7 +64,7 @@ func (c *Chest) heldSaveData(pos cube.Pos) map[string]any {
 	if key, v := c.boxHeld.Saved(); key != "" {
 		m[key] = v
 	}
-	m[nbtkey.Findable] = boolByte(c.findable)
+	m[nbtkey.Findable] = nbtnum.Bool(c.findable)
 	return m
 }
 

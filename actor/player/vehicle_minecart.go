@@ -12,6 +12,7 @@ import (
 	"github.com/helix-bedrock/helix/block/shape"
 	"github.com/helix-bedrock/helix/game/item"
 	"github.com/helix-bedrock/helix/game/ride"
+	"github.com/helix-bedrock/helix/internal/nbtnum"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
@@ -452,7 +453,7 @@ func (m *Minecart) saveEntity(e *world.Entity) (chunk.Entity, bool) {
 	}
 	if m.spec.tnt {
 		data[fuseKey] = uint8(min(max(m.fuse, 0), math.MaxUint8)) //nolint:gosec // clamped
-		data[fuseLitKey] = boolByte(m.lit)
+		data[fuseLitKey] = nbtnum.Bool(m.lit)
 	}
 	// The mobs on board, as BDS's LinksTag. A player's seat is not kept in a cart.
 	links := []any{}

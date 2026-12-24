@@ -7,6 +7,7 @@ import (
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/helix-data/entityname"
+	"github.com/helix-bedrock/helix/internal/nbtnum"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/world/chunk"
@@ -86,7 +87,7 @@ func TestWitherFirstViewerAfterLoad(t *testing.T) {
 	p, _, _ := cartWorld(t, "minecraft:stone", nil)
 	p.s.setUpMobs()
 	for _, frames := range []int32{0, 73} {
-		aerial := boolByte(frames > 0)
+		aerial := nbtnum.Bool(frames > 0)
 		saved := chunk.Entity{ID: 99, Data: map[string]any{
 			nbtkey.Pos: []float32{8, 72, 8}, witherTagAerial: aerial, witherTagSpawn: frames,
 		}}
