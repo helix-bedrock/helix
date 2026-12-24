@@ -3,6 +3,7 @@ package vanilla
 import (
 	"fmt"
 	"math"
+	"strings"
 
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix-data/commandenum"
@@ -252,16 +253,20 @@ func tpPosition(src command.Source, out *command.Output, list []command.Target, 
 		dim = c.Dimension()
 	}
 	feet := dest.Resolve(src)
+	for i, v := range feet {
+		feet[i] = mgl32.Clamp(v, -command.MaxCoord, command.MaxCoord)
+	}
 	if check && !tpLoaded(src, world.BlockAt(feet)) {
 		out.Fail(messagekey.CommandsTpOutOfWorld)
 		return
 	}
 	names := targetNames(victims)
+	at := []string{fmt.Sprintf("%.2f", feet[0]), fmt.Sprintf("%.2f", feet[1]), fmt.Sprintf("%.2f", feet[2])}
 	for _, v := range victims {
-		moveVictim(h, v, dim, feet, face)
+		moveVictim(h, v, dim, feet, face, strings.Join(at, ", "))
+		out.Succeed()
 	}
-	out.Success(messagekey.CommandsTpSuccessCoordinates, names,
-		fmt.Sprintf("%.2f", feet[0]), fmt.Sprintf("%.2f", feet[1]), fmt.Sprintf("%.2f", feet[2]))
+	out.Also(messagekey.CommandsTpSuccessCoordinates, append([]string{names}, at...)...)
 }
 
 // tpLoaded reports whether checkForBlocks lets a teleport go to the block at pos: BDS asks
@@ -298,14 +303,15 @@ func tpEntity(src command.Source, out *command.Output, list []command.Target, de
 	}
 	names, toName := targetNames(victims), to.Name()
 	for _, v := range victims {
-		moveVictim(h, v, dim, feet, keepRotation)
+		moveVictim(h, v, dim, feet, keepRotation, toName)
+		out.Succeed()
 	}
 	out.Success(messagekey.CommandsTpSuccess, names, toName)
 }
 
-// moveVictim teleports a player, on its own region, or an entity, at once. Runs: the source's
-// region.
-func moveVictim(h *player.Host, t command.Target, dim *world.Dimension, feet mgl32.Vec3, face facingRule) {
+// moveVictim teleports a player, on its own region, who is told of the place by its name, or an
+// entity, at once. Runs: the source's region.
+func moveVictim(h *player.Host, t command.Target, dim *world.Dimension, feet mgl32.Vec3, face facingRule, name string) {
 	switch v := t.(type) {
 	case *player.Player:
 		v.Run(func(p *player.Player) {
@@ -316,6 +322,7 @@ func moveVictim(h *player.Host, t command.Target, dim *world.Dimension, feet mgl
 			if p.Teleport(dim, feet, face(own, feet.Add(mgl32.Vec3{0, p.EyeHeight(), 0}))) {
 				p.Dimension().CheckEntityChunks()
 			}
+			p.TellTeleported(name)
 		})
 	case player.EntityTarget:
 		if v.Teleport(h, dim, feet, face(v.Rotation(), feet.Add(mgl32.Vec3{0, player.TargetEyeHeight(v), 0}))) {

@@ -74,6 +74,9 @@ type Coord struct {
 // "10 64 -3" is 10.5 64 -2.5, and "10.0 64 -3.0" is exactly that point.
 type Position struct{ X, Y, Z Coord }
 
+// MaxCoord is how far from the middle of the world a place can be, in every direction.
+const MaxCoord = 30_000_000
+
 // Resolve is the position as seen from a source.
 func (p Position) Resolve(src Source) mgl32.Vec3 {
 	at := src.Position()

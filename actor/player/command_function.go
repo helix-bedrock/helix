@@ -78,13 +78,24 @@ func (h *Host) tellOperatorsRan(name, entries string) {
 	if !h.rules().SendCommandFeedback {
 		return
 	}
-	msg, err := json.Marshal(rawMessage{Parts: []rawPart{
-		{Text: "§7§o["}, {Translate: messagekey.CommandsOriginServer}, {Text: ": "},
-		{Translate: messagekey.CommandsScheduleFunctionRan, With: &rawMessage{Parts: []rawPart{{Text: entries}, {Text: name}}}},
-		{Text: "]"},
-	}})
-	if err != nil {
+	h.sendOperators(nil, rawText(
+		rawPart{Text: "§7§o["}, rawPart{Translate: messagekey.CommandsOriginServer}, rawPart{Text: ": "},
+		rawPart{Translate: messagekey.CommandsScheduleFunctionRan, With: &rawMessage{Parts: []rawPart{{Text: entries}, {Text: name}}}},
+		rawPart{Text: "]"},
+	))
+}
+
+// rawText is the text packet showing parts.
+func rawText(parts ...rawPart) *packet.Text {
+	msg, _ := json.Marshal(rawMessage{Parts: parts}) // strings alone always encode
+	return &packet.Text{TextType: packet.TextTypeObject, Message: string(msg) + "\n"}
+}
+
+// TellTeleported tells the player a command moved them to what dest names, unless the
+// sendcommandfeedback game rule is off. Runs: anywhere.
+func (p *Player) TellTeleported(dest string) {
+	if !p.Host().rules().SendCommandFeedback {
 		return
 	}
-	h.sendOperators(nil, &packet.Text{TextType: packet.TextTypeObject, Message: string(msg) + "\n"})
+	p.send(rawText(rawPart{Translate: messagekey.CommandsTpSuccessVictim, With: &rawMessage{Parts: []rawPart{{Text: dest}}}}))
 }

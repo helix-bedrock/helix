@@ -10,6 +10,7 @@ import (
 	"sync/atomic"
 
 	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/helix/command"
 	"github.com/helix-bedrock/helix/game/structure"
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/helix/world"
@@ -42,7 +43,7 @@ var (
 )
 
 // structureWorldEdge is how far from 0 a structure's box may reach on x and z, as BDS.
-const structureWorldEdge = 30_000_000
+const structureWorldEdge = command.MaxCoord
 
 // captureOptions are what a save takes from the world.
 type captureOptions struct {
