@@ -132,7 +132,7 @@ func (m *matcher) chain(sc *Scanner) (Runnable, *ParseError) {
 
 // checkLine checks the syntax of a command typed as an argument, from start to the end of
 // the line, as the source would run it: a command it may not run is unknown.
-func (m *matcher) checkLine(sc *Scanner, start int) *ParseError {
+func (m *matcher) checkLine(sc *Scanner, start int) (*Command, *ParseError) {
 	line := sc.Line[start:]
 	if strings.HasPrefix(line, "/") {
 		start++
@@ -141,13 +141,13 @@ func (m *matcher) checkLine(sc *Scanner, start int) *ParseError {
 	name, _, _ := strings.Cut(line, " ")
 	c, ok := m.t.byName[strings.ToLower(name)]
 	if !ok || m.src.Permission() < c.permission || c.permission == Internal && m.src.Permission() != Internal {
-		return sc.syntaxAt(start)
+		return nil, sc.syntaxAt(start)
 	}
 	inner := &matcher{m: m.m, t: m.t, src: m.src, cmd: c, lazy: true}
 	at := start + len(name)
 	rest := &Scanner{Line: sc.Line, i: at, Base: sc.Base, Full: sc.Full}
 	_, _, err := inner.best(rest)
-	return err
+	return c, err
 }
 
 // CheckLine reports what is wrong with a line of a function, a command without its slash, as BDS

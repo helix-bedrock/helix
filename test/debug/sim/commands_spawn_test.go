@@ -37,7 +37,7 @@ func spawnPointCommands(t *testing.T, w *sim.World) {
 		{"setworldspawn 3 -500 3", `+setworldspawn.success ["3" "-64" "3"]`},
 		{"setblock 0 90 0 stone", ""},
 		{"setworldspawn", `+setworldspawn.success ["0" "91" "0"]`},
-		{"execute in nether run setworldspawn 5 50 5", `-setworldspawn.wrongDimension`},
+		{"execute in nether run setworldspawn 5 50 5", `-setworldspawn.wrongDimension | -execute.failed ["setworldspawn" "Probe"]`},
 	})
 }
 

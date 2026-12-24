@@ -40,12 +40,17 @@ type Chain struct {
 type CommandLine struct {
 	// line is the command as typed.
 	line string
+	// name is the command's own name, whichever alias was typed.
+	name string
 	// m is the manager that runs it.
 	m *Manager
 }
 
 // String is the command as typed.
 func (l CommandLine) String() string { return l.line }
+
+// Command is the name of the command, its own one whichever alias was typed.
+func (l CommandLine) Command() string { return l.name }
 
 // Run runs the command for a source, through the same manager, middleware included, and
 // returns what the source is told.

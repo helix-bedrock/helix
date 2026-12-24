@@ -33,7 +33,7 @@ func TestConsoleEntities(t *testing.T) {
 			{"testfor @e[tag=a]", `+testfor.success ["Armor Stand, Armor Stand"]`},
 			{"execute as @a run testfor @s", `+testfor.success ["Probe"]`},
 			{"execute in nether run testfor @e[type=armor_stand]", `+testfor.success ["Armor Stand, Armor Stand"]`},
-			{"execute in nether run testfor @e[r=9999]", `-generic.noTargetMatch`},
+			{"execute in nether run testfor @e[r=9999]", `-generic.noTargetMatch | -execute.failed ["testfor" "Server"]`},
 			{"gamemode survival Probe", ""},
 			{"damage Probe 1", `+damage.success ["Probe"]`},
 			{"kill @e[type=armor_stand]", `+kill.successful ["Armor Stand, Armor Stand"]`},
@@ -92,7 +92,7 @@ func TestTickingAreaCommand(t *testing.T) {
 			{"tickingarea add 0 0 0 200 0 200", "-tickingarea-add.chunkfailure"},
 			{"tickingarea add circle 0 0 0 5", "-tickingarea-add.radiusfailure"},
 			{"tickingarea add circle 0 0 0 -1", "-generic.radiusNegative"},
-			{"tickingarea list", "+tickingarea-list.success.currentDimension"},
+			{"tickingarea list", "+§a%commands.tickingarea-list.success.currentDimension"},
 		} {
 			if got := console(w, c.line); !strings.HasPrefix(got, c.prefix) {
 				t.Errorf("%s = %s, want %s...", c.line, got, c.prefix)

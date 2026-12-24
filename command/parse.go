@@ -517,11 +517,12 @@ func (m *matcher) read(sc *Scanner, p param) (reflect.Value, *ParseError) {
 		sc.skipSpace()
 		start := sc.i
 		line := sc.Line[sc.i:]
-		if err := m.checkLine(sc, start); err != nil {
+		c, err := m.checkLine(sc, start)
+		if err != nil {
 			return reflect.Value{}, err
 		}
 		sc.i = len(sc.Line)
-		return reflect.ValueOf(CommandLine{line: line, m: m.m}), nil
+		return reflect.ValueOf(CommandLine{line: line, name: c.name, m: m.m}), nil
 	case kindTargets:
 		m.names(sc)
 		sel, start, err := m.selector(sc)

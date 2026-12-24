@@ -25,9 +25,8 @@ import (
 // if|unless score is in executescore.go.
 //
 // Not built: if|unless block with block states
-// (no block state argument yet), comparing block entities in if|unless blocks, the eye height
-// of entities other than players, and BDS's commands.execute.failed line for executors whose
-// command failed.
+// (no block state argument yet), comparing block entities in if|unless blocks, and the eye height
+// of entities other than players.
 
 var executeSpec = command.Spec{
 	Name: commandname.Execute, Permission: command.GameDirectors,
@@ -158,7 +157,7 @@ type ExecuteRun struct {
 // StartExecute runs a chain from the source's own context.
 func StartExecute(s ExecuteStep, src command.Source, out *command.Output) {
 	x := &ExecuteRun{Out: out}
-	if p, ok := player.SourcePlayer(src); ok {
+	if p, ok := player.SourceReader(src); ok {
 		x.origin = p
 	}
 	s.Step(x, player.NewContextSource(src))
@@ -667,11 +666,15 @@ func (e executeRun) Run(src command.Source, out *command.Output) { StartExecute(
 
 // Step runs the command as the context's executor. Its lines are /execute's; one whose
 // executor is on another region runs there at its next tick, and the player who typed /execute
-// is told its lines then. It counts as a success at once, as in runLater.
+// is told its lines then. It counts as a success at once, as in runLater. A command without a
+// success gets one more line, naming it and its executor.
 func (e executeRun) Step(x *ExecuteRun, c *player.ContextSource) {
 	here := player.SourceRegion(c)
 	now := c.RunOnExecutor(func(c *player.ContextSource) {
 		out := e.Command.Run(c)
+		if out.Successes() == 0 {
+			out.Fail(messagekey.CommandsExecuteFailed, e.Command.Command(), c.Name())
+		}
 		if player.SourceRegion(c) == here {
 			x.Out.Append(out)
 			return
