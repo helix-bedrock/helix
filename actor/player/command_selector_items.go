@@ -1,6 +1,7 @@
 package player
 
 import (
+	"maps"
 	"math"
 	"slices"
 	"sync"
@@ -412,4 +413,17 @@ func (h *Host) entityProperties() []string {
 		}
 	}
 	return names
+}
+
+// entityEvents are the events of every entity type's definition, in alphabetical order, which
+// /event and /summon offer.
+func (h *Host) entityEvents() []string {
+	var events []string
+	for _, t := range h.reg.EntityTypes.All() {
+		if d, ok := h.mobs.Definition(t.Name); ok {
+			events = slices.AppendSeq(events, maps.Keys(d.Events))
+		}
+	}
+	slices.Sort(events)
+	return slices.Compact(events)
 }

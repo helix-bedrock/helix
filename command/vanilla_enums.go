@@ -36,6 +36,10 @@ const (
 	EnumPermissionLevel   = commandenum.PermissionLevel
 	EnumFillMode          = commandenum.FillMode
 	EnumSetBlockMode      = commandenum.SetBlockMode
+	// EnumEntityEvents is the events of every entity type's definition, a dynamic list.
+	EnumEntityEvents = commandenum.EntityEvents
+	// EnumCommandName is the name of every command, which /help takes.
+	EnumCommandName = commandenum.CommandName
 )
 
 // GameMode is a game mode, from BDS's GameMode list.
@@ -176,6 +180,25 @@ var vanillaWords = sync.OnceValues(func() (map[string][]string, error) {
 		lists[string(name)] = words
 	}
 	return lists, nil
+})
+
+// shownByWords are BDS's lists whose arguments clients show by the words they take. Read once.
+var shownByWords = sync.OnceValues(func() (map[string]bool, error) {
+	list, err := data.CommandList()
+	if err != nil {
+		return nil, fmt.Errorf("command: %w", err)
+	}
+	shown := map[string]bool{}
+	for _, c := range list {
+		for _, o := range c.Overloads {
+			for _, a := range o.Arguments {
+				if a.Enum != "" && a.ShownByWords() {
+					shown[string(a.Enum)] = true
+				}
+			}
+		}
+	}
+	return shown, nil
 })
 
 // EnumWords are the words of one of BDS's lists, such as commandenum.StructureFeature, in the order

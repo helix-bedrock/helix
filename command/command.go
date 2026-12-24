@@ -90,6 +90,11 @@ type Spec struct {
 	Hidden bool
 	// Cheat is a command that players may not run while the world's cheats are off.
 	Cheat bool
+	// Flags are what clients are told of the command besides Cheat, as BDS's command list has them.
+	Flags uint16
+	// OfClient is a command clients know by themselves (/help): it runs and is in /help, but is not
+	// in the list they are sent.
+	OfClient bool
 	// Words is what clients are sent for the Literals of the overloads, by the word. One that is
 	// not in it goes by the word itself, as argument and as list.
 	Words map[string]Word
@@ -108,8 +113,11 @@ type Command struct {
 	permission        Permission
 	hidden            bool
 	cheat             bool
-	overloads         []overload
-	owner             string
+	// flags and client are the Spec's Flags and OfClient.
+	flags     uint16
+	client    bool
+	overloads []overload
+	owner     string
 }
 
 // Name is the command's name.
@@ -139,7 +147,7 @@ func Define(spec Spec) (*Command, error) {
 	if len(spec.Overloads) == 0 {
 		return nil, fmt.Errorf("command: %s: no overloads", spec.Name)
 	}
-	c.cheat = spec.Cheat
+	c.cheat, c.flags, c.client = spec.Cheat, spec.Flags, spec.OfClient
 	for i, r := range spec.Overloads {
 		o, err := structOverload(r)
 		if err != nil {
@@ -240,6 +248,10 @@ type table struct {
 	commands   []*Command
 	middleware []ownedMiddleware
 	options    map[string][]string
+	// limits say which words of a list clients keep back, by the list's name.
+	limits map[string]func(word string) []Limit
+	// byWords are the lists whose arguments clients show by their words, such as <eyes|feet>.
+	byWords map[string]bool
 }
 
 // ownedMiddleware is middleware and who added it.
@@ -260,7 +272,11 @@ func NewManager(log *slog.Logger) *Manager {
 	}
 	options := make(map[string][]string, len(words))
 	maps.Copy(options, words)
-	m.state.Store(&table{byName: map[string]*Command{}, options: options})
+	byWords, err := shownByWords()
+	if err != nil {
+		log.Error("no lists of words shown for the commands", "err", err)
+	}
+	m.state.Store(&table{byName: map[string]*Command{}, options: options, limits: map[string]func(string) []Limit{}, byWords: byWords})
 	return m
 }
 
@@ -293,7 +309,7 @@ func (m *Manager) edit(fn func(t *table)) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	old := m.state.Load()
-	t := &table{all: slices.Clone(old.all), wraps: slices.Clone(old.wraps), byName: make(map[string]*Command, len(old.byName)), options: maps.Clone(old.options)}
+	t := &table{all: slices.Clone(old.all), wraps: slices.Clone(old.wraps), byName: make(map[string]*Command, len(old.byName)), options: maps.Clone(old.options), limits: maps.Clone(old.limits), byWords: old.byWords}
 	fn(t)
 	on := func(string) bool { return true }
 	if fn := m.enabled.Load(); fn != nil {
@@ -309,6 +325,7 @@ func (m *Manager) edit(fn func(t *table)) {
 			t.middleware = append(t.middleware, w)
 		}
 	}
+	t.listNames()
 	m.state.Store(t)
 }
 
@@ -525,6 +542,8 @@ func (m *Manager) safeRun(c *Command, owner string, fn func(), out *Output) {
 const (
 	// KeyPermission is a command the source may not run (param: its name).
 	KeyPermission = messagekey.CommandsGenericErrorPermissions
+	// KeySelector is a selector used by a source that may only name players.
+	KeySelector = messagekey.CommandsGenericPermissionSelector
 	// KeySyntax is a line that does not read as the command (params: what stands before the
 	// wrong part, the part, what stands after it).
 	KeySyntax = messagekey.CommandsGenericSyntax

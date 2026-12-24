@@ -10,6 +10,7 @@ import (
 
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix/command"
+	"github.com/helix-bedrock/helix/game/gamerule"
 	"github.com/helix-bedrock/helix/game/scoreboard"
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/helix/world"
@@ -17,9 +18,9 @@ import (
 	"github.com/helix-bedrock/protocol/packet"
 
 	"github.com/helix-bedrock/helix-data/commandword"
+	"github.com/helix-bedrock/helix-data/data"
 	"github.com/helix-bedrock/helix-data/entityname"
 	"github.com/helix-bedrock/helix-data/identifier"
-	"github.com/helix-bedrock/helix-data/itemname"
 )
 
 // Commands is the server's command manager, for registering commands at boot. Vanilla
@@ -398,7 +399,11 @@ func (h *Host) setRecipeOptions() {
 // change.
 func (h *Host) setUpCommands() {
 	m := h.commands
-	m.SetEnumOptions(command.EnumItem, h.commandItemList())
+	lists, err := data.CommandNameLists()
+	if err != nil {
+		h.log.Error("no lists of names for the commands", "err", err)
+	}
+	h.setCommandNames(command.EnumItem, h.commandItemList(), lists)
 	var blocks []string
 	seen := map[string]bool{}
 	for id := range uint32(h.reg.Blocks.Count()) { //nolint:gosec // block counts are small
@@ -407,27 +412,25 @@ func (h *Host) setUpCommands() {
 			blocks = appendCommandNames(blocks, name)
 		}
 	}
-	m.SetEnumOptions(command.EnumBlock, blocks)
+	h.setCommandNames(command.EnumBlock, blocks, lists)
 	// BDS's EntityType list has the short name first, its Biome list only full names.
-	var summonable, entities []string
+	var entities []string
 	for _, e := range h.reg.EntityTypes.All() {
 		names := []string{e.Name}
 		if short, ok := strings.CutPrefix(e.Name, identifier.Prefix); ok {
 			names = []string{short, e.Name}
 		}
 		entities = append(entities, names...)
-		if !unsummonable[e.Name] {
-			summonable = append(summonable, names...)
-		}
 	}
-	m.SetEnumOptions(command.EnumEntityType, summonable)
+	h.setCommandNames(command.EnumEntityType, entities, lists)
 	m.SetEnumOptions(command.EnumSelectorType, entities)
 	allBiomes := h.reg.Biomes.All()
 	biomes := make([]string, 0, len(allBiomes))
 	for _, b := range allBiomes {
 		biomes = append(biomes, b.Name)
 	}
-	m.SetEnumOptions(command.EnumBiome, biomes)
+	h.setCommandNames(command.EnumBiome, biomes, lists)
+	h.setRuleLimits()
 	h.setRecipeOptions()
 	m.OnChange(func() {
 		for _, p := range h.Online() {
@@ -441,16 +444,50 @@ func (h *Host) setUpCommands() {
 	})
 }
 
-// unsummonable are the entity types BDS 1.26.70 leaves out of the list /summon and /ride take.
-var unsummonable = map[string]bool{
-	entityname.AreaEffectCloud: true, entityname.BreezeWindChargeProjectile: true,
-	entityname.DragonFireball: true, entityname.EnderPearl: true, entityname.EyeOfEnderSignal: true,
-	fallingBlockID: true, entityname.Fireball: true, entityname.FishingHook: true,
-	itemIdentifier: true, entityname.LingeringPotion: true, entityname.LlamaSpit: true,
-	entityname.OminousItemSpawner: true, itemname.Painting: true, entityname.Player: true,
-	entityname.ShulkerBullet: true, entityname.SmallFireball: true, entityname.ThrownTrident: true,
-	entityname.VillagerV2: true, entityname.WitherSkull: true, entityname.WitherSkullDangerous: true,
-	entityname.ZombieVillagerV2: true,
+// setCommandNames fills one of the commands' lists with the names of the game's things, both ways
+// they are written, as BDS has it: without the things its commands do not take, with the old names
+// they still take, and those and the names with a namespace left out of clients' suggestions.
+func (h *Host) setCommandNames(enumType string, names []string, lists map[data.CommandEnum]data.CommandNames) {
+	list := lists[data.CommandEnum(enumType)]
+	withheld, unlisted := map[string]bool{}, map[string]bool{}
+	for _, name := range list.Withheld {
+		withheld[name] = true
+	}
+	// A copy: the caller keeps its list, as selectors take the names no command makes too.
+	names = slices.DeleteFunc(slices.Clone(names), func(name string) bool { return withheld[identifier.Full(name)] })
+	have := map[string]bool{}
+	for _, name := range names {
+		have[name] = true
+	}
+	for _, name := range list.Unlisted {
+		unlisted[name] = true
+		if !have[name] {
+			names = append(names, name)
+		}
+	}
+	h.commands.SetEnumOptions(enumType, names)
+	if len(unlisted) == 0 {
+		return
+	}
+	h.commands.SetEnumLimits(enumType, func(word string) []command.Limit {
+		if unlisted[word] || strings.HasPrefix(word, identifier.Prefix) {
+			return []command.Limit{command.LimitUnlisted}
+		}
+		return nil
+	})
+}
+
+// setRuleLimits has clients keep the game rules that need cheats from their suggestions while the
+// world's cheats are off.
+func (h *Host) setRuleLimits() {
+	for _, enum := range []string{command.EnumBoolGameRule, command.EnumIntGameRule} {
+		h.commands.SetEnumLimits(enum, func(word string) []command.Limit {
+			if rule, ok := gamerule.Find(word); ok && rule.Cheat {
+				return []command.Limit{command.LimitCheats}
+			}
+			return nil
+		})
+	}
 }
 
 // appendCommandNames adds a name as BDS's Item and Block lists have it: the

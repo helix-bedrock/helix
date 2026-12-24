@@ -34,7 +34,7 @@ var executeSpec = command.Spec{
 	Overloads: []command.Runnable{
 		executeAs{}, executeAt{}, executeIn{}, ExecutePositioned{}, executePositionedAs{},
 		ExecuteRotated{}, executeRotatedAs{}, ExecuteFacing{}, executeFacingEntity{},
-		ExecuteAlign{}, ExecuteAnchored{}, executeIfBlockStates{}, executeIfBlock{}, executeIfBlocks{}, executeIfEntity{},
+		ExecuteAlign{}, ExecuteAnchored{}, executeIfBlock{}, executeIfBlockStates{}, executeIfBlocks{}, executeIfEntity{},
 		executeIfScore{}, executeIfScoreMatches{}, executeRun{},
 	},
 }

@@ -17,32 +17,21 @@ import (
 var summon = command.Spec{
 	Name: commandname.Summon, Permission: command.GameDirectors,
 	Overloads: []command.Runnable{
-		summonHere{}, summonRotated{}, summonNamed{},
-		summonFacingPosition{}, summonHereFacingPosition{}, summonFacingEntity{}, summonHereFacingEntity{},
+		summonRotated{}, summonNamed{}, summonFacingPosition{}, summonFacingEntity{},
 	},
 }
 
 // summonOptions is what every form that turns the entity may end with. The event runs in place
 // of minecraft:entity_spawned.
 type summonOptions struct {
-	SpawnEvent command.Optional[string] `cmd:"spawnEvent"`
-	NameTag    command.Optional[string] `cmd:"nameTag"`
+	SpawnEvent command.Optional[entityEvent] `cmd:"spawnEvent"`
+	NameTag    command.Optional[string]      `cmd:"nameTag"`
 }
 
-// summonHere is /summon <entityType>.
-type summonHere struct {
-	EntityType command.EntityType `cmd:"entityType"`
-}
-
-// Run adds the entity at the runner's feet.
-func (c summonHere) Run(src command.Source, out *command.Output) {
-	summonAt(src, out, c.EntityType, src.Position(), keepRotation, summonOptions{})
-}
-
-// summonRotated is /summon <entityType> <spawnPos> [yRot] [xRot] [spawnEvent] [nameTag].
+// summonRotated is /summon <entityType> [spawnPos] [yRot] [xRot] [spawnEvent] [nameTag].
 type summonRotated struct {
-	EntityType command.EntityType `cmd:"entityType"`
-	SpawnPos   command.Position   `cmd:"spawnPos"`
+	EntityType command.EntityType                 `cmd:"entityType"`
+	SpawnPos   command.Optional[command.Position] `cmd:"spawnPos"`
 	YRot       command.Optional[command.RelativeFloat]
 	XRot       command.Optional[command.RelativeFloat]
 	Options    summonOptions `cmd:",inline"`
@@ -50,7 +39,7 @@ type summonRotated struct {
 
 // Run adds the entity facing yRot; xRot is not kept, as entities appear level on BDS too.
 func (c summonRotated) Run(src command.Source, out *command.Output) {
-	summonAt(src, out, c.EntityType, c.SpawnPos.Resolve(src), rotated(c.YRot, c.XRot), c.Options)
+	summonAt(src, out, c.EntityType, spawnPlace(src, c.SpawnPos), rotated(c.YRot, c.XRot), c.Options)
 }
 
 // summonNamed is /summon <entityType> <nameTag> [spawnPos].
@@ -62,17 +51,13 @@ type summonNamed struct {
 
 // Run adds the entity with a name tag.
 func (c summonNamed) Run(src command.Source, out *command.Output) {
-	pos := src.Position()
-	if c.SpawnPos.Set {
-		pos = c.SpawnPos.Value.Resolve(src)
-	}
-	summonAt(src, out, c.EntityType, pos, keepRotation, summonOptions{NameTag: command.Optional[string]{Value: c.NameTag, Set: true}})
+	summonAt(src, out, c.EntityType, spawnPlace(src, c.SpawnPos), keepRotation, summonOptions{NameTag: command.Optional[string]{Value: c.NameTag, Set: true}})
 }
 
-// summonFacingPosition is /summon <entityType> <spawnPos> facing <lookAtPosition> ....
+// summonFacingPosition is /summon <entityType> [spawnPos] facing <lookAtPosition> ....
 type summonFacingPosition struct {
-	EntityType     command.EntityType `cmd:"entityType"`
-	SpawnPos       command.Position   `cmd:"spawnPos"`
+	EntityType     command.EntityType                 `cmd:"entityType"`
+	SpawnPos       command.Optional[command.Position] `cmd:"spawnPos"`
 	Facing         teleportFacing
 	LookAtPosition command.Position
 	Options        summonOptions `cmd:",inline"`
@@ -80,26 +65,13 @@ type summonFacingPosition struct {
 
 // Run adds the entity looking at a point.
 func (c summonFacingPosition) Run(src command.Source, out *command.Output) {
-	summonAt(src, out, c.EntityType, c.SpawnPos.Resolve(src), facingPoint(c.LookAtPosition.Resolve(src)), c.Options)
+	summonAt(src, out, c.EntityType, spawnPlace(src, c.SpawnPos), facingPoint(c.LookAtPosition.Resolve(src)), c.Options)
 }
 
-// summonHereFacingPosition is summonFacingPosition at the runner's feet.
-type summonHereFacingPosition struct {
-	EntityType     command.EntityType `cmd:"entityType"`
-	Facing         teleportFacing
-	LookAtPosition command.Position
-	Options        summonOptions `cmd:",inline"`
-}
-
-// Run adds the entity looking at a point.
-func (c summonHereFacingPosition) Run(src command.Source, out *command.Output) {
-	summonAt(src, out, c.EntityType, src.Position(), facingPoint(c.LookAtPosition.Resolve(src)), c.Options)
-}
-
-// summonFacingEntity is /summon <entityType> <spawnPos> facing <lookAtEntity> ....
+// summonFacingEntity is /summon <entityType> [spawnPos] facing <lookAtEntity> ....
 type summonFacingEntity struct {
-	EntityType   command.EntityType `cmd:"entityType"`
-	SpawnPos     command.Position   `cmd:"spawnPos"`
+	EntityType   command.EntityType                 `cmd:"entityType"`
+	SpawnPos     command.Optional[command.Position] `cmd:"spawnPos"`
 	Facing       teleportFacing
 	LookAtEntity command.TargetsOrNone
 	Options      summonOptions `cmd:",inline"`
@@ -107,20 +79,15 @@ type summonFacingEntity struct {
 
 // Run adds the entity looking at another.
 func (c summonFacingEntity) Run(src command.Source, out *command.Output) {
-	summonAt(src, out, c.EntityType, c.SpawnPos.Resolve(src), facingTarget(out, c.LookAtEntity), c.Options)
+	summonAt(src, out, c.EntityType, spawnPlace(src, c.SpawnPos), facingTarget(out, c.LookAtEntity), c.Options)
 }
 
-// summonHereFacingEntity is summonFacingEntity at the runner's feet.
-type summonHereFacingEntity struct {
-	EntityType   command.EntityType `cmd:"entityType"`
-	Facing       teleportFacing
-	LookAtEntity command.TargetsOrNone
-	Options      summonOptions `cmd:",inline"`
-}
-
-// Run adds the entity looking at another.
-func (c summonHereFacingEntity) Run(src command.Source, out *command.Output) {
-	summonAt(src, out, c.EntityType, src.Position(), facingTarget(out, c.LookAtEntity), c.Options)
+// spawnPlace is the point given, or the runner's feet.
+func spawnPlace(src command.Source, given command.Optional[command.Position]) mgl32.Vec3 {
+	if !given.Set {
+		return src.Position()
+	}
+	return given.Value.Resolve(src)
 }
 
 // facingTarget turns an entity towards the one target. None or several is told, but BDS summons
@@ -151,7 +118,7 @@ func summonAt(src command.Source, out *command.Output, entity command.EntityType
 		return
 	}
 	add := func(src command.Source, out *command.Output) {
-		h.Summon(player.SourcePlace(src, d), typ, pos, yaw, o.SpawnEvent.Value, o.NameTag.Value)
+		h.Summon(player.SourcePlace(src, d), typ, pos, yaw, string(o.SpawnEvent.Value), o.NameTag.Value)
 		out.Success(messagekey.CommandsSummonSuccess)
 	}
 	at := world.BlockAt(pos)

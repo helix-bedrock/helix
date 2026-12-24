@@ -193,8 +193,8 @@ func TestPacket(t *testing.T) {
 	for _, c := range pk.Commands {
 		names[c.Name] = c
 	}
-	if _, ok := names["time"]; ok {
-		t.Error("an operator command sent to a visitor")
+	if c, ok := names["time"]; !ok || c.PermissionLevel == byte(command.Any) {
+		t.Errorf("a visitor is told of every command and the level it needs, got %+v", c)
 	}
 	give := names["give"].Overloads[0].Parameters
 	item := give[1]

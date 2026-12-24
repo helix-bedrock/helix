@@ -25,8 +25,8 @@ var scoreboardSpec = command.Spec{
 	Name: commandname.Scoreboard, Permission: command.GameDirectors,
 	Overloads: []command.Runnable{
 		sbObjectivesAdd{}, sbObjectivesRemove{}, sbObjectivesList{}, sbSetDisplayList{}, sbSetDisplayBelow{},
-		sbPlayersChange{}, sbPlayersReset{}, sbPlayersList{},
-		sbPlayersTest{}, sbPlayersRandom{}, sbPlayersOperation{},
+		sbPlayersList{}, sbPlayersReset{}, sbPlayersTest{}, sbPlayersRandom{}, sbPlayersChange{},
+		sbPlayersOperation{},
 	},
 }
 
@@ -99,13 +99,14 @@ func refreshObjectives(src command.Source) {
 type sbObjectivesAdd struct {
 	Objectives  command.Literal          `cmd:"objectives"`
 	Add         command.Literal          `cmd:"add"`
-	Objective   string                   `cmd:"objective"`
+	Objective   objectiveName            `cmd:"objective"`
 	Criteria    criteriaName             `cmd:"criteria"`
 	DisplayName command.Optional[string] `cmd:"displayName"`
 }
 
 // Run adds the objective.
 func (c sbObjectivesAdd) Run(src command.Source, out *command.Output) {
+	name := string(c.Objective)
 	b := boardOf(src)
 	if b == nil {
 		out.Fail(keyNoBoard)
@@ -113,16 +114,16 @@ func (c sbObjectivesAdd) Run(src command.Source, out *command.Output) {
 	}
 	display := c.DisplayName.Value
 	if display == "" {
-		display = c.Objective
+		display = name
 	}
-	switch err := b.AddObjective(c.Objective, display, string(c.Criteria)); {
+	switch err := b.AddObjective(name, display, string(c.Criteria)); {
 	case err == nil:
-		out.Success(messagekey.CommandsScoreboardObjectivesAddSuccess, c.Objective)
+		out.Success(messagekey.CommandsScoreboardObjectivesAddSuccess, name)
 		refreshObjectives(src)
 	case errors.Is(err, scoreboard.ErrCriteria):
 		out.Fail(messagekey.CommandsScoreboardObjectivesAddWrongType, string(c.Criteria))
 	case errors.Is(err, scoreboard.ErrExists):
-		out.Fail(messagekey.CommandsScoreboardObjectivesAddAlreadyExists, c.Objective)
+		out.Fail(messagekey.CommandsScoreboardObjectivesAddAlreadyExists, name)
 	case errors.Is(err, scoreboard.ErrName):
 		out.Fail(messagekey.CommandsScoreboardObjectivesAddNeedName)
 	default:

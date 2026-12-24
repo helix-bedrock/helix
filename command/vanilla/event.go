@@ -31,22 +31,23 @@ type EventEntity struct {
 	// Target is who the event runs on: players and any other entity.
 	Target command.Targets `cmd:"target"`
 	// EventName is the event's name in the entity file, such as minecraft:ageable_grow_up.
-	EventName string `cmd:"eventName"`
+	EventName entityEvent `cmd:"eventName"`
 }
 
 // Run runs the event on every target and reports which entity types ran it.
 func (c EventEntity) Run(_ command.Source, out *command.Output) {
+	event := string(c.EventName)
 	if len(c.Target.List) == 0 {
 		out.Fail(command.KeyNoTarget)
 		return
 	}
-	if c.EventName == "" {
+	if event == "" {
 		out.Fail(messagekey.CommandsEventErrorEmpty)
 		return
 	}
 	var ran, failed []string
 	for _, t := range c.Target.List {
-		typ, ok := player.RunEntityEvent(t, c.EventName)
+		typ, ok := player.RunEntityEvent(t, event)
 		switch {
 		case ok && !slices.Contains(ran, typ):
 			ran = append(ran, typ)
@@ -55,9 +56,18 @@ func (c EventEntity) Run(_ command.Source, out *command.Output) {
 		}
 	}
 	if len(ran) > 0 {
-		out.Success(messagekey.CommandsEventSuccess, c.EventName, strings.Join(ran, ", "))
+		out.Success(messagekey.CommandsEventSuccess, event, strings.Join(ran, ", "))
 	}
 	if len(failed) > 0 {
-		out.Fail(messagekey.CommandsEventErrorFailed, c.EventName, strings.Join(failed, ", "))
+		out.Fail(messagekey.CommandsEventErrorFailed, event, strings.Join(failed, ", "))
 	}
 }
+
+// entityEvent is an event of an entity type's definition; one no list has may be typed.
+type entityEvent string
+
+// Type is BDS's name of the list.
+func (entityEvent) Type() string { return command.EnumEntityEvents }
+
+// Dynamic marks the list as one that changes.
+func (entityEvent) Dynamic() {}

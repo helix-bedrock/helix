@@ -305,6 +305,9 @@ type param struct {
 	name     string
 	kind     kind
 	optional bool
+	// skipped is an optional argument with required ones after it: one that does not read is
+	// taken as left out.
+	skipped bool
 	// none lets a target argument find nobody.
 	none    bool
 	literal string
@@ -425,15 +428,14 @@ func paramOf(name string, t reflect.Type, literal string) (param, error) {
 	return p, nil
 }
 
-// checkParams checks an overload's arguments: optional ones last, and Text at the end.
+// checkParams checks an overload's arguments, Text at the end, and marks the optional ones that
+// others must follow.
 func checkParams(params []param) error {
-	optional := false
-	for i, p := range params {
-		if p.optional {
-			optional = true
-		} else if optional {
-			return fmt.Errorf("argument %s: required after an optional one", p.name)
-		}
+	required := false
+	for i := len(params) - 1; i >= 0; i-- {
+		p := &params[i]
+		p.skipped = p.optional && required
+		required = required || !p.optional
 		if (p.kind == kindText || p.kind == kindJSON || p.kind == kindChain || p.kind == kindCommandLine) && i != len(params)-1 {
 			return fmt.Errorf("argument %s: takes the rest of the line, so it comes last", p.name)
 		}

@@ -162,7 +162,7 @@ func (p *Player) applyPermission(req permissionRequest) {
 		p.StopDebugViews()
 	}
 	abilities := &packet.UpdateAbilities{AbilityData: p.abilities.Data(p.uniqueID)}
-	p.send(abilities, p.commandsPacket())
+	p.send(abilities)
 	p.flush()
 	p.broadcast(abilities)
 	if g := p.s.game; g != nil && old != req.level && g.permissionEv.Has() {

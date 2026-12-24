@@ -455,6 +455,7 @@ func NewHost(conf HostConfig, setup *Setup) (*Host, error) {
 	setup.h.owners.OnChange(g.refreshPlugins)
 	h.setUpMobs()
 	h.commands.SetEnumOptions(command.EnumEntityProperty, h.entityProperties())
+	h.commands.SetEnumOptions(command.EnumEntityEvents, h.entityEvents())
 	h.difficulty.Store(conf.Level.Difficulty)
 	h.onRules = conf.OnGameRules
 	h.ruleSet.Store(&conf.Level.Rules)
