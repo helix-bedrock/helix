@@ -1,10 +1,16 @@
 package player
 
 import (
+	"strings"
+
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix-data/identifier"
 	"github.com/helix-bedrock/helix-data/itemname"
+	"github.com/helix-bedrock/helix-data/statename"
+	"github.com/helix-bedrock/helix/game/gameevent"
 	"github.com/helix-bedrock/helix/world"
+	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
 )
 
@@ -93,4 +99,124 @@ func vanillaItemUses() map[string]itemUse {
 		uses[name] = itemUse{onBlock: func(p *Player, u *itemUseOn) bool { return p.pourBucket(u.clicked, u.face, u.held) }}
 	}
 	return uses
+}
+
+// Axes stripping logs, as BDS 1.26.60's log block use. Every log, wood, stem, hyphae and the bamboo block is registered with the stripped
+// block it turns into (the block's); BDS's string table names one stripped_ block for
+// each, so Helix finds the pair by name: "minecraft:X" strips when "minecraft:stripped_X"
+// exists. Clicked with an item tagged minecraft:is_axe, the block becomes the
+// stripped block's default state with the same pillar_axis (update flag 3), the axe's
+// on_tool_used plays ItemUseOn with the stripped block at the block's centre and
+// wears the axe 1 (hurtAndBreak, none in creative), the held item is set back and the
+// block_change game event is posted. Sneaking players use the item, not the block, so they
+// do not strip (lets only hoes through).
+const (
+	strippedPrefix = "stripped_"
+	// axeWear is the damage on_tool_used gives the axe.
+	axeWear = 1
+)
+
+// strippedName is the block name strips into, "" for a block that does not strip.
+func (s *Host) strippedName(name string) string {
+	base := identifier.Short(name)
+	if !identifier.Vanilla(name) || strings.HasPrefix(base, strippedPrefix) {
+		return ""
+	}
+	stripped := identifier.Prefix + strippedPrefix + base
+	if _, ok := s.reg.Blocks.Block(stripped); !ok {
+		return ""
+	}
+	return stripped
+}
+
+// stripWithAxe is a log's use with an axe. False if the block does not strip or no axe is
+// held, so the click goes on.
+func (p *Player) stripWithAxe(r *world.Region, u *BlockUse) bool {
+	if !p.holdsAxe() {
+		return false
+	}
+	blocks := p.s.reg.Blocks
+	name := p.s.strippedName(blocks.Name(u.Block))
+	if name == "" {
+		return false
+	}
+	next, ok := blocks.Block(name)
+	if !ok {
+		return false
+	}
+	if axis, has := blocks.States(u.Block)[statename.PillarAxis]; has {
+		states := map[string]any{}
+		for k, v := range blocks.States(next) {
+			states[k] = v
+		}
+		states[statename.PillarAxis] = axis
+		if id, ok := blocks.StateID(name, states); ok {
+			next = id
+		}
+	}
+	if !r.SetBlock(u.Pos, 0, next) {
+		return false
+	}
+	r.UpdateNeighbours(u.Pos)
+	playSound(r, u.Pos, p.s.blockSound(packet.SoundEventItemUseOn, blockCenter(u.Pos), next), nil)
+	if !p.creative() {
+		p.hurtHeld(axeWear)
+	}
+	p.s.postBlockGameEvent(r, gameevent.BlockChange, u.Pos, p, 0, false)
+	p.flush()
+	return true
+}
+
+// Goat horns as BDS 1.26.60 runs them. The research note is
+// private.
+const (
+	// goatHornCategory and goatHornCooldown are its cooldown, in ticks.
+	goatHornCategory = "goat_horn"
+	goatHornCooldown = 140
+)
+
+// goatHornSounds are the horn calls by the horn's aux value; BDS clamps the value into them.
+var goatHornSounds = [...]string{
+	packet.SoundEventGoatCall0, packet.SoundEventGoatCall1, packet.SoundEventGoatCall2, packet.SoundEventGoatCall3,
+	packet.SoundEventGoatCall4, packet.SoundEventGoatCall5, packet.SoundEventGoatCall6, packet.SoundEventGoatCall7,
+}
+
+// Cooldown returns the ticks left of the cooldown of category, 0 if none. Runs: owner of the
+// player's region.
+func (p *Player) Cooldown(category string) int64 {
+	r := p.entity.Region()
+	end, ok := p.cooldowns[category]
+	if r == nil || !ok {
+		return 0
+	}
+	return max(end-r.CurrentTick(), 0)
+}
+
+// StartCooldown starts a cooldown of category for ticks and tells the client, as BDS's
+// startItemCooldown with its PlayerStartItemCooldownPacket. Runs: owner of the player's region.
+func (p *Player) StartCooldown(category string, ticks int32) {
+	r := p.entity.Region()
+	if r == nil {
+		return
+	}
+	if p.cooldowns == nil {
+		p.cooldowns = map[string]int64{}
+	}
+	p.cooldowns[category] = r.CurrentTick() + int64(ticks)
+	p.send(&packet.ClientStartItemCooldown{Category: category, Duration: ticks})
+	p.flush()
+}
+
+// useGoatHorn plays the horn's call where the player is, to everyone near, and starts its
+// cooldown. Refused while the cooldown runs.
+func (p *Player) useGoatHorn(held ItemStack) bool {
+	r := p.entity.Region()
+	if r == nil || p.Cooldown(goatHornCategory) > 0 {
+		return false
+	}
+	call := min(max(int(held.Meta), 0), len(goatHornSounds)-1)
+	pos := p.entity.Position()
+	playSound(r, p.eyeBlock(), soundEvent{name: goatHornSounds[call], pos: pos, extra: -1}, nil)
+	p.StartCooldown(goatHornCategory, goatHornCooldown)
+	return true
 }

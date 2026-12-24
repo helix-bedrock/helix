@@ -4,7 +4,10 @@ import (
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/entity/componentname"
 	"github.com/helix-bedrock/entity/definition"
+	"github.com/helix-bedrock/entity/move"
+	"github.com/helix-bedrock/entity/path"
 	"github.com/helix-bedrock/helix-data/entityname"
+	"github.com/helix-bedrock/protocol/packet"
 )
 
 // The mob's side of aquatic_charge_attack (behavior.AquaticCharger).
@@ -123,4 +126,98 @@ func (m *Mob) guardianPreStep() {
 		return
 	}
 	m.flopAbout()
+}
+
+// The numbers of a water animal out of water.
+const (
+	surfacePull  = 0.1 // the fall speed gained a tick with no water a block above the feet
+	flopTurn     = 360
+	flopUp       = 0.5
+	flopSide     = 0.2
+	tadpoleUp    = 0.8
+	tadpoleSide  = 0.1
+	surfaceCheck = 1 // how far above the feet that water is looked for
+)
+
+// flop is how a mob throws itself about on dry land: up is its share of the mob's jump, side how
+// far it goes sideways at most, in blocks a tick.
+type flop struct{ up, side float32 }
+
+// flopAbout throws the mob up and to a random side, facing a random way.
+func (m *Mob) flopAbout() {
+	b, r, f := &m.body, m.v.rnd, m.class.flop
+	b.Vel.Y += b.JumpMultiplier(physWorld{&m.v}) * f.up
+	b.Vel.X += (r.NextFloat()*2 - 1) * f.side
+	b.Vel.Z += (r.NextFloat()*2 - 1) * f.side
+	m.yaw = r.NextFloat() * flopTurn
+	m.PlaySoundAt(flopSound, m.Pos())
+	b.OnGround = false
+}
+
+// fishPreStep is a water animal's step before its AI, matching BDS: on land it flops about,
+// and with no water a block above its feet it is pulled down, whatever its gravity. BDS counts
+// neither squids nor guardians among the water animals.
+func (m *Mob) fishPreStep() {
+	if m.v.r == nil {
+		return
+	}
+	b := &m.body
+	if !b.OnGround || b.WasInWater {
+		above := path.Pos{X: floor32(b.Pos.X), Y: floor32(b.Pos.Y + surfaceCheck), Z: floor32(b.Pos.Z)}
+		w := pathWorld{&m.v}
+		if w.Info(w.Liquid(above)).Material != path.MaterialWater && !m.HasEffect(behavior.EffectLevitation) {
+			b.Vel.Y -= surfacePull
+		}
+		return
+	}
+	m.flopAbout()
+}
+
+// The level sound events played here, by number.
+var (
+	// flopSound is the flop sound.
+	flopSound = soundNumber(packet.SoundEventFlop)
+)
+
+const (
+	// defaultMaxTurn is max_turn of a control that no definition sets.
+	defaultMaxTurn = 30
+)
+
+// dolphinControl is the move control navigation sees on a dolphin: one it can ask to leap
+// out of the water.
+type dolphinControl struct{ m *Mob }
+
+func (c dolphinControl) SetWantedPosition(p path.Vec3, speed float32) {
+	c.m.ctl.SetWantedPosition(p, speed)
+}
+
+func (c dolphinControl) ClearWanted() { c.m.ctl.ClearWanted() }
+
+// RequestBreach implements nav.Breacher.
+func (c dolphinControl) RequestBreach() { c.m.dolphin.Breach = true }
+
+// dolphinWorld is the dolphin control's world.
+type dolphinWorld struct{ pathWorld }
+
+func (w dolphinWorld) MaxHeight() int32 { return goalWorld{w.view}.MaxHeight() }
+
+// SteerFloor implements move.WaterWorld.
+func (w dolphinWorld) SteerFloor(p path.Pos) bool {
+	return w.blocks.Goal(uint32(w.Block(p))).Ground
+}
+
+// dolphinMove is movement.dolphin.
+func (m *Mob) dolphinMove(b *move.Body) {
+	var stop func()
+	if m.nv != nil && m.dolphin.Breaching {
+		stop = m.stopNav
+	}
+	move.DolphinMove(dolphinWorld{pathWorld{&m.v}}, b, &m.ctl, &m.dolphin, m.underwaterSpeed, stop)
+}
+
+// stopNav stops the mob's navigation.
+func (m *Mob) stopNav() {
+	nm := m.navMob()
+	m.nv.Stop(&nm)
 }

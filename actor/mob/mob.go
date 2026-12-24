@@ -237,7 +237,7 @@ type Mob struct {
 	suspect          suspicion
 	sonicCooldown    uint64
 	hasSonicCooldown bool
-	// trusted are the IDs the trust component holds (trust.go).
+	// trusted are the IDs the trust component holds (tame.go).
 	trusted []behavior.ID
 	// chasing, targetLeader, caravanHead and caravanTail are play's, follow_target_captain's
 	// and follow_caravan's state (pack.go).

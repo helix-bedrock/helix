@@ -420,7 +420,7 @@ type Snapshot struct {
 	// breedReady is minecraft:breedable present and not cooling down, for other mobs'
 	// CanMate.
 	breedReady bool
-	// trusted and hasTrust are the trust component's set (trust.go).
+	// trusted and hasTrust are the trust component's set (tame.go).
 	trusted  []behavior.ID
 	hasTrust bool
 	// chasing and the caravan fields are pack.go's.

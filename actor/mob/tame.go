@@ -1,7 +1,10 @@
 package mob
 
 import (
+	"slices"
+
 	"github.com/helix-bedrock/entity/behavior"
+	"github.com/helix-bedrock/entity/componentname"
 	"github.com/helix-bedrock/entity/state"
 	"github.com/helix-bedrock/helix-data/identifier"
 	"github.com/helix-bedrock/protocol"
@@ -264,3 +267,103 @@ var (
 	// SoundMad is what a mob that throws its rider and a dragon's growl sound like.
 	SoundMad = soundNumber(packet.SoundEventMad)
 )
+
+// minecraft:trust (BDS 1.26.60 TrustComponent): the players a mob trusts, which
+// defend_trusted_target defends and the "trusts" filter test reads. BDS keeps them in an
+// unordered_set; Helix keeps them in the order they were added, so goals that walk them see
+// that order, not libc++'s bucket order. A born baby trusts the players who fed its parents
+// (createBornActor); BDS saves them as TrustedPlayersAmount and TrustedPlayer<n>
+// (save, load).
+
+// hasTrust reports minecraft:trust.
+func (m *Mob) hasTrust() bool { return m.hotMarkers&hotTrust != 0 }
+
+// Trusted are the IDs the mob trusts; nil without minecraft:trust.
+func (m *Mob) Trusted() []behavior.ID {
+	if !m.hasTrust() {
+		return nil
+	}
+	if m.trusted == nil {
+		var none [0]behavior.ID
+		return none[:]
+	}
+	return m.trusted
+}
+
+// Trust adds the IDs to the trusted set, skipping NoID and ones already in it. Runs: the
+// mob's region, outside its think.
+func (m *Mob) Trust(ids ...behavior.ID) {
+	for _, id := range ids {
+		if id != behavior.NoID && !slices.Contains(m.trusted, id) {
+			m.trusted = append(m.trusted, id)
+		}
+	}
+	m.snap.trusted = m.trusted
+}
+
+// SavedTrust is the trusted set for saving; ok is false without minecraft:trust.
+func (m *Mob) SavedTrust() ([]behavior.ID, bool) {
+	if m.states == nil {
+		return m.trusted, m.trusted != nil
+	}
+	return m.trusted, m.hasTrust()
+}
+
+// trusts is ActorTrustsSubjectTest: the mob has minecraft:trust and its
+// set holds the subject.
+func trusts(self behavior.Actor, subject behavior.ID) bool {
+	switch s := self.(type) {
+	case *Mob:
+		return s.hasTrust() && slices.Contains(s.trusted, subject)
+	case *Snapshot:
+		return s.hasTrust && slices.Contains(s.trusted, subject)
+	}
+	return false
+}
+
+// A tamed cat sleeping on its owner's bed (pet_sleep_with_owner) and its gift on waking, as
+// BDS 1.26.60: the bed's block entity holds the one pet that claimed it; when the owner
+// sleeps through to morning, that pet's minecraft:on_wake_with_owner runs (a cat's adds
+// cat_gift_for_owner, whose drop_item_for leaves the gift).
+
+// The mob runs pet_sleep_with_owner.
+var _ behavior.PetSleeper = (*Mob)(nil)
+
+// OwnerBed implements behavior.PetSleeper.
+func (m *Mob) OwnerBed() (bed, other behavior.Pos, ok bool) {
+	if m.v.r == nil {
+		return bed, other, false
+	}
+	return m.rt.Env.OwnerBed(m.v.r, m.owner)
+}
+
+// OwnerSleeping implements behavior.PetSleeper.
+func (m *Mob) OwnerSleeping() bool {
+	return m.v.r != nil && m.rt.Env.OwnerSleeping(m.v.r, m.owner)
+}
+
+// ClaimBed implements behavior.PetSleeper.
+func (m *Mob) ClaimBed(bed behavior.Pos) bool {
+	return m.v.r != nil && m.rt.Env.ClaimBed(m.v.r, bed, m.ID())
+}
+
+// TellOwner implements behavior.PetSleeper: the owner is told at Apply (Env.PetSleeps).
+func (m *Mob) TellOwner() { m.do(op{kind: opTellOwner}) }
+
+// SetExactPathEnd implements behavior.PetSleeper: the path's last node counts as reached
+// only within the squared distance reach2.
+func (m *Mob) SetExactPathEnd(reach2 float32) { m.nv.SetLastNodeReach(reach2) }
+
+// SetPathSpeed implements behavior.PetSleeper.
+func (m *Mob) SetPathSpeed(s float32) {
+	if n := m.Nav(); n != nil {
+		n.SetSpeed(s)
+	}
+}
+
+// SetHeadYaw implements behavior.PetSleeper.
+func (m *Mob) SetHeadYaw(yaw float32) { m.headYaw = yaw }
+
+// WakeWithOwner runs the mob's minecraft:on_wake_with_owner: its owner woke in the bed it
+// claimed. Runs: owner of the mob's region, outside the think phase.
+func (m *Mob) WakeWithOwner() { m.fire(componentname.OnWakeWithOwner, nil) }

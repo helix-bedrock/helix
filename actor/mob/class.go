@@ -69,7 +69,7 @@ type class struct {
 	slime bool
 	// zombie: it is built on the zombie class.
 	zombie bool
-	// spawnBonus: one the world spawns gets the random spawn bonus (spawn.go).
+	// spawnBonus: one the world spawns gets the random spawn bonus (attrroll.go).
 	spawnBonus bool
 	// chasesThroughFire: it paths through fire while it has a target.
 	chasesThroughFire bool

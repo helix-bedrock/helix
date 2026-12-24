@@ -68,7 +68,7 @@ type Player struct {
 	traceSends atomic.Int32
 	// traceFlags is the last PlayerAuthInput input flags the packet trace logged.
 	traceFlags string
-	// hurts are the mob the player last hurt and the one that last hurt it (combat_hurtby.go).
+	// hurts are the mob the player last hurt and the one that last hurt it (combat_health.go).
 	hurts hurtRecord
 
 	// Session: fixed once the player joined. Runs: anywhere.
@@ -165,7 +165,7 @@ type Player struct {
 	// attackCredits are the attacks the player may still make, one earned per server tick.
 	attackCredits int32
 	// lastInputTick is the highest input tick the client sent, badInputs how many of its
-	// inputs were impossible (player_badinput.go).
+	// inputs were impossible (player_input.go).
 	lastInputTick uint64
 	badInputs     int
 	// swings is how many arm swings were sent on this server tick (handleAnimate).

@@ -1,13 +1,19 @@
 package player
 
 import (
+	"bytes"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"image/color"
+	"sync"
 	"time"
 
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/google/uuid"
+	"github.com/helix-bedrock/helix-data/data"
+	"github.com/helix-bedrock/helix-data/entityname"
 	"github.com/helix-bedrock/helix/server/network"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
@@ -405,3 +411,56 @@ func (p *Player) readFailed(err error) {
 		p.s.log.Debug("disconnect after unreadable packet", "name", p.name, "err", err)
 	}
 }
+
+// Player indexes, as BDS 1.26.60 hands them out when a player is added to the level:
+// the lowest index no user on the list holds, counting the joining player's
+// own unset index 0, so the first player gets 1. The index is synched actor data 27;
+// clients colour the player on maps and the locator bar by it.
+
+// freeIndex is the lowest index from 1 that no other player on the list holds. Global
+// owner only.
+func (g *global) freeIndex(p *Player) int32 {
+	for i := int32(1); ; i++ {
+		taken := false
+		for _, o := range g.order {
+			if o != p && o.index == i {
+				taken = true
+				break
+			}
+		}
+		if !taken {
+			return i
+		}
+	}
+}
+
+// playerColours is BDS's 13 player colours, as its float colours turn into
+// bytes (mce:: truncates).
+var playerColours = [13]color.RGBA{
+	{237, 237, 237, 255}, {84, 255, 255, 255}, {255, 169, 0, 255}, {189, 236, 159, 255},
+	{253, 253, 174, 255}, {255, 84, 255, 255}, {169, 169, 169, 255}, {166, 195, 255, 255},
+	{84, 255, 84, 255}, {230, 123, 120, 255}, {129, 165, 255, 255}, {255, 255, 84, 255},
+	{25, 189, 159, 255},
+}
+
+// playerColour is the colour BDS gives a player index (Level): index-1 taken
+// as an unsigned number, modulo 13, so index 0 gives the third colour.
+func playerColour(index int32) color.RGBA {
+	return playerColours[(uint64(int64(index))-1)%uint64(len(playerColours))]
+}
+
+// playerDefinition is the player's vanilla entity definition as JSON. Finding it decodes the
+// definitions of every entity, and several parts of a server's setup read it, so it is looked
+// up once and kept; callers only read it. Runs: anywhere.
+var playerDefinition = sync.OnceValues(func() (json.RawMessage, error) {
+	defs, err := data.Entities()
+	if err != nil {
+		return nil, err
+	}
+	def, ok := defs[entityname.Player]
+	if !ok {
+		return nil, fmt.Errorf("player: no definition of %s", entityname.Player)
+	}
+	// A copy, so the other definitions are not kept in memory with it.
+	return bytes.Clone(def), nil
+})

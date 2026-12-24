@@ -150,7 +150,7 @@ type HostConfig struct {
 	// keep only a reference (game/item). Nil keeps them in the items.
 	Items ItemContents
 	// TracePackets names packet types logged whole, both ways, at info level, such as
-	// "Interact" (actor/player/debug_trace.go). Empty logs none.
+	// "Interact" (actor/player/debug_mob.go). Empty logs none.
 	TracePackets []string
 	// Operators is the server's operator list (permissions.json), which gives each joining
 	// player its permission level; online players get a new level when it changes. Nil leaves
