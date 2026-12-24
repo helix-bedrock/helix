@@ -216,7 +216,7 @@ func (m *Mob) SetOnFire(seconds int32) {
 func (m *Mob) fireProtection() int32 {
 	var n int32
 	for _, slot := range mobArmourSlots {
-		enchantLevels(m.items.stacks[slot], func(id, lvl int16) {
+		m.items.stacks[slot].EachEnchant(func(id, lvl int16) {
 			if id == EnchantFireProtection {
 				n += int32(lvl)
 			}

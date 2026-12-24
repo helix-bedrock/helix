@@ -432,7 +432,7 @@ func (p *Player) fireChestItems() bool {
 	changed := p.changedMainSlots()
 	for i := range work {
 		old := inv.Item(i)
-		if sameHolding(old, work[i]) {
+		if old.Unchanged(work[i]) {
 			continue
 		}
 		e := ContainerItemEvent{
@@ -448,11 +448,11 @@ func (p *Player) fireChestItems() bool {
 		if e.Cancelled() {
 			return false
 		}
-		if !sameStack(e.New, work[i]) {
+		if !e.New.Same(work[i]) {
 			work[i] = p.s.freshStack(e.New)
 			st.refresh = true
 		}
-		if !sameStack(e.Cursor, st.work.ui[cursorSlot]) {
+		if !e.Cursor.Same(st.work.ui[cursorSlot]) {
 			st.work.ui[cursorSlot] = p.s.freshStack(e.Cursor)
 			st.refresh = true
 		}
@@ -465,7 +465,7 @@ func (p *Player) changedMainSlots() []int {
 	work := &p.requests.work
 	var changed []int
 	for i := range work.main {
-		if !sameHolding(work.main[i], p.inventory.main[i]) {
+		if !work.main[i].Unchanged(p.inventory.main[i]) {
 			changed = append(changed, i)
 		}
 	}
@@ -488,9 +488,9 @@ func (e *ContainerItemEvent) setHolder(c *Chest) {
 // contents changed is replaced.
 func chestChange(old, next ItemStack) ItemChange {
 	switch {
-	case next.Empty(), old.stacksWith(next) && next.Count < old.Count:
+	case next.Empty(), old.StacksWith(next) && next.Count < old.Count:
 		return ItemRemoved
-	case old.Empty(), old.stacksWith(next) && next.Count > old.Count:
+	case old.Empty(), old.StacksWith(next) && next.Count > old.Count:
 		return ItemAdded
 	}
 	return ItemReplaced

@@ -269,7 +269,7 @@ func (p *Player) trackAir(y float32, grounded bool) {
 // knockbackOf is the extra knockback of the player's hit.
 func (p *Player) knockbackOf() float32 {
 	var level int16
-	enchantLevels(p.inventory.Held(), func(id, l int16) {
+	p.inventory.Held().EachEnchant(func(id, l int16) {
 		if e, ok := p.hitEnchant(id); ok && e.Knockback {
 			level = l
 		}

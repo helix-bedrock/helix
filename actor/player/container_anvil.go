@@ -202,28 +202,6 @@ func repairCost(s ItemStack) int32 {
 	return v
 }
 
-// withTag sets one tag of s, on a Tag of its own. A nil value removes it.
-func withTag(s ItemStack, key string, value any) ItemStack {
-	tag := maps.Clone(s.Tag)
-	if tag == nil {
-		tag = map[string]any{}
-	}
-	if value == nil {
-		delete(tag, key)
-	} else {
-		tag[key] = value
-	}
-	// An empty tag is no tag, so the item still stacks with untagged ones.
-	if len(tag) == 0 {
-		tag = nil
-	}
-	s.Tag = tag
-	return s
-}
-
-// withDamage is s with its damage set.
-func withDamage(s ItemStack, damage int32) ItemStack { return withTag(s, nbtkey.Damage, damage) }
-
 // damageable reports whether an item has durability and is not marked unbreakable.
 func (p *Player) damageable(s ItemStack) bool {
 	if s.Empty() || p.maxDamage(s.Name) <= 0 {
@@ -287,7 +265,7 @@ func (s *Host) componentRepair(item ItemStack, rule *repairRule, other ItemStack
 		damage -= step
 		used++
 	}
-	return withDamage(item, damage), used
+	return item.WithDamage(damage), used
 }
 
 // anvilMerge is BDS's merging of second's enchantments onto result: it returns the merged
@@ -359,7 +337,7 @@ func vanillaAnvil(p *Player, first, second ItemStack, name string) AnvilResult {
 	if !nameOnly {
 		price = 2*price + 1
 	}
-	out := AnvilResult{Result: withTag(result, nbtkey.RepairCost, price), Cost: total, SecondUsed: uint8(max(min(used, 255), 0)), MinLevel: total, TooExpensive: tooExpensive} //nolint:gosec // clamped
+	out := AnvilResult{Result: result.WithTag(nbtkey.RepairCost, price), Cost: total, SecondUsed: uint8(max(min(used, 255), 0)), MinLevel: total, TooExpensive: tooExpensive} //nolint:gosec // clamped
 	if creative {
 		out.Cost, out.MinLevel = 0, 0
 	}
@@ -380,7 +358,7 @@ func (p *Player) anvilCombine(first, second ItemStack, book bool) (result ItemSt
 		if same && p.maxDamage(result.Name) > 0 {
 			bonus := min(int32(p.Tuning(TuneAnvilRepairableBonus))*p.maxDamage(result.Name)/100, itemDamage(result))
 			if d := itemDamage(result); d > bonus {
-				result = withDamage(result, d-bonus)
+				result = result.WithDamage(d - bonus)
 			}
 			used = int32(result.Count)
 		}
@@ -402,7 +380,7 @@ func (p *Player) anvilCombine(first, second ItemStack, book bool) (result ItemSt
 			damage -= s
 			used++
 		}
-		return withDamage(result, damage), used, used, true
+		return result.WithDamage(damage), used, used, true
 	}
 	if !book && (result.Name != second.Name || second.Name == itemGlowStick || !p.damageable(result)) {
 		return result, 0, 0, false
@@ -412,7 +390,7 @@ func (p *Player) anvilCombine(first, second ItemStack, book bool) (result ItemSt
 		limit := p.maxDamage(result.Name)
 		damage := max(itemDamage(first)+itemDamage(second)-limit-int32(p.Tuning(TuneAnvilMergeBonus))*limit/100, 0)
 		if damage < itemDamage(result) {
-			result = withDamage(result, damage)
+			result = result.WithDamage(damage)
 			repaired = int32(p.Tuning(TuneAnvilMergeCost))
 		}
 	}
@@ -433,9 +411,9 @@ func withName(s ItemStack, name string) ItemStack {
 		display[nbtkey.Name] = name
 	}
 	if len(display) == 0 {
-		return withTag(s, nbtkey.Display, nil)
+		return s.WithTag(nbtkey.Display, nil)
 	}
-	return withTag(s, nbtkey.Display, display)
+	return s.WithTag(nbtkey.Display, display)
 }
 
 // craftAnvil is the anvil's action: the server works out the result by itself, and the
@@ -468,7 +446,7 @@ func (p *Player) craftAnvil(a *protocol.CraftRecipeOptionalStackRequestAction) (
 		if e.Cancelled() {
 			return protocol.ItemStackResponseStatusInvalidCraftRequest, nil
 		}
-		if !sameStack(e.Out.Result, out.Result) || e.Out.SecondUsed != out.SecondUsed {
+		if !e.Out.Result.Same(out.Result) || e.Out.SecondUsed != out.SecondUsed {
 			st.refresh = true
 		}
 		if out = e.Out; out.Result.Empty() {
@@ -533,7 +511,7 @@ func (g *gameplay) keepCurses(result ItemStack, inputs ...ItemStack) (out ItemSt
 	l := enchantList{slot: g.rules().items[result.Name].Slot}
 	count := 0
 	for _, in := range inputs {
-		enchantLevels(in, func(id, level int16) {
+		in.EachEnchant(func(id, level int16) {
 			if e, ok := g.enchant(id); ok && e.Curse {
 				g.add(&l, EnchantLevel{ID: id, Level: level})
 				kept = true
@@ -544,8 +522,8 @@ func (g *gameplay) keepCurses(result ItemStack, inputs ...ItemStack) (out ItemSt
 	if count > grindstoneMaxCurses {
 		return result, kept, false
 	}
-	result = result.withEnchants(l.lists[:]...)
-	return withTag(result, nbtkey.RepairCost, grindstoneCurseCost[count]), kept, true
+	result = result.WithEnchants(l.lists[:]...)
+	return result.WithTag(nbtkey.RepairCost, grindstoneCurseCost[count]), kept, true
 }
 
 // grindstoneChanges reports whether a blockname.Grindstone did anything to an item: its
@@ -557,7 +535,7 @@ func (g *gameplay) grindstoneChanges(input, result ItemStack) bool {
 // flatEnchants is an item's enchantments in the order it saves them.
 func flatEnchants(s ItemStack) []EnchantLevel {
 	var out []EnchantLevel
-	enchantLevels(s, func(id, level int16) { out = append(out, EnchantLevel{ID: id, Level: level}) })
+	s.EachEnchant(func(id, level int16) { out = append(out, EnchantLevel{ID: id, Level: level}) })
 	return out
 }
 
@@ -565,7 +543,7 @@ func flatEnchants(s ItemStack) []EnchantLevel {
 // at its level, curses paying nothing.
 func (g *gameplay) grindstoneExperience(s ItemStack) int32 {
 	var sum int32
-	enchantLevels(s, func(id, level int16) {
+	s.EachEnchant(func(id, level int16) {
 		if e, ok := g.enchant(id); ok && !e.Curse && e.MinCost != nil {
 			sum += e.MinCost(int32(level))
 		}
@@ -627,7 +605,7 @@ func (p *Player) grindstoneMerged(first, second ItemStack) ItemStack {
 		base = second
 	}
 	limit := p.maxDamage(first.Name)
-	return withDamage(base, max(itemDamage(first)+itemDamage(second)-limit-limit/max(int32(p.Tuning(TuneGrindstoneBonusShare)), 1), 0))
+	return base.WithDamage(max(itemDamage(first)+itemDamage(second)-limit-limit/max(int32(p.Tuning(TuneGrindstoneBonusShare)), 1), 0))
 }
 
 // craftGrindstone is the blockname.Grindstone's action. The client names the price it expects,
@@ -653,7 +631,7 @@ func (p *Player) craftGrindstone(a *protocol.CraftGrindstoneRecipeStackRequestAc
 		if e.Cancelled() {
 			return protocol.ItemStackResponseStatusInvalidCraftRequest, nil
 		}
-		if !sameStack(e.Out.Result, out.Result) {
+		if !e.Out.Result.Same(out.Result) {
 			st.refresh = true
 		}
 		if out = e.Out; out.Result.Empty() {
@@ -686,7 +664,7 @@ func (p *Player) mendable() []*ItemStack {
 			return
 		}
 		mends := false
-		enchantLevels(*s, func(id, level int16) {
+		s.EachEnchant(func(id, level int16) {
 			if e, ok := g.enchant(id); ok && e.Mends && level > 0 {
 				mends = true
 			}
@@ -707,7 +685,7 @@ func (p *Player) mendable() []*ItemStack {
 // what it took comes off the value. It returns what is left.
 func mendStack(s *ItemStack, value int32) int32 {
 	repair := min(value*2, itemDamage(*s))
-	*s = withDamage(*s, itemDamage(*s)-repair)
+	*s = s.WithDamage(itemDamage(*s) - repair)
 	return value - repair/2
 }
 

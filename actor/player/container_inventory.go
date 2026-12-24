@@ -6,7 +6,6 @@ import (
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
-	"github.com/helix-bedrock/world/nbtkey"
 )
 
 // ContainerKind is what a container or window is: a player's own slots, a block's or a
@@ -202,11 +201,11 @@ func (inv *Inventory) AddItem(s ItemStack) ItemStack {
 	if inv == nil || s.Empty() {
 		return s
 	}
-	limit := s.maxStack(inv.s.reg)
+	limit := s.MaxStack(inv.s.reg)
 	size := inv.Size()
 	for i := 0; i < size && !s.Empty(); i++ {
 		cur := inv.Item(i)
-		if cur.Empty() || !cur.stacksWith(s) || cur.Count >= limit {
+		if cur.Empty() || !cur.StacksWith(s) || cur.Count >= limit {
 			continue
 		}
 		n := min(limit-cur.Count, s.Count)
@@ -234,9 +233,9 @@ func (inv *Inventory) hasRoomForOne(s ItemStack) bool {
 	if s.Empty() {
 		return false
 	}
-	limit := s.maxStack(inv.s.reg)
+	limit := s.MaxStack(inv.s.reg)
 	for i, size := 0, inv.Size(); i < size; i++ {
-		if cur := inv.Item(i); cur.Empty() || cur.stacksWith(s) && cur.Count < limit {
+		if cur := inv.Item(i); cur.Empty() || cur.StacksWith(s) && cur.Count < limit {
 			return true
 		}
 	}
@@ -414,75 +413,16 @@ func (s *Host) callView(view func(e *InventoryViewEvent), e *InventoryViewEvent)
 // slotPacket is one slot as the client gets it; own says the slot is the player's own,
 // whose books keep their pages.
 func slotPacket(reg *registry.Registry, window uint32, slot int, s ItemStack, own bool) packet.Packet {
-	return &packet.InventorySlot{WindowID: window, Slot: uint32(slot), NewItem: s.networkAs(reg, own)} //nolint:gosec // slots are small
+	return &packet.InventorySlot{WindowID: window, Slot: uint32(slot), NewItem: s.NetworkAs(reg, own)} //nolint:gosec // slots are small
 }
 
 // contentPacket is a whole window's slots as the client gets them.
 func contentPacket(reg *registry.Registry, window uint32, items []ItemStack, own bool) packet.Packet {
 	content := make([]protocol.ItemInstance, len(items))
 	for i, s := range items {
-		content[i] = s.networkAs(reg, own)
+		content[i] = s.NetworkAs(reg, own)
 	}
 	return &packet.InventoryContent{WindowID: window, Content: content}
-}
-
-// WithLore returns the stack with its lore set to lines, the rest of its data kept. It
-// copies the data, so the stack it was made from is unchanged.
-func (s ItemStack) WithLore(lines ...string) ItemStack {
-	return s.withDisplay(nbtkey.Lore, lines)
-}
-
-// CustomName returns the stack's custom name (display Name), "" for none.
-func (s ItemStack) CustomName() string {
-	display, _ := s.Tag[nbtkey.Display].(map[string]any)
-	name, _ := display[nbtkey.Name].(string)
-	return name
-}
-
-// WithName returns the stack with a custom name, or none for "". It copies the data.
-func (s ItemStack) WithName(name string) ItemStack {
-	if name == "" {
-		return s.withDisplay(nbtkey.Name, nil)
-	}
-	return s.withDisplay(nbtkey.Name, name)
-}
-
-// withDisplay sets one field of the item's display compound, nil to remove it.
-func (s ItemStack) withDisplay(key string, value any) ItemStack {
-	display, _ := s.Tag[nbtkey.Display].(map[string]any)
-	next := make(map[string]any, len(display)+1)
-	for k, v := range display {
-		next[k] = v
-	}
-	if lines, ok := value.([]string); ok {
-		l := make([]any, len(lines))
-		for i, line := range lines {
-			l[i] = line
-		}
-		value = l
-	}
-	if value == nil {
-		delete(next, key)
-	} else {
-		next[key] = value
-	}
-	if len(next) == 0 {
-		return withTag(s, nbtkey.Display, nil)
-	}
-	return withTag(s, nbtkey.Display, next)
-}
-
-// Lore returns the stack's lore lines.
-func (s ItemStack) Lore() []string {
-	display, _ := s.Tag[nbtkey.Display].(map[string]any)
-	l, _ := display[nbtkey.Lore].([]any)
-	out := make([]string, 0, len(l))
-	for _, v := range l {
-		if line, ok := v.(string); ok {
-			out = append(out, line)
-		}
-	}
-	return out
 }
 
 // ownHolder holds a player's own slots: the player is the only one looking.
@@ -553,20 +493,3 @@ func (p *Player) RefreshItems() {
 
 // flushNow flushes what was queued for the player.
 func (p *Player) flushNow() { p.sendNow() }
-
-// sameStack reports whether two stacks are the same items, whatever their IDs.
-func sameStack(a, b ItemStack) bool {
-	if a.Empty() || b.Empty() {
-		return a.Empty() && b.Empty()
-	}
-	return a.Count == b.Count && a.stacksWith(b)
-}
-
-// freshStack gives a stack a new network ID, or clears it if it is empty.
-func (s *Host) freshStack(it ItemStack) ItemStack {
-	if it.Empty() {
-		return ItemStack{}
-	}
-	it.netID = s.nextStackID()
-	return it
-}

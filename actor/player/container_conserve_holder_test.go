@@ -69,7 +69,7 @@ type holdersScene struct {
 
 // key names an item with all it carries, so one that changed is told from one that did not.
 func (s *holdersScene) key(it ItemStack) string {
-	return fmt.Sprint(it.Name, it.Meta, it.nbt(0, false)[nbtkey.Tag])
+	return fmt.Sprint(it.Name, it.Meta, it.NBT(0, false)[nbtkey.Tag])
 }
 
 // add counts it, if it is one of the scene's items and not the holder's own block.
@@ -131,7 +131,7 @@ func (s *holdersScene) total(r *world.Region) map[string]int {
 // wore takes a tool a step wore into the count: the only change of an item a step may make.
 func (s *holdersScene) wore(n map[string]int, was, now ItemStack) {
 	had, _ := was.Tag[nbtkey.Damage].(int32)
-	if has, _ := now.Tag[nbtkey.Damage].(int32); was.Name == now.Name && was.netID == now.netID && has > had {
+	if has, _ := now.Tag[nbtkey.Damage].(int32); was.Name == now.Name && was.NetID == now.NetID && has > had {
 		if n[s.key(was)]--; n[s.key(was)] == 0 {
 			delete(n, s.key(was))
 		}
@@ -224,7 +224,7 @@ func (s *holdersScene) step(t *testing.T, r *world.Region) string {
 		return s.click(p, b)
 	case n < 22:
 		p.interactArmorStand(s.stand, &protocol.UseItemOnEntityTransactionData{
-			HotBarSlot: int32(p.inventory.held), HeldItem: protocol.ItemInstance{StackNetworkID: p.Held().netID}, //nolint:gosec // a hotbar slot
+			HotBarSlot: int32(p.inventory.held), HeldItem: protocol.ItemInstance{StackNetworkID: p.Held().NetID}, //nolint:gosec // a hotbar slot
 			ClickedPosition: mgl32.Vec3{0, s.rng.Float32() * 2, 0},
 		})
 		return "click stand"

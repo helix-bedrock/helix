@@ -4,6 +4,7 @@ import (
 	"slices"
 
 	"github.com/helix-bedrock/helix/game/crafting"
+	"github.com/helix-bedrock/helix/game/item"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/world/nbtkey"
@@ -267,7 +268,7 @@ func (p *Player) startResults(r *crafting.Recipe, auto bool) uint8 {
 	}
 	results := make([]ItemStack, 0, len(r.Output))
 	for _, out := range r.Output {
-		results = append(results, itemFromNetwork(p.s.reg, out))
+		results = append(results, item.FromNetwork(p.s.reg, out))
 	}
 	if status := p.keepCraftData(r, results); status != protocol.ItemStackResponseStatusOK {
 		return status
@@ -280,7 +281,7 @@ func (p *Player) startResults(r *crafting.Recipe, auto bool) uint8 {
 			return protocol.ItemStackResponseStatusInvalidCraftRequest
 		}
 		results = e.Results
-		if !slices.EqualFunc(before, results, sameStack) {
+		if !slices.EqualFunc(before, results, ItemStack.Same) {
 			st.refresh = true
 		}
 	}
@@ -331,7 +332,7 @@ func (p *Player) createResult(i int) uint8 {
 	if !out.Empty() {
 		return protocol.ItemStackResponseStatusFailedToSetCreatedItemOutputSlot
 	}
-	stackMax := res.stack.maxStack(p.s.reg)
+	stackMax := res.stack.MaxStack(p.s.reg)
 	if res.stack.Count > stackMax {
 		return protocol.ItemStackResponseStatusInvalidCraftResultStackSize
 	}
@@ -396,7 +397,7 @@ func (p *Player) consumed(src slotRef, used ItemStack) uint8 {
 		return protocol.ItemStackResponseStatusItemAlreadyConsumedFromSlot
 	case used.Count > e.left:
 		return protocol.ItemStackResponseStatusConsumedTooMuchFromSlot
-	case !e.item.stacksWith(used):
+	case !e.item.StacksWith(used):
 		return protocol.ItemStackResponseStatusMismatchSlotExpectedConsumedItem
 	}
 	e.left -= used.Count
@@ -482,7 +483,7 @@ func (s *Host) keepData(results, inputs []ItemStack) bool {
 		if !s.handsOnData(it) {
 			continue
 		}
-		if !from.Empty() && (!from.stacksWith(it) || len(from.stored) != 0 || len(it.stored) != 0) {
+		if !from.Empty() && (!from.StacksWith(it) || len(from.Holds) != 0 || len(it.Holds) != 0) {
 			return false
 		}
 		from = it
@@ -496,7 +497,7 @@ func (s *Host) keepData(results, inputs []ItemStack) bool {
 			out.Tag = cloneTag(from.Tag)
 		}
 		// The new item gets a container ID of its own once it is in a slot.
-		out.stored, out.storedWeight, out.storageID = from.stored, from.storedWeight, 0
+		out.Holds, out.HoldsWeight, out.StorageID = from.Holds, from.HoldsWeight, 0
 	}
 	return true
 }

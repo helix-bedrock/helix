@@ -13,13 +13,13 @@ func TestStacksAcrossVersions(t *testing.T) {
 		return ItemStack{Name: "minecraft:stone", Count: 1, Block: map[string]any{nbtkey.BlockName: name, nbtkey.States: states, nbtkey.Version: version}}
 	}
 	now := stone("minecraft:stone", 18168865, map[string]any{})
-	if !now.stacksWith(stone("minecraft:stone", 18491392, map[string]any{})) {
+	if !now.StacksWith(stone("minecraft:stone", 18491392, map[string]any{})) {
 		t.Error("stone from another version does not stack")
 	}
-	if now.stacksWith(stone("minecraft:dirt", 18168865, map[string]any{})) || now.stacksWith(stone("minecraft:stone", 18168865, map[string]any{"a": int32(1)})) {
+	if now.StacksWith(stone("minecraft:dirt", 18168865, map[string]any{})) || now.StacksWith(stone("minecraft:stone", 18168865, map[string]any{"a": int32(1)})) {
 		t.Error("different blocks stack")
 	}
-	if now.stacksWith(ItemStack{Name: "minecraft:stone", Count: 1}) {
+	if now.StacksWith(ItemStack{Name: "minecraft:stone", Count: 1}) {
 		t.Error("a block stacks with an item that has none")
 	}
 }

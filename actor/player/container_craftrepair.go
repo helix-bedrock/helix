@@ -77,7 +77,7 @@ func vanillaCraftRepair(s *Host, grid []ItemStack) ItemStack {
 	} else {
 		limit := s.maxDamage(first.Name)
 		damage := max(itemDamage(first)+itemDamage(second)-limit-limit/craftRepairShare, 0)
-		result = withDamage(ItemStack{Name: first.Name, Count: 1}, damage)
+		result = ItemStack{Name: first.Name, Count: 1}.WithDamage(damage)
 	}
 	return s.game.addCurses(result, first, second)
 }
@@ -87,7 +87,7 @@ func vanillaCraftRepair(s *Host, grid []ItemStack) ItemStack {
 func (g *gameplay) addCurses(result ItemStack, inputs ...ItemStack) ItemStack {
 	var curses []EnchantLevel
 	for _, in := range inputs {
-		enchantLevels(in, func(id, level int16) {
+		in.EachEnchant(func(id, level int16) {
 			v := EnchantLevel{ID: id, Level: level}
 			if e, ok := g.enchant(id); ok && e.Curse && !slices.Contains(curses, v) {
 				curses = append(curses, v)
@@ -103,7 +103,7 @@ func (g *gameplay) addCurses(result ItemStack, inputs ...ItemStack) ItemStack {
 		added = g.add(&l, v) || added
 	}
 	if added {
-		result = result.withEnchants(l.lists[:]...)
+		result = result.WithEnchants(l.lists[:]...)
 	}
 	return result
 }

@@ -4,6 +4,7 @@ import (
 	"maps"
 
 	"github.com/helix-bedrock/entity/behavior"
+	"github.com/helix-bedrock/helix/game/item"
 	"github.com/helix-bedrock/world/chunk"
 	"github.com/helix-bedrock/world/nbtkey"
 )
@@ -70,7 +71,7 @@ func (m *structureIDs) entity(saved map[string]any) (data map[string]any, id int
 		}
 	}
 	links := []any{}
-	for _, l := range compounds(saved[linksTag]) {
+	for _, l := range item.Compounds(saved[linksTag]) {
 		old, ok := l[linkEntityTag].(int64)
 		if !ok || !m.placed[old] {
 			continue

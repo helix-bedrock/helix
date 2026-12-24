@@ -2,6 +2,7 @@ package player
 
 import (
 	"github.com/helix-bedrock/helix-data/itemname"
+	"github.com/helix-bedrock/helix/game/item"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/nbtkey"
 )
@@ -62,10 +63,10 @@ func handleBookEdit(p *Player, pk *packet.BookEdit) {
 	if !bookEditFits(pk) {
 		return
 	}
-	if _, ok := pagesOf(book.Tag); !ok {
+	if _, ok := item.Pages(book.Tag); !ok {
 		return
 	}
-	book.Tag = cloneNBT(withPages(book.Tag))
+	book.Tag = cloneNBT(item.WithPages(book.Tag))
 	switch pk.ActionType {
 	case packet.BookActionReplacePage:
 		replacePage(book.Tag, int(pk.PageNumber), pk.Text, pk.PhotoName)

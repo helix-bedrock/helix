@@ -9,6 +9,7 @@ import (
 
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix-data/identifier"
+	"github.com/helix-bedrock/helix/game/item"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/nbtkey"
@@ -283,7 +284,7 @@ func (s *Host) NewItem(name string, count int, meta int16) (ItemStack, bool) {
 	}
 	// Block items that are not in the creative inventory, such as command blocks.
 	if it.Block == nil {
-		it.Block = itemBlock(name)
+		it.Block = item.Block(name)
 	}
 	return it, true
 }
@@ -295,7 +296,7 @@ func (s *Host) BlockExists(name string) bool {
 }
 
 // MaxStack is how many of an item fit in one slot, 0 for an unknown item. Runs: anywhere.
-func (s *Host) MaxStack(name string) int { return int(ItemStack{Name: name}.maxStack(s.reg)) }
+func (s *Host) MaxStack(name string) int { return int(ItemStack{Name: name}.MaxStack(s.reg)) }
 
 // Drop throws a stack out of the player as dropping it would, or gives it back if it
 // cannot be dropped, so nothing is lost. Runs: the player's region.

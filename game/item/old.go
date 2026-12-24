@@ -1,4 +1,4 @@
-package player
+package item
 
 import (
 	"strconv"
@@ -19,15 +19,15 @@ const (
 	oldEggIdentifier = "ItemIdentifier"
 )
 
-// oldSpawnEgg is the item all spawn eggs were, and spawnEggTail what ends the name of the
+// oldSpawnEgg is the item all spawn eggs were, and SpawnEggSuffix what ends the name of the
 // item each has been since.
 const (
-	oldSpawnEgg  = "minecraft:spawn_egg"
-	spawnEggTail = "_spawn_egg"
+	oldSpawnEgg    = "minecraft:spawn_egg"
+	SpawnEggSuffix = "_spawn_egg"
 )
 
-// oldItems is what items saved by older versions are brought up to date with.
-type oldItems struct {
+// oldTables is what items saved by older versions are brought up to date with.
+type oldTables struct {
 	// items has the names, blocks the block states.
 	items  *itemupgrader.Upgrader
 	blocks *chunk.Upgrader
@@ -35,7 +35,7 @@ type oldItems struct {
 
 // oldItemTables loads the tables of old items, once. They are nil if they would not load,
 // which leaves old items as they were saved.
-var oldItemTables = sync.OnceValue(func() *oldItems {
+var oldItemTables = sync.OnceValue(func() *oldTables {
 	items, err := itemupgrader.New()
 	if err != nil {
 		return nil
@@ -44,28 +44,19 @@ var oldItemTables = sync.OnceValue(func() *oldItems {
 	if err != nil {
 		return nil
 	}
-	return &oldItems{items: items, blocks: blocks}
+	return &oldTables{items: items, blocks: blocks}
 })
 
-// namedItem is the current item and aux value of a name in the game's data, which may be one of long ago,
+// Named is the current item and aux value of a name in the game's data, which may be one of long ago,
 // leave out the namespace and end in an aux value: "bucket:2" is a bucket of cod.
-func namedItem(s string) (string, int16) {
+func Named(s string) (string, int16) {
 	var aux int16
 	if i := strings.LastIndexByte(s, ':'); i >= 0 {
 		if n, err := strconv.ParseInt(s[i+1:], 10, 16); err == nil {
 			s, aux = s[:i], int16(n)
 		}
 	}
-	return upgradedItem(identifier.Full(s), aux)
-}
-
-// upgradedItem is the current item and aux value of an item's full name, which may be an old
-// one, and its aux value.
-func upgradedItem(name string, aux int16) (string, int16) {
-	if t := oldItemTables(); t != nil {
-		return t.items.Upgrade(name, aux)
-	}
-	return name, aux
+	return Upgraded(identifier.Full(s), aux)
 }
 
 // savedItemName is the name in a saved item, or the name its number stood for.
@@ -87,7 +78,7 @@ func savedItemName(m map[string]any) string {
 
 // upgrade gives an item just read, saved as m, the name, aux value and block it has in this
 // version, as BDS does on load. An item saved by this version stays as it is.
-func (s *ItemStack) upgrade(m map[string]any) {
+func (s *Stack) upgrade(m map[string]any) {
 	t := oldItemTables()
 	if t == nil {
 		return
@@ -95,7 +86,7 @@ func (s *ItemStack) upgrade(m map[string]any) {
 	saved, aux := s.Name, s.Meta
 	// An egg that names its mob is that mob's, whatever its aux value.
 	if mob, _ := m[oldEggIdentifier].(string); mob != "" && saved == oldSpawnEgg {
-		s.Name, s.Meta = mob+spawnEggTail, 0
+		s.Name, s.Meta = mob+SpawnEggSuffix, 0
 		return
 	}
 	s.Name, s.Meta = t.items.Upgrade(saved, aux)
@@ -117,9 +108,18 @@ func (s *ItemStack) upgrade(m map[string]any) {
 	}
 }
 
-// itemBlock is the block of a block item that is saved without one and has aux value 0,
+// Upgraded is the current item and aux value of an item's full name, which may be an old
+// one, and its aux value.
+func Upgraded(name string, aux int16) (string, int16) {
+	if t := oldItemTables(); t != nil {
+		return t.items.Upgrade(name, aux)
+	}
+	return name, aux
+}
+
+// Block is the block of a block item that is saved without one and has aux value 0,
 // or nil for an item that places none.
-func itemBlock(item string) map[string]any {
+func Block(item string) map[string]any {
 	t := oldItemTables()
 	if t == nil {
 		return nil

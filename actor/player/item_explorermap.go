@@ -57,20 +57,20 @@ func (s *Host) explorerMapByMeta(meta int16) (data.ExplorerMap, bool) {
 func (s *Host) explorerMapItem(st ItemStack, destination string) ItemStack {
 	name := identifier.Short(destination)
 	e, ok := s.explorerMap(func(e data.ExplorerMap) bool { return name == e.Name || name != "" && name == e.OldName })
-	if !ok || !st.isMap() || s.maps == nil {
+	if !ok || !st.IsMap() || s.maps == nil {
 		return st
 	}
 	st.Meta = e.Meta
-	st = withTag(st, mapTagPlayers, uint8(1))
+	st = st.WithTag(mapTagPlayers, uint8(1))
 	// An ID of its own keeps two maps from stacking before they are made.
-	st = withTag(st, mapTagUUID, s.newMapID())
-	return withTag(st, mapTagRegenerate, uint8(1))
+	st = st.WithTag(mapTagUUID, s.newMapID())
+	return st.WithTag(mapTagRegenerate, uint8(1))
 }
 
 // makeExplorerMap gives an explorer map item its map, around block at in the overworld. The
 // map is empty until the search for its target, in the background, ends.
 func (s *Host) makeExplorerMap(st ItemStack, at cube.Pos) ItemStack {
-	st = withTag(st, mapTagRegenerate, nil)
+	st = st.WithTag(mapTagRegenerate, nil)
 	e, ok := s.explorerMapByMeta(st.Meta)
 	if !ok || s.overworld == nil {
 		return st
@@ -80,8 +80,8 @@ func (s *Host) makeExplorerMap(st ItemStack, at cube.Pos) ItemStack {
 	d.mu.Lock()
 	d.unlimited = true
 	d.mu.Unlock()
-	st = withTag(st, mapTagPlayers, uint8(1))
-	st = withTag(st, mapTagUUID, d.id)
+	st = st.WithTag(mapTagPlayers, uint8(1))
+	st = st.WithTag(mapTagUUID, d.id)
 	if g, ok := s.overworld.ExplorerMapper(); ok {
 		s.wg.Go(func() { s.exploreMap(g, all, e, at) })
 	}

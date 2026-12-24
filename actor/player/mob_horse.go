@@ -6,6 +6,7 @@ import (
 	"github.com/go-gl/mathgl/mgl32"
 
 	"github.com/helix-bedrock/entity/behavior"
+	"github.com/helix-bedrock/helix/game/item"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/nbt"
@@ -39,8 +40,6 @@ const (
 	equipKeyAccepted = "acceptedItems"
 	equipKeySlotItem = "slotItem"
 	itemKeyAux       = "Aux"
-	// anyAux is an item descriptor's aux when it names none.
-	anyAux int16 = 0x7FFF
 	// flagContainerPrivate is the actor flag BDS checks before offering
 	// the open-container interaction.
 	flagContainerPrivate = 54
@@ -137,7 +136,7 @@ func (o *Mob) updateEquip(window byte) *packet.UpdateEquip {
 
 // descriptorTag is an item descriptor as BDS writes it.
 func descriptorTag(d string) map[string]any {
-	return map[string]any{nbtkey.Name: itemName(d), itemKeyAux: anyAux}
+	return map[string]any{nbtkey.Name: itemName(d), itemKeyAux: item.AnyAux}
 }
 
 // horseSlot resolves a horse window's slot to the flat slots: HorseEquip's slot is an

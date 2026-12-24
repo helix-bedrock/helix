@@ -193,7 +193,7 @@ func (p *Player) drinkPotion(held ItemStack) {
 	if r := p.entity.Region(); r != nil {
 		playSound(r, p.eyeBlock(), soundEvent{name: soundBottleEmpty, pos: p.AttachPos(AttachMouth), extra: -1, entity: entityname.Player}, nil)
 	}
-	bottle := ItemStack{Name: itemname.GlassBottle, Count: 1, netID: p.s.stackIDs.Add(1)}
+	bottle := ItemStack{Name: itemname.GlassBottle, Count: 1, NetID: p.s.stackIDs.Add(1)}
 	inv := &p.inventory
 	if inv.main[inv.held].Empty() {
 		inv.main[inv.held] = bottle

@@ -364,7 +364,7 @@ func (s *Host) kineticDamage(w spearWielder, t kineticTarget, base float32) floa
 	v := base + o.m.MeleeDamage()
 	if held := o.items.stacks[mob.EquipMainhand]; !held.Empty() && s.game != nil {
 		var melee float32
-		enchantLevels(held, func(id, level int16) {
+		held.EachEnchant(func(id, level int16) {
 			if e, ok := s.game.enchant(id); ok && e.Melee != nil {
 				melee += e.Melee(nil, level, target)
 			}

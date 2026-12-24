@@ -6,6 +6,7 @@ import (
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix-data/entityname"
 	"github.com/helix-bedrock/helix-data/itemname"
+	"github.com/helix-bedrock/helix/game/item"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
 )
@@ -51,7 +52,7 @@ func crossbowCharged(s ItemStack) ItemStack {
 	if !ok {
 		return ItemStack{}
 	}
-	return itemFromNBT(m)
+	return item.FromNBT(m)
 }
 
 // crossbowAmmo is what the crossbow would load and from where: the offhand's arrows or
@@ -114,11 +115,11 @@ func (p *Player) loadCrossbow(held ItemStack, drawn int32) {
 	}
 	loaded := ammo
 	loaded.Count = count
-	loaded = loaded.bare()
+	loaded = loaded.Bare()
 	inv := &p.inventory
 	bow := &inv.main[inv.held]
 	bow.Tag = cloneTag(bow.Tag)
-	bow.Tag[crossbowChargedTag] = loaded.nbt(0, false)
+	bow.Tag[crossbowChargedTag] = loaded.NBT(0, false)
 	if ok && !creative {
 		if slot < 0 {
 			inv.offhand[0].Count--
@@ -221,13 +222,4 @@ func (p *Player) unloadCrossbow() {
 	if len(bow.Tag) == 0 {
 		bow.Tag = nil
 	}
-}
-
-// cloneTag copies a tag so a change does not reach other copies of the stack.
-func cloneTag(tag map[string]any) map[string]any {
-	out := make(map[string]any, len(tag)+1)
-	for k, v := range tag {
-		out[k] = v
-	}
-	return out
 }

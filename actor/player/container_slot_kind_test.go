@@ -36,11 +36,11 @@ func TestSlotRulesFollowWindow(t *testing.T) {
 		c.disabled = 1 << 1
 		for _, name := range plainSlotNames {
 			p.inventory.ui[cursorSlot] = iron
-			if s := move(slotInfo(containerCursor, cursorSlot, iron.netID), slotInfo(name, 1, 0)); s == ok || !c.items[1].Empty() {
+			if s := move(slotInfo(containerCursor, cursorSlot, iron.NetID), slotInfo(name, 1, 0)); s == ok || !c.items[1].Empty() {
 				t.Errorf("crafter slot turned off, named by container %d: status %d", name, s)
 			}
 		}
-		if s := move(slotInfo(containerCursor, cursorSlot, iron.netID), slotInfo(protocol.ContainerCrafterLevelEntity, 0, 0)); s != ok {
+		if s := move(slotInfo(containerCursor, cursorSlot, iron.NetID), slotInfo(protocol.ContainerCrafterLevelEntity, 0, 0)); s != ok {
 			t.Errorf("crafter slot that is on: status %d", s)
 		}
 		for _, block := range []string{"minecraft:chest", "minecraft:barrel"} {
@@ -49,7 +49,7 @@ func TestSlotRulesFollowWindow(t *testing.T) {
 				c.Inventory(r).SetItem(0, iron)
 				take := func() uint8 {
 					p.inventory.ui[cursorSlot] = ItemStack{}
-					return move(slotInfo(name, 0, c.items[0].netID), slotInfo(containerCursor, cursorSlot, 0))
+					return move(slotInfo(name, 0, c.items[0].NetID), slotInfo(containerCursor, cursorSlot, 0))
 				}
 				p.window.openTicks, p.takeCredits = 0, takeCreditMax
 				if s := take(); s == ok {

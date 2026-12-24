@@ -60,7 +60,7 @@ func (s *stationsScene) total(r *world.Region) map[string]int {
 func slotOf(p *Player, container, slot byte) protocol.StackRequestSlotInfo {
 	info := protocol.StackRequestSlotInfo{Container: protocol.FullContainerName{ContainerID: container}, Slot: slot}
 	if ref, ok := p.slot(&p.inventory, container, slot); ok {
-		info.StackNetworkID = ref.stack.netID
+		info.StackNetworkID = ref.stack.NetID
 	}
 	return info
 }
@@ -115,7 +115,7 @@ func (s *stationsScene) craft(c *conserveScene) string {
 	}
 	out.Destination.StackNetworkID = c.request
 	if ref, ok := p.slot(&p.inventory, out.Destination.Container.ContainerID, out.Destination.Slot); ok && !ref.stack.Empty() {
-		out.Destination.StackNetworkID = ref.stack.netID
+		out.Destination.StackNetworkID = ref.stack.NetID
 	}
 	req.Actions = append(req.Actions, use, out)
 	if c.rng.IntN(6) == 0 {

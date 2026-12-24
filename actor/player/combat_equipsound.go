@@ -29,7 +29,7 @@ func equipHeight(slot int, head, height float32) float32 {
 // equipHeard reports whether putting on now where was was makes a sound: something that is
 // worn, and not what was there already. Taking armour off is silent.
 func (s *Host) equipHeard(was, now ItemStack) bool {
-	if now.Empty() || sameStack(was, now) {
+	if now.Empty() || was.Same(now) {
 		return false
 	}
 	t, ok := s.reg.Items.ByName(now.Name)

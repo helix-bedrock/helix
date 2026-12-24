@@ -8,6 +8,7 @@ import (
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/itemname"
 	"github.com/helix-bedrock/helix-data/statename"
+	"github.com/helix-bedrock/helix/game/item"
 	"github.com/helix-bedrock/helix/game/loot"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
@@ -176,7 +177,7 @@ func (s *Host) loadVault(saved map[string]any) *Vault {
 	delete(v.saved, vaultKeyServer)
 	if c, ok := saved[vaultKeyConfig].(map[string]any); ok {
 		if m, ok := c[vaultKeyKeyItem].(map[string]any); ok {
-			v.key = itemFromNBT(m)
+			v.key = item.FromNBT(m)
 		}
 		if lt, ok := c[vaultKeyLootTable].(string); ok {
 			v.lootTable = loot.Path(lt)
@@ -267,7 +268,7 @@ func (v *Vault) configData() map[string]any {
 		vaultKeyDisplayLoot:  v.displayLoot,
 	}
 	if !v.key.Empty() {
-		c[vaultKeyKeyItem] = v.key.nbt(0, false)
+		c[vaultKeyKeyItem] = v.key.NBT(0, false)
 	}
 	return c
 }
@@ -277,7 +278,7 @@ func (v *Vault) configData() map[string]any {
 func (v *Vault) saveData() map[string]any {
 	eject := make([]any, len(v.toEject))
 	for i, it := range v.toEject {
-		eject[i] = it.nbt(0, false)
+		eject[i] = it.NBT(0, false)
 	}
 	d := map[string]any{
 		vaultKeyResumesAt: v.resumeAt,
@@ -285,7 +286,7 @@ func (v *Vault) saveData() map[string]any {
 		vaultKeyRewarded:  vaultIDList(v.rewarded),
 	}
 	if !v.display.Empty() {
-		d[vaultKeyDisplayItem] = v.display.nbt(0, false)
+		d[vaultKeyDisplayItem] = v.display.NBT(0, false)
 	}
 	if v.totalEject > 0 {
 		d[vaultKeyTotalEject] = v.totalEject
@@ -317,7 +318,7 @@ func (v *Vault) NetworkData(pos cube.Pos) map[string]any {
 		vaultKeyParticleRange: vaultParticleRange,
 	}
 	if !v.display.Empty() {
-		data[vaultKeyDisplayItem] = v.display.shownNBT()
+		data[vaultKeyDisplayItem] = v.display.ShownNBT()
 	}
 	return data
 }
@@ -472,7 +473,7 @@ func (v *Vault) sound(r *world.Region, pos cube.Pos, at mgl32.Vec3, name string,
 
 // setDisplay sets the shown item, telling clients when it changes.
 func (v *Vault) setDisplay(r *world.Region, pos cube.Pos, it ItemStack) {
-	if it.Empty() && v.display.Empty() || it.stacksWith(v.display) && it.Count == v.display.Count {
+	if it.Empty() && v.display.Empty() || it.StacksWith(v.display) && it.Count == v.display.Count {
 		return
 	}
 	v.display = it

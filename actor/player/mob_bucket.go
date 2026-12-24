@@ -5,6 +5,7 @@ import (
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/entity/definition"
 	"github.com/helix-bedrock/entity/eventname"
+	"github.com/helix-bedrock/helix/game/item"
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
@@ -90,9 +91,9 @@ func mobBucketOf(typ string) (mobBucket, bool) {
 }
 
 // turnedInto is the stack an entity file turns the held item into, by a name that may be an old one.
-func (p *Player) turnedInto(item string) ItemStack {
-	name, aux := namedItem(item)
-	return ItemStack{Name: name, Meta: aux, Count: 1, netID: p.s.stackIDs.Add(1)}
+func (p *Player) turnedInto(into string) ItemStack {
+	name, aux := item.Named(into)
+	return ItemStack{Name: name, Meta: aux, Count: 1, NetID: p.s.stackIDs.Add(1)}
 }
 
 // bucketMob takes the mob into the held bucket if it is one a bucket takes: true if it was
@@ -110,7 +111,7 @@ func (p *Player) bucketMob(r *world.Region, o *Mob) bool {
 		p.sendHeld()
 		return true
 	}
-	full := ItemStack{Name: b.item, Count: 1, Tag: o.bucketData(), netID: p.s.stackIDs.Add(1)}
+	full := ItemStack{Name: b.item, Count: 1, Tag: o.bucketData(), NetID: p.s.stackIDs.Add(1)}
 	at := o.entity.Position()
 	o.s.entityRemoved(o.entity, RemoveCaptured)
 	o.remove(o.entity)
@@ -319,7 +320,7 @@ func (p *Player) drinkMilk() {
 	p.ClearEffects()
 	if !p.creative() {
 		p.useHeld()
-		left := ItemStack{Name: itemname.Bucket, Count: 1, netID: p.s.stackIDs.Add(1)}
+		left := ItemStack{Name: itemname.Bucket, Count: 1, NetID: p.s.stackIDs.Add(1)}
 		p.giveOrDrop(left)
 	}
 	p.flush()

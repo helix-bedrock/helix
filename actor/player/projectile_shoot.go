@@ -122,7 +122,7 @@ func (p *Player) mayDrawBow(held ItemStack) bool {
 // heldEnchant is the level of an enchantment on a stack.
 func heldEnchant(s ItemStack, id int16) int32 {
 	var level int32
-	enchantLevels(s, func(e, l int16) {
+	s.EachEnchant(func(e, l int16) {
 		if e == id {
 			level = int32(l)
 		}

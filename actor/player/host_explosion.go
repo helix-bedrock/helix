@@ -736,12 +736,12 @@ func (s *Host) blastDrops(r *world.Region, block uint32, radius float32, pos cub
 	items, _ := s.game.sys.Drops(s, block, &loot.Context{Explosion: true, Radius: radius})
 	items = s.blockEntityDrops(r, pos, items)
 	for _, it := range items {
-		limit := min(int(it.maxStack(s.reg)), dropStackStep*(len(drops)/dropStackEvery)+dropStackStep)
+		limit := min(int(it.MaxStack(s.reg)), dropStackStep*(len(drops)/dropStackEvery)+dropStackStep)
 		for i := range drops {
 			if it.Count == 0 {
 				break
 			}
-			if !drops[i].stack.stacksWith(it) {
+			if !drops[i].stack.StacksWith(it) {
 				continue
 			}
 			moved := min(max(limit-int(drops[i].stack.Count), 0), int(it.Count))

@@ -99,7 +99,7 @@ func (c *Chest) packLoot(left []ItemStack, rnd containerLootRandom) {
 	}
 	for _, st := range left {
 		open = slices.DeleteFunc(open, c.slotFull)
-		onto := slices.DeleteFunc(slices.Clone(open), func(slot int) bool { return !c.items[slot].stacksWith(st) })
+		onto := slices.DeleteFunc(slices.Clone(open), func(slot int) bool { return !c.items[slot].StacksWith(st) })
 		shuffleLoot(onto, rnd)
 		for _, slot := range onto {
 			c.pourLoot(&st, slot)
@@ -125,7 +125,7 @@ func (c *Chest) mergeForLoot(open []int, rnd containerLootRandom) (int, bool) {
 		}
 		from := slices.Clone(open)
 		shuffleLoot(from, rnd)
-		i := slices.IndexFunc(from, func(slot int) bool { return slot != to && c.items[slot].stacksWith(c.items[to]) })
+		i := slices.IndexFunc(from, func(slot int) bool { return slot != to && c.items[slot].StacksWith(c.items[to]) })
 		if i < 0 {
 			continue
 		}
@@ -138,12 +138,12 @@ func (c *Chest) mergeForLoot(open []int, rnd containerLootRandom) (int, bool) {
 
 // slotFull reports whether the stack in a slot has no room for more of its item.
 func (c *Chest) slotFull(slot int) bool {
-	return c.items[slot].Count >= c.items[slot].maxStack(c.s.reg)
+	return c.items[slot].Count >= c.items[slot].MaxStack(c.s.reg)
 }
 
 // pourLoot moves as much of st as fits onto the stack of the same item in slot to.
 func (c *Chest) pourLoot(st *ItemStack, to int) {
-	n := min(c.items[to].maxStack(c.s.reg)-c.items[to].Count, st.Count)
+	n := min(c.items[to].MaxStack(c.s.reg)-c.items[to].Count, st.Count)
 	c.items[to].Count += n
 	st.Count -= n
 }

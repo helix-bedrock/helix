@@ -7,6 +7,7 @@ import (
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix/actor/mob"
 	"github.com/helix-bedrock/helix/block/shape"
+	"github.com/helix-bedrock/helix/game/item"
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
@@ -115,7 +116,7 @@ func (s *Host) standItemSlot(it ItemStack) int {
 
 // itemLocked reports an item with the minecraft:item_lock tag set (a byte, as BDS saves
 // it), which BDS never lets onto an armour stand, a shelf, a pot or a frame.
-func itemLocked(it ItemStack) bool { return it.Lock() != ItemUnlocked }
+func itemLocked(it ItemStack) bool { return it.Lock() != item.Unlocked }
 
 // interactArmorStand is a player's click on an armour stand: sneaking turns the pose on
 // by one; otherwise the held item goes on, or the item at the clicked height comes off.
@@ -164,7 +165,7 @@ func (p *Player) interactArmorStand(o *Mob, d *protocol.UseItemOnEntityTransacti
 		return
 	}
 	if !held.Empty() {
-		if worn.Count == held.Count && sameStack(worn, held) {
+		if worn.Count == held.Count && worn.Same(held) {
 			return
 		}
 		if held.Count >= 2 && !worn.Empty() {
@@ -429,51 +430,4 @@ func (s *Host) entityIn(r *world.Region, lo, hi mgl32.Vec3) bool {
 		}
 	}
 	return false
-}
-
-// splitOne is one item of s as a stack of its own. Its tags are copied, not shared: the
-// item left in the hand is worn and renamed in place, and that must not change the one on
-// the stand.
-func splitOne(s ItemStack) ItemStack {
-	s.Count = 1
-	if s.Tag != nil {
-		s.Tag = cloneNBT(s.Tag)
-	}
-	return s
-}
-
-// cloneNBT deep copies an NBT compound: nested compounds and lists are copied too.
-func cloneNBT(m map[string]any) map[string]any {
-	out := make(map[string]any, len(m))
-	for k, v := range m {
-		out[k] = cloneNBTValue(v)
-	}
-	return out
-}
-
-// cloneNBTValue deep copies one NBT value; numbers and strings are values already.
-func cloneNBTValue(v any) any {
-	switch t := v.(type) {
-	case map[string]any:
-		return cloneNBT(t)
-	case []any:
-		l := make([]any, len(t))
-		for i, x := range t {
-			l[i] = cloneNBTValue(x)
-		}
-		return l
-	case []map[string]any:
-		l := make([]map[string]any, len(t))
-		for i, x := range t {
-			l[i] = cloneNBT(x)
-		}
-		return l
-	case []int32:
-		return append([]int32(nil), t...)
-	case []byte:
-		return append([]byte(nil), t...)
-	case []int64:
-		return append([]int64(nil), t...)
-	}
-	return v
 }

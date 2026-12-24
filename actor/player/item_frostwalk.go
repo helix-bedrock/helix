@@ -12,7 +12,6 @@ import (
 	"github.com/helix-bedrock/helix/block/liquid"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
-	"github.com/helix-bedrock/world/nbtkey"
 )
 
 // Frost Walker, matching BDS 1.26.70: boots with it freeze still water under a mob or player
@@ -58,7 +57,7 @@ func (s *Host) frostWalkStep(r *world.Region, f *frostWalk, feet mgl32.Vec3, onG
 	if !onGround || riding || !moved && was {
 		return
 	}
-	lvl, ok := firstEnchantLevel(boots, enchantFrostWalker)
+	lvl, ok := boots.EnchantLevel(enchantFrostWalker)
 	if !ok {
 		return
 	}
@@ -110,22 +109,6 @@ func (s *Host) stillWater(b uint32) bool {
 	}
 	depth, _ := s.reg.Blocks.States(b)[statename.LiquidDepth].(int32)
 	return depth == 0
-}
-
-// firstEnchantLevel is the level of the first enchantment id on s, ok false without it.
-func firstEnchantLevel(s ItemStack, id int16) (int16, bool) {
-	l, _ := unpacked(s.Tag[nbtkey.Ench]).([]any)
-	for _, x := range l {
-		e, ok := x.(map[string]any)
-		if !ok {
-			continue
-		}
-		if v, _ := e[nbtkey.ID].(int16); v == id {
-			lvl, _ := e[nbtkey.EnchLevel].(int16)
-			return lvl, true
-		}
-	}
-	return 0, false
 }
 
 // CrackFrostedIce implements liquid.Ice: the shared crack step, melting into water.

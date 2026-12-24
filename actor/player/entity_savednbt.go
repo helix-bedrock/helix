@@ -54,7 +54,7 @@ func (p *Player) SavedNBT(target string) ([]byte, string, error) {
 		if held.Empty() {
 			return nil, "", errors.New("your hand is empty")
 		}
-		data, label = held.nbt(0, false), "Held item"
+		data, label = held.NBT(0, false), "Held item"
 	case NBTBlock:
 		pos, b, _, ok := p.s.lookBlock(r, p.entity.Position(), p.entity.Rotation().Direction(), nbtReach)
 		if !ok {

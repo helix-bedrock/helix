@@ -38,7 +38,7 @@ func (sc stationScene) open(t *testing.T, p *Player, r *world.Region, at cube.Po
 	if !p.openStation(r, &BlockUse{Pos: at}, sc.kind, sc.window) {
 		t.Fatalf("%s did not open", sc.block)
 	}
-	p.inventory.ui[sc.slot] = ItemStack{Name: "minecraft:diamond", Count: 3, netID: 77}
+	p.inventory.ui[sc.slot] = ItemStack{Name: "minecraft:diamond", Count: 3, NetID: 77}
 }
 
 // diamonds counts the diamonds the player has outside its UI slots.

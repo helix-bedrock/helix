@@ -333,7 +333,7 @@ func (p *Player) linkCompass(r *world.Region, pos cube.Pos, item *ItemStack) boo
 			}
 			r.SaveBlockEntity(pos)
 		}
-		*item = withTag(*item, trackingHandleTag, e.handle)
+		*item = item.WithTag(trackingHandleTag, e.handle)
 	}
 	playSound(r, pos, soundEvent{name: packet.SoundEventLinkCompassToLodestone, pos: blockCenter(pos), extra: -1}, nil)
 	return true
@@ -359,9 +359,9 @@ func (p *Player) useCompassOnLodestone(r *world.Region, u *BlockUse) bool {
 		return true
 	}
 	made := ItemStack{Name: itemname.LodestoneCompass, Count: 1}
-	enchantLevels(held, func(id, level int16) {
+	held.EachEnchant(func(id, level int16) {
 		if id == vanishingID {
-			made = withTag(made, nbtkey.Ench, []any{map[string]any{nbtkey.ID: id, nbtkey.EnchLevel: level}})
+			made = made.WithTag(nbtkey.Ench, []any{map[string]any{nbtkey.ID: id, nbtkey.EnchLevel: level}})
 		}
 	})
 	if display, ok := held.Tag[nbtkey.Display].(map[string]any); ok {

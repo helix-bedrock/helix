@@ -8,6 +8,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/itemname"
+	"github.com/helix-bedrock/helix/game/item"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
 )
@@ -52,7 +53,7 @@ func craftCases(t *testing.T, p *Player) []craftCase {
 	four := ItemStack{Name: itemname.Stick, Count: 4}
 	var cut uint32
 	for id := range uint32(1 << 14) {
-		if r, ok := p.s.Recipes().Recipe(id); ok && r.Block == stonecutterRecipes && itemFromNetwork(p.s.reg, r.Output[0]).Name == blockname.StoneBrickSlab &&
+		if r, ok := p.s.Recipes().Recipe(id); ok && r.Block == stonecutterRecipes && item.FromNetwork(p.s.reg, r.Output[0]).Name == blockname.StoneBrickSlab &&
 			r.Ingredients()[0].Matches(p.craftItem(ItemStack{Name: blockname.StoneBricks, Count: 1})) {
 			cut = id
 		}
@@ -71,7 +72,7 @@ func craftCases(t *testing.T, p *Player) []craftCase {
 			{protocol.ContainerEnchantingMaterial, enchantLapisSlot, ItemStack{Name: itemname.LapisLazuli, Count: 9}, 1},
 		}, prepare: func() {
 			item := p.inventory.ui[enchantInputSlot]
-			p.enchant.options, p.enchant.input = vanillaEnchantOptions(p, item, 15), item.netID
+			p.enchant.options, p.enchant.input = vanillaEnchantOptions(p, item, 15), item.NetID
 		}, head: func(n byte) protocol.StackRequestAction {
 			return &protocol.CraftRecipeStackRequestAction{RecipeNetworkID: p.enchant.options[0].NetworkID, NumberOfCrafts: n}
 		}},

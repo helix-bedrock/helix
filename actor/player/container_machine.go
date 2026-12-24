@@ -13,6 +13,7 @@ import (
 	"github.com/helix-bedrock/helix/actor/vehicle"
 	"github.com/helix-bedrock/helix/block/circuit"
 	"github.com/helix-bedrock/helix/block/liquid"
+	"github.com/helix-bedrock/helix/game/item"
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
@@ -99,7 +100,7 @@ func (s *Host) loadMachine(pos cube.Pos, saved map[string]any, spec *machineSpec
 	if c.furnace != nil {
 		c.furnace.load(saved)
 	}
-	for _, item := range compounds(saved[nbtkey.Items]) {
+	for _, item := range item.Compounds(saved[nbtkey.Items]) {
 		slot, _ := item[nbtkey.Slot].(uint8)
 		if int(slot) < spec.size {
 			c.items[slot] = s.loadedItem(item)
@@ -327,7 +328,7 @@ func (c *Chest) emptySlots(size int) bool {
 func (c *Chest) fullSlots(size int) bool {
 	for i := range size {
 		s := c.items[i]
-		if s.Empty() || s.Count < s.maxStack(c.s.reg) {
+		if s.Empty() || s.Count < s.MaxStack(c.s.reg) {
 			return false
 		}
 	}
@@ -393,7 +394,7 @@ func (c *Chest) takeOne(r *world.Region, from itemHolder, s ItemStack) bool {
 	if c.shulker && isShulkerBox(s.Name) || !c.shulkerRoomFor(s) {
 		return false
 	}
-	limit := s.maxStack(c.s.reg)
+	limit := s.MaxStack(c.s.reg)
 	for i, size := 0, c.Inventory(r).Size(); i < size; i++ {
 		if c.machine != nil && c.machine.crafter && !c.crafterTakes(i, s) {
 			continue
@@ -408,7 +409,7 @@ func (c *Chest) takeOne(r *world.Region, from itemHolder, s ItemStack) bool {
 			one.Count = 1
 			c.Inventory(r).SetItem(i, one)
 			return true
-		case cur.stacksWith(s) && cur.Count < limit:
+		case cur.StacksWith(s) && cur.Count < limit:
 			if !c.s.mayTransfer(r, from, c.holder(), s) {
 				return false
 			}
@@ -1047,7 +1048,7 @@ func (c *Chest) useBucket(r *world.Region, front cube.Pos, slot int, at mgl32.Ve
 	playSound(r, pos, soundEvent{name: packet.SoundEventBlockClick, pos: at, extra: extra}, nil)
 	it.Count--
 	c.Inventory(r).SetItem(slot, it)
-	if rest := c.Inventory(r).AddItem(ItemStack{Name: next, Count: 1, netID: s.stackIDs.Add(1)}); !rest.Empty() {
+	if rest := c.Inventory(r).AddItem(ItemStack{Name: next, Count: 1, NetID: s.stackIDs.Add(1)}); !rest.Empty() {
 		s.eject(r, rest, pos, dir, at)
 	}
 	return true

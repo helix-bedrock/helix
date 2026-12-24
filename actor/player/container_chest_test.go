@@ -92,8 +92,8 @@ func TestChest(t *testing.T) {
 			t.Fatalf("not paired: %+v %+v", ca, cb)
 		}
 		before = ca
-		ca.items[0] = ItemStack{Name: "minecraft:emerald", Count: 64, netID: 1}
-		cb.items[26] = ItemStack{Name: "minecraft:stick", Count: 2, netID: 2}
+		ca.items[0] = ItemStack{Name: "minecraft:emerald", Count: 64, NetID: 1}
+		cb.items[26] = ItemStack{Name: "minecraft:stick", Count: 2, NetID: 2}
 		r.SaveBlockEntity(a)
 
 		// One behind the other facing the way they line up does not pair.
@@ -154,7 +154,7 @@ func TestChest(t *testing.T) {
 		if !ca.paired || !ca.lead || !cb.paired || cb.lead {
 			t.Fatalf("pair not linked again: %+v %+v", ca, cb)
 		}
-		if ca.items[0].Name != "minecraft:emerald" || ca.items[0].Count != 64 || ca.items[0].netID == 0 {
+		if ca.items[0].Name != "minecraft:emerald" || ca.items[0].Count != 64 || ca.items[0].NetID == 0 {
 			t.Fatalf("items not loaded: %+v", ca.items[0])
 		}
 		if cb.items[26].Name != "minecraft:stick" {
@@ -336,7 +336,7 @@ func TestChestAPI(t *testing.T) {
 		}
 		take := func() protocol.ItemStackResponse {
 			a := &protocol.TakeStackRequestAction{}
-			a.Count, a.Source, a.Destination = 1, slotInfo(containerLevelEntity, 1, c.Inventory(r).Item(1).netID), slotInfo(containerCursor, cursorSlot, 0)
+			a.Count, a.Source, a.Destination = 1, slotInfo(containerLevelEntity, 1, c.Inventory(r).Item(1).NetID), slotInfo(containerCursor, cursorSlot, 0)
 			return p.stackRequest(protocol.ItemStackRequest{RequestID: 1, Actions: []protocol.StackRequestAction{a}})
 		}
 		refuse = true
@@ -348,7 +348,7 @@ func TestChestAPI(t *testing.T) {
 			t.Errorf("rewritten take: status %d, chest %+v", resp.Status, c.Inventory(r).Item(1))
 		}
 		moved := &protocol.TakeStackRequestAction{}
-		moved.Count, moved.Source, moved.Destination = 1, slotInfo(containerLevelEntity, 1, c.Inventory(r).Item(1).netID), slotInfo(containerCombined, 1, 0)
+		moved.Count, moved.Source, moved.Destination = 1, slotInfo(containerLevelEntity, 1, c.Inventory(r).Item(1).NetID), slotInfo(containerCombined, 1, 0)
 		if resp := p.stackRequest(protocol.ItemStackRequest{RequestID: 2, Actions: []protocol.StackRequestAction{moved}}); resp.Status != protocol.ItemStackResponseStatusOK || p.inventory.main[1].Name != "minecraft:apple" {
 			t.Errorf("shift-click: status %d, slot %+v", resp.Status, p.inventory.main[1])
 		}

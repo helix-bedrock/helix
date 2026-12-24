@@ -181,7 +181,7 @@ func (p *Player) Extinguish() {
 func (p *Player) fireProtection() int32 {
 	var n int32
 	for _, s := range p.inventory.armor {
-		enchantLevels(s, func(id, lvl int16) {
+		s.EachEnchant(func(id, lvl int16) {
 			if id == EnchantFireProtection {
 				n += int32(lvl)
 			}

@@ -306,9 +306,6 @@ func (s *Host) createMapScales(dim mcdb.Dimension, pos cube.Pos) (all [mapMaxSca
 	return all
 }
 
-// isMap reports whether the item is a map drawn on, not an empty one.
-func (s ItemStack) isMap() bool { return s.Name == itemname.FilledMap }
-
 // mapID is the ID a map item names, -1 without one.
 func mapID(st ItemStack) int64 {
 	if v, ok := st.Tag[mapTagUUID].(int64); ok {
@@ -340,7 +337,7 @@ func (p *Player) useEmptyMap(held ItemStack) bool {
 	}
 	filled := ItemStack{Name: itemname.FilledMap, Count: 1}
 	if held.Meta == mapMetaLocator {
-		filled = withTag(filled, mapTagPlayers, uint8(1))
+		filled = filled.WithTag(mapTagPlayers, uint8(1))
 	}
 	if display, ok := held.Tag[nbtkey.Display].(map[string]any); ok {
 		if name, ok := display[nbtkey.Name].(string); ok {
@@ -348,11 +345,11 @@ func (p *Player) useEmptyMap(held ItemStack) bool {
 		}
 	}
 	p.mapIndex++
-	filled = withTag(filled, mapTagNameIndex, p.mapIndex)
+	filled = filled.WithTag(mapTagNameIndex, p.mapIndex)
 	scale, _ := tagInt(held.Tag, mapTagScale)
 	pos := p.eyeBlock()
 	d := p.s.createMaps(p.s.mapDimension(p.dim), pos, uint8(min(max(scale, 0), mapMaxScale))) //nolint:gosec // clamped
-	filled = withTag(filled, mapTagUUID, d.id)
+	filled = filled.WithTag(mapTagUUID, d.id)
 	p.send(p.s.mapCreation(d))
 	inv := &p.inventory
 	if s := &inv.main[inv.held]; s.Count > 1 {
@@ -379,11 +376,11 @@ func (p *Player) tickMaps() {
 	}
 	inv := &p.inventory
 	for i := range inv.main {
-		if inv.main[i].isMap() {
+		if inv.main[i].IsMap() {
 			p.tickMap(&inv.main[i], i == int(inv.held), func() { p.sendSlot(i) })
 		}
 	}
-	if inv.offhand[0].isMap() {
+	if inv.offhand[0].IsMap() {
 		p.tickMap(&inv.offhand[0], true, p.sendOffhand)
 	}
 }
@@ -407,7 +404,7 @@ func (p *Player) tickMap(st *ItemStack, held bool, resend func()) {
 		}
 		// A filled map with no data is made where the player is, as BDS does.
 		d = p.s.createMaps(dim, p.eyeBlock(), 0)
-		*st = withTag(*st, mapTagUUID, d.id)
+		*st = st.WithTag(mapTagUUID, d.id)
 		resend()
 	}
 	d.mu.Lock()
@@ -706,7 +703,7 @@ func (p *Player) carriesMap(id int64) bool {
 	inv := &p.inventory
 	for _, l := range [][]ItemStack{inv.main[:], inv.offhand[:], inv.ui[:]} {
 		for _, s := range l {
-			if s.isMap() && mapID(s) == id {
+			if s.IsMap() && mapID(s) == id {
 				return true
 			}
 		}

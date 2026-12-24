@@ -5,6 +5,7 @@ import (
 	"slices"
 
 	"github.com/helix-bedrock/helix/game/direction"
+	"github.com/helix-bedrock/helix/game/item"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
@@ -149,7 +150,7 @@ func (b *Bookshelf) SaveData(pos cube.Pos) map[string]any {
 	m[nbtkey.X], m[nbtkey.Y], m[nbtkey.Z] = int32(pos[0]), int32(pos[1]), int32(pos[2]) //nolint:gosec // block coordinates fit int32
 	items := make([]any, bookshelfSlots)
 	for i, it := range b.items {
-		items[i] = it.nbt(0, false)
+		items[i] = it.NBT(0, false)
 	}
 	m[nbtkey.Items] = items
 	m[bookshelfLastTag] = b.last
@@ -159,7 +160,7 @@ func (b *Bookshelf) SaveData(pos cube.Pos) map[string]any {
 // NetworkData is the same, with the books as shown (shownNBT): their pages stay on the server.
 func (b *Bookshelf) NetworkData(pos cube.Pos) map[string]any {
 	m := b.SaveData(pos)
-	m[nbtkey.Items] = shownList(b.items[:])
+	m[nbtkey.Items] = item.ShownList(b.items[:])
 	return m
 }
 

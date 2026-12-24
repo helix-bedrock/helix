@@ -80,7 +80,7 @@ func (m *Mob) protectionShare(v float32, c DamageCause) float32 {
 		if s.Empty() {
 			continue
 		}
-		enchantLevels(s, func(id, level int16) {
+		s.EachEnchant(func(id, level int16) {
 			if e, ok := m.s.game.enchant(id); ok && e.Protection != nil && points < maxProtectionCount {
 				points += float32(e.Protection(level, c))
 			}
@@ -140,7 +140,7 @@ func (m *Mob) thornsHurt(r *world.Region, by behavior.ID, cause DamageCause) {
 		if s.Empty() {
 			continue
 		}
-		enchantLevels(*s, func(id, level int16) {
+		s.EachEnchant(func(id, level int16) {
 			e, ok := g.enchant(id)
 			if !ok || e.AfterHurt == nil {
 				return

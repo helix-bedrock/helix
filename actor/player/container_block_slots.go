@@ -28,11 +28,11 @@ func (b BlockSlots) SetItem(slot int, it ItemStack) { b.set(slot, it) }
 // Add puts a stack in the slots, on matching stacks first and then in empty ones, and returns
 // what did not fit.
 func (b BlockSlots) Add(h *Host, it ItemStack) ItemStack {
-	limit := it.maxStack(h.reg)
+	limit := it.MaxStack(h.reg)
 	for _, onto := range [...]bool{true, false} {
 		for i := 0; i < b.size && !it.Empty(); i++ {
 			cur := b.item(i)
-			if cur.Empty() == onto || onto && (!cur.stacksWith(it) || cur.Count >= limit) {
+			if cur.Empty() == onto || onto && (!cur.StacksWith(it) || cur.Count >= limit) {
 				continue
 			}
 			put := it

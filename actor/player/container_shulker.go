@@ -6,6 +6,7 @@ import (
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix/block/circuit"
 	"github.com/helix-bedrock/helix/block/shape"
+	"github.com/helix-bedrock/helix/game/item"
 
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/helix/world"
@@ -142,10 +143,10 @@ func (c *Chest) placedFrom(r *world.Region, pl *Placement) {
 		c.facing = uint8(pl.Face) //nolint:gosec // checked just here
 	}
 	c.changed = true
-	if h := tagHolder(pl.Item.Tag); h != nil && h.onDisk() {
+	if h := item.ContentsIn(pl.Item.Tag); h != nil && h.OnDisk() {
 		c.holdFrom(h)
 	}
-	for _, item := range compounds(pl.Item.Tag[nbtkey.Items]) {
+	for _, item := range item.Compounds(pl.Item.Tag[nbtkey.Items]) {
 		if slot, ok := item[nbtkey.Slot].(uint8); ok && int(slot) < chestSize {
 			c.items[slot] = c.s.loadedItem(item)
 		}
@@ -175,7 +176,7 @@ func (s *Host) shulkerDrops(r *world.Region, pos cube.Pos, items []ItemStack) []
 	held := []any{}
 	for i, it := range c.items {
 		if !it.Empty() {
-			held = append(held, it.nbt(i, true))
+			held = append(held, it.NBT(i, true))
 		}
 	}
 	name, _ := c.saved[nbtkey.CustomName].(string)
@@ -184,10 +185,10 @@ func (s *Host) shulkerDrops(r *world.Region, pos cube.Pos, items []ItemStack) []
 			continue
 		}
 		if len(held) > 0 {
-			items[i] = withTag(items[i], nbtkey.Items, packedItems(held))
+			items[i] = items[i].WithTag(nbtkey.Items, item.PackItems(held))
 		}
 		if name != "" {
-			items[i] = withTag(items[i], nbtkey.Display, map[string]any{nbtkey.Name: name})
+			items[i] = items[i].WithTag(nbtkey.Display, map[string]any{nbtkey.Name: name})
 		}
 	}
 	return items
@@ -209,7 +210,7 @@ func (p *Player) shulkerInShulker() bool {
 		return false
 	}
 	for i := range min(len(work), chestSize) {
-		if isShulkerBox(work[i].Name) && work[i].netID != c.items[i].netID {
+		if isShulkerBox(work[i].Name) && work[i].NetID != c.items[i].NetID {
 			return true
 		}
 	}

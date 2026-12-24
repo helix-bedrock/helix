@@ -13,9 +13,9 @@ func TestCraftRepair(t *testing.T) {
 	craftGame(t, p, nil)
 	p.window.open, p.window.kind = true, ContainerInventory
 	pick := ItemStack{Name: "minecraft:iron_pickaxe", Count: 1}
-	first := withDamage(pick, 200).WithEnchant(enchantVanishing, 1).WithEnchant(15, 3)
+	first := pick.WithDamage(200).WithEnchant(enchantVanishing, 1).WithEnchant(15, 3)
 	p.inventory.ui[28] = p.s.freshStack(first)
-	p.inventory.ui[31] = p.s.freshStack(withDamage(pick, 150))
+	p.inventory.ui[31] = p.s.freshStack(pick.WithDamage(150))
 	req := protocol.ItemStackRequest{RequestID: 1, Actions: []protocol.StackRequestAction{
 		&protocol.CraftRecipeStackRequestAction{RecipeNetworkID: specialRecipeID(t, p, repairItemRecipe), NumberOfCrafts: 1},
 		&protocol.CraftResultsDeprecatedStackRequestAction{TimesCrafted: 1},
@@ -43,12 +43,12 @@ func TestCraftRepair(t *testing.T) {
 func TestCraftRepairRules(t *testing.T) {
 	p := testPlayer(t)
 	craftGame(t, p, nil)
-	pick := withDamage(ItemStack{Name: "minecraft:iron_pickaxe", Count: 1}, 10)
+	pick := ItemStack{Name: "minecraft:iron_pickaxe", Count: 1}.WithDamage(10)
 	cases := map[string][]ItemStack{
 		"one item":      {pick},
 		"three items":   {pick, pick, pick},
-		"two kinds":     {pick, withDamage(ItemStack{Name: "minecraft:iron_axe", Count: 1}, 10)},
-		"a stack":       {pick, withTag(pick, "Damage", int32(10))},
+		"two kinds":     {pick, ItemStack{Name: "minecraft:iron_axe", Count: 1}.WithDamage(10)},
+		"a stack":       {pick, pick.WithTag("Damage", int32(10))},
 		"no durability": {{Name: "minecraft:stick", Count: 1}, {Name: "minecraft:stick", Count: 1}},
 	}
 	cases["a stack"][1].Count = 2
@@ -58,8 +58,8 @@ func TestCraftRepairRules(t *testing.T) {
 		}
 	}
 	spear := ItemStack{Name: "minecraft:iron_spear", Count: 1}
-	named := withTag(withDamage(spear, 200), "display", map[string]any{"Name": "old"})
-	got := vanillaCraftRepair(p.s, []ItemStack{{}, named, withDamage(spear, 100)})
+	named := spear.WithDamage(200).WithTag("display", map[string]any{"Name": "old"})
+	got := vanillaCraftRepair(p.s, []ItemStack{{}, named, spear.WithDamage(100)})
 	// Each way round leaves 50; the first is kept, name and all.
 	if itemDamage(got) != 50 || got.Tag["display"] == nil {
 		t.Fatalf("spear %+v", got)
@@ -87,8 +87,8 @@ func TestCraftRepairTimes(t *testing.T) {
 		p := testPlayer(t)
 		craftGame(t, p, nil)
 		p.window.open, p.window.kind = true, ContainerInventory
-		p.inventory.ui[28] = p.s.freshStack(withDamage(pick, 200))
-		p.inventory.ui[31] = p.s.freshStack(withDamage(pick, 150))
+		p.inventory.ui[28] = p.s.freshStack(pick.WithDamage(200))
+		p.inventory.ui[31] = p.s.freshStack(pick.WithDamage(150))
 		a, b := consume(p, 28), consume(p, 31)
 		a.Count, b.Count = c.consume, c.consume
 		req := protocol.ItemStackRequest{RequestID: 1, Actions: []protocol.StackRequestAction{

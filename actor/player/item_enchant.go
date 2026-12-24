@@ -11,7 +11,6 @@ import (
 	"github.com/helix-bedrock/helix/server/plugin"
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/protocol/packet"
-	"github.com/helix-bedrock/world/nbtkey"
 
 	"github.com/helix-bedrock/helix-data/itemname"
 )
@@ -158,7 +157,7 @@ func enchantOrder(all map[int16]*Enchantment) []*Enchantment {
 // enchantment counts for nothing.
 func (g *gameplay) itemHas(s ItemStack, want func(e *Enchantment) bool) bool {
 	found := false
-	enchantLevels(s, func(id, _ int16) {
+	s.EachEnchant(func(id, _ int16) {
 		if e, ok := g.enchant(id); ok && want(e) {
 			found = true
 		}
@@ -592,12 +591,6 @@ func (globalRoll) Float32() float32 { return rand.Float32() } //nolint:gosec // 
 // Int32N is a number in [0, n).
 func (globalRoll) Int32N(n int32) int32 { return rand.Int32N(n) } //nolint:gosec // gameplay randomness
 
-// EnchantLevel is an enchantment and its level on an item.
-type EnchantLevel struct {
-	ID    int16
-	Level int16
-}
-
 // enchantList is an item's enchantments as BDS works on them: the slots of the item, and
 // a list for each activation.
 type enchantList struct {
@@ -617,7 +610,7 @@ func (g *gameplay) activationOf(id int16) uint8 {
 // itemEnchants reads the enchantments on s.
 func (g *gameplay) itemEnchants(s ItemStack) enchantList {
 	l := enchantList{slot: g.rules().items[s.Name].Slot}
-	enchantLevels(s, func(id, level int16) {
+	s.EachEnchant(func(id, level int16) {
 		a := g.activationOf(id)
 		l.lists[a] = append(l.lists[a], EnchantLevel{ID: id, Level: level})
 	})
@@ -686,28 +679,6 @@ func (g *gameplay) add(l *enchantList, v EnchantLevel) bool {
 	return true
 }
 
-// withEnchants returns the stack with only the enchantments of lists, one list after the
-// other, on a Tag of its own.
-func (s ItemStack) withEnchants(lists ...[]EnchantLevel) ItemStack {
-	tag := maps.Clone(s.Tag)
-	if tag == nil {
-		tag = map[string]any{}
-	}
-	var saved []any
-	for _, list := range lists {
-		for _, v := range list {
-			saved = append(saved, map[string]any{nbtkey.ID: v.ID, nbtkey.EnchLevel: v.Level})
-		}
-	}
-	if len(saved) == 0 {
-		delete(tag, nbtkey.Ench)
-	} else {
-		tag[nbtkey.Ench] = saved
-	}
-	s.Tag = tag
-	return s
-}
-
 // applyEnchants is BDS's adding of a list to an item: what fits goes on, and a book
 // with anything on it becomes an enchanted book.
 func (g *gameplay) applyEnchants(s *ItemStack, from enchantList) {
@@ -723,7 +694,7 @@ func (g *gameplay) applyEnchants(s *ItemStack, from enchantList) {
 		if s.Name == itemname.Book {
 			s.Name = itemname.EnchantedBook
 		}
-		*s = s.withEnchants(l.lists[:]...)
+		*s = s.WithEnchants(l.lists[:]...)
 	}
 }
 
@@ -757,40 +728,6 @@ func (g *gameplay) enchantWeight(l enchantList, book bool) int32 {
 	}
 	return sum
 }
-
-// Enchants returns the enchantments saved on the item, in the order it saves them.
-func (s ItemStack) Enchants() []EnchantLevel {
-	var out []EnchantLevel
-	enchantLevels(s, func(id, level int16) { out = append(out, EnchantLevel{ID: id, Level: level}) })
-	return out
-}
-
-// WithEnchant returns the item with an enchantment at level, whatever the rules say:
-// level replaces one already there. Use Host.AddEnchant for the rules.
-func (s ItemStack) WithEnchant(id, level int16) ItemStack {
-	list := s.WithoutEnchant(id).Enchants()
-	return s.withEnchants(append(list, EnchantLevel{ID: id, Level: level}))
-}
-
-// WithoutEnchant returns the item without an enchantment.
-func (s ItemStack) WithoutEnchant(id int16) ItemStack {
-	var kept []EnchantLevel
-	for _, v := range s.Enchants() {
-		if v.ID != id {
-			kept = append(kept, v)
-		}
-	}
-	return s.withEnchants(kept)
-}
-
-// RepairCost returns what anvils have added to the item's price.
-func (s ItemStack) RepairCost() int32 {
-	v, _ := s.Tag[nbtkey.RepairCost].(int32)
-	return v
-}
-
-// WithRepairCost returns the item with that price.
-func (s ItemStack) WithRepairCost(cost int32) ItemStack { return withTag(s, nbtkey.RepairCost, cost) }
 
 // AddEnchant adds an enchantment by the rules a table's own go by, and reports whether
 // it went on. A book becomes an enchanted book. Runs: anywhere.

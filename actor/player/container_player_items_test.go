@@ -39,7 +39,7 @@ func take(count byte, src, dst protocol.StackRequestSlotInfo) *protocol.TakeStac
 // TestStackRequests checks BDS's checks on the player's own inventory.
 func TestStackRequests(t *testing.T) {
 	p := testPlayer(t)
-	sword, emeralds := p.inventory.main[0].netID, p.inventory.main[2].netID
+	sword, emeralds := p.inventory.main[0].NetID, p.inventory.main[2].NetID
 
 	// Half the emeralds to the cursor: the cursor gets a new stack.
 	r := p.stackRequest(protocol.ItemStackRequest{RequestID: -1, Actions: []protocol.StackRequestAction{
@@ -49,7 +49,7 @@ func TestStackRequests(t *testing.T) {
 		p.inventory.main[2].Count != 32 || p.inventory.ui[cursorSlot].Count != 32 {
 		t.Fatalf("take half: %+v", r)
 	}
-	cursor := p.inventory.ui[cursorSlot].netID
+	cursor := p.inventory.ui[cursorSlot].NetID
 
 	// The client names a stack the server does not have there.
 	r = p.stackRequest(protocol.ItemStackRequest{RequestID: -3, Actions: []protocol.StackRequestAction{
@@ -107,7 +107,7 @@ func TestStackRequests(t *testing.T) {
 // TestEquipment checks BDS's armour and offhand rules.
 func TestEquipment(t *testing.T) {
 	p := testPlayer(t)
-	helmet, emeralds := p.inventory.main[5].netID, p.inventory.main[2].netID
+	helmet, emeralds := p.inventory.main[5].NetID, p.inventory.main[2].NetID
 	try := func(count byte, src, dst protocol.StackRequestSlotInfo) uint8 {
 		return p.stackRequest(protocol.ItemStackRequest{RequestID: -1, Actions: []protocol.StackRequestAction{take(count, src, dst)}}).Status
 	}
@@ -153,7 +153,7 @@ func TestDropRequest(t *testing.T) {
 		dropped = append(dropped, s)
 		return true
 	}
-	emeralds := p.inventory.main[2].netID
+	emeralds := p.inventory.main[2].NetID
 	drop := func(count byte, id int32) *protocol.DropStackRequestAction {
 		return &protocol.DropStackRequestAction{Count: count, Source: slotInfo(containerHotbar, 2, id)}
 	}
@@ -232,7 +232,7 @@ func TestInventoryAdd(t *testing.T) {
 	inv := &p.inventory
 	inv.main[2].Count = 60
 	rest := inv.add(p.s.reg, ItemStack{Name: "minecraft:emerald", Count: 10}, ids, changed)
-	if !rest.Empty() || inv.main[2].Count != 64 || inv.main[1].Count != 6 || inv.main[1].netID == 0 || len(filled) != 2 {
+	if !rest.Empty() || inv.main[2].Count != 64 || inv.main[1].Count != 6 || inv.main[1].NetID == 0 || len(filled) != 2 {
 		t.Fatalf("rest %v, slot 2 %d, slot 1 %d, filled %v", rest, inv.main[2].Count, inv.main[1].Count, filled)
 	}
 	for i := range inv.main {
@@ -267,7 +267,7 @@ func TestStackRequestActionsBounded(t *testing.T) {
 			a := &protocol.SwapStackRequestAction{}
 			a.Source, a.Destination = slotInfo(containerCombined, 0, id), slotInfo(containerCombined, 2, id)
 			if len(req.Actions) == 0 {
-				a.Source.StackNetworkID, a.Destination.StackNetworkID = p.inventory.main[0].netID, p.inventory.main[2].netID
+				a.Source.StackNetworkID, a.Destination.StackNetworkID = p.inventory.main[0].NetID, p.inventory.main[2].NetID
 			}
 			req.Actions = append(req.Actions, a)
 		}

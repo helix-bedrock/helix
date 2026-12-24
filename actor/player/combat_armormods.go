@@ -61,7 +61,7 @@ func (s *Host) soulSpeedLevel(r *world.Region, feet mgl32.Vec3, boots ItemStack)
 	if !isSoulGround(s.reg.Blocks.Name(b)) {
 		return 0
 	}
-	lvl, _ := firstEnchantLevel(boots, EnchantSoulSpeed)
+	lvl, _ := boots.EnchantLevel(EnchantSoulSpeed)
 	return max(lvl, 0)
 }
 

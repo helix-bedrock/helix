@@ -5,6 +5,7 @@ import (
 
 	"github.com/helix-bedrock/helix-data/data"
 	"github.com/helix-bedrock/helix/game/crafting"
+	"github.com/helix-bedrock/helix/game/item"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
@@ -304,7 +305,7 @@ func vanillaFurnaceResult(f FurnaceInfo, input ItemStack) (ItemStack, bool) {
 	}
 	out, ok := ItemStack{}, false
 	if r := table.Smelt(fu.kind.recipes, s.craftItem(input)); r != nil {
-		out = itemFromNetwork(s.reg, r.Output[0])
+		out = item.FromNetwork(s.reg, r.Output[0])
 		ok = !out.Empty()
 	}
 	fu.table, fu.lastIn, fu.lastOut, fu.lastResult = table, ItemStack{Name: input.Name, Meta: input.Meta}, out, ok
@@ -391,10 +392,10 @@ func (f *Furnace) canSmelt(info FurnaceInfo, result FurnaceResultFunc) (ItemStac
 	if have.Empty() {
 		return out, true
 	}
-	if !have.stacksWith(out) {
+	if !have.StacksWith(out) {
 		return ItemStack{}, false
 	}
-	return out, have.Count < have.maxStack(c.s.reg)
+	return out, have.Count < have.MaxStack(c.s.reg)
 }
 
 // tickFurnace is BDS's furnace tick: the fuel burns down with its sound, a new item of
@@ -511,10 +512,10 @@ func (f *Furnace) smelt(info FurnaceInfo, out ItemStack) {
 		switch {
 		case have.Empty():
 			inv.SetItem(furnaceResult, out)
-		case have.stacksWith(out):
+		case have.StacksWith(out):
 			// BDS adds the whole result; Helix stops at a full stack, which only a
 			// plugin's recipe making several items could pass.
-			have.Count = uint8(min(int(have.Count)+int(out.Count), int(have.maxStack(c.s.reg)))) //nolint:gosec // at most a stack
+			have.Count = uint8(min(int(have.Count)+int(out.Count), int(have.MaxStack(c.s.reg)))) //nolint:gosec // at most a stack
 			inv.SetItem(furnaceResult, have)
 		}
 	}
@@ -619,7 +620,7 @@ func (c *Chest) furnaceTakeOne(r *world.Region, from itemHolder, s ItemStack, fr
 		one.Count = 1
 		c.ownInventory().SetItem(slot, one)
 		return true
-	case cur.stacksWith(s) && cur.Count < s.maxStack(c.s.reg):
+	case cur.StacksWith(s) && cur.Count < s.MaxStack(c.s.reg):
 		if !c.s.mayTransfer(r, from, c.holder(), s) {
 			return false
 		}

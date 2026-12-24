@@ -12,6 +12,7 @@ import (
 	"github.com/helix-bedrock/helix/block/blockuse"
 	"github.com/helix-bedrock/helix/block/circuit"
 	"github.com/helix-bedrock/helix/game/direction"
+	"github.com/helix-bedrock/helix/game/item"
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
@@ -198,7 +199,7 @@ type Chest struct {
 	waiters []func(*world.Region)
 	// boxHeld is where a cold box placed from an item finds its items: the item's stored
 	// contents, never read until something uses them (player_held_chest.go).
-	boxHeld *heldItems
+	boxHeld *item.Contents
 	// saved keeps the other fields of the saved chest (CustomName, LootTable...),
 	// written back as they were.
 	saved map[string]any
@@ -486,7 +487,7 @@ func (e chestEntities) Load(pos cube.Pos, saved map[string]any) (world.BlockEnti
 	}
 	c := &Chest{s: e.s, pos: pos, lead: true, ender: id == nbtkey.BlockEntityEnderChest, shulker: id == nbtkey.BlockEntityShulkerBox, saved: maps.Clone(saved)}
 	c.facing, _ = saved[shulkerFacingTag].(uint8)
-	for _, item := range compounds(saved[nbtkey.Items]) {
+	for _, item := range item.Compounds(saved[nbtkey.Items]) {
 		slot, _ := item[nbtkey.Slot].(uint8)
 		if int(slot) < chestSize {
 			c.items[slot] = e.s.loadedItem(item)
@@ -506,7 +507,7 @@ func (e chestEntities) Load(pos cube.Pos, saved map[string]any) (world.BlockEnti
 	findable, _ := saved[nbtkey.Findable].(uint8)
 	c.findable = findable != 0
 	if ref, ok := saved[hx.ItemsRefTag].(map[string]any); ok && c.shulker {
-		if h := heldFromRef(ref); h != nil {
+		if h := item.ContentsFromRef(ref); h != nil {
 			c.holdFrom(h)
 		}
 	}
@@ -563,7 +564,7 @@ func (c *Chest) SaveData(pos cube.Pos) map[string]any {
 	items := []any{}
 	for i, s := range c.items {
 		if !s.Empty() {
-			items = append(items, s.nbt(i, true))
+			items = append(items, s.NBT(i, true))
 		}
 	}
 	m[nbtkey.Items], m[nbtkey.Findable] = items, boolByte(c.findable)
@@ -1210,10 +1211,10 @@ func (p *Player) commitChestWork() {
 		if cur == nil {
 			break
 		}
-		if sameHolding(*cur, s) {
+		if cur.Unchanged(s) {
 			continue
 		}
-		if c := p.windowChest(r); c != nil && c.furnace != nil && i == furnaceResult && !cur.Empty() && (s.Empty() || cur.stacksWith(s) && s.Count < cur.Count) {
+		if c := p.windowChest(r); c != nil && c.furnace != nil && i == furnaceResult && !cur.Empty() && (s.Empty() || cur.StacksWith(s) && s.Count < cur.Count) {
 			c.resultTaken(r, p, *cur, int(cur.Count)-int(s.Count))
 		}
 		*cur = s

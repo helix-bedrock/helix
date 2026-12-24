@@ -6,6 +6,7 @@ import (
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/data"
 	"github.com/helix-bedrock/helix-data/identifier"
+	"github.com/helix-bedrock/helix/game/item"
 	"github.com/helix-bedrock/helix/server/registry"
 )
 
@@ -30,7 +31,7 @@ var itemFamilies = sync.OnceValue(func() map[string]string {
 	}
 	families := make(map[string]string, len(names.Split))
 	for _, old := range names.Split {
-		first, _ := upgradedItem(old, 0)
+		first, _ := item.Upgraded(old, 0)
 		families[first] = old
 	}
 	return families
@@ -56,7 +57,7 @@ var kindBits = map[string]int16{
 
 // commandItem is the item and aux value a command means by a name and data value, in the order
 // NewItem takes them.
-func commandItem(name string, data int16, count int) (item string, n int, aux int16) {
+func commandItem(name string, data int16, count int) (current string, n int, aux int16) {
 	names := commandItemNames()
 	full := identifier.Full(name)
 	if names == nil || !identifier.Vanilla(full) {
@@ -71,12 +72,12 @@ func commandItem(name string, data int16, count int) (item string, n int, aux in
 	if mask, ok := kindBits[full]; ok {
 		data &= mask
 	}
-	item, aux = upgradedItem(full, data)
+	current, aux = item.Upgraded(full, data)
 	// A value no item had is the first item.
-	if first, zero := upgradedItem(full, 0); item != first && aux == data && data != 0 {
+	if first, zero := item.Upgraded(full, 0); current != first && aux == data && data != 0 {
 		return first, count, zero
 	}
-	return item, count, aux
+	return current, count, aux
 }
 
 // commandItemList is the item names clients are offered, as BDS's Item list has them: every item,

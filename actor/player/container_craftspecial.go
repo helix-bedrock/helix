@@ -433,6 +433,6 @@ func copyBook(_ *Host, grid []ItemStack) []ItemStack {
 		return nil
 	}
 	book.Count = 1
-	copies := withTag(ItemStack{Name: itemname.WrittenBook, Count: blank, Tag: book.Tag}, bookGenerationTag, generation+1)
+	copies := ItemStack{Name: itemname.WrittenBook, Count: blank, Tag: book.Tag}.WithTag(bookGenerationTag, generation+1)
 	return []ItemStack{copies, book}
 }

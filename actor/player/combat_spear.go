@@ -135,7 +135,7 @@ func (p *Player) kineticDamage(target Living, base float32) float32 {
 	g := p.s.game
 	v := base + p.attributes.get(attrAttackDamage)
 	var melee float32
-	enchantLevels(p.inventory.Held(), func(id, level int16) {
+	p.inventory.Held().EachEnchant(func(id, level int16) {
 		if e, ok := p.hitEnchant(id); ok && e.Melee != nil {
 			melee += e.Melee(p, level, target)
 		}

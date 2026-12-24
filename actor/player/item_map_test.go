@@ -32,7 +32,7 @@ func TestLockedCopyRequestKeepsNoMap(t *testing.T) {
 	p.flush = func() {}
 	p.s.maps = newMapStore(nil)
 	p.s.addMap(&mapData{id: 5, parent: -1, tracked: map[int64]*mapTracked{}})
-	p.inventory.main[0] = withTag(ItemStack{Name: itemname.FilledMap, Count: 1}, mapTagUUID, int64(5))
+	p.inventory.main[0] = ItemStack{Name: itemname.FilledMap, Count: 1}.WithTag(mapTagUUID, int64(5))
 	for id := int64(100); id < 110; id++ {
 		handleMapCreateLockedCopy(p, &packet.MapCreateLockedCopy{OriginalMapID: 5, NewMapID: id})
 	}
@@ -50,12 +50,12 @@ func TestRefusedLockKeepsNoMap(t *testing.T) {
 	recipe := specialRecipeID(t, p, mapLockCartography)
 	runIn(t, d, func(*world.Region) {
 		p.window.open, p.window.kind = true, ContainerCartography
-		p.inventory.ui[cartographyInputSlot] = withID(withTag(ItemStack{Name: itemname.FilledMap, Count: 1}, mapTagUUID, int64(5)), p.s.nextStackID)
+		p.inventory.ui[cartographyInputSlot] = withID(ItemStack{Name: itemname.FilledMap, Count: 1}.WithTag(mapTagUUID, int64(5)), p.s.nextStackID)
 		p.inventory.ui[cartographyAdditionalSlot] = withID(ItemStack{Name: blockname.GlassPane, Count: 1}, p.s.nextStackID)
 		craft := &protocol.CraftRecipeStackRequestAction{RecipeNetworkID: recipe, NumberOfCrafts: 1}
 		use := func(container, slot byte) protocol.StackRequestAction {
 			a := &protocol.ConsumeStackRequestAction{}
-			a.Count, a.Source = 1, slotInfo(container, slot, p.inventory.ui[slot].netID)
+			a.Count, a.Source = 1, slotInfo(container, slot, p.inventory.ui[slot].NetID)
 			return a
 		}
 		// The craft alone uses nothing up and takes nothing: refused.

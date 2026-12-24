@@ -124,7 +124,7 @@ func (b *Brushable) SaveData(pos cube.Pos) map[string]any {
 	m[brushCountTag] = b.count
 	m[brushDirectionTag] = b.dir
 	if !b.item.Empty() {
-		m[brushItemTag] = b.item.nbt(0, false)
+		m[brushItemTag] = b.item.NBT(0, false)
 	}
 	return m
 }
@@ -134,7 +134,7 @@ func (b *Brushable) SaveData(pos cube.Pos) map[string]any {
 func (b *Brushable) NetworkData(pos cube.Pos) map[string]any {
 	m := b.SaveData(pos)
 	if !b.item.Empty() {
-		m[brushItemTag] = b.item.shownNBT()
+		m[brushItemTag] = b.item.ShownNBT()
 	}
 	return m
 }

@@ -105,7 +105,7 @@ func withPattern(banner ItemStack, id string, color uint8) ItemStack {
 	}
 	layers = append(layers, map[string]any{bannerPatternTag: id, bannerColorTag: int32(color)})
 	banner.Count = 1
-	return withTag(banner, bannerPatternsTag, layers)
+	return banner.WithTag(bannerPatternsTag, layers)
 }
 
 // craftLoom is BDS's loom action: the result is worked out by the server from the

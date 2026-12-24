@@ -131,8 +131,8 @@ func (p *Player) tickShield() {
 	switch {
 	case !up || held == nil:
 		sh.raisedAt, sh.raisedID = 0, 0
-	case sh.raisedID != held.netID:
-		sh.raisedAt, sh.raisedID = sh.clock, held.netID
+	case sh.raisedID != held.NetID:
+		sh.raisedAt, sh.raisedID = sh.clock, held.NetID
 	}
 	if p.shieldFlags() != before {
 		p.sendShieldFlags()

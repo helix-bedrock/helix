@@ -1,6 +1,7 @@
 package player
 
 import (
+	"github.com/helix-bedrock/helix/game/item"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
 
@@ -75,9 +76,9 @@ func (p *Player) adventureMay(name string, destroy bool) bool {
 		return p.abilities.Flag(AbilityPrivilegedBuilder)
 	}
 	if destroy {
-		return listsBlock(held.CanDestroy(), name)
+		return item.ListsBlock(held.CanDestroy(), name)
 	}
-	return listsBlock(held.CanPlaceOn(), name)
+	return item.ListsBlock(held.CanPlaceOn(), name)
 }
 
 // ignoresDestroyPermission is BDS's getIgnoresDestroyPermissions: only an item frame holding

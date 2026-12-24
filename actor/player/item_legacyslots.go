@@ -61,11 +61,11 @@ func (p *Player) keepLegacySlots(pk *packet.InventoryTransaction) {
 	for _, set := range pk.LegacySetItemSlots {
 		kind, stacks := p.legacyContainer(set.ContainerID)
 		for _, slot := range set.Slots {
-			if int(slot) >= len(stacks) || stacks[slot].netID == 0 {
+			if int(slot) >= len(stacks) || stacks[slot].NetID == 0 {
 				continue
 			}
 			if n := p.requests.legacy.at(kind, slot); n != nil {
-				*n = legacyName{id: pk.LegacyRequestID, netID: stacks[slot].netID}
+				*n = legacyName{id: pk.LegacyRequestID, netID: stacks[slot].NetID}
 			}
 		}
 	}

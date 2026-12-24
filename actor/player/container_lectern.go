@@ -4,6 +4,7 @@ import (
 	"maps"
 
 	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/helix/game/item"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
@@ -99,7 +100,7 @@ func (l *Lectern) DropBook(r *world.Region, pos cube.Pos) {
 
 // bookPages is how many pages a book holds: its pages list, read back if it is stored.
 func bookPages(book ItemStack) int32 {
-	v, _ := pagesOf(book.Tag)
+	v, _ := item.Pages(book.Tag)
 	list, _ := v.([]any)
 	return int32(len(list)) //nolint:gosec // a book's pages fit
 }
@@ -153,7 +154,7 @@ func (l *Lectern) SaveData(pos cube.Pos) map[string]any {
 		m[lecternHasBookTag] = uint8(1)
 		m[lecternPageTag] = l.page
 		m[lecternPagesTag] = l.pages
-		m[lecternBookTag] = l.book.nbt(0, false)
+		m[lecternBookTag] = l.book.NBT(0, false)
 	}
 	return m
 }
@@ -162,10 +163,10 @@ func (l *Lectern) SaveData(pos cube.Pos) map[string]any {
 // draws the book and opens it from this.
 func (l *Lectern) NetworkData(pos cube.Pos) map[string]any {
 	m := l.SaveData(pos)
-	if pagesHolder(l.book.Tag) != nil {
+	if item.PagesIn(l.book.Tag) != nil {
 		book := l.book
-		book.Tag = withPages(book.Tag)
-		m[lecternBookTag] = book.nbt(0, false)
+		book.Tag = item.WithPages(book.Tag)
+		m[lecternBookTag] = book.NBT(0, false)
 	}
 	return m
 }

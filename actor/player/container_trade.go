@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/helix-bedrock/helix/game/item"
 	"github.com/helix-bedrock/helix/game/loot"
 
 	"github.com/helix-bedrock/entity/behavior"
@@ -446,7 +447,7 @@ func (o *Mob) tradeStack(it tradeItem) (s ItemStack, mult float32, cost int32, o
 	} else if !o.m.Test(it.filter) {
 		return ItemStack{}, 0, 0, false
 	}
-	name, aux := namedItem(it.Item)
+	name, aux := item.Named(it.Item)
 	count := it.Quantity.Min
 	if it.Quantity.Max > count {
 		count += rnd.NextInt(it.Quantity.Max - count)
@@ -539,7 +540,7 @@ func (o *Mob) enchantBookForTrading(st *ItemStack, f tradeFunction) int32 {
 	level := e.MinLevel + rnd.NextInt(max(e.MaxLevel-e.MinLevel, 0)+1)
 	cost := rnd.NextInt(max(baseRand+level*perRand, 1)) + base + level*per
 	if e.Treasure {
-		cost = min(cost*2, int32(st.maxStack(o.s.reg)))
+		cost = min(cost*2, int32(st.MaxStack(o.s.reg)))
 	}
 	if st.Name == itemname.Book {
 		st.Name = itemname.EnchantedBook
@@ -587,7 +588,7 @@ func (o *Mob) price(p *Player, off *tradeOffer) uint8 {
 		hero = -max(1, int32(math.Floor(float64(base*(heroBase+heroPerLevel*float32(amp))))))
 	}
 	price := max(0, int32(math.Floor(float64(base*float32(off.dem)*off.multA)))) + off.baseA + o.curedPrice(off) + hero
-	return uint8(min(max(price, 1), int32(off.buyA.maxStack(o.s.reg)))) //nolint:gosec // bounded
+	return uint8(min(max(price, 1), int32(off.buyA.MaxStack(o.s.reg)))) //nolint:gosec // bounded
 }
 
 // discounted reports whether the player the offer was last priced for pays less than its base
@@ -693,13 +694,13 @@ func offersTagOf(t *villagerTrades, network bool) map[string]any {
 	recipes := make([]any, 0, len(t.offers))
 	for _, off := range t.offers {
 		m := map[string]any{
-			tradeKeyBuyA: off.buyA.nbt(0, false), tradeKeySell: off.sell.nbt(0, false),
+			tradeKeyBuyA: off.buyA.NBT(0, false), tradeKeySell: off.sell.NBT(0, false),
 			tradeKeyOfferTier: off.tier, tradeKeyUses: off.uses, tradeKeyMaxUses: off.maxUses, tradeKeyTraderExp: off.traderExp,
 			tradeKeyRewardExp: boolByte(off.rewardExp), tradeKeyDemand: off.dem, tradeKeyCountA: off.baseA, tradeKeyCountB: off.baseB,
 			tradeKeyMultiplierA: off.multA, tradeKeyMultiplierB: off.multB,
 		}
 		if !off.buyB.Empty() {
-			m[tradeKeyBuyB] = off.buyB.nbt(0, false)
+			m[tradeKeyBuyB] = off.buyB.NBT(0, false)
 		}
 		if network {
 			m[tradeKeyNetID] = off.netID
@@ -950,9 +951,9 @@ func (o *Mob) readOffers(tag map[string]any) *villagerTrades {
 			continue
 		}
 		off := tradeOffer{netID: o.s.tradeIDs.Add(1)}
-		off.buyA = itemFromNBT(asMap(m[tradeKeyBuyA]))
-		off.buyB = itemFromNBT(asMap(m[tradeKeyBuyB]))
-		off.sell = itemFromNBT(asMap(m[tradeKeySell]))
+		off.buyA = item.FromNBT(asMap(m[tradeKeyBuyA]))
+		off.buyB = item.FromNBT(asMap(m[tradeKeyBuyB]))
+		off.sell = item.FromNBT(asMap(m[tradeKeySell]))
 		off.tier, _ = m[tradeKeyOfferTier].(int32)
 		off.uses, _ = m[tradeKeyUses].(int32)
 		off.maxUses, _ = m[tradeKeyMaxUses].(int32)
@@ -993,7 +994,7 @@ func (o *Mob) Carried(m *mob.Mob) {
 	pk := o.handPacket(mob.EquipMainhand)
 	if it := m.Equipment(mob.EquipMainhand); !it.Empty() {
 		if st, ok := o.s.tradeItem(it.Name, it.Aux, 1); ok {
-			pk.NewItem = st.networkShown(o.s.reg)
+			pk.NewItem = st.NetworkShown(o.s.reg)
 		}
 	}
 	o.entity.Send(pk)

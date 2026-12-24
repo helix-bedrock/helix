@@ -8,6 +8,7 @@ import (
 	"github.com/helix-bedrock/helix-data/data"
 	"github.com/helix-bedrock/helix-data/statename"
 	"github.com/helix-bedrock/helix/game/direction"
+	"github.com/helix-bedrock/helix/game/item"
 	"github.com/helix-bedrock/world/cube"
 )
 
@@ -38,7 +39,7 @@ func TestCreativeRedstonePlaces(t *testing.T) {
 		"minecraft:comparator": "minecraft:unpowered_comparator",
 	}
 	for _, it := range pk.Items {
-		s := itemFromNetwork(p.s.reg, it.Item)
+		s := item.FromNetwork(p.s.reg, it.Item)
 		block, ok := want[s.Name]
 		if !ok {
 			continue

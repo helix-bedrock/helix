@@ -13,6 +13,7 @@ import (
 	"github.com/helix-bedrock/helix-data/statename"
 	"github.com/helix-bedrock/helix/game/crafting"
 	"github.com/helix-bedrock/helix/game/direction"
+	"github.com/helix-bedrock/helix/game/item"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
@@ -85,14 +86,14 @@ func (c *Chest) crafterTakes(slot int, s ItemStack) bool {
 	if cur.Empty() {
 		return true
 	}
-	if !cur.stacksWith(s) || cur.Count >= cur.maxStack(c.s.reg) {
+	if !cur.StacksWith(s) || cur.Count >= cur.MaxStack(c.s.reg) {
 		return false
 	}
 	for i := slot + 1; i < crafterSize; i++ {
 		if c.slotDisabled(i) {
 			continue
 		}
-		if later := c.items[i]; later.Empty() || cur.Count > later.Count && later.stacksWith(cur) {
+		if later := c.items[i]; later.Empty() || cur.Count > later.Count && later.StacksWith(cur) {
 			return false
 		}
 	}
@@ -172,7 +173,7 @@ func (c *Chest) crafterResults() []ItemStack {
 	var made []ItemStack
 	if recipe := s.Recipes().Find(craftingTableRecipes, grid); recipe != nil {
 		for _, out := range recipe.Output {
-			made = append(made, itemFromNetwork(s.reg, out))
+			made = append(made, item.FromNetwork(s.reg, out))
 		}
 		if recipe.KeepsData {
 			s.keepData(made, items)

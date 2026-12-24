@@ -1,6 +1,7 @@
 package player
 
 import (
+	"github.com/helix-bedrock/helix/game/item"
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
@@ -51,11 +52,11 @@ func (inv *playerItems) Slot(i int) ItemStack {
 	return inv.main[i]
 }
 
-// offload hands the big contents of every item to the Host's writer (player_helditems.go).
+// offload hands the big contents of every item to the Host's writer ([item.Writer]).
 func (inv *playerItems) offload(s *Host) {
 	for _, list := range [...][]ItemStack{inv.main[:], inv.armor[:], inv.offhand[:], inv.ui[:], inv.ender[:]} {
 		for _, it := range list {
-			s.held.offloadStack(it)
+			s.held.OffloadStack(it)
 		}
 	}
 }
@@ -63,27 +64,27 @@ func (inv *playerItems) offload(s *Host) {
 // load reads the items BDS saved: Inventory and PlayerUIItems by their
 // Slot, Armor and Offhand in order. Each stack gets a network ID.
 func (inv *playerItems) load(data map[string]any, ids func() int32) {
-	for _, m := range compounds(data[nbtkey.PlayerInventory]) {
+	for _, m := range item.Compounds(data[nbtkey.PlayerInventory]) {
 		if slot, ok := m[nbtkey.Slot].(uint8); ok && int(slot) < inventorySize {
-			inv.main[slot] = withID(itemFromNBT(m), ids)
+			inv.main[slot] = withID(item.FromNBT(m), ids)
 		}
 	}
-	for i, m := range compounds(data[nbtkey.Armor]) {
+	for i, m := range item.Compounds(data[nbtkey.Armor]) {
 		if i < armorSize {
-			inv.armor[i] = withID(itemFromNBT(m), ids)
+			inv.armor[i] = withID(item.FromNBT(m), ids)
 		}
 	}
-	if l := compounds(data[nbtkey.Offhand]); len(l) > 0 {
-		inv.offhand[0] = withID(itemFromNBT(l[0]), ids)
+	if l := item.Compounds(data[nbtkey.Offhand]); len(l) > 0 {
+		inv.offhand[0] = withID(item.FromNBT(l[0]), ids)
 	}
-	for _, m := range compounds(data[nbtkey.PlayerUIItems]) {
+	for _, m := range item.Compounds(data[nbtkey.PlayerUIItems]) {
 		if slot, ok := m[nbtkey.Slot].(uint8); ok && int(slot) < uiSize {
-			inv.ui[slot] = withID(itemFromNBT(m), ids)
+			inv.ui[slot] = withID(item.FromNBT(m), ids)
 		}
 	}
-	for _, m := range compounds(data[nbtkey.PlayerEnderChest]) {
+	for _, m := range item.Compounds(data[nbtkey.PlayerEnderChest]) {
 		if slot, ok := m[nbtkey.Slot].(uint8); ok && int(slot) < chestSize {
-			inv.ender[slot] = withID(itemFromNBT(m), ids)
+			inv.ender[slot] = withID(item.FromNBT(m), ids)
 		}
 	}
 	if held, ok := data[nbtkey.PlayerSelectedSlot].(int32); ok && held >= 0 && held < hotbarSize {
@@ -127,48 +128,20 @@ func (p *Player) tickUILeftovers() {
 	p.flush()
 }
 
-// compounds reads an NBT list of compounds, decoding one kept as a Raw (packItems).
-func compounds(v any) []map[string]any {
-	l, _ := unpacked(v).([]any)
-	out := make([]map[string]any, 0, len(l))
-	for _, x := range l {
-		if m, ok := x.(map[string]any); ok {
-			out = append(out, m)
-		}
-	}
-	return out
-}
-
-// loadedItem is a saved item read back with a network ID, its big contents handed to the
-// writer. Every holder of items loads through it.
-func (s *Host) loadedItem(m map[string]any) ItemStack {
-	st := withID(itemFromNBT(m), s.nextStackID)
-	s.held.offloadStack(st)
-	return st
-}
-
-// withID gives a stack that is not empty a new network ID from ids.
-func withID(s ItemStack, ids func() int32) ItemStack {
-	if !s.Empty() {
-		s.netID = ids()
-	}
-	return s
-}
-
 // save writes the items as BDS saves them.
 func (inv *playerItems) save(data map[string]any) {
 	main := make([]any, inventorySize)
 	for i, s := range inv.main {
-		main[i] = s.nbt(i, true)
+		main[i] = s.NBT(i, true)
 	}
 	armor := make([]any, armorSize)
 	for i, s := range inv.armor {
-		armor[i] = s.nbt(i, false)
+		armor[i] = s.NBT(i, false)
 	}
 	var ui []any
 	for i, s := range inv.ui {
 		if !s.Empty() {
-			ui = append(ui, s.nbt(i, true))
+			ui = append(ui, s.NBT(i, true))
 		}
 	}
 	if ui == nil {
@@ -177,13 +150,13 @@ func (inv *playerItems) save(data map[string]any) {
 	ender := []any{}
 	for i, s := range inv.ender {
 		if !s.Empty() {
-			ender = append(ender, s.nbt(i, true))
+			ender = append(ender, s.NBT(i, true))
 		}
 	}
 	data[nbtkey.PlayerEnderChest] = ender
 	data[nbtkey.PlayerInventory], data[nbtkey.Armor], data[nbtkey.PlayerUIItems] = main, armor, ui
-	data[nbtkey.Offhand] = []any{inv.offhand[0].nbt(0, false)}
-	data[nbtkey.Mainhand] = []any{inv.Held().nbt(0, false)}
+	data[nbtkey.Offhand] = []any{inv.offhand[0].NBT(0, false)}
+	data[nbtkey.Mainhand] = []any{inv.Held().NBT(0, false)}
 	data[nbtkey.PlayerSelectedSlot] = int32(inv.held)
 }
 
@@ -212,9 +185,9 @@ func (inv *playerItems) freeSlot() int {
 // slotWithRoom returns the first slot holding s's item with room for more, -1
 // if none.
 func (inv *playerItems) slotWithRoom(reg *registry.Registry, s ItemStack) int {
-	max := s.maxStack(reg)
+	max := s.MaxStack(reg)
 	for i := range inv.main {
-		if o := &inv.main[i]; !o.Empty() && o.stacksWith(s) && o.Count < max {
+		if o := &inv.main[i]; !o.Empty() && o.StacksWith(s) && o.Count < max {
 			return i
 		}
 	}
@@ -231,7 +204,7 @@ func (inv *playerItems) canAdd(reg *registry.Registry, s ItemStack) bool {
 // free slot, until none is left. It returns what did not fit; changed is told
 // each slot it filled, ids numbers new stacks.
 func (inv *playerItems) add(reg *registry.Registry, s ItemStack, ids func() int32, changed func(int)) ItemStack {
-	maxStack := s.maxStack(reg)
+	maxStack := s.MaxStack(reg)
 	if maxStack == 0 {
 		return s
 	}
@@ -240,7 +213,7 @@ func (inv *playerItems) add(reg *registry.Registry, s ItemStack, ids func() int3
 		if i < 0 {
 			return s
 		}
-		s.netID = ids()
+		s.NetID = ids()
 		inv.main[i] = s
 		changed(i)
 		return ItemStack{}
@@ -259,7 +232,7 @@ func (inv *playerItems) add(reg *registry.Registry, s ItemStack, ids func() int3
 		}
 		moved := min(maxStack, s.Count)
 		placed := s
-		placed.Count, placed.netID = moved, ids()
+		placed.Count, placed.NetID = moved, ids()
 		inv.main[i] = placed
 		s.Count -= moved
 		changed(i)

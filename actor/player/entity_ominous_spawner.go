@@ -8,6 +8,7 @@ import (
 	"github.com/helix-bedrock/helix-data/entityname"
 	"github.com/helix-bedrock/helix-data/itemname"
 	"github.com/helix-bedrock/helix/actor/projectile"
+	"github.com/helix-bedrock/helix/game/item"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
@@ -86,11 +87,11 @@ func (o *OminousItemSpawner) config(uid int64, pos mgl32.Vec3) world.EntityConfi
 // loadOminousItemSpawner brings a saved item spawner back with its item and ticks left.
 func (s *Host) loadOminousItemSpawner(r *world.Region, at mcdb.ChunkPos, saved chunk.Entity) bool {
 	pos, ok := floats(saved.Data[nbtkey.Pos])
-	item, okItem := saved.Data[nbtkey.Item].(map[string]any)
+	held, okItem := saved.Data[nbtkey.Item].(map[string]any)
 	if !ok || !okItem || len(pos) != 3 {
 		return false
 	}
-	o := &OminousItemSpawner{s: s, item: itemFromNBT(item), saved: saved.Data}
+	o := &OminousItemSpawner{s: s, item: item.FromNBT(held), saved: saved.Data}
 	o.life, _ = saved.Data[ominousKeyTicks].(int32)
 	if o.item.Empty() {
 		return false
@@ -104,7 +105,7 @@ func (o *OminousItemSpawner) spawnPackets(e *world.Entity) []packet.Packet {
 	m := actorDefaults()
 	m[protocol.EntityDataKeyWidth] = float32(ominousSpawnerSize)
 	m[protocol.EntityDataKeyHeight] = float32(ominousSpawnerSize)
-	m[ominousDataItem] = o.item.nbt(0, false)
+	m[ominousDataItem] = o.item.NBT(0, false)
 	m[ominousDataTicks] = o.life
 	return []packet.Packet{&packet.AddActor{
 		EntityUniqueID: e.UniqueID(), EntityRuntimeID: e.RuntimeID(), EntityType: entityname.OminousItemSpawner,
@@ -133,7 +134,7 @@ func (o *OminousItemSpawner) save(e *world.Entity) (chunk.Entity, bool) {
 	data[nbtkey.Rotation] = []float32{0, 0}
 	data[nbtkey.Motion] = []float32{0, 0, 0}
 	data[ominousKeyTicks] = o.life
-	data[nbtkey.Item] = o.item.nbt(0, false)
+	data[nbtkey.Item] = o.item.NBT(0, false)
 	return chunk.Entity{ID: e.UniqueID(), Data: data}, true
 }
 

@@ -2,6 +2,7 @@ package player
 
 import (
 	"github.com/helix-bedrock/helix/block/circuit"
+	"github.com/helix-bedrock/helix/game/item"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/nbt"
 	"github.com/helix-bedrock/world/cube"
@@ -180,7 +181,7 @@ func (c *Chest) warm() { c.Warm(c.pos) }
 
 // fillItems puts the saved items in their slots.
 func (c *Chest) fillItems(saved map[string]any) {
-	for _, item := range compounds(saved[nbtkey.Items]) {
+	for _, item := range item.Compounds(saved[nbtkey.Items]) {
 		slot, _ := item[nbtkey.Slot].(uint8)
 		if int(slot) < c.halfSize() {
 			c.items[slot] = c.s.loadedItem(item)

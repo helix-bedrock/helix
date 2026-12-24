@@ -5,6 +5,7 @@ import (
 
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/itemname"
+	"github.com/helix-bedrock/helix/game/item"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/world/nbtkey"
@@ -15,7 +16,7 @@ func keepID(t *testing.T, p *Player, from, to string) uint32 {
 	t.Helper()
 	for _, r := range p.s.reg.Crafting.Packet().UserDataShapelessRecipes {
 		rec, ok := p.s.Recipes().Recipe(r.RecipeNetworkID)
-		if ok && rec.Input[0].Name == from && itemFromNetwork(p.s.reg, r.Output[0]).Name == to {
+		if ok && rec.Input[0].Name == from && item.FromNetwork(p.s.reg, r.Output[0]).Name == to {
 			return r.RecipeNetworkID
 		}
 	}
@@ -37,7 +38,7 @@ func TestEveryDataKeepingRecipe(t *testing.T) {
 		if !ok {
 			t.Fatalf("%s is unknown", r.RecipeID)
 		}
-		p.inventory.ui[28] = p.s.freshStack(withTag(ItemStack{Name: rec.Input[0].Name, Count: 1}, nbtkey.Display, name))
+		p.inventory.ui[28] = p.s.freshStack(ItemStack{Name: rec.Input[0].Name, Count: 1}.WithTag(nbtkey.Display, name))
 		p.inventory.ui[29] = p.s.freshStack(ItemStack{Name: rec.Input[1].Name, Count: 1})
 		p.inventory.main[1] = ItemStack{}
 		res := p.stackRequest(protocol.ItemStackRequest{RequestID: 1, Actions: []protocol.StackRequestAction{
@@ -46,7 +47,7 @@ func TestEveryDataKeepingRecipe(t *testing.T) {
 			take(1, slotInfo(containerCreatedOutput, createdOutputSlot, 0), slotInfo(containerCombined, 1, 0)),
 		}})
 		got := p.inventory.main[1]
-		if res.Status != protocol.ItemStackResponseStatusOK || got.Name != itemFromNetwork(p.s.reg, r.Output[0]).Name {
+		if res.Status != protocol.ItemStackResponseStatusOK || got.Name != item.FromNetwork(p.s.reg, r.Output[0]).Name {
 			t.Fatalf("%s: status %d, got %+v", r.RecipeID, res.Status, got)
 		}
 		want := ""
@@ -63,14 +64,14 @@ func TestEveryDataKeepingRecipe(t *testing.T) {
 func TestDyeKeepsContents(t *testing.T) {
 	p := craftTestPlayer(t, map[int]string{29: itemname.RedDye})
 	inside := []ItemStack{{Name: itemname.Diamond, Count: 7}}
-	p.inventory.ui[28] = p.s.freshStack(ItemStack{Name: itemname.Bundle, Count: 1, stored: inside, storedWeight: 7, storageID: 3})
+	p.inventory.ui[28] = p.s.freshStack(ItemStack{Name: itemname.Bundle, Count: 1, Holds: inside, HoldsWeight: 7, StorageID: 3})
 	res := p.stackRequest(protocol.ItemStackRequest{RequestID: 1, Actions: []protocol.StackRequestAction{
 		&protocol.CraftRecipeStackRequestAction{RecipeNetworkID: keepID(t, p, itemname.Bundle, itemname.RedBundle), NumberOfCrafts: 1},
 		consume(p, 28), consume(p, 29),
 		take(1, slotInfo(containerCreatedOutput, createdOutputSlot, 0), slotInfo(containerCombined, 1, 0)),
 	}})
 	got := p.inventory.main[1]
-	if res.Status != protocol.ItemStackResponseStatusOK || got.Name != itemname.RedBundle || len(got.stored) != 1 || got.stored[0].Count != 7 || got.storedWeight != 7 {
+	if res.Status != protocol.ItemStackResponseStatusOK || got.Name != itemname.RedBundle || len(got.Holds) != 1 || got.Holds[0].Count != 7 || got.HoldsWeight != 7 {
 		t.Fatalf("status %d, got %+v", res.Status, got)
 	}
 	if !p.inventory.ui[28].Empty() {
@@ -82,7 +83,7 @@ func TestDyeKeepsContents(t *testing.T) {
 // things are refused and stay, and results cannot be asked for before both are used.
 func TestDyeSeveralAtOnce(t *testing.T) {
 	box := func(n uint8) ItemStack {
-		return withTag(ItemStack{Name: blockname.UndyedShulkerBox, Count: 1}, nbtkey.Items, []any{map[string]any{nbtkey.Name: itemname.Diamond, nbtkey.Count: n}})
+		return ItemStack{Name: blockname.UndyedShulkerBox, Count: 1}.WithTag(nbtkey.Items, []any{map[string]any{nbtkey.Name: itemname.Diamond, nbtkey.Count: n}})
 	}
 	for name, c := range map[string]struct {
 		second ItemStack
@@ -98,7 +99,7 @@ func TestDyeSeveralAtOnce(t *testing.T) {
 		m[1], m[3], m[4] = p.s.freshStack(box(64)), p.s.freshStack(c.second), p.s.freshStack(ItemStack{Name: itemname.RedDye, Count: 2})
 		use := func(slot, n byte) protocol.StackRequestAction {
 			a := &protocol.ConsumeStackRequestAction{}
-			a.Count, a.Source = n, slotInfo(containerCombined, slot, m[slot].netID)
+			a.Count, a.Source = n, slotInfo(containerCombined, slot, m[slot].NetID)
 			return a
 		}
 		out := func(slot byte) protocol.StackRequestAction {
@@ -133,7 +134,7 @@ func TestCrafterKeepsContents(t *testing.T) {
 	c, chest, at := crafterAt(t, p, d)
 	onRegion(d, func(r *world.Region) {
 		inv := c.Inventory(r)
-		inv.SetItem(0, withTag(ItemStack{Name: blockname.UndyedShulkerBox, Count: 1}, nbtkey.Items, []any{map[string]any{nbtkey.Name: itemname.Diamond, nbtkey.Count: uint8(5)}}))
+		inv.SetItem(0, ItemStack{Name: blockname.UndyedShulkerBox, Count: 1}.WithTag(nbtkey.Items, []any{map[string]any{nbtkey.Name: itemname.Diamond, nbtkey.Count: uint8(5)}}))
 		inv.SetItem(1, ItemStack{Name: itemname.RedDye, Count: 1})
 		block, _ := r.Block(at, 0)
 		p.s.Dispense(r, at, block)

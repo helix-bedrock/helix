@@ -9,6 +9,7 @@ import (
 	"github.com/helix-bedrock/helix/block/shape"
 	"github.com/helix-bedrock/helix/command"
 	"github.com/helix-bedrock/helix/game/gamerule"
+	"github.com/helix-bedrock/helix/game/item"
 	"github.com/helix-bedrock/helix/game/loot"
 	"github.com/helix-bedrock/helix/game/village"
 	"github.com/helix-bedrock/helix/internal/inside"
@@ -153,10 +154,10 @@ func InsideHost(k inside.Key, s *Host) *HostInside {
 		Adopt:     func(p *Player) { p.s = s }, LoadEntity: s.loadEntity, QueueGlobal: s.queueGlobalForTest,
 		Enter: s.enterForTest, FreeMoves: func() { s.handlers.movement = applyMovement }, Rules: s.ruleSet.Load,
 		Coppers: func() *copper.Table { return s.coppers }, TuneCount: tuneCount, HoverName: hoverName, EquipSound: equipSound, Charged: crossbowCharged,
-		StacksWith: ItemStack.stacksWith, FromNBT: itemFromNBT, LoadedItem: s.loadedItem,
-		ToNBT:        func(st ItemStack) map[string]any { return st.nbt(0, false) },
-		WithStored:   func(st ItemStack, items []ItemStack) ItemStack { return st.withStored(s.reg, items) },
-		StoredWeight: func(st ItemStack) int { return int(st.storedWeight) }, ItemID: func(st ItemStack) (int32, bool) {
+		StacksWith: ItemStack.StacksWith, FromNBT: item.FromNBT, LoadedItem: s.loadedItem,
+		ToNBT:        func(st ItemStack) map[string]any { return st.NBT(0, false) },
+		WithStored:   func(st ItemStack, items []ItemStack) ItemStack { return st.WithStored(s.reg, items) },
+		StoredWeight: func(st ItemStack) int { return int(st.HoldsWeight) }, ItemID: func(st ItemStack) (int32, bool) {
 			it, ok := s.reg.Items.ByName(st.Name)
 			return int32(it.ID), ok
 		},

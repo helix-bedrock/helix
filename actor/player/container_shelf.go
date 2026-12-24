@@ -6,6 +6,7 @@ import (
 	"github.com/helix-bedrock/helix-data/blockfamily"
 	"github.com/helix-bedrock/helix-data/statename"
 	"github.com/helix-bedrock/helix/game/direction"
+	"github.com/helix-bedrock/helix/game/item"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
@@ -111,7 +112,7 @@ func (sh *Shelf) SaveData(pos cube.Pos) map[string]any {
 	m[nbtkey.X], m[nbtkey.Y], m[nbtkey.Z] = int32(pos[0]), int32(pos[1]), int32(pos[2]) //nolint:gosec // block coordinates fit int32
 	items := make([]any, shelfSlots)
 	for i, it := range sh.items {
-		items[i] = it.nbt(0, false)
+		items[i] = it.NBT(0, false)
 	}
 	m[nbtkey.Items] = items
 	return m
@@ -121,7 +122,7 @@ func (sh *Shelf) SaveData(pos cube.Pos) map[string]any {
 // from it.
 func (sh *Shelf) NetworkData(pos cube.Pos) map[string]any {
 	m := sh.SaveData(pos)
-	m[nbtkey.Items] = shownList(sh.items[:])
+	m[nbtkey.Items] = item.ShownList(sh.items[:])
 	return m
 }
 

@@ -27,7 +27,7 @@ func (o *Mob) heldEnchants(fn func(e *Enchantment, level int16)) {
 	if held.Empty() || o.s.game == nil {
 		return
 	}
-	enchantLevels(held, func(id, level int16) {
+	held.EachEnchant(func(id, level int16) {
 		if e, ok := o.s.game.enchant(id); ok {
 			fn(e, level)
 		}

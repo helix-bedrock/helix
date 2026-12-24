@@ -439,7 +439,7 @@ func vanillaEat(p *Player, held ItemStack, food FoodItem) {
 	if !p.creative() {
 		p.useHeld()
 		if food.Becomes != "" {
-			left := ItemStack{Name: identifier.Full(food.Becomes), Count: 1, netID: p.s.stackIDs.Add(1)}
+			left := ItemStack{Name: identifier.Full(food.Becomes), Count: 1, NetID: p.s.stackIDs.Add(1)}
 			p.giveOrDrop(left)
 		}
 	}

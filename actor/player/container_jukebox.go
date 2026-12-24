@@ -88,7 +88,7 @@ func (e *jukeboxEntity) SaveData(pos cube.Pos) map[string]any {
 	m[nbtkey.ID] = nbtkey.BlockEntityJukebox
 	m[nbtkey.X], m[nbtkey.Y], m[nbtkey.Z] = int32(pos[0]), int32(pos[1]), int32(pos[2]) //nolint:gosec // block coordinates fit int32
 	if !e.record.Empty() {
-		m[recordItemTag] = e.record.nbt(0, false)
+		m[recordItemTag] = e.record.NBT(0, false)
 	}
 	if e.list.has {
 		m[playlistPositionTag] = e.list.position

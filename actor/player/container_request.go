@@ -3,6 +3,7 @@ package player
 import (
 	"slices"
 
+	"github.com/helix-bedrock/helix/game/item"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/nbtkey"
@@ -236,10 +237,10 @@ func (p *Player) stackResponse(id int32, touched []slotRef) protocol.ItemStackRe
 		}
 		listed[key] = true
 		s := p.slotStack(r)
-		slots[[2]byte{r.container, r.slot}] = s.netID
+		slots[[2]byte{r.container, r.slot}] = s.NetID
 		// A book that came from a window the client got without pages is sent again whole
 		// once it is in the player's own slots, so it can be read.
-		if inv, slot := p.inventoryOf(r); inv.viewed() || inv != nil && inv.kind.own() && hasPages(s.Tag) {
+		if inv, slot := p.inventoryOf(r); inv.viewed() || inv != nil && inv.kind.own() && item.HasPages(s.Tag) {
 			st.viewed = append(st.viewed, viewedSlot{inv: inv, slot: slot})
 		}
 		addSlotInfo(&resp, r, s)
@@ -252,7 +253,7 @@ func (p *Player) stackResponse(id int32, touched []slotRef) protocol.ItemStackRe
 
 // addSlotInfo adds the final stack s of slot r to the response, under its container.
 func addSlotInfo(resp *protocol.ItemStackResponse, r slotRef, s ItemStack) {
-	info := protocol.StackResponseSlotInfo{Slot: r.slot, HotbarSlot: r.slot, Count: s.Count, StackNetworkID: s.netID, CustomName: customName(s)}
+	info := protocol.StackResponseSlotInfo{Slot: r.slot, HotbarSlot: r.slot, Count: s.Count, StackNetworkID: s.NetID, CustomName: customName(s)}
 	name := protocol.FullContainerName{ContainerID: r.container}
 	if r.dynamic != 0 {
 		name.DynamicContainerID = protocol.Option(uint32(r.dynamic - 1)) //nolint:gosec // IDs are small
@@ -524,7 +525,7 @@ func (p *Player) validate(info protocol.StackRequestSlotInfo, needItem bool) (sl
 			return r, false
 		}
 	}
-	return r, r.stack.netID == want
+	return r, r.stack.NetID == want
 }
 
 // emptiedByCraft reports whether r is a slot this request's craft emptied, named as the
@@ -542,7 +543,7 @@ func (p *Player) emptiedByCraft(r slotRef, want int32) bool {
 		return false
 	}
 	before, ok := p.slot(&p.inventory, r.container, r.slot)
-	return ok && !before.stack.Empty() && before.stack.netID == want
+	return ok && !before.stack.Empty() && before.stack.NetID == want
 }
 
 // assigned returns the network ID request id left in a slot.
@@ -587,7 +588,7 @@ func (p *Player) transfer(count byte, srcInfo, dstInfo protocol.StackRequestSlot
 	if !p.mayRemove(src, *src.stack) || !p.mayPlace(dst, moved) {
 		return protocol.ItemStackResponseStatusCannotPlaceItem, nil
 	}
-	max := moved.maxStack(p.s.reg)
+	max := moved.MaxStack(p.s.reg)
 	switch {
 	case dst.stack.Empty():
 		if count > max {
@@ -598,9 +599,9 @@ func (p *Player) transfer(count byte, srcInfo, dstInfo protocol.StackRequestSlot
 			*dst.stack, *src.stack = *src.stack, ItemStack{}
 			return protocol.ItemStackResponseStatusOK, []slotRef{src, dst}
 		}
-		moved.netID = p.s.stackIDs.Add(1)
+		moved.NetID = p.s.stackIDs.Add(1)
 		*dst.stack = moved
-	case !oneItemSlot(dst.kind) && dst.stack.stacksWith(moved) && int(dst.stack.Count)+int(count) <= int(max):
+	case !oneItemSlot(dst.kind) && dst.stack.StacksWith(moved) && int(dst.stack.Count)+int(count) <= int(max):
 		dst.stack.Count += count
 	default:
 		return protocol.ItemStackResponseStatusCannotPlaceItem, nil
@@ -676,12 +677,12 @@ func (p *Player) craftCreative(a *protocol.CraftCreativeStackRequestAction) (uin
 		if it.CreativeItemNetworkID != a.CreativeItemNetworkID {
 			continue
 		}
-		s := itemFromNetwork(p.s.reg, it.Item)
+		s := item.FromNetwork(p.s.reg, it.Item)
 		if s.Empty() {
 			break
 		}
-		s.Count = s.maxStack(p.s.reg)
-		s.netID = p.s.stackIDs.Add(1)
+		s.Count = s.MaxStack(p.s.reg)
+		s.NetID = p.s.stackIDs.Add(1)
 		p.requests.work.ui[createdOutputSlot] = s
 		return protocol.ItemStackResponseStatusOK, nil
 	}
@@ -714,7 +715,7 @@ func (p *Player) mayRemove(r slotRef, s ItemStack) bool {
 	if !s.Empty() && !p.mayTake(r.kind) {
 		return false
 	}
-	if s.Lock() == ItemLockedInSlot {
+	if s.Lock() == item.LockedInSlot {
 		return false
 	}
 	return r.kind != containerArmor || p.creative() || !p.s.game.itemHas(s, func(e *Enchantment) bool { return e.StaysWorn })
@@ -727,7 +728,7 @@ func (p *Player) mayPlace(r slotRef, s ItemStack) bool {
 	if s.Empty() {
 		return true
 	}
-	if s.Lock() == ItemLockedInSlot {
+	if s.Lock() == item.LockedInSlot {
 		return false
 	}
 	// A locked item stays with the player: BDS 1.26.60's validation of every other container
@@ -801,13 +802,6 @@ func playerOwnSlot(kind byte) bool {
 		return true
 	}
 	return false
-}
-
-// hasEnchant reports whether the item has an enchantment, read from the
-// "ench" list BDS saves.
-func hasEnchant(s ItemStack, id int16) bool {
-	_, ok := firstEnchantLevel(s, id)
-	return ok
 }
 
 // mineBlockAction is the held tool's mine block action, sent in the player's input as it

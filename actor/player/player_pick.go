@@ -7,6 +7,7 @@ import (
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/entityname"
 	"github.com/helix-bedrock/helix-data/itemname"
+	"github.com/helix-bedrock/helix/game/item"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
@@ -25,7 +26,7 @@ var eggOfMob = map[string]string{
 func (s *Host) spawnEggOf(typ string) string {
 	egg, ok := eggOfMob[typ]
 	if !ok {
-		egg = typ + spawnEggTail
+		egg = typ + item.SpawnEggSuffix
 	}
 	if _, ok := s.reg.Items.ByName(egg); !ok {
 		return ""
@@ -82,7 +83,7 @@ func (s *Host) pickedActorItem(owner any, withData bool) (ItemStack, bool) {
 		items := []any{}
 		for i, it := range chest.items {
 			if !it.Empty() {
-				items = append(items, it.nbt(i, true))
+				items = append(items, it.NBT(i, true))
 			}
 		}
 		stack.Tag = map[string]any{
@@ -187,7 +188,7 @@ func (s *Host) pickedItem(block uint32) (ItemStack, bool) {
 // As BDS, the tag counts, so a block picked with its data is not one picked without.
 func (inv *playerItems) findPicked(s ItemStack) int {
 	matches := func(o ItemStack) bool {
-		return !o.Empty() && o.Name == s.Name && o.Meta == s.Meta && tagsEqual(o.Tag, s.Tag)
+		return !o.Empty() && o.Name == s.Name && o.Meta == s.Meta && item.TagsEqual(o.Tag, s.Tag)
 	}
 	if matches(inv.main[inv.held]) {
 		return int(inv.held)
@@ -201,7 +202,7 @@ func (inv *playerItems) findPicked(s ItemStack) int {
 }
 
 // lockedInSlot says the stack may not leave its slot.
-func lockedInSlot(s ItemStack) bool { return s.Lock() == ItemLockedInSlot }
+func lockedInSlot(s ItemStack) bool { return s.Lock() == item.LockedInSlot }
 
 // pick is BDS's pick into the inventory. What the inventory holds comes to the hotbar: selected
 // there, else swapped with an empty hotbar slot, else with the held slot. Only creative makes
@@ -378,7 +379,7 @@ func (s *Host) placeBlockData(r *world.Region, pl *Placement) {
 	}
 	if c, ok := be.(*Chest); ok {
 		c.Warm(pl.Pos)
-		for _, item := range compounds(data[nbtkey.Items]) {
+		for _, item := range item.Compounds(data[nbtkey.Items]) {
 			if slot, ok := item[nbtkey.Slot].(uint8); ok && int(slot) < len(c.items) {
 				c.items[slot] = s.loadedItem(item)
 			}

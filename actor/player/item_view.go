@@ -68,9 +68,9 @@ func (i *ItemActor) SetView(view func(p *Player, v *ItemView)) {
 // with it. An empty stack removes the item. Runs: owner of the item's entity,
 // or in an [ItemDropEvent].
 func (i *ItemActor) SetStack(s ItemStack) {
-	s.netID = 0
-	i.s.held.offloadStack(s)
-	same := s.stacksWith(i.stack)
+	s.NetID = 0
+	i.s.held.OffloadStack(s)
+	same := s.StacksWith(i.stack)
 	i.stack = s
 	if i.entity == nil {
 		return
@@ -166,7 +166,7 @@ func (i *ItemActor) addPacket(e *world.Entity, v ItemView) packet.Packet {
 	}
 	maps.Copy(meta, nameMetadata(v.Name, i.flags()))
 	return &packet.AddItemActor{
-		EntityUniqueID: e.UniqueID(), EntityRuntimeID: e.RuntimeID(), Item: v.Stack.networkShown(i.s.reg),
+		EntityUniqueID: e.UniqueID(), EntityRuntimeID: e.RuntimeID(), Item: v.Stack.NetworkShown(i.s.reg),
 		Position: e.Position(), Velocity: i.vel, EntityMetadata: meta, FromFishing: i.fished,
 	}
 }

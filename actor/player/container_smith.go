@@ -5,6 +5,7 @@ import (
 	"slices"
 
 	"github.com/helix-bedrock/helix/game/crafting"
+	"github.com/helix-bedrock/helix/game/item"
 	"github.com/helix-bedrock/protocol"
 )
 
@@ -101,7 +102,7 @@ func (p *Player) craftSmithing(a *protocol.CraftRecipeStackRequestAction) (uint8
 			return protocol.ItemStackResponseStatusMismatchedRecipeForInputGridItems, nil
 		}
 	} else {
-		result = itemFromNetwork(p.s.reg, r.Result)
+		result = item.FromNetwork(p.s.reg, r.Result)
 		if result.Empty() {
 			return protocol.ItemStackResponseStatusInvalidCraftResultItem, nil
 		}
@@ -115,7 +116,7 @@ func (p *Player) craftSmithing(a *protocol.CraftRecipeStackRequestAction) (uint8
 		if e.Cancelled() {
 			return protocol.ItemStackResponseStatusInvalidCraftRequest, nil
 		}
-		if !sameStack(e.Result, result) {
+		if !e.Result.Same(result) {
 			st.refresh = true
 		}
 		if result = e.Result; result.Empty() {

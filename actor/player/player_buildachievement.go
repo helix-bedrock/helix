@@ -206,7 +206,7 @@ func (t wallMap) beside(o wallMap, dx, dz int32) bool {
 // player's region.
 func (p *Player) awardMapRoom(r *world.Region, pos cube.Pos) {
 	f, ok := FrameAt(r, pos)
-	if !ok || !f.item.isMap() {
+	if !ok || !f.item.IsMap() {
 		return
 	}
 	block, ok := r.Block(pos, 0)
@@ -233,7 +233,7 @@ func (p *Player) awardMapRoom(r *world.Region, pos cube.Pos) {
 		for col := range frames[row] {
 			k := col - mapWallReach
 			frames[row][col] = -1
-			if o, ok := FrameAt(r, pos.Add(cube.Pos{right[0] * k, mapWallReach - row, right[2] * k})); ok && o.item.isMap() {
+			if o, ok := FrameAt(r, pos.Add(cube.Pos{right[0] * k, mapWallReach - row, right[2] * k})); ok && o.item.IsMap() {
 				frames[row][col] = mapID(o.item)
 				n++
 			}

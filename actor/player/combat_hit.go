@@ -365,7 +365,7 @@ func vanillaHitParts(h *Hit) {
 			part(PartArmor, armor+p.Tuning(TuneArmor)),
 			part(PartToughness, tough+p.Tuning(TuneToughness)))
 		if a := h.Source.Attacker; a != nil && p.entity != nil && a.inRegion(p.entity.Region()) {
-			enchantLevels(a.inventory.Held(), func(id, level int16) {
+			a.inventory.Held().EachEnchant(func(id, level int16) {
 				if e, ok := a.hitEnchant(id); ok && e.Breach != nil {
 					h.Reductions = append(h.Reductions, Part{Kind: PartBreach, ID: int32(id), Level: int32(level), Slot: -1, Scale: 1})
 				}
@@ -377,7 +377,7 @@ func vanillaHitParts(h *Hit) {
 			if s.Empty() {
 				continue
 			}
-			enchantLevels(s, func(id, level int16) {
+			s.EachEnchant(func(id, level int16) {
 				if e, ok := p.hitEnchant(id); ok && e.Protection != nil {
 					if pts := e.Protection(level, cause); pts != 0 {
 						h.Reductions = append(h.Reductions, Part{Kind: PartProtection, ID: int32(id), Level: int32(level), Slot: int8(slot), Value: float32(pts), Scale: 1}) //nolint:gosec // four armour slots
@@ -409,7 +409,7 @@ func vanillaHitParts(h *Hit) {
 			if s.Empty() {
 				continue
 			}
-			enchantLevels(s, func(id, level int16) {
+			s.EachEnchant(func(id, level int16) {
 				if e, ok := p.hitEnchant(id); ok && e.AfterHurt != nil {
 					h.After = append(h.After, Part{Kind: PartAfterHurt, ID: int32(id), Level: int32(level), Slot: int8(slot), Scale: 1}) //nolint:gosec // four armour slots
 				}
@@ -439,7 +439,7 @@ func vanillaAttackParts(p *Player, target Living) *Hit {
 		h.Base += MaceBonus(p.FallDistance())
 		h.Source.Smash = p.FallDistance() >= maceSmashFall
 	}
-	enchantLevels(held, func(id, level int16) {
+	held.EachEnchant(func(id, level int16) {
 		if e, ok := p.hitEnchant(id); ok && e.Melee != nil {
 			h.Bonuses = append(h.Bonuses, Part{Kind: PartMelee, ID: int32(id), Level: int32(level), Slot: -1, Value: e.Melee(p, level, target), Scale: 1})
 		}

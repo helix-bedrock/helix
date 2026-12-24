@@ -181,7 +181,7 @@ func (dp *DecoratedPot) SaveData(pos cube.Pos) map[string]any {
 	if !dp.defaultSherds() {
 		m[decoratedPotSherdsTag] = dp.sherdList()
 	}
-	m[decoratedPotItemTag] = dp.item.nbt(0, false)
+	m[decoratedPotItemTag] = dp.item.NBT(0, false)
 	m[decoratedPotAnimTag] = dp.anim
 	return m
 }
@@ -227,7 +227,7 @@ func decoratedPotDrops(r *world.Region, pos cube.Pos, items []ItemStack) []ItemS
 	}
 	for i, it := range items {
 		if it.Name == blockname.DecoratedPot {
-			items[i] = withTag(it, decoratedPotSherdsTag, dp.sherdList())
+			items[i] = it.WithTag(decoratedPotSherdsTag, dp.sherdList())
 		}
 	}
 	return items
@@ -237,7 +237,7 @@ func decoratedPotDrops(r *world.Region, pos cube.Pos, items []ItemStack) []ItemS
 func (dp *DecoratedPot) ComparatorSignal(_ *world.Region, _ cube.Pos) int32 {
 	var sum circuit.ContainerSum
 	if !dp.item.Empty() {
-		sum.Add(int(dp.item.Count), int(dp.item.maxStack(dp.s.reg)))
+		sum.Add(int(dp.item.Count), int(dp.item.MaxStack(dp.s.reg)))
 	}
 	return sum.Signal(1)
 }
@@ -321,7 +321,7 @@ func (p *Player) potAdd(dp *DecoratedPot, held ItemStack) (ItemStack, bool) {
 		one.Count = 1
 		return one, true
 	}
-	if !dp.item.stacksWith(held) || dp.item.Count >= dp.item.maxStack(p.s.reg) {
+	if !dp.item.StacksWith(held) || dp.item.Count >= dp.item.MaxStack(p.s.reg) {
 		return ItemStack{}, false
 	}
 	next := dp.item
@@ -333,7 +333,7 @@ func (p *Player) potAdd(dp *DecoratedPot, held ItemStack) (ItemStack, bool) {
 // and the dust plume above it.
 func (p *Player) potInsertFeedback(r *world.Region, pos cube.Pos, item ItemStack) {
 	most := float32(potPitchNoItem)
-	if m := item.maxStack(p.s.reg); m > 0 {
+	if m := item.MaxStack(p.s.reg); m > 0 {
 		most = float32(m)
 	}
 	pitch := int32((float32(item.Count)*0.5/most + potPitchBase) * potPitchScale)
@@ -361,7 +361,7 @@ func (p *Player) decoratedPotBreakSound(r *world.Region, pos cube.Pos, block uin
 // shattersPot is: a trident, or a tool without silk touch.
 func (p *Player) shattersPot(held ItemStack) bool {
 	tags := p.s.craftItem(held).Tags
-	return slices.Contains(tags, tagTrident) || slices.Contains(tags, tagTool) && !hasEnchant(held, silkTouchID)
+	return slices.Contains(tags, tagTrident) || slices.Contains(tags, tagTool) && !held.HasEnchant(silkTouchID)
 }
 
 // ProjectileHitPot is onProjectileHit: with projectilescanbreakblocks on, a projectile

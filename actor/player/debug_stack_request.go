@@ -78,7 +78,7 @@ func (p *Player) describeServerSlots(req protocol.ItemStackRequest) string {
 			continue
 		}
 		s := *ref.stack
-		fmt.Fprintf(&b, " server=%s x%d id=%d]", s.Name, s.Count, s.netID)
+		fmt.Fprintf(&b, " server=%s x%d id=%d]", s.Name, s.Count, s.NetID)
 	}
 	return b.String()
 }

@@ -6,6 +6,7 @@ import (
 	"slices"
 
 	"github.com/helix-bedrock/helix/game/crafting"
+	"github.com/helix-bedrock/helix/game/item"
 
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/entity/behavior"
@@ -173,14 +174,14 @@ func (m *Mob) handPacket(slot int) *packet.MobEquipment {
 	if slot == mob.EquipOffhand {
 		window = protocol.WindowIDOffHand
 	}
-	return &packet.MobEquipment{EntityRuntimeID: m.m.RuntimeID(), NewItem: m.items.stacks[slot].networkShown(m.s.reg), WindowID: window}
+	return &packet.MobEquipment{EntityRuntimeID: m.m.RuntimeID(), NewItem: m.items.stacks[slot].NetworkShown(m.s.reg), WindowID: window}
 }
 
 func (m *Mob) armourPacket() *packet.MobArmourEquipment {
 	a, reg := &m.items.stacks, m.s.reg
 	return &packet.MobArmourEquipment{
-		EntityRuntimeID: m.m.RuntimeID(), Helmet: a[mob.EquipHead].networkShown(reg), Chestplate: a[mob.EquipChest].networkShown(reg),
-		Leggings: a[mob.EquipLegs].networkShown(reg), Boots: a[mob.EquipFeet].networkShown(reg), Body: m.bodyItem().networkShown(reg),
+		EntityRuntimeID: m.m.RuntimeID(), Helmet: a[mob.EquipHead].NetworkShown(reg), Chestplate: a[mob.EquipChest].NetworkShown(reg),
+		Leggings: a[mob.EquipLegs].NetworkShown(reg), Boots: a[mob.EquipFeet].NetworkShown(reg), Body: m.bodyItem().NetworkShown(reg),
 	}
 }
 
@@ -270,7 +271,7 @@ func (s *Host) lootStacks(d loot.Drop) []ItemStack {
 	it := ItemStack{Name: d.Name, Count: 1}
 	if d.Smelt {
 		if r := s.Recipes().Smelt(crafting.BlockFurnace, s.craftItem(it)); r != nil && len(r.Output) > 0 {
-			if out := itemFromNetwork(s.reg, r.Output[0]); !out.Empty() {
+			if out := item.FromNetwork(s.reg, r.Output[0]); !out.Empty() {
 				it = ItemStack{Name: out.Name, Meta: out.Meta, Count: 1, Block: out.Block}
 			}
 		}
@@ -296,7 +297,7 @@ func (s *Host) lootStacks(d loot.Drop) []ItemStack {
 	}
 	if d.Damage >= 0 {
 		if most := s.maxDamage(it.Name); most > 0 {
-			it = withDamage(it, int32(math.Floor(float64((1-d.Damage)*float32(most)))))
+			it = it.WithDamage(int32(math.Floor(float64((1 - d.Damage) * float32(most)))))
 		}
 	}
 	if d.EnchantLevel > 0 || d.EnchantDraw {
@@ -307,7 +308,7 @@ func (s *Host) lootStacks(d loot.Drop) []ItemStack {
 			it = it.WithEnchant(id, int16(min(e.Level, math.MaxInt16))) //nolint:gosec // bounded
 		}
 	}
-	per := max(int32(it.maxStack(s.reg)), 1)
+	per := max(int32(it.MaxStack(s.reg)), 1)
 	var out []ItemStack
 	for left := d.Count; left > 0; left -= per {
 		part := it
@@ -334,7 +335,7 @@ func (s *Host) lootTool(it ItemStack) *loot.Tool {
 		return nil
 	}
 	t := &loot.Tool{Name: it.Name, Count: int32(it.Count), Durability: s.maxDamage(it.Name) + 1 - itemDamage(it)}
-	enchantLevels(it, func(id, lvl int16) {
+	it.EachEnchant(func(id, lvl int16) {
 		if e, ok := s.game.enchant(id); ok {
 			t.Enchants = append(t.Enchants, loot.Enchant{ID: identifier.Short(e.Name), Level: int32(lvl)})
 		}
@@ -349,7 +350,7 @@ func (s *Host) lootTool(it ItemStack) *loot.Tool {
 // lootingOn is the Looting level of an item.
 func (s *Host) lootingOn(it ItemStack) int32 {
 	var n int32
-	enchantLevels(it, func(id, lvl int16) {
+	it.EachEnchant(func(id, lvl int16) {
 		if e, ok := s.game.enchant(id); ok && e.Looting {
 			n = max(n, int32(lvl))
 		}
@@ -465,7 +466,7 @@ func (m *Mob) dropEquipment(r *world.Region, at mgl32.Vec3, byPlayer bool, looti
 			if d := most - b; d <= keep {
 				keep = max(d, 1)
 			}
-			it = withDamage(it, keep)
+			it = it.WithDamage(keep)
 		}
 		m.items.stacks[slot] = ItemStack{}
 		m.m.SetEquipment(slot, behavior.Item{})

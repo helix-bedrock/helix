@@ -6,7 +6,6 @@ import (
 
 	"github.com/helix-bedrock/helix-data/data"
 	"github.com/helix-bedrock/world/cube"
-	"github.com/helix-bedrock/world/nbtkey"
 )
 
 // BreakInfo is what the break speed of a block is worked out from. The
@@ -194,15 +193,6 @@ func (m *mining) tierAllows(block string, tier int) bool {
 	return true
 }
 
-// enchantLevels calls fn for each enchantment saved on s.
-func enchantLevels(s ItemStack, fn func(id, level int16)) {
-	for _, e := range compounds(s.Tag[nbtkey.Ench]) {
-		id, _ := e[nbtkey.ID].(int16)
-		lvl, _ := e[nbtkey.EnchLevel].(int16)
-		fn(id, lvl)
-	}
-}
-
 // vanillaBreakTime is BDS 1.26.70's destroy rate: the progress a tick of
 // breaking adds, 1 meaning one tick. Every number comes from a hook: the
 // tool rule, each enchantment on the item, each effect on the player, and
@@ -215,7 +205,7 @@ func (g *gameplay) vanillaBreakTime(b *BreakInfo) float32 {
 	rate := float32(1)
 	if b.DestroyTime > 0 {
 		speed := g.sys.ToolSpeed(b)
-		enchantLevels(b.Item, func(id, lvl int16) {
+		b.Item.EachEnchant(func(id, lvl int16) {
 			if e, ok := g.enchant(id); ok && e.ToolSpeed != nil {
 				speed = e.ToolSpeed(b, lvl, speed)
 			}
@@ -257,7 +247,7 @@ func offGroundSlowdown(riding, onGround, flying bool) bool {
 // lifts the under-water slowdown.
 func (g *gameplay) underwaterHelmet(p *Player) bool {
 	found := false
-	enchantLevels(p.inventory.armor[0], func(id, lvl int16) {
+	p.inventory.armor[0].EachEnchant(func(id, lvl int16) {
 		if e, ok := g.enchant(id); ok && e.Underwater && lvl > 0 {
 			found = true
 		}

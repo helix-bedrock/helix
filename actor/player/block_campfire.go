@@ -6,6 +6,7 @@ import (
 	"strconv"
 
 	"github.com/helix-bedrock/helix/game/crafting"
+	"github.com/helix-bedrock/helix/game/item"
 
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix-data/blockname"
@@ -149,7 +150,7 @@ func (c *Campfire) SaveData(pos cube.Pos) map[string]any {
 		n := strconv.Itoa(i + 1)
 		m[campfireTimeTag+n] = c.times[i]
 		if !c.items[i].Empty() {
-			m[nbtkey.Item+n] = c.items[i].nbt(0, false)
+			m[nbtkey.Item+n] = c.items[i].NBT(0, false)
 		}
 	}
 	return m
@@ -161,7 +162,7 @@ func (c *Campfire) NetworkData(pos cube.Pos) map[string]any {
 	m := c.SaveData(pos)
 	for i := range campfireSlots {
 		if !c.items[i].Empty() {
-			m[nbtkey.Item+strconv.Itoa(i+1)] = c.items[i].shownNBT()
+			m[nbtkey.Item+strconv.Itoa(i+1)] = c.items[i].ShownNBT()
 		}
 	}
 	return m
@@ -186,7 +187,7 @@ func (c *Campfire) result(r *world.Region, pos cube.Pos, in ItemStack) (ItemStac
 	if rec == nil || len(rec.Output) == 0 {
 		return ItemStack{}, false
 	}
-	out := itemFromNetwork(c.s.reg, rec.Output[0])
+	out := item.FromNetwork(c.s.reg, rec.Output[0])
 	return out, !out.Empty()
 }
 
@@ -378,7 +379,7 @@ type campfireTouch struct {
 
 // frostWalking reports whether the player wears boots with Frost Walker.
 func (p *Player) frostWalking() bool {
-	return hasEnchant(p.inventory.armor[armorFeet], enchantFrostWalker)
+	return p.inventory.armor[armorFeet].HasEnchant(enchantFrostWalker)
 }
 
 // campfireHurt matches BDS for a player or mob: something burning lights an unlit campfire,

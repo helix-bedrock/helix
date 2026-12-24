@@ -8,6 +8,7 @@ import (
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/helix-data/itemname"
 	"github.com/helix-bedrock/helix/actor/mob"
+	"github.com/helix-bedrock/helix/game/item"
 	"github.com/helix-bedrock/helix/game/loot"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
@@ -313,7 +314,7 @@ func (r itemRules) Matches(d string, it behavior.Item) bool {
 
 // nameMatches compares a name with an optional ":aux" ending, which any aux value fits without.
 func (r itemRules) nameMatches(d string, it behavior.Item) bool {
-	name, aux := namedItem(d)
+	name, aux := item.Named(d)
 	return name == it.Name && (aux == it.Aux || !namesAux(d))
 }
 
@@ -326,7 +327,7 @@ func namesAux(d string) bool {
 // itemName is the item a descriptor's name means: with its namespace, and the current one for a name of
 // long ago.
 func itemName(d string) string {
-	name, _ := namedItem(d)
+	name, _ := item.Named(d)
 	return name
 }
 
@@ -390,7 +391,7 @@ func (r itemRules) Stacks(a, b behavior.Item) bool {
 	if a.Empty() || b.Empty() {
 		return false
 	}
-	return realStack(a).stacksWith(realStack(b))
+	return realStack(a).StacksWith(realStack(b))
 }
 
 // SameKind is the same item, and the same aux unless the item is damageable.

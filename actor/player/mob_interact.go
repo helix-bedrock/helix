@@ -289,7 +289,7 @@ func (p *Player) repairInteractSlot(o *Mob, it interaction) {
 		return
 	}
 	st := o.items.stacks[slot]
-	o.setItem(slot, withDamage(st, max(st.Damage()-rep.Amount, 0)))
+	o.setItem(slot, st.WithDamage(max(st.Damage()-rep.Amount, 0)))
 }
 
 // dropInteractSlot is drop_item_slot: what the mob's inventory slot holds drops

@@ -151,7 +151,7 @@ func (e *jukeboxEntity) sameAsSnapshot(inv *Inventory) bool {
 		return false
 	}
 	for i, s := range e.list.snapshot {
-		if !sameStack(s, inv.Item(i)) {
+		if !s.Same(inv.Item(i)) {
 			return false
 		}
 	}

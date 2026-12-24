@@ -133,13 +133,13 @@ func (s *Host) transport(r *world.Region, p behavior.Pos, hand behavior.Item, ru
 	}
 	matching, empty := false, true
 	room := 0
-	limit := int(held.maxStack(s.reg))
+	limit := int(held.MaxStack(s.reg))
 	for i := range size {
 		st := inv.Item(i)
 		switch {
 		case st.Empty():
 			room += limit
-		case st.stacksWith(held):
+		case st.StacksWith(held):
 			matching, empty = true, false
 			room += max(limit-int(st.Count), 0)
 		default:

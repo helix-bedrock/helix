@@ -140,8 +140,8 @@ func (s *Host) mapExtend(items []ItemStack, cartography bool) (ItemStack, uint8)
 		parent.setOrigin(scale+1, x, z)
 		parent.mu.Unlock()
 	}
-	out := withTag(mapResult(m), mapTagUUID, parent.id)
-	return withTag(out, mapTagInit, uint8(1)), protocol.ItemStackResponseStatusOK
+	out := mapResult(m).WithTag(mapTagUUID, parent.id)
+	return out.WithTag(mapTagInit, uint8(1)), protocol.ItemStackResponseStatusOK
 }
 
 // mapClone is map cloning: a map and empty maps make that many more of the map.
@@ -173,7 +173,7 @@ func (s *Host) mapUpgrade(items []ItemStack) (ItemStack, uint8) {
 	if locked {
 		return ItemStack{}, protocol.ItemStackResponseStatusInvalidCraftRequest
 	}
-	return withTag(mapResult(m), mapTagPlayers, uint8(1)), protocol.ItemStackResponseStatusOK
+	return mapResult(m).WithTag(mapTagPlayers, uint8(1)), protocol.ItemStackResponseStatusOK
 }
 
 // mapLock is map locking: a map that is not locked, with a glass pane, becomes a locked copy
@@ -201,8 +201,8 @@ func (p *Player) mapLock(items []ItemStack) (ItemStack, uint8) {
 		id = rand.Int64N(mapLockedIDRange) //nolint:gosec // an ID, not a secret
 	}
 	p.requests.craft.after.lockedMap = lockedClone(d, id)
-	out := withTag(mapResult(m), mapTagUUID, id)
-	out = withTag(out, mapTagInit, uint8(1))
+	out := mapResult(m).WithTag(mapTagUUID, id)
+	out = out.WithTag(mapTagInit, uint8(1))
 	out.Meta = mapMetaLocked
 	return out, protocol.ItemStackResponseStatusOK
 }

@@ -161,7 +161,7 @@ func (p *Player) returnToSlot(inv *Inventory, slot int, s ItemStack) bool {
 		return false
 	case cur.Empty():
 		return inv.SetItem(slot, s)
-	case !cur.stacksWith(s) || int(cur.Count)+int(s.Count) > int(s.maxStack(p.s.reg)):
+	case !cur.StacksWith(s) || int(cur.Count)+int(s.Count) > int(s.MaxStack(p.s.reg)):
 		return false
 	}
 	s.Count += cur.Count
@@ -366,7 +366,7 @@ func vanillaPickUp(p *Player, i *ItemActor) {
 // canStackInOffhand.
 func (p *Player) offhandTakes(s ItemStack) bool {
 	off := p.inventory.offhand[0]
-	return !off.Empty() && off.stacksWith(s) && off.Count < s.maxStack(p.s.reg) && itemDamage(s) == 0
+	return !off.Empty() && off.StacksWith(s) && off.Count < s.MaxStack(p.s.reg) && itemDamage(s) == 0
 }
 
 // Give puts a stack in the player's offhand and inventory, as BDS does when
@@ -378,7 +378,7 @@ func (p *Player) Give(s ItemStack) ItemStack {
 	}
 	if p.offhandTakes(s) {
 		off := &p.inventory.offhand[0]
-		moved := min(s.maxStack(p.s.reg)-off.Count, s.Count)
+		moved := min(s.MaxStack(p.s.reg)-off.Count, s.Count)
 		off.Count += moved
 		s.Count -= moved
 		p.sendOffhand()
@@ -415,7 +415,7 @@ func (p *Player) sendEquipment() {
 	}
 	inv := &p.inventory
 	held := inv.Held()
-	if p.entity == nil || (held.netID == p.shownHeld.netID && held.Count == p.shownHeld.Count && inv.held == p.shownSlot) {
+	if p.entity == nil || (held.NetID == p.shownHeld.NetID && held.Count == p.shownHeld.Count && inv.held == p.shownSlot) {
 		return
 	}
 	p.shownHeld, p.shownSlot = held, inv.held
@@ -424,7 +424,7 @@ func (p *Player) sendEquipment() {
 		return
 	}
 	r.Broadcast(p.eyeBlock(), &packet.MobEquipment{
-		EntityRuntimeID: p.runtimeID, NewItem: held.networkShown(p.s.reg), InventorySlot: inv.held, HotBarSlot: inv.held, WindowID: protocol.WindowIDInventory,
+		EntityRuntimeID: p.runtimeID, NewItem: held.NetworkShown(p.s.reg), InventorySlot: inv.held, HotBarSlot: inv.held, WindowID: protocol.WindowIDInventory,
 	}, p.viewer)
 }
 
@@ -432,13 +432,13 @@ func (p *Player) sendEquipment() {
 // player were last shown.
 func (p *Player) offhandChanged() bool {
 	off := &p.inventory.offhand[0]
-	return off.netID != p.shownOffhand.netID || off.Count != p.shownOffhand.Count
+	return off.NetID != p.shownOffhand.NetID || off.Count != p.shownOffhand.Count
 }
 
 // offhandEquipment is the offhand item as those who see the player get it, as BDS
 // sends a change of that slot: slots 0 in the offhand window.
 func (p *Player) offhandEquipment() *packet.MobEquipment {
-	return &packet.MobEquipment{EntityRuntimeID: p.runtimeID, NewItem: p.inventory.offhand[0].networkShown(p.s.reg), WindowID: protocol.WindowIDOffHand}
+	return &packet.MobEquipment{EntityRuntimeID: p.runtimeID, NewItem: p.inventory.offhand[0].NetworkShown(p.s.reg), WindowID: protocol.WindowIDOffHand}
 }
 
 // showOffhand shows those who see the player its offhand item. Its own client has it
@@ -454,7 +454,7 @@ func (p *Player) showOffhand() {
 // it were last shown.
 func (p *Player) armorChanged() bool {
 	for i := range p.inventory.armor {
-		if p.inventory.armor[i].netID != p.shownArmor[i] {
+		if p.inventory.armor[i].NetID != p.shownArmor[i] {
 			return true
 		}
 	}
@@ -466,8 +466,8 @@ func (p *Player) armorChanged() bool {
 func (p *Player) armorEquipment() *packet.MobArmourEquipment {
 	a, reg := &p.inventory.armor, p.s.reg
 	return &packet.MobArmourEquipment{
-		EntityRuntimeID: p.runtimeID, Helmet: a[0].networkShown(reg), Chestplate: a[1].networkShown(reg),
-		Leggings: a[2].networkShown(reg), Boots: a[3].networkShown(reg), Body: a[4].networkShown(reg),
+		EntityRuntimeID: p.runtimeID, Helmet: a[0].NetworkShown(reg), Chestplate: a[1].NetworkShown(reg),
+		Leggings: a[2].NetworkShown(reg), Boots: a[3].NetworkShown(reg), Body: a[4].NetworkShown(reg),
 	}
 }
 
@@ -475,7 +475,7 @@ func (p *Player) armorEquipment() *packet.MobArmourEquipment {
 // its inventory.
 func (p *Player) showArmor() {
 	for i := range p.inventory.armor {
-		p.shownArmor[i] = p.inventory.armor[i].netID
+		p.shownArmor[i] = p.inventory.armor[i].NetID
 	}
 	if p.entity != nil {
 		p.entity.Send(p.armorEquipment())

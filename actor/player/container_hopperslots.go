@@ -42,7 +42,7 @@ func (s *Host) putInSlots(r *world.Region, pos cube.Pos, b slotBlock, from itemH
 	if it.Empty() {
 		return false
 	}
-	limit := min(it.maxStack(s.reg), b.slotLimit())
+	limit := min(it.MaxStack(s.reg), b.slotLimit())
 	for i := range b.slotCount() {
 		next := b.slotItem(i)
 		switch {
@@ -51,7 +51,7 @@ func (s *Host) putInSlots(r *world.Region, pos cube.Pos, b slotBlock, from itemH
 		case next.Empty():
 			next = it
 			next.Count = 1
-		case next.stacksWith(it) && next.Count < limit:
+		case next.StacksWith(it) && next.Count < limit:
 			next.Count++
 		default:
 			continue

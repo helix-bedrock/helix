@@ -8,6 +8,7 @@ import (
 
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/itemname"
+	"github.com/helix-bedrock/helix/game/item"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
@@ -34,10 +35,10 @@ func (c *conserveScene) count(n map[string]int, s ItemStack, times int) {
 		return
 	}
 	n[s.Name] += int(s.Count) * times
-	for _, it := range s.stored {
+	for _, it := range s.Holds {
 		c.count(n, it, int(s.Count)*times)
 	}
-	for _, it := range compounds(s.Tag[nbtkey.Items]) {
+	for _, it := range item.Compounds(s.Tag[nbtkey.Items]) {
 		c.count(n, c.p.s.loadedItem(it), int(s.Count)*times)
 	}
 }
@@ -101,8 +102,8 @@ func (c *conserveScene) anySlot() (info protocol.StackRequestSlotInfo, there, fu
 		var ids []int32
 		for _, l := range [][]ItemStack{p.inventory.main[:], p.inventory.ui[:], p.inventory.open} {
 			for _, s := range l {
-				if s.storageID != 0 {
-					ids = append(ids, s.storageID-1)
+				if s.StorageID != 0 {
+					ids = append(ids, s.StorageID-1)
 				}
 			}
 		}
@@ -126,10 +127,10 @@ func (c *conserveScene) anySlot() (info protocol.StackRequestSlotInfo, there, fu
 	p.requests.storage = p.requests.storage[:0]
 	if info.Container.ContainerID == protocol.ContainerDynamic {
 		if ref, ok := p.storageSlot(info); ok {
-			info.StackNetworkID, there, full = ref.stack.netID, true, !ref.stack.Empty()
+			info.StackNetworkID, there, full = ref.stack.NetID, true, !ref.stack.Empty()
 		}
 	} else if ref, ok := p.slot(&p.requests.work, info.Container.ContainerID, info.Slot); ok {
-		info.StackNetworkID, there, full = ref.stack.netID, true, !ref.stack.Empty()
+		info.StackNetworkID, there, full = ref.stack.NetID, true, !ref.stack.Empty()
 	}
 	p.requests.storage = p.requests.storage[:0]
 	switch rng.IntN(20) {
@@ -297,14 +298,14 @@ func (c *conserveScene) fill(r *world.Region) {
 		{Name: itemname.Emerald, Count: 64}, {Name: itemname.Emerald, Count: 7}, {Name: itemname.EnderPearl, Count: 16}, {Name: itemname.EnderPearl, Count: 3},
 		{Name: itemname.DiamondSword, Count: 1}, {Name: itemname.DiamondHelmet, Count: 1}, {Name: itemname.IronBoots, Count: 1}, {Name: itemname.Shield, Count: 1},
 		{Name: itemname.Bundle, Count: 1}, {Name: itemname.Bundle, Count: 1}, {Name: blockname.CoalBlock, Count: 20}, {Name: itemname.BlazePowder, Count: 9}, {Name: blockname.IronOre, Count: 30},
-		withTag(ItemStack{Name: blockname.UndyedShulkerBox, Count: 1}, nbtkey.Items, []any{ItemStack{Name: itemname.Diamond, Count: 5}.nbt(3, true)}),
+		ItemStack{Name: blockname.UndyedShulkerBox, Count: 1}.WithTag(nbtkey.Items, []any{ItemStack{Name: itemname.Diamond, Count: 5}.NBT(3, true)}),
 	}
 	p.inventory = playerItems{}
 	for i := range 24 {
 		s := kinds[c.rng.IntN(len(kinds))]
-		s.netID = p.s.nextStackID()
+		s.NetID = p.s.nextStackID()
 		p.inventory.main[c.rng.IntN(inventorySize)] = s
-		s.netID = p.s.nextStackID()
+		s.NetID = p.s.nextStackID()
 		at := c.at[c.rng.IntN(4)]
 		if ch := p.s.chestAt(r, at); ch != nil && i%2 == 0 {
 			ch.Inventory(r).SetItem(c.rng.IntN(ch.halfSize()), s)

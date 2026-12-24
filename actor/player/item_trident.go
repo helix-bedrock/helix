@@ -211,7 +211,7 @@ func (t *Projectile) returnStep(r *world.Region, e *world.Entity, o *Player, lev
 // saveTrident and loadTrident keep the thrown trident's item as BDS does.
 func (t *Projectile) saveTrident(data map[string]any) {
 	if t.trident != nil && !t.item.Empty() {
-		data[tridentKey] = t.item.nbt(0, false)
+		data[tridentKey] = t.item.NBT(0, false)
 		data[tridentKeySlot] = t.slot
 	}
 }

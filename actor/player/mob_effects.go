@@ -584,7 +584,7 @@ func (o *Mob) meleeDamage(target Living) float32 {
 	if held := o.items.stacks[mob.EquipMainhand]; !held.Empty() && o.s.game != nil {
 		g := o.s.game
 		var melee float32
-		enchantLevels(held, func(id, level int16) {
+		held.EachEnchant(func(id, level int16) {
 			if e, ok := g.enchant(id); ok && e.Melee != nil {
 				melee += e.Melee(nil, level, target)
 			}

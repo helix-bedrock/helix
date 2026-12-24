@@ -74,7 +74,7 @@ func vanillaCraftPot(s *Host, grid []ItemStack) ItemStack {
 	for i, name := range sides {
 		list[i] = name
 	}
-	return withTag(pot, decoratedPotSherdsTag, list)
+	return pot.WithTag(decoratedPotSherdsTag, list)
 }
 
 // craftPotResult runs the CraftPot system and its event for a grid, with the stack request

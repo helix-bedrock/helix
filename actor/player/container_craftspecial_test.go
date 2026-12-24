@@ -8,6 +8,7 @@ import (
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/itemname"
 	"github.com/helix-bedrock/helix/game/effect"
+	"github.com/helix-bedrock/helix/game/item"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/world/mcdb"
@@ -31,7 +32,7 @@ func TestStarsAreTheCreativeOnes(t *testing.T) {
 	p := craftTestPlayer(t, nil)
 	stars := map[int16]ItemStack{}
 	for _, c := range p.s.reg.Creative.Packet().Items {
-		if it := itemFromNetwork(p.s.reg, c.Item); it.Name == itemname.FireworkStar {
+		if it := item.FromNetwork(p.s.reg, c.Item); it.Name == itemname.FireworkStar {
 			stars[it.Meta] = it
 		}
 	}
@@ -43,7 +44,7 @@ func TestStarsAreTheCreativeOnes(t *testing.T) {
 		if len(got) != 1 {
 			t.Fatalf("%s makes %d results", dye, len(got))
 		}
-		if want := stars[int16(colour)]; !sameStack(got[0], want) {
+		if want := stars[int16(colour)]; !got[0].Same(want) {
 			t.Errorf("%s:\n got %#v\nwant %#v", dye, got[0], want)
 		}
 	}
@@ -93,15 +94,15 @@ func TestFireworksRecipe(t *testing.T) {
 func TestBannerRecipes(t *testing.T) {
 	p := craftTestPlayer(t, nil)
 	plain := ItemStack{Name: itemname.Banner, Meta: 1, Count: 1}
-	drawn := withTag(plain, bannerPatternsTag, patternList([]BannerLayer{{"bo", 15}}))
-	if got := copyBanner(p.s, []ItemStack{plain, drawn}); len(got) != 1 || got[0].Count != 2 || !got[0].stacksWith(drawn) {
+	drawn := plain.WithTag(bannerPatternsTag, patternList([]BannerLayer{{"bo", 15}}))
+	if got := copyBanner(p.s, []ItemStack{plain, drawn}); len(got) != 1 || got[0].Count != 2 || !got[0].StacksWith(drawn) {
 		t.Errorf("copy %+v", got)
 	}
 	other := plain
 	other.Meta = 2
 	for name, grid := range map[string][]ItemStack{
 		"two plain": {plain, plain}, "two drawn": {drawn, drawn}, "other colour": {other, drawn}, "alone": {drawn},
-		"ominous": {plain, withTag(drawn, BannerTypeTag, BannerOminous)},
+		"ominous": {plain, drawn.WithTag(BannerTypeTag, BannerOminous)},
 	} {
 		if got := copyBanner(p.s, grid); got != nil {
 			t.Errorf("%s: %+v", name, got)
@@ -173,7 +174,7 @@ func TestCraftRocketsAndBooks(t *testing.T) {
 		t.Fatalf("got %+v, left %+v %+v", got, p.inventory.ui[28], p.inventory.ui[29])
 	}
 	p = craftTestPlayer(t, nil)
-	book := withTag(ItemStack{Name: itemname.WrittenBook, Count: 1}, nbtkey.Display, map[string]any{nbtkey.Name: "mine"})
+	book := ItemStack{Name: itemname.WrittenBook, Count: 1}.WithTag(nbtkey.Display, map[string]any{nbtkey.Name: "mine"})
 	p.inventory.ui[28] = p.s.freshStack(book)
 	p.inventory.ui[29] = p.s.freshStack(ItemStack{Name: itemname.WritableBook, Count: 1})
 	p.inventory.ui[30] = p.s.freshStack(ItemStack{Name: itemname.WritableBook, Count: 1})
@@ -184,10 +185,10 @@ func TestCraftRocketsAndBooks(t *testing.T) {
 	if g, _ := tagInt(copies.Tag, bookGenerationTag); copies.Count != 2 || g != 1 || customName(copies) != "mine" {
 		t.Errorf("copies %+v", copies)
 	}
-	if original.Count != 1 || !original.stacksWith(book) {
+	if original.Count != 1 || !original.StacksWith(book) {
 		t.Errorf("original %+v", original)
 	}
-	if got := copyBook(p.s, append(oneOfEach(itemname.WritableBook), withTag(book, bookGenerationTag, int32(bookMaxGeneration)))); got != nil {
+	if got := copyBook(p.s, append(oneOfEach(itemname.WritableBook), book.WithTag(bookGenerationTag, int32(bookMaxGeneration)))); got != nil {
 		t.Errorf("a copy of a copy was copied: %+v", got)
 	}
 }
@@ -217,11 +218,11 @@ func TestCrafterMakesSpecials(t *testing.T) {
 	p.s.maps = newMapStore(nil)
 	c, chest, at := crafterAt(t, p, d)
 	worn := func(damage int32) ItemStack {
-		return withDamage(ItemStack{Name: itemname.IronPickaxe, Count: 1}, damage)
+		return ItemStack{Name: itemname.IronPickaxe, Count: 1}.WithDamage(damage)
 	}
 	brick := ItemStack{Name: itemname.Brick, Count: 1}
 	onRegion(d, func(r *world.Region) {
-		charted := withTag(ItemStack{Name: itemname.FilledMap, Count: 1}, mapTagUUID, p.s.createMaps(mcdb.Overworld, at, 0).id)
+		charted := ItemStack{Name: itemname.FilledMap, Count: 1}.WithTag(mapTagUUID, p.s.createMaps(mcdb.Overworld, at, 0).id)
 		for name, c2 := range map[string]struct {
 			grid  map[int]ItemStack
 			count uint8
@@ -279,7 +280,7 @@ func TestStewAndArrowRecipes(t *testing.T) {
 		if !ok || len(r.Output) != 1 {
 			continue
 		}
-		switch made := itemFromNetwork(p.s.reg, r.Output[0]); made.Name {
+		switch made := item.FromNetwork(p.s.reg, r.Output[0]); made.Name {
 		case itemname.SuspiciousStew:
 			stews++
 			p.effects = effect.List{}

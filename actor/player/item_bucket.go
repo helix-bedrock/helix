@@ -90,7 +90,7 @@ func (p *Player) fillBucket(clicked cube.Pos) bool {
 	if p.creative() {
 		return true
 	}
-	filled := ItemStack{Name: fill.item, Count: 1, netID: p.s.stackIDs.Add(1)}
+	filled := ItemStack{Name: fill.item, Count: 1, NetID: p.s.stackIDs.Add(1)}
 	inv := &p.inventory
 	if inv.main[inv.held].Count <= 1 {
 		inv.main[inv.held] = filled
@@ -133,7 +133,7 @@ func (p *Player) emptyHeldBucket() {
 		return
 	}
 	inv := &p.inventory
-	inv.main[inv.held] = ItemStack{Name: itemname.Bucket, Count: 1, netID: p.s.stackIDs.Add(1)}
+	inv.main[inv.held] = ItemStack{Name: itemname.Bucket, Count: 1, NetID: p.s.stackIDs.Add(1)}
 	p.sendHeld()
 }
 

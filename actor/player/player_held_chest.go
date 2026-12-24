@@ -4,24 +4,25 @@ import (
 	"encoding/hex"
 	"maps"
 
+	"github.com/helix-bedrock/helix/game/item"
 	"github.com/helix-bedrock/world/cube"
 	"github.com/helix-bedrock/world/nbtkey"
 )
 
-// A shulker box placed from an item whose contents are stored (player_helditems.go) does not read
+// A shulker box placed from an item whose contents are stored (item.Contents) does not read
 // them: it goes cold at once, keeping each slot's count from the contents as shown, and
 // reads them only when something uses them (opened, a hopper, a comparator needs no read).
 // Broken before that, it gives its item the same stored contents, so a box carried, placed
 // and picked up again never reads them at all. Helix's own rule, beyond BDS.
 
 // holdFrom makes the box cold on stored contents h.
-func (c *Chest) holdFrom(h *heldItems) {
+func (c *Chest) holdFrom(h *item.Contents) {
 	c.items = [chestSize]ItemStack{}
 	c.coldSlots = [chestSize]coldSlot{}
-	if shown, ok := shownItemsOf(h); ok {
-		for _, item := range compounds(shown) {
-			if slot, isSlot := item[nbtkey.Slot].(uint8); isSlot && int(slot) < chestSize {
-				c.coldSlots[slot] = c.coldSlotOf(itemFromNBT(item))
+	if shown, ok := item.ShownItems(h); ok {
+		for _, saved := range item.Compounds(shown) {
+			if slot, isSlot := saved[nbtkey.Slot].(uint8); isSlot && int(slot) < chestSize {
+				c.coldSlots[slot] = c.coldSlotOf(item.FromNBT(saved))
 			}
 		}
 	}
@@ -36,13 +37,13 @@ func (c *Chest) warmFromHeld() bool {
 	if h == nil {
 		return false
 	}
-	list, ok := c.s.held.list(h)
+	list, ok := c.s.held.List(h)
 	if !ok {
-		sum := h.record()
+		sum := h.Record()
 		c.s.log.Error("read item contents", "record", hex.EncodeToString(sum[:8]))
 		return true
 	}
-	for _, item := range compounds(list) {
+	for _, item := range item.Compounds(list) {
 		if slot, ok := item[nbtkey.Slot].(uint8); ok && int(slot) < chestSize {
 			c.items[slot] = c.s.loadedItem(item)
 		}
@@ -59,7 +60,7 @@ func (c *Chest) heldSaveData(pos cube.Pos) map[string]any {
 		m = map[string]any{}
 	}
 	maps.Copy(m, c.NetworkData(pos))
-	if key, v := c.boxHeld.saved(); key != "" {
+	if key, v := c.boxHeld.Saved(); key != "" {
 		m[key] = v
 	}
 	m[nbtkey.Findable] = boolByte(c.findable)
@@ -74,9 +75,9 @@ func (c *Chest) dropsHeld(items []ItemStack) []ItemStack {
 		if !isShulkerBox(items[i].Name) {
 			continue
 		}
-		items[i] = withTag(items[i], nbtkey.Items, c.boxHeld)
+		items[i] = items[i].WithTag(nbtkey.Items, c.boxHeld)
 		if name != "" {
-			items[i] = withTag(items[i], nbtkey.Display, map[string]any{nbtkey.Name: name})
+			items[i] = items[i].WithTag(nbtkey.Display, map[string]any{nbtkey.Name: name})
 		}
 	}
 	return items

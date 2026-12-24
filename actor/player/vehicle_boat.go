@@ -11,6 +11,7 @@ import (
 	"github.com/helix-bedrock/helix-data/itemname"
 	"github.com/helix-bedrock/helix/actor/vehicle"
 	"github.com/helix-bedrock/helix/block/shape"
+	"github.com/helix-bedrock/helix/game/item"
 	"github.com/helix-bedrock/helix/game/ride"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
@@ -658,7 +659,7 @@ func (b *Boat) saveEntity(e *world.Entity) (chunk.Entity, bool) {
 		items := []any{}
 		for i, s := range b.chest.items {
 			if !s.Empty() {
-				items = append(items, s.nbt(i, true))
+				items = append(items, s.NBT(i, true))
 			}
 		}
 		data[nbtkey.Items] = items
@@ -697,7 +698,7 @@ func (s *Host) loadBoat(r *world.Region, at mcdb.ChunkPos, saved chunk.Entity, i
 		rot = world.Rotation{Yaw: v[0], Pitch: v[1], HeadYaw: v[0]}
 	}
 	if b.chest != nil {
-		for _, item := range compounds(saved.Data[nbtkey.Items]) {
+		for _, item := range item.Compounds(saved.Data[nbtkey.Items]) {
 			slot, _ := item[nbtkey.Slot].(uint8)
 			if int(slot) < b.chest.halfSize() {
 				b.chest.items[slot] = s.loadedItem(item)

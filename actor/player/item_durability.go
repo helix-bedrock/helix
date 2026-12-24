@@ -129,7 +129,7 @@ func (g *gameplay) wearDamage(s ItemStack, n int32, rng wearRoll) int32 {
 		return 0
 	}
 	skip := false
-	enchantLevels(s, func(id, lvl int16) {
+	s.EachEnchant(func(id, lvl int16) {
 		if e, ok := g.enchant(id); ok && e.DamageChance != nil && lvl > 0 && rng.Int32N(100) >= e.DamageChance(lvl) {
 			skip = true
 		}
@@ -165,12 +165,6 @@ func (g *gameplay) applyWear(s *ItemStack, n int32) (changed, broke bool) {
 	return true, broke
 }
 
-// Damage is the damage an item has taken, 0 when new (BDS's int tag "Damage").
-func (s ItemStack) Damage() int32 {
-	d, _ := s.Tag[nbtkey.Damage].(int32)
-	return d
-}
-
 // MaxDamage is the most damage an item can take before it breaks, 0 for an item without
 // durability.
 func (p *Player) MaxDamage(name string) int32 { return p.maxDamage(name) }
@@ -185,7 +179,7 @@ func (p *Player) SetHeldDamage(damage int32) bool {
 	if !p.damageable(*held) {
 		return false
 	}
-	*held = withDamage(*held, min(max(damage, 0), p.maxDamage(held.Name)))
+	*held = held.WithDamage(min(max(damage, 0), p.maxDamage(held.Name)))
 	p.sendHeld()
 	p.flush()
 	return true

@@ -25,7 +25,7 @@ func TestBeaconPaymentUsedUp(t *testing.T) {
 		pay := func(useUp bool) uint8 {
 			ingot := p.s.freshStack(ItemStack{Name: "minecraft:iron_ingot", Count: 1})
 			p.inventory.ui[beaconPaymentSlot] = ingot
-			from := slotInfo(protocol.ContainerBeaconPayment, beaconPaymentSlot, ingot.netID)
+			from := slotInfo(protocol.ContainerBeaconPayment, beaconPaymentSlot, ingot.NetID)
 			var after protocol.StackRequestAction
 			if useUp {
 				after = &protocol.ConsumeStackRequestAction{DestroyStackRequestAction: protocol.DestroyStackRequestAction{Count: 1, Source: from}}

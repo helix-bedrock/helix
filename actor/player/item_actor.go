@@ -10,6 +10,7 @@ import (
 	"github.com/helix-bedrock/helix-data/itemname"
 	"github.com/helix-bedrock/helix-data/statename"
 	"github.com/helix-bedrock/helix/actor/mob"
+	"github.com/helix-bedrock/helix/game/item"
 	"github.com/helix-bedrock/helix/server/plugin"
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/helix/world"
@@ -143,8 +144,8 @@ func (s *Host) placeItem(r *world.Region, i *ItemActor, pos mgl32.Vec3) {
 // newItem builds an item that is not in the world yet.
 func (s *Host) newItem(stack ItemStack, vel mgl32.Vec3, pickupDelay, throwTime int32) *ItemActor {
 	// A stack in the world has no slot, so no network ID the client names.
-	stack.netID = 0
-	s.held.offloadStack(stack)
+	stack.NetID = 0
+	s.held.OffloadStack(stack)
 	return &ItemActor{s: s, stack: stack, vel: vel, pickupDelay: pickupDelay, throwTime: throwTime, health: itemHealth, thrower: behavior.NoID}
 }
 
@@ -187,7 +188,7 @@ func (i *ItemActor) saveEntity(e *world.Entity) (chunk.Entity, bool) {
 	data[nbtkey.Rotation] = []float32{rot.Yaw, rot.Pitch}
 	data[nbtkey.OnGround] = onGround
 	data[nbtkey.Age] = int16(min(i.age, math.MaxInt16)) //nolint:gosec // clamped: a plugin's lifetime can outlast the saved field
-	data[nbtkey.Item] = i.stack.nbt(0, false)
+	data[nbtkey.Item] = i.stack.NBT(0, false)
 	data[ownerIDTag] = int64(i.thrower)
 	i.stay.save(data)
 	return chunk.Entity{ID: e.UniqueID(), Data: data}, true
@@ -272,12 +273,12 @@ func (s *Host) loadItem(r *world.Region, at mcdb.ChunkPos, saved chunk.Entity) b
 // restoreItem is loadItem returning the item it brought back, nil and false if the save
 // holds none.
 func (s *Host) restoreItem(r *world.Region, at mcdb.ChunkPos, saved chunk.Entity) (*ItemActor, bool) {
-	item, ok := saved.Data[nbtkey.Item].(map[string]any)
+	held, ok := saved.Data[nbtkey.Item].(map[string]any)
 	pos, okPos := floats(saved.Data[nbtkey.Pos])
 	if !ok || !okPos || len(pos) != 3 {
 		return nil, false
 	}
-	stack := itemFromNBT(item)
+	stack := item.FromNBT(held)
 	if stack.Empty() {
 		return nil, false
 	}
@@ -285,7 +286,7 @@ func (s *Host) restoreItem(r *world.Region, at mcdb.ChunkPos, saved chunk.Entity
 	// shulker box of books twice, once as millions of map entries and strings. saveEntity
 	// writes Item from the stack again.
 	delete(saved.Data, nbtkey.Item)
-	s.held.offloadStack(stack)
+	s.held.OffloadStack(stack)
 	i := &ItemActor{s: s, stack: stack, saved: saved.Data, health: itemHealth, thrower: savedThrower(saved.Data)}
 	i.stay.load(saved.Data)
 	if h, isShort := saved.Data[nbtkey.Health].(int16); isShort {
@@ -531,14 +532,14 @@ func (i *ItemActor) merge(r *world.Region, o *ItemActor) bool {
 
 // mergeable reports whether the item and o may join, and which of them stays.
 func (i *ItemActor) mergeable(o *ItemActor) (keep, gone *ItemActor, ok bool) {
-	if i.setApart(o) || i.pickupDelay == itemNeverPickedUp || o.pickupDelay == itemNeverPickedUp || !o.stack.stacksWith(i.stack) {
+	if i.setApart(o) || i.pickupDelay == itemNeverPickedUp || o.pickupDelay == itemNeverPickedUp || !o.stack.StacksWith(i.stack) {
 		return nil, nil, false
 	}
 	keep, gone = o, i
 	if o.stack.Count < i.stack.Count {
 		keep, gone = i, o
 	}
-	if int(keep.stack.Count)+int(gone.stack.Count) > int(keep.stack.maxStack(i.s.reg)) {
+	if int(keep.stack.Count)+int(gone.stack.Count) > int(keep.stack.MaxStack(i.s.reg)) {
 		return nil, nil, false
 	}
 	return keep, gone, true

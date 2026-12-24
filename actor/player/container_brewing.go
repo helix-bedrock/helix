@@ -316,7 +316,7 @@ func (b *BrewingStand) brew(info BrewInfo, resultFn BrewResultFunc) {
 	for i, out := range e.Results {
 		if !out.Empty() {
 			out.Count = 1
-			out.netID = c.s.nextStackID()
+			out.NetID = c.s.nextStackID()
 			inv.SetItem(brewBottleA+i, out)
 		}
 	}
@@ -421,7 +421,7 @@ func (c *Chest) brewTakeOne(r *world.Region, from itemHolder, s ItemStack, fromA
 	}
 	for _, slot := range slots {
 		cur := c.items[slot]
-		limit := s.maxStack(c.s.reg)
+		limit := s.MaxStack(c.s.reg)
 		if slot >= brewBottleA && slot <= brewBottleC {
 			limit = 1
 		}
@@ -434,7 +434,7 @@ func (c *Chest) brewTakeOne(r *world.Region, from itemHolder, s ItemStack, fromA
 			one.Count = 1
 			c.ownInventory().SetItem(slot, one)
 			return true
-		case cur.stacksWith(s) && cur.Count < limit:
+		case cur.StacksWith(s) && cur.Count < limit:
 			if !c.s.mayTransfer(r, from, c.holder(), s) {
 				return false
 			}

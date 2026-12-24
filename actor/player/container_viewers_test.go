@@ -30,7 +30,7 @@ func shownOf(s ItemStack) shownSlot {
 	if s.Empty() {
 		return shownSlot{}
 	}
-	return shownSlot{s.netID, int32(s.Count)}
+	return shownSlot{s.NetID, int32(s.Count)}
 }
 
 // send takes a packet in as a client does. What the player's own accepted request moved the client works out itself:
@@ -177,7 +177,7 @@ func TestViewersSeeTheSame(t *testing.T) {
 				case rng.IntN(60) == 0:
 					for slot, s := range [...]ItemStack{brewIngredient: {Name: blockname.NetherWart, Count: 9}, brewBottleA: {Name: itemname.Potion, Count: 1}, brewFuel: {Name: itemname.BlazePowder, Count: 3}} {
 						if !s.Empty() {
-							s.netID = p.s.nextStackID()
+							s.NetID = p.s.nextStackID()
 							stand.Inventory(r).SetItem(slot, s)
 						}
 					}

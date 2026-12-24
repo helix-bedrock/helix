@@ -80,7 +80,7 @@ func InsideStackID(k inside.Key, st ItemStack) int32 {
 	if !k.Valid() {
 		return 0
 	}
-	return st.netID
+	return st.NetID
 }
 
 // ItemInside is the private state and steps of a dropped item, for tests in test/. Runs: its region.

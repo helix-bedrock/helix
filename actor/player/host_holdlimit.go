@@ -1,6 +1,9 @@
 package player
 
-import "github.com/helix-bedrock/protocol/nbt"
+import (
+	"github.com/helix-bedrock/helix/game/item"
+	"github.com/helix-bedrock/protocol/nbt"
+)
 
 // What one shulker box or one storage item (a bundle) may hold is capped by its saved size:
 // Helix's own rule, beyond BDS, which takes any amount. A box of bundles of full books would
@@ -31,7 +34,7 @@ func itemBytes(s ItemStack) int {
 	if s.Empty() {
 		return 0
 	}
-	return itemFixedBytes + len(s.Name) + valueBytes(s.Tag) + heldBytes(s.stored)
+	return itemFixedBytes + len(s.Name) + valueBytes(s.Tag) + heldBytes(s.Holds)
 }
 
 // valueBytes is about what an NBT value takes encoded, its tag type and name not counted.
@@ -59,8 +62,8 @@ func valueBytes(v any) int {
 		return 2 + len(v)
 	case nbt.Raw:
 		return v.Len()
-	case *heldItems:
-		return v.size
+	case *item.Contents:
+		return v.Size
 	case []byte:
 		return 4 + len(v)
 	case []int32:

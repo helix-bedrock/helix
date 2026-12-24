@@ -3,6 +3,7 @@ package player
 import (
 	"slices"
 
+	"github.com/helix-bedrock/helix/game/item"
 	"github.com/helix-bedrock/helix/game/ride"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
@@ -102,7 +103,7 @@ func saveLinks(data map[string]any, v seatKeeper) {
 // loadLinks are the riders a saved vehicle's LinksTag names: all wait for their seats.
 func loadLinks(data map[string]any) []int64 {
 	var ids []int64
-	for _, l := range compounds(data[linksTag]) {
+	for _, l := range item.Compounds(data[linksTag]) {
 		if id, ok := l[linkEntityTag].(int64); ok {
 			ids = append(ids, id)
 		}

@@ -39,7 +39,7 @@ func minesEnchanted(held ItemStack) bool {
 // minesSilky reports whether what the player holds breaks a block with Silk Touch.
 func (p *Player) minesSilky() bool {
 	held := p.inventory.main[p.inventory.held]
-	return minesEnchanted(held) && hasEnchant(held, enchantSilkTouch)
+	return minesEnchanted(held) && held.HasEnchant(enchantSilkTouch)
 }
 
 // harvests reports whether the item in b is the right tool, or none is needed. Only
@@ -245,7 +245,7 @@ func (p *Player) breakContext(r *world.Region, pos cube.Pos) *loot.Context {
 // toolContext is breakContext for any tool.
 func (s *Host) toolContext(r *world.Region, pos cube.Pos, held ItemStack) *loot.Context {
 	c := &loot.Context{Tool: held.Name, CustomName: customNameAt(r, pos)}
-	enchantLevels(held, func(id, level int16) {
+	held.EachEnchant(func(id, level int16) {
 		e, ok := s.game.enchant(id)
 		if !ok || !minesEnchanted(held) {
 			return

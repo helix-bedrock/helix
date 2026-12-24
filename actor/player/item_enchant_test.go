@@ -140,19 +140,19 @@ func TestEnchantResultSlot(t *testing.T) {
 	slot := func(id int32) protocol.StackRequestSlotInfo {
 		return protocol.StackRequestSlotInfo{Container: protocol.FullContainerName{ContainerID: protocol.ContainerEnchantingInput}, Slot: enchantInputSlot, StackNetworkID: id}
 	}
-	if _, ok := p.validate(slot(book.netID), false); ok {
+	if _, ok := p.validate(slot(book.NetID), false); ok {
 		t.Fatal("named the old stack with no craft running")
 	}
 	st.craft.active = true
-	for _, id := range []int32{0, book.netID, st.current} {
+	for _, id := range []int32{0, book.NetID, st.current} {
 		if _, ok := p.validate(slot(id), false); !ok {
 			t.Fatalf("refused %d", id)
 		}
 	}
-	if _, ok := p.validate(slot(book.netID+1000), false); ok {
+	if _, ok := p.validate(slot(book.NetID+1000), false); ok {
 		t.Fatal("took a stack that was never there")
 	}
-	if _, ok := p.validate(slot(book.netID), true); ok {
+	if _, ok := p.validate(slot(book.NetID), true); ok {
 		t.Fatal("took an item from an empty slot")
 	}
 }

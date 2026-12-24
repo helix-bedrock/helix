@@ -1,4 +1,4 @@
-package player
+package item
 
 import (
 	"slices"
@@ -8,23 +8,23 @@ import (
 )
 
 // CanPlaceOn is the blocks an adventure player may use the item on.
-func (s ItemStack) CanPlaceOn() []string { return s.blockList(nbtkey.CanPlaceOn) }
+func (s Stack) CanPlaceOn() []string { return s.blockList(nbtkey.CanPlaceOn) }
 
 // CanDestroy is the blocks an adventure player may break holding the item.
-func (s ItemStack) CanDestroy() []string { return s.blockList(nbtkey.CanDestroy) }
+func (s Stack) CanDestroy() []string { return s.blockList(nbtkey.CanDestroy) }
 
 // WithCanPlaceOn returns the stack with its can_place_on list set to blocks; none removes it.
-func (s ItemStack) WithCanPlaceOn(blocks []string) ItemStack {
+func (s Stack) WithCanPlaceOn(blocks []string) Stack {
 	return s.withBlockList(nbtkey.CanPlaceOn, blocks)
 }
 
 // WithCanDestroy returns the stack with its can_destroy list set to blocks; none removes it.
-func (s ItemStack) WithCanDestroy(blocks []string) ItemStack {
+func (s Stack) WithCanDestroy(blocks []string) Stack {
 	return s.withBlockList(nbtkey.CanDestroy, blocks)
 }
 
 // blockList reads a saved list of block names.
-func (s ItemStack) blockList(key string) []string {
+func (s Stack) blockList(key string) []string {
 	switch v := s.saved[key].(type) {
 	case []string:
 		return v
@@ -42,7 +42,7 @@ func (s ItemStack) blockList(key string) []string {
 
 // withBlockList sets a saved list of block names. saved is replaced, never changed in place:
 // copies of the stack share it.
-func (s ItemStack) withBlockList(key string, blocks []string) ItemStack {
+func (s Stack) withBlockList(key string, blocks []string) Stack {
 	saved := make(map[string]any, len(s.saved)+1)
 	for k, v := range s.saved {
 		saved[k] = v
@@ -60,58 +60,58 @@ func (s ItemStack) withBlockList(key string, blocks []string) ItemStack {
 	return s
 }
 
-// listsBlock reports whether list names the block called name; names without a namespace
+// ListsBlock reports whether list names the block called name; names without a namespace
 // are minecraft's.
-func listsBlock(list []string, name string) bool {
+func ListsBlock(list []string, name string) bool {
 	return slices.ContainsFunc(list, func(b string) bool {
 		return identifier.Full(b) == name
 	})
 }
 
-// ItemLock is how an item is locked (BDS's item_lock component, kept in the item's
+// Lock is how an item is locked (BDS's item_lock component, kept in the item's
 // "minecraft:item_lock" tag).
-type ItemLock uint8
+type Lock uint8
 
 // The item locks.
 const (
-	// ItemUnlocked is no lock.
-	ItemUnlocked ItemLock = 0
-	// ItemLockedInSlot keeps the item in its slot.
-	ItemLockedInSlot ItemLock = 1
-	// ItemLockedInInventory keeps the item in the player's own slots.
-	ItemLockedInInventory ItemLock = 2
+	// Unlocked is no lock.
+	Unlocked Lock = 0
+	// LockedInSlot keeps the item in its slot.
+	LockedInSlot Lock = 1
+	// LockedInInventory keeps the item in the player's own slots.
+	LockedInInventory Lock = 2
 )
 
 // Lock is how the item is locked.
-func (s ItemStack) Lock() ItemLock {
+func (s Stack) Lock() Lock {
 	switch v := s.Tag[nbtkey.ItemLock].(type) {
 	case uint8:
-		return ItemLock(v)
+		return Lock(v)
 	case int32:
-		return ItemLock(v) //nolint:gosec // only ever a byte's value
+		return Lock(v) //nolint:gosec // only ever a byte's value
 	}
-	return ItemUnlocked
+	return Unlocked
 }
 
-// WithLock returns the stack locked as l; ItemUnlocked removes the lock.
-func (s ItemStack) WithLock(l ItemLock) ItemStack {
-	if l == ItemUnlocked {
-		return withTag(s, nbtkey.ItemLock, nil)
+// WithLock returns the stack locked as l; Unlocked removes the lock.
+func (s Stack) WithLock(l Lock) Stack {
+	if l == Unlocked {
+		return s.WithTag(nbtkey.ItemLock, nil)
 	}
-	return withTag(s, nbtkey.ItemLock, uint8(l))
+	return s.WithTag(nbtkey.ItemLock, uint8(l))
 }
 
 // KeptOnDeath reports whether the item stays with a player who dies (BDS's keep_on_death): its
 // tag is a byte other than 0.
-func (s ItemStack) KeptOnDeath() bool {
+func (s Stack) KeptOnDeath() bool {
 	keep, _ := s.Tag[nbtkey.KeepOnDeath].(uint8)
 	return keep != 0
 }
 
 // WithKeepOnDeath returns the stack kept on death or not.
-func (s ItemStack) WithKeepOnDeath(keep bool) ItemStack {
+func (s Stack) WithKeepOnDeath(keep bool) Stack {
 	if !keep {
-		return withTag(s, nbtkey.KeepOnDeath, nil)
+		return s.WithTag(nbtkey.KeepOnDeath, nil)
 	}
-	return withTag(s, nbtkey.KeepOnDeath, uint8(1))
+	return s.WithTag(nbtkey.KeepOnDeath, uint8(1))
 }

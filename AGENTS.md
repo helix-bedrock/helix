@@ -53,7 +53,7 @@ file you touch before changing it, and update its entry when behaviour changes.
   (turtle egg, sniffer egg, dried ghast), `sculk` (sculk spread), `shape` (collision boxes,
   moving a box or a ray through blocks, bounce, bubble columns).
 - `game/`: game-wide systems: `daytime`, `weather`, `village`, `loot`,
-  `crafting`, `portal`, `direction`, `effect` (mob effects), `gamerule`,
+  `crafting`, `item` (item stacks), `portal`, `direction`, `effect` (mob effects), `gamerule`,
   `particle`, `ride` (seats and riders), `scoreboard`, `tickingarea`, `structure`
   (how a placed structure turns, mirrors and keeps cells),
   `endfight` (the dragon fight, exit portal and gateway ring; above `actor/player`).
@@ -95,7 +95,7 @@ removed, never grow or be added. Fix what you touch.
 - **Imports only go down.** A package imports its own layer or a lower one. Layers, top down:
   9 `cmd/*`, `debug/sim`, `test`; 8 root; 7 `command/vanilla`, `server/chat`, `game/endfight`, `world/open`; 6 `actor/player`;
   5 `actor/mob`; 4 `block/*`, `game/{portal,ride,village,weather,structure}`,
-  `actor/{vehicle,projectile}`; 3 `world`, `world/generator`, `world/level`; 2 `server/registry`; 1 the rest of `game/*`,
+  `actor/{vehicle,projectile}`; 3 `world`, `world/generator`, `world/level`; 2 `server/registry`, `game/item`; 1 the rest of `game/*`,
   `command`, `server/*`, `debug/memwatch`, `internal/inside`, `internal/nbtnum`, `internal/alloctest` (these never import `world` or the registry). A new
   package goes into the table in `test/layout/layout_test.go` on purpose.
 - **Rules below, actors above.** Code that needs only blocks, numbers and `world` does not go

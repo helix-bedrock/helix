@@ -17,8 +17,8 @@ func TestArmorShown(t *testing.T) {
 	if p.armorChanged() {
 		t.Fatal("nothing worn, yet changed")
 	}
-	p.inventory.armor[0] = ItemStack{Name: "minecraft:diamond_helmet", Count: 1, netID: 7}
-	p.inventory.armor[3] = ItemStack{Name: "minecraft:diamond_boots", Count: 1, netID: 8}
+	p.inventory.armor[0] = ItemStack{Name: "minecraft:diamond_helmet", Count: 1, NetID: 7}
+	p.inventory.armor[3] = ItemStack{Name: "minecraft:diamond_boots", Count: 1, NetID: 8}
 	if !p.armorChanged() {
 		t.Fatal("armour put on, not noticed")
 	}
@@ -42,7 +42,7 @@ func TestOffhandShown(t *testing.T) {
 	if p.offhandChanged() {
 		t.Fatal("nothing held, yet changed")
 	}
-	p.inventory.offhand[0] = ItemStack{Name: "minecraft:totem_of_undying", Count: 1, netID: 9}
+	p.inventory.offhand[0] = ItemStack{Name: "minecraft:totem_of_undying", Count: 1, NetID: 9}
 	if !p.offhandChanged() {
 		t.Fatal("new item not noticed")
 	}
@@ -67,7 +67,7 @@ func TestShieldRaise(t *testing.T) {
 	p.s.game = &gameplay{tuning: plugin.Value(vanillaTuning(exhaustionValues{}))}
 	p.s.game.sys.ShieldUp = vanillaShieldUp
 	p.attributes = DefaultAttributes()
-	p.inventory.offhand[0] = ItemStack{Name: itemname.Shield, Count: 1, netID: 3}
+	p.inventory.offhand[0] = ItemStack{Name: itemname.Shield, Count: 1, NetID: 3}
 	p.move.flags = 1 << MoveSneaking
 	if got := p.blocksAfter(shieldRaiseTicks); got != shieldRaiseTicks+1 {
 		t.Errorf("raised after %d ticks", got)
@@ -90,7 +90,7 @@ func TestShieldRaise(t *testing.T) {
 		t.Error("up during a swing")
 	}
 	p.inventory.offhand[0] = ItemStack{}
-	p.inventory.main[p.inventory.held] = ItemStack{Name: itemname.Shield, Count: 1, netID: 4}
+	p.inventory.main[p.inventory.held] = ItemStack{Name: itemname.Shield, Count: 1, NetID: 4}
 	if p.heldShield() != &p.inventory.main[p.inventory.held] {
 		t.Error("a held shield is not found")
 	}

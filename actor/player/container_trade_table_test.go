@@ -6,6 +6,7 @@ import (
 
 	"github.com/helix-bedrock/helix-data/data/files"
 	"github.com/helix-bedrock/helix-data/itemname"
+	"github.com/helix-bedrock/helix/game/item"
 )
 
 // tradeJSON is a table of one tier with one group: its keys before the trades, and the trades.
@@ -68,7 +69,7 @@ func TestTradeItems(t *testing.T) {
 			if it.Item == "" {
 				continue
 			}
-			name, aux := namedItem(it.Item)
+			name, aux := item.Named(it.Item)
 			if _, ok := h.tradeItem(name, aux, 1); !ok {
 				t.Errorf("%s: there is no item %s (%s %d)", table, it.Item, name, aux)
 			}
@@ -105,7 +106,7 @@ func TestTradeItems(t *testing.T) {
 		"minecraft:potion:8": {Name: itemname.Potion, Meta: 8}, "minecraft:carrotonastick": {Name: itemname.CarrotOnAStick},
 		"my:own:3": {Name: "my:own", Meta: 3}, "my:own": {Name: "my:own"},
 	} {
-		if name, aux := namedItem(old); name != want.Name || aux != want.Meta {
+		if name, aux := item.Named(old); name != want.Name || aux != want.Meta {
 			t.Errorf("%s is %s %d, want %s %d", old, name, aux, want.Name, want.Meta)
 		}
 	}

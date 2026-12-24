@@ -177,7 +177,7 @@ func (m *Mob) skipHotBlock() bool { return m.m.FirstTick() || m.m.Vehicle() != b
 
 func (m *Mob) magmaSafe() bool {
 	st, _ := m.m.Equipment(mob.EquipFeet).Data.(ItemStack)
-	return hasEnchant(st, enchantFrostWalker) || m.FireImmune() || m.m.Sneaking()
+	return st.HasEnchant(enchantFrostWalker) || m.FireImmune() || m.m.Sneaking()
 }
 
 func (m *Mob) standingOn(*world.Region) cube.Pos {

@@ -28,7 +28,7 @@ func TestGlassBottleFills(t *testing.T) {
 	click := mgl32.Vec3{0.5, 1, 0.5}
 	onRegion(d, func(r *world.Region) {
 		r.SetBlock(at, 0, water)
-		p.inventory.main[p.inventory.held] = ItemStack{Name: itemname.GlassBottle, Count: 1, netID: 4}
+		p.inventory.main[p.inventory.held] = ItemStack{Name: itemname.GlassBottle, Count: 1, NetID: 4}
 		if !p.fillBottle(r, at, click) {
 			t.Error("water filled nothing")
 			return
@@ -47,7 +47,7 @@ func TestGlassBottleFills(t *testing.T) {
 	})
 	waitRegion(t, d, func(*world.Region) bool { return cloud.spawnTick > 0 })
 	onRegion(d, func(r *world.Region) {
-		p.inventory.main[p.inventory.held] = ItemStack{Name: itemname.GlassBottle, Count: 1, netID: 5}
+		p.inventory.main[p.inventory.held] = ItemStack{Name: itemname.GlassBottle, Count: 1, NetID: 5}
 		before := cloud.currentRadius(r.CurrentTick() - cloud.spawnTick)
 		if !p.fillBottle(r, at, click) {
 			t.Error("the cloud filled nothing")

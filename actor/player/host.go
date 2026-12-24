@@ -11,6 +11,7 @@ import (
 	"sync/atomic"
 
 	"github.com/helix-bedrock/helix/block/sculk"
+	"github.com/helix-bedrock/helix/game/item"
 	"github.com/helix-bedrock/helix/game/raid"
 
 	"github.com/helix-bedrock/helix/command"
@@ -145,7 +146,7 @@ type HostConfig struct {
 	// as OnPanic does, instead of only disconnecting the player.
 	OnPlayerPanic func(p *Player, v any, stack []byte) (stop bool)
 	// Items stores big contents of items (shulker boxes of books) on their own, so items
-	// keep only a reference (player_helditems.go). Nil keeps them in the items.
+	// keep only a reference (game/item). Nil keeps them in the items.
 	Items ItemContents
 	// TracePackets names packet types logged whole, both ways, at info level, such as
 	// "Interact" (actor/player/debug_trace.go). Empty logs none.
@@ -204,7 +205,7 @@ type Host struct {
 	endLand     func(chunkX, chunkZ int32) bool
 	playerStore mcdb.PlayerStore
 	// held moves big contents of items to disk; nil without HostConfig.Items.
-	held         *heldWriter
+	held         *item.Writer
 	level        Level
 	viewDistance int32
 	// maxPlayers is how many players may be online at once; maxPlayersCap is the most
@@ -426,7 +427,7 @@ func NewHost(conf HostConfig, setup *Setup) (*Host, error) {
 	h.trackers = newTrackDB(conf.WorldStore)
 	h.structures = newStructureStore(conf.WorldStore)
 	if conf.Items != nil {
-		h.held = newHeldWriter(conf.Items, h.log)
+		h.held = item.NewWriter(conf.Items, h.log)
 	}
 	h.maxPlayers.Store(int32(conf.MaxPlayers)) //nolint:gosec // a player count
 	h.noCheats.Store(conf.Level.NoCheats)
@@ -682,7 +683,7 @@ func (h *Host) Close(reason int32) {
 	h.saveMaps()
 	h.saveVillages()
 	h.savePOIs()
-	h.held.stop()
+	h.held.Stop()
 }
 
 // isClosed reports whether err only says the connection was closed.

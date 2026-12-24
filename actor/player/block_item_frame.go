@@ -94,7 +94,7 @@ func (f *ItemFrame) SaveData(pos cube.Pos) map[string]any {
 	}
 	m[nbtkey.X], m[nbtkey.Y], m[nbtkey.Z] = int32(pos[0]), int32(pos[1]), int32(pos[2]) //nolint:gosec // block coordinates fit int32
 	if !f.item.Empty() {
-		m[nbtkey.Item] = f.item.nbt(0, false)
+		m[nbtkey.Item] = f.item.NBT(0, false)
 		m[frameRotationTag] = f.rotation
 		m[frameDropChanceTag] = f.dropChance
 	}
@@ -105,7 +105,7 @@ func (f *ItemFrame) SaveData(pos cube.Pos) map[string]any {
 func (f *ItemFrame) NetworkData(pos cube.Pos) map[string]any {
 	m := f.SaveData(pos)
 	if !f.item.Empty() {
-		m[nbtkey.Item] = f.item.shownNBT()
+		m[nbtkey.Item] = f.item.ShownNBT()
 	}
 	return m
 }
@@ -129,7 +129,7 @@ func (f *ItemFrame) setMapBit(r *world.Region, pos cube.Pos) {
 	}
 	states := maps.Clone(blocks.States(b))
 	var bit uint8
-	if f.item.isMap() {
+	if f.item.IsMap() {
 		bit = 1
 	}
 	if v, _ := states[statename.ItemFrameMapBit].(uint8); v == bit {

@@ -1,6 +1,7 @@
 package player
 
 import (
+	"github.com/helix-bedrock/helix/game/item"
 	"github.com/helix-bedrock/protocol/packet"
 
 	"github.com/helix-bedrock/helix-data/itemname"
@@ -75,7 +76,7 @@ func vanillaEquipArmor(p *Player, held ItemStack) bool {
 	}
 	inv := &p.inventory
 	worn := inv.armor[t.ArmorSlot]
-	if held.Lock() == ItemLockedInSlot {
+	if held.Lock() == item.LockedInSlot {
 		return false
 	}
 	if !p.mayRemove(slotRef{kind: containerArmor, stack: &inv.armor[t.ArmorSlot]}, worn) {

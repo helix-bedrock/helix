@@ -47,7 +47,7 @@ func TestMenu(t *testing.T) {
 		p.window.openTicks, p.takeCredits = takeOpenTicks, takeCreditMax
 		takeOne := func(id int32) protocol.ItemStackResponse {
 			return p.stackRequest(protocol.ItemStackRequest{RequestID: id, Actions: []protocol.StackRequestAction{
-				take(1, slotInfo(containerLevelEntity, 4, m.Inventory().Item(4).netID), slotInfo(containerCursor, cursorSlot, 0)),
+				take(1, slotInfo(containerLevelEntity, 4, m.Inventory().Item(4).NetID), slotInfo(containerCursor, cursorSlot, 0)),
 			}})
 		}
 		refuse = true

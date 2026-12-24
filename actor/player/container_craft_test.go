@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/helix-bedrock/helix/game/crafting"
+	"github.com/helix-bedrock/helix/game/item"
 	"github.com/helix-bedrock/helix/internal/regtest"
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/protocol"
@@ -57,7 +58,7 @@ func craftTestPlayer(t *testing.T, grid map[int]string) *Player {
 
 func consume(p *Player, slot byte) *protocol.ConsumeStackRequestAction {
 	a := &protocol.ConsumeStackRequestAction{}
-	a.Count, a.Source = 1, slotInfo(protocol.ContainerCraftingInput, slot, p.inventory.ui[slot].netID)
+	a.Count, a.Source = 1, slotInfo(protocol.ContainerCraftingInput, slot, p.inventory.ui[slot].NetID)
 	return a
 }
 
@@ -136,7 +137,7 @@ func TestCraftAuto(t *testing.T) {
 	p.window.open, p.window.kind = true, ContainerInventory
 	p.inventory.main[1] = p.s.freshStack(ItemStack{Name: "minecraft:oak_planks", Count: 4})
 	used := &protocol.ConsumeStackRequestAction{}
-	used.Count, used.Source = 2, slotInfo(containerCombined, 1, p.inventory.main[1].netID)
+	used.Count, used.Source = 2, slotInfo(containerCombined, 1, p.inventory.main[1].NetID)
 	r := p.stackRequest(protocol.ItemStackRequest{RequestID: 1, Actions: []protocol.StackRequestAction{
 		&protocol.AutoCraftRecipeStackRequestAction{RecipeNetworkID: recipeID(t, p, "minecraft:stick"), NumberOfCrafts: 1},
 		used,
@@ -248,7 +249,7 @@ func TestRecipesReadable(t *testing.T) {
 			}
 		}
 		for _, out := range r.Output {
-			if itemFromNetwork(p.s.reg, out).Empty() {
+			if item.FromNetwork(p.s.reg, out).Empty() {
 				bad["result of "+r.ID] = true
 			}
 		}
@@ -274,7 +275,7 @@ func TestCraftClientCannotLie(t *testing.T) {
 	twoFromOne := consume(p, 28)
 	twoFromOne.Count = 2
 	notGrid := &protocol.ConsumeStackRequestAction{}
-	notGrid.Count, notGrid.Source = 1, slotInfo(containerCombined, 2, p.inventory.main[2].netID)
+	notGrid.Count, notGrid.Source = 1, slotInfo(containerCombined, 2, p.inventory.main[2].NetID)
 	anyDiamonds := &protocol.CraftResultsDeprecatedStackRequestAction{TimesCrafted: 1, ResultItems: []protocol.StackRequestItem{{}}}
 	for name, c := range map[string]struct {
 		actions []protocol.StackRequestAction
@@ -309,8 +310,8 @@ func TestCraftClientCannotLie(t *testing.T) {
 	// The large grid and the smithing slots do not exist without their tables,
 	// whatever the client says is open.
 	for name, a := range map[string]*protocol.TakeStackRequestAction{
-		"large grid":    take(1, slotInfo(containerCombined, 2, p.inventory.main[2].netID), slotInfo(protocol.ContainerCraftingInput, largeGridStart, 0)),
-		"smithing slot": take(1, slotInfo(containerCombined, 2, p.inventory.main[2].netID), slotInfo(protocol.ContainerSmithingTableInput, smithBaseSlot, 0)),
+		"large grid":    take(1, slotInfo(containerCombined, 2, p.inventory.main[2].NetID), slotInfo(protocol.ContainerCraftingInput, largeGridStart, 0)),
+		"smithing slot": take(1, slotInfo(containerCombined, 2, p.inventory.main[2].NetID), slotInfo(protocol.ContainerSmithingTableInput, smithBaseSlot, 0)),
 	} {
 		if r := p.stackRequest(protocol.ItemStackRequest{RequestID: 4, Actions: []protocol.StackRequestAction{a}}); r.Status != protocol.ItemStackResponseStatusFailedToValidateDstSlot {
 			t.Errorf("%s with no table: status %d", name, r.Status)

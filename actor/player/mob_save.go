@@ -13,6 +13,7 @@ import (
 	"github.com/helix-bedrock/entity/state"
 	"github.com/helix-bedrock/helix-data/entityname"
 	"github.com/helix-bedrock/helix/actor/mob"
+	"github.com/helix-bedrock/helix/game/item"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/chunk"
 	"github.com/helix-bedrock/world/mcdb"
@@ -158,7 +159,7 @@ func (o *Mob) saveEquipment(data map[string]any) {
 // slotNBT is a slot's item as saved, its WasPickedUp set from the slot's picked flag: a picked-up
 // item still always drops after a reload.
 func (o *Mob) slotNBT(slot int) map[string]any {
-	m := o.items.stacks[slot].nbt(0, false)
+	m := o.items.stacks[slot].NBT(0, false)
 	if !o.items.stacks[slot].Empty() {
 		m[nbtkey.WasPickedUp] = boolByte(o.items.picked[slot])
 	}
@@ -291,8 +292,8 @@ func (o *Mob) loadEquipment(data map[string]any) {
 			return ItemStack{}, false
 		}
 		m, _ := l[0].(map[string]any)
-		it := itemFromNBT(m)
-		o.s.held.offloadStack(it)
+		it := item.FromNBT(m)
+		o.s.held.OffloadStack(it)
 		return it, loadedPicked(m)
 	}
 	if it, picked := first(nbtkey.Mainhand); !it.Empty() {
@@ -309,8 +310,8 @@ func (o *Mob) loadEquipment(data map[string]any) {
 			break
 		}
 		m, _ := armour[i].(map[string]any)
-		if it := itemFromNBT(m); !it.Empty() {
-			o.s.held.offloadStack(it)
+		if it := item.FromNBT(m); !it.Empty() {
+			o.s.held.OffloadStack(it)
 			o.setItem(slot, it)
 			o.items.picked[slot] = loadedPicked(m)
 		}
@@ -423,7 +424,7 @@ func (o *Mob) saveMobItems(data map[string]any) {
 	list := make([]any, 0, len(inv))
 	for k, it := range inv {
 		if st := realStack(it); !st.Empty() {
-			list = append(list, st.nbt(k, true))
+			list = append(list, st.NBT(k, true))
 		}
 	}
 	data[mobKeyChestItems] = list
@@ -440,11 +441,11 @@ func (o *Mob) loadMobItems(data map[string]any) {
 	for _, e := range list {
 		m, _ := e.(map[string]any)
 		slot, _ := m[nbtkey.Slot].(uint8)
-		it := itemFromNBT(m)
+		it := item.FromNBT(m)
 		if it.Empty() || int(slot) >= maxMobInventory {
 			continue
 		}
-		o.s.held.offloadStack(it)
+		o.s.held.OffloadStack(it)
 		for len(slots) <= int(slot) {
 			slots = append(slots, behavior.Item{})
 		}

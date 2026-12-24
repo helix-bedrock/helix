@@ -312,10 +312,10 @@ func (p *Player) refreshEnchantOptions() {
 		return
 	}
 	item := p.inventory.ui[enchantInputSlot]
-	if p.enchant.input == item.netID {
+	if p.enchant.input == item.NetID {
 		return
 	}
-	p.enchant.input = item.netID
+	p.enchant.input = item.NetID
 	var opts []EnchantOption
 	if r := p.entity.Region(); r != nil && !item.Empty() {
 		if !p.enchant.seeded {
@@ -553,7 +553,7 @@ func (p *Player) craftEnchant(a *protocol.CraftRecipeStackRequestAction) (uint8,
 	// The options are the item's they were made for. A request that first swaps another
 	// item in would put them on that one; a client's own request never does, as it only
 	// sees new options once the server has answered.
-	if item.netID != p.enchant.input {
+	if item.NetID != p.enchant.input {
 		return protocol.ItemStackResponseStatusFailedToEnchant, nil
 	}
 	place := int32(index) + 1 //nolint:gosec // a short list
@@ -619,7 +619,7 @@ func (p *Player) enchantResult(option EnchantOption, item ItemStack, req Enchant
 	if e.Cancelled() {
 		return result, levels, lapis, false
 	}
-	if !sameStack(e.Result, result) {
+	if !e.Result.Same(result) {
 		p.requests.refresh = true
 	}
 	return e.Result, e.Levels, e.Lapis, true

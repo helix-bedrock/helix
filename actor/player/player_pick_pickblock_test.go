@@ -1,6 +1,10 @@
 package player
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/helix-bedrock/helix/game/item"
+)
 
 func pickTestStack(name string) ItemStack { return ItemStack{Name: name, Count: 1} }
 
@@ -47,7 +51,7 @@ func TestPick(t *testing.T) {
 	for i := range hotbarSize {
 		inv.main[i] = dirt
 	}
-	inv.main[3].Tag = map[string]any{"minecraft:item_lock": uint8(ItemLockedInSlot)}
+	inv.main[3].Tag = map[string]any{"minecraft:item_lock": uint8(item.LockedInSlot)}
 	if inv.pick(sand, true) {
 		t.Error("replaced an item locked in its slot")
 	}
