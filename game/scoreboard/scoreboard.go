@@ -451,7 +451,14 @@ func (b *Board) scoresLocked(o *objective) []Score {
 	return out
 }
 
-// ScoresOf are a key's scores, in the order of the objectives.
+// Tracked are the identities as commands list them: the last to join first.
+func (b *Board) Tracked() []Identity {
+	ids := b.Identities()
+	slices.Reverse(ids)
+	return ids
+}
+
+// ScoresOf are a key's scores, that of the newest objective first.
 func (b *Board) ScoresOf(k Key) []Score {
 	b.mu.Lock()
 	defer b.mu.Unlock()
@@ -460,7 +467,7 @@ func (b *Board) ScoresOf(k Key) []Score {
 		return nil
 	}
 	var out []Score
-	for _, o := range b.objectives {
+	for _, o := range slices.Backward(b.objectives) {
 		if v, ok := o.scores[id]; ok {
 			out = append(out, Score{Objective: o.Name, Identity: Identity{ID: id, Key: k}, Value: v})
 		}

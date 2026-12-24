@@ -54,10 +54,12 @@ func (o *Output) Answer(key string, params ...string) {
 	o.messages[len(o.messages)-1].Always = true
 }
 
-// Also adds a further line to the success before it: one more line of the same answer, which counts
-// as no success of its own. Text that is no key is shown as it is.
+// Also adds a further line to an answer, such as the line above a list or the list below one, which
+// counts as no success of its own. Text that is no key is shown as it is. It is shown even with the
+// sendcommandfeedback game rule off when the line before it is.
 func (o *Output) Also(key string, params ...string) {
-	o.messages = append(o.messages, Message{Success: true, Text: key, Translate: true, Params: params, Always: true})
+	always := len(o.messages) > 0 && o.messages[len(o.messages)-1].Always
+	o.messages = append(o.messages, Message{Success: true, Text: key, Translate: true, Params: params, Always: always})
 }
 
 // Fail adds a line of failure in the game's words.

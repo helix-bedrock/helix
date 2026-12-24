@@ -167,7 +167,7 @@ func (sbObjectivesList) Run(src command.Source, out *command.Output) {
 		return
 	}
 	slices.SortFunc(objs, func(a, b scoreboard.Objective) int { return strings.Compare(a.Name, b.Name) })
-	out.Success(messagekey.CommandsScoreboardObjectivesListCount, strconv.Itoa(len(objs)))
+	out.Also(listColour+clientText+messagekey.CommandsScoreboardObjectivesListCount, strconv.Itoa(len(objs)))
 	for _, o := range objs {
 		out.Success(messagekey.CommandsScoreboardObjectivesListEntry, o.Name, o.DisplayName, o.Criteria)
 	}
@@ -234,6 +234,8 @@ const (
 	keyScoreNotFound = messagekey.CommandsScoreboardPlayersScoreNotFound
 	// keyListEmpty is a "*" that found no tracked identity.
 	keyListEmpty = messagekey.CommandsScoreboardPlayersListEmpty
+	// nameSlot is a place for one name on a line of names, nameSeparator what is between two.
+	nameSlot, nameSeparator = "%%s", ", "
 	// keyOverflow is an operation whose result does not fit a score.
 	keyOverflow = messagekey.CommandsScoreboardPlayersOperationIntegerOverflow
 )
@@ -256,7 +258,7 @@ type holder struct {
 // told, when "*" tracks no one.
 func holders(src command.Source, out *command.Output, b *scoreboard.Board, h command.ScoreHolders) ([]holder, bool) {
 	if h.Wildcard {
-		ids := b.Identities()
+		ids := b.Tracked()
 		if len(ids) == 0 {
 			out.Fail(keyListEmpty)
 			return nil, false
@@ -470,9 +472,8 @@ func (c sbPlayersList) Run(src command.Source, out *command.Output) {
 		out.Fail(keyNoBoard)
 		return
 	}
-	if !c.Holders.Set || c.Holders.Value.Wildcard {
-		// "*" lists the names on one line, as no name does in BDS.
-		ids := b.Identities()
+	if !c.Holders.Set {
+		ids := b.Tracked()
 		if len(ids) == 0 {
 			out.Fail(keyListEmpty)
 			return
@@ -481,7 +482,8 @@ func (c sbPlayersList) Run(src command.Source, out *command.Output) {
 		for i, id := range ids {
 			names[i] = identityName(src, id.Key)
 		}
-		out.Success(messagekey.CommandsScoreboardPlayersListCount, strconv.Itoa(len(ids)), strings.Join(names, ", "))
+		out.Success(listColour+clientText+messagekey.CommandsScoreboardPlayersListCount, strconv.Itoa(len(ids)))
+		out.Also(strings.TrimSuffix(strings.Repeat(nameSlot+nameSeparator, len(names)), nameSeparator), names...)
 		return
 	}
 	list, ok := holders(src, out, b, c.Holders.Value)
@@ -494,7 +496,7 @@ func (c sbPlayersList) Run(src command.Source, out *command.Output) {
 			out.Fail(messagekey.CommandsScoreboardPlayersListPlayerEmpty, t.name)
 			continue
 		}
-		out.Success(messagekey.CommandsScoreboardPlayersListPlayerCount, strconv.Itoa(len(scores)), t.name)
+		out.Also(listColour+clientText+messagekey.CommandsScoreboardPlayersListPlayerCount, strconv.Itoa(len(scores)), t.name)
 		for _, s := range scores {
 			o, _ := b.Objective(s.Objective)
 			out.Success(messagekey.CommandsScoreboardPlayersListPlayerEntry, itoa(s.Value), o.DisplayName, s.Objective)

@@ -110,7 +110,7 @@ func (c tagList) Run(_ command.Source, out *command.Output) {
 		out.Success(none, who)
 		return
 	}
-	out.Success(some, who, strconv.Itoa(len(tags)), "§a"+strings.Join(tags, "§r, §a")+"§r")
+	out.Success(some, who, strconv.Itoa(len(tags)), listColour+strings.Join(tags, "§r, "+listColour)+"§r")
 }
 
 // tagged is what has tags.

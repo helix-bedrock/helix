@@ -11,6 +11,9 @@ const (
 // clientText before a key in a parameter has the client show the key's text in its own language.
 const clientText = "%"
 
+// listColour is what the line above a list starts with: green.
+const listColour = "§a"
+
 // wordSpace is what stands between two words of a line, and may be in none.
 const wordSpace = " "
 

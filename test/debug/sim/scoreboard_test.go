@@ -68,7 +68,7 @@ func TestScoreboardCommands(t *testing.T) {
 		run(p, "execute if entity @a[scores={kills=10}]", true)
 		run(p, "execute if entity @a[scores={kills=!10}]", false)
 		run(p, `tellraw @s {"rawtext":[{"text":"k="},{"score":{"name":"*","objective":"kills"}}]}`, true)
-		if out := run(p, "scoreboard players list", true); out.Messages()[0].Params[1] != "alpha, #bonus" {
+		if out := run(p, "scoreboard players list", true); !slices.Equal(out.Messages()[1].Params, []string{"#bonus", "alpha"}) {
 			t.Errorf("list %+v", out.Messages())
 		}
 		run(p, `tellraw @s {"rawtext":[{"score":{"name":"*","objective":7}}]}`, false)
@@ -277,7 +277,7 @@ func TestScoreboardBelowNameAndHidden(t *testing.T) {
 	onPlayer(ctx, t, w, alpha, func(p *player.Player) { run(p, "scoreboard players add @s k 1") })
 	eventually(t, "the changed line", func() bool { return score() == "6 Kills" })
 	onPlayer(ctx, t, w, alpha, func(p *player.Player) {
-		if out := run(p, "scoreboard players list *"); len(out.Messages()) != 1 || out.Successes() != 1 {
+		if out := run(p, "scoreboard players list *"); len(out.Messages()) != 6 || out.Successes() != 3 {
 			t.Errorf("list * %+v", out.Messages())
 		}
 		run(p, "scoreboard players reset @s k")
