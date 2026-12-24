@@ -4,8 +4,7 @@
 // The oxidation roll is BDS's (read in 1.21.3): a random tick draws two numbers; the first
 // must be under 0.06826667. Unwaxed copper within four blocks (taxicab, not the block itself)
 // that is less oxidized stops it; the rest counts as the same stage or more oxidized. The
-// second number must be under ((more+1)/(more+same+1)) squared, times 0.75 when nothing
-// near is more oxidized.
+// second number must be under the block's [Info.Chance].
 //
 // API: advanced (block behaviour follows Minecraft versions).
 package copper
@@ -40,7 +39,7 @@ var stages = [...]string{exposedPart, weatheredPart, oxidizedPart}
 const (
 	tickChance  = 0.06826667
 	scanReach   = 4
-	aloneFactor = 0.75
+	freshFactor = 0.75
 )
 
 // Info is what kind of copper a block is.
@@ -49,6 +48,17 @@ type Info struct {
 	Family string
 	Stage  int8
 	Waxed  bool
+}
+
+// Chance is how likely a roll that got through takes the block one stage on, with same copper
+// blocks near it at its stage and more further on: the share of older ones, itself among them,
+// squared, and three quarters of that for copper that has not aged at all.
+func (i Info) Chance(same, more int) float32 {
+	share := float32(more+1) / float32(more+same+1)
+	if i.Stage == 0 {
+		return share * share * freshFactor
+	}
+	return share * share
 }
 
 // Table knows every block state's copper kind. It does not change once built.
@@ -190,12 +200,7 @@ func (k *Ticker) RandomTick(r *world.Region, pos cube.Pos, block uint32, layer u
 			}
 		}
 	}
-	chance := float32(more+1) / float32(more+same+1)
-	chance *= chance
-	if more == 0 {
-		chance *= aloneFactor
-	}
-	if second < chance {
+	if second < in.Chance(same, more) {
 		in.Stage++
 		k.change(r, pos, block, in)
 	}
