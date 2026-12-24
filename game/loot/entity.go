@@ -109,6 +109,8 @@ type EntityTables struct {
 	tables map[string]*table
 	// old are the item names tables still use from before they changed.
 	old *data.OldItemNames
+	// durability is what BDS lets each item take before it breaks, by name.
+	durability map[string]data.Durability
 }
 
 // NewEntityTables reads BDS 1.26.60's entity loot tables from helix-data, and its
@@ -123,7 +125,11 @@ func NewEntityTables() (*EntityTables, error) {
 	if err != nil {
 		return nil, fmt.Errorf("loot: %w", err)
 	}
-	t := &EntityTables{tables: make(map[string]*table, len(raw)), old: old}
+	items, err := data.BreakPlaceData()
+	if err != nil {
+		return nil, fmt.Errorf("loot: %w", err)
+	}
+	t := &EntityTables{tables: make(map[string]*table, len(raw)), old: old, durability: items.Items}
 	for name, b := range raw {
 		var tb table
 		if err := json.Unmarshal(b, &tb); err != nil {
@@ -189,6 +195,9 @@ func (t *EntityTables) Has(name string) bool {
 func (t *EntityTables) Roll(name string, c *EntityContext, dst []Drop) []Drop {
 	return t.roll(name, c, dst, 0)
 }
+
+// durable reports whether the item called name can take damage.
+func (t *EntityTables) durable(name string) bool { return t.durability[name].MaxDamage > 0 }
 
 // maxDepth stops tables that name each other.
 const maxDepth = 16
@@ -264,7 +273,7 @@ func (t *EntityTables) entry(e *entry, c *EntityContext, dst []Drop, depth int) 
 	case entryItem:
 		d := Drop{Name: ns(e.Name), Count: 1, Data: -1, Damage: -1, Ominous: -1}
 		for i := range e.Functions {
-			e.Functions[i].apply(&d, c)
+			e.Functions[i].apply(t, &d, c)
 		}
 		d.rename(t.old)
 		if d.Count > 0 {
@@ -336,12 +345,17 @@ func (r *intRange) UnmarshalJSON(b []byte) error {
 	if err := f.UnmarshalJSON(b); err != nil {
 		return err
 	}
-	r.Min, r.Max = int32(math.Floor(float64(f.Min))), int32(math.Floor(float64(f.Max)))
+	*r = f.whole()
 	return nil
 }
 
 // floatRange is a number, [min, max] or {min, max}.
 type floatRange struct{ Min, Max float32 }
+
+// whole is the range with its ends rounded down.
+func (r floatRange) whole() intRange {
+	return intRange{Min: int32(math.Floor(float64(r.Min))), Max: int32(math.Floor(float64(r.Max)))}
+}
 
 func (r *floatRange) UnmarshalJSON(b []byte) error {
 	var n float32
@@ -371,7 +385,8 @@ func (r *floatRange) UnmarshalJSON(b []byte) error {
 	return nil
 }
 
-// randomInt is min plus a random part of the range, as set_count draws it.
+// randomInt is min plus a random part of the range. It draws even when the range is one number: a
+// container's slots depend on every draw, as on BDS.
 func (r intRange) randomInt(rnd Random) int32 {
 	n := r.Min
 	if r.Max >= r.Min {
@@ -547,6 +562,10 @@ type function struct {
 		ID    string     `json:"id"`
 		Level floatRange `json:"level"`
 	} `json:"enchants"`
+	// Effects are set_stew_effect's choices, each the stew's data value.
+	Effects []struct {
+		ID int32 `json:"id"`
+	} `json:"effects"`
 	// Enchantments are enchant_book_for_trading's choices, each with its level range.
 	Enchantments []struct {
 		Name string `json:"name"`
@@ -555,8 +574,16 @@ type function struct {
 	} `json:"enchantments"`
 }
 
-// apply runs the function on d when its conditions pass.
-func (f *function) apply(d *Drop, c *EntityContext) {
+// enchant gives the item an enchantment by name and level. A book becomes an enchanted book.
+func (d *Drop) enchant(id string, level int32) {
+	d.Enchants = append(d.Enchants, Enchant{ID: id, Level: level})
+	if d.Name == itemname.Book {
+		d.Name = itemname.EnchantedBook
+	}
+}
+
+// apply runs the function of a table of t on d when its conditions pass.
+func (f *function) apply(t *EntityTables, d *Drop, c *EntityContext) {
 	if !passes(f.Conditions, c) {
 		return
 	}
@@ -601,7 +628,7 @@ func (f *function) apply(d *Drop, c *EntityContext) {
 		}
 	case FunctionSpecificEnchants:
 		for _, e := range f.Enchants {
-			d.Enchants = append(d.Enchants, Enchant{ID: e.ID, Level: randomFloatInt(e.Level, c.Random)})
+			d.enchant(e.ID, randomFloatInt(e.Level, c.Random))
 		}
 	case FunctionEnchantBookForTrading:
 		// One of the listed enchantments, picked evenly, at a level in its range (both
@@ -612,14 +639,19 @@ func (f *function) apply(d *Drop, c *EntityContext) {
 		}
 		e := f.Enchantments[c.Random.Intn(int32(len(f.Enchantments)))] //nolint:gosec // a short list
 		lvl := intRange{Min: e.Min, Max: e.Max}.randomInt(c.Random)
-		d.Enchants = append(d.Enchants, Enchant{ID: e.Name, Level: lvl})
-		if d.Name == itemname.Book {
-			d.Name = itemname.EnchantedBook
-		}
+		d.enchant(e.Name, lvl)
 	case FunctionFurnaceSmelt:
 		d.Smelt = true
 	case FunctionSetDamage:
-		d.Damage = f.Damage.Min + c.Random.Float()*(f.Damage.Max-f.Damage.Min)
+		// Nothing is drawn for an item without durability, such as a compass.
+		if t.durable(d.Name) {
+			d.Damage = f.Damage.Min + c.Random.Float()*(f.Damage.Max-f.Damage.Min)
+		}
+	case FunctionSetStewEffect:
+		// One of the listed effects, picked evenly.
+		if len(f.Effects) > 0 && d.Name == itemname.SuspiciousStew {
+			d.Data = f.Effects[c.Random.Intn(int32(len(f.Effects)))].ID //nolint:gosec // a short list
+		}
 	case FunctionSetData:
 		d.Data = randomFloatInt(f.Data, c.Random)
 	case FunctionRandomAuxValue:
@@ -637,14 +669,8 @@ func (f *function) apply(d *Drop, c *EntityContext) {
 	}
 }
 
-// randomFloatInt is a whole number from a range: min plus a random part of it.
-func randomFloatInt(r floatRange, rnd Random) int32 {
-	lo, hi := int32(math.Floor(float64(r.Min))), int32(math.Floor(float64(r.Max)))
-	if hi > lo {
-		return lo + rnd.Intn(hi-lo+1)
-	}
-	return lo
-}
+// randomFloatInt is a whole number from a range, its ends rounded down, drawn as [intRange.randomInt] does.
+func randomFloatInt(r floatRange, rnd Random) int32 { return r.whole().randomInt(rnd) }
 
 // SpecialMultiplier is BDS's level special multiplier (ServerLevel), the clamped
 // regional difficulty: difficulty * (0.75 + a time part + a moon part + 0.375, 0.5 on hard,

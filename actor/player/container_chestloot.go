@@ -16,7 +16,7 @@ import (
 // saved LootTableSeed (a random seed when it is 0) rolls the table, the empty slots are
 // shuffled, stacks are split while there are more empty slots than stacks, the stacks are
 // shuffled and each goes into the next slot from the end of the shuffled list. Stacks with
-// no slot left are lost, as in BDS. The table is then forgotten.
+// no slot left are put onto the stacks already there (packLoot). The table is then forgotten.
 
 // containerLootRandom is the seeded random a container's loot is rolled and laid out with.
 type containerLootRandom struct{ mt *wgrand.MT }
@@ -78,14 +78,74 @@ func (c *Chest) fillLoot(stacks []ItemStack, rnd containerLootRandom) {
 	shuffleLoot(slots, rnd)
 	stacks = splitLoot(stacks, len(slots), rnd)
 	shuffleLoot(stacks, rnd)
-	for _, st := range stacks {
+	for i, st := range stacks {
 		if len(slots) == 0 {
+			c.packLoot(stacks[i:], rnd)
 			return
 		}
 		last := len(slots) - 1
 		c.items[slots[last]] = c.s.freshStack(st)
 		slots = slots[:last]
 	}
+}
+
+// packLoot finds room for the stacks that are left once every slot is taken, in the order BDS
+// does: each goes onto the stacks of the same item, in a random order, and what is left of it
+// into a slot that merging two other stacks frees. What finds no room is lost.
+func (c *Chest) packLoot(left []ItemStack, rnd containerLootRandom) {
+	open := make([]int, 0, c.halfSize())
+	for slot := range c.items[:c.halfSize()] {
+		open = append(open, slot)
+	}
+	for _, st := range left {
+		open = slices.DeleteFunc(open, c.slotFull)
+		onto := slices.DeleteFunc(slices.Clone(open), func(slot int) bool { return !c.items[slot].stacksWith(st) })
+		shuffleLoot(onto, rnd)
+		for _, slot := range onto {
+			c.pourLoot(&st, slot)
+		}
+		if st.Count == 0 {
+			continue
+		}
+		open = slices.DeleteFunc(open, c.slotFull)
+		if slot, ok := c.mergeForLoot(open, rnd); ok {
+			c.items[slot] = c.s.freshStack(st)
+		}
+	}
+}
+
+// mergeForLoot frees one of the slots open by putting its stack onto another there, both picked at
+// random as BDS picks them, and returns it; false when no two stacks fit in one slot.
+func (c *Chest) mergeForLoot(open []int, rnd containerLootRandom) (int, bool) {
+	into := slices.Clone(open)
+	shuffleLoot(into, rnd)
+	for _, to := range into {
+		if len(open) < 2 || c.slotFull(to) {
+			continue
+		}
+		from := slices.Clone(open)
+		shuffleLoot(from, rnd)
+		i := slices.IndexFunc(from, func(slot int) bool { return slot != to && c.items[slot].stacksWith(c.items[to]) })
+		if i < 0 {
+			continue
+		}
+		if c.pourLoot(&c.items[from[i]], to); c.items[from[i]].Count == 0 {
+			return from[i], true
+		}
+	}
+	return 0, false
+}
+
+// slotFull reports whether the stack in a slot has no room for more of its item.
+func (c *Chest) slotFull(slot int) bool {
+	return c.items[slot].Count >= c.items[slot].maxStack(c.s.reg)
+}
+
+// pourLoot moves as much of st as fits onto the stack of the same item in slot to.
+func (c *Chest) pourLoot(st *ItemStack, to int) {
+	n := min(c.items[to].maxStack(c.s.reg)-c.items[to].Count, st.Count)
+	c.items[to].Count += n
+	st.Count -= n
 }
 
 // freeSlots lists this half's empty slots in order.

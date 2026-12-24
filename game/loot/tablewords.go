@@ -95,6 +95,8 @@ const (
 	FunctionRandomAuxValue = "random_aux_value"
 	// FunctionSetDataFromColorIndex sets the data value to the mob's colour.
 	FunctionSetDataFromColorIndex = "set_data_from_color_index"
+	// FunctionSetStewEffect gives a suspicious stew one of the listed effects.
+	FunctionSetStewEffect = "set_stew_effect"
 	// FunctionSetPotion makes it a potion or tipped arrow of a kind.
 	FunctionSetPotion = "set_potion"
 	// FunctionSetBannerDetails gives a banner its pattern.
