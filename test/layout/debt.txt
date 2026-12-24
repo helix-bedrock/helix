@@ -4,23 +4,6 @@
 # so bug fixes still fit while code moves out; each step of #66 lowers them again.
 api-line command 0
 api-line command/vanilla 0
-file-max block/circuit/circuit.go 1000
-file-max block/circuit/piston.go 1000
-file-max test/block/circuit/world_test.go 900
-file-max actor/mob/molang.go 900
-file-max actor/player/block_trial_spawner.go 900
-file-max actor/player/container_chest.go 1400
-file-max actor/player/container_machine.go 1200
-file-max actor/player/container_request.go 900
-file-max actor/player/container_trade.go 1100
-file-max actor/player/debug_mob_info.go 1100
-file-max actor/player/debug_redstone_links.go 1000
-file-max actor/player/host_explosion.go 900
-file-max actor/player/item_fishing.go 900
-file-max actor/player/item_map.go 1000
-file-max actor/player/mob_wither.go 1000
-file-max world/light.go 900
-file-max world/region.go 900
 file-min block/farm/moss.go 54
 file-min block/farm/multiface.go 58
 file-min block/farm/till.go 63

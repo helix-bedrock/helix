@@ -2,27 +2,18 @@ package player
 
 import (
 	"encoding/json"
-	"errors"
-	"fmt"
-	"io/fs"
 	"math"
-	"strconv"
-	"strings"
-
-	"github.com/helix-bedrock/helix/game/item"
-	"github.com/helix-bedrock/helix/game/loot"
 
 	"github.com/helix-bedrock/entity/behavior"
-	"github.com/helix-bedrock/entity/definition"
-	files "github.com/helix-bedrock/helix-data/data/files"
 	"github.com/helix-bedrock/helix-data/identifier"
 	"github.com/helix-bedrock/helix-data/itemname"
 	"github.com/helix-bedrock/helix/actor/mob"
+	"github.com/helix-bedrock/helix/game/item"
+	"github.com/helix-bedrock/helix/game/loot"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/nbt"
 	"github.com/helix-bedrock/protocol/packet"
-	"github.com/helix-bedrock/world/nbtkey"
 )
 
 // Villager trading as BDS 1.26.60's EconomyTradeableComponent: offers made from the trade
@@ -55,174 +46,7 @@ const (
 	// tradeSlotA and tradeSlotB are the trade window's two ingredient slots in the UI.
 	tradeSlotA = 4
 	tradeSlotB = 5
-	// tradesPath is where the trade tables are in helix-data's vanilla pack.
-	tradesPath = "vanilla/trading"
 )
-
-// The saved keys (EconomyTradeableComponent and Actor).
-const (
-	tradeKeyOffers    = "Offers"
-	tradeKeyRecipes   = "Recipes"
-	tradeKeyTierExp   = "TierExpRequirements"
-	tradeKeyRiches    = "Riches"
-	tradeKeyTablePath = "TradeTablePath"
-	tradeKeyTier      = "TradeTier"
-	tradeKeyExp       = "TradeExperience"
-)
-
-// tradeTable is a trade table file.
-type tradeTable struct{ Tiers []tradeTier }
-
-// tradeTier is one tier: the experience it opens at and its trades in groups. A tier that
-// lists its trades without groups has one group taken whole.
-type tradeTier struct {
-	TotalExpRequired int32
-	Groups           []tradeGroup
-}
-
-// tradeGroup is a group the tier picks NumToSelect trades from; -1 takes them all.
-type tradeGroup struct {
-	NumToSelect int32        `json:"num_to_select"`
-	Trades      []tradeEntry `json:"trades"`
-}
-
-// UnmarshalJSON reads a group; without num_to_select it is taken whole.
-func (g *tradeGroup) UnmarshalJSON(b []byte) error {
-	type plain tradeGroup
-	*g = tradeGroup{NumToSelect: -1}
-	return json.Unmarshal(b, (*plain)(g))
-}
-
-// tradeEntry is one trade of a table. Weight is its share when a group picks some of its
-// trades; it is only checked, the picks do not use it yet (no vanilla table has one).
-type tradeEntry struct {
-	Wants     []tradeItem `json:"wants"`
-	Gives     []tradeItem `json:"gives"`
-	TraderExp int32       `json:"trader_exp"`
-	MaxUses   int32       `json:"max_uses"`
-	RewardExp bool        `json:"reward_exp"`
-	Weight    int32       `json:"weight"`
-}
-
-// UnmarshalJSON reads a trade with the defaults of what it leaves out.
-func (e *tradeEntry) UnmarshalJSON(b []byte) error {
-	type plain tradeEntry
-	*e = tradeEntry{TraderExp: 1, MaxUses: 7, RewardExp: true, Weight: 1}
-	return json.Unmarshal(b, (*plain)(e))
-}
-
-// parseTradeTable reads a trade table file. As on BDS a tier or group without a list of
-// trades, a weight below 1 and a group that asks for more trades than it has fail the whole
-// table, while a trade that wants or gives nothing is left out.
-func parseTradeTable(raw []byte) (*tradeTable, error) {
-	var file struct {
-		Tiers []struct {
-			TotalExpRequired *int32       `json:"total_exp_required"`
-			Groups           []tradeGroup `json:"groups"`
-			Trades           []tradeEntry `json:"trades"`
-		} `json:"tiers"`
-	}
-	if err := json.Unmarshal(raw, &file); err != nil {
-		return nil, err
-	}
-	if file.Tiers == nil {
-		return nil, errors.New("tiers must be a list")
-	}
-	t := &tradeTable{}
-	for i, in := range file.Tiers {
-		tier := tradeTier{TotalExpRequired: int32(i), Groups: in.Groups} //nolint:gosec // few tiers
-		if in.TotalExpRequired != nil {
-			tier.TotalExpRequired = *in.TotalExpRequired
-		}
-		if tier.Groups == nil {
-			tier.Groups = []tradeGroup{{NumToSelect: -1, Trades: in.Trades}}
-		}
-		for gi := range tier.Groups {
-			if err := tier.Groups[gi].check(); err != nil {
-				return nil, fmt.Errorf("tier %d, group %d: %w", i, gi, err)
-			}
-		}
-		t.Tiers = append(t.Tiers, tier)
-	}
-	return t, nil
-}
-
-// check leaves out the trades that want or give nothing and reports what the group cannot
-// have.
-func (g *tradeGroup) check() error {
-	if g.Trades == nil {
-		return errors.New("trades must be a list")
-	}
-	kept := g.Trades[:0]
-	for _, e := range g.Trades {
-		if len(e.Wants) == 0 || len(e.Gives) == 0 {
-			continue
-		}
-		if e.Weight <= 0 {
-			return fmt.Errorf("weight %d is below 1", e.Weight)
-		}
-		kept = append(kept, e)
-	}
-	g.Trades = kept
-	if int(g.NumToSelect) > len(kept) {
-		return fmt.Errorf("num_to_select is %d for %d trades", g.NumToSelect, len(kept))
-	}
-	return nil
-}
-
-// tradeItem is a want or give: an item, or a choice of items, each with its filters.
-type tradeItem struct {
-	Item            string            `json:"item"`
-	Quantity        tradeRange        `json:"quantity"`
-	PriceMultiplier float32           `json:"price_multiplier"`
-	Functions       []json.RawMessage `json:"functions"`
-	Filters         json.RawMessage   `json:"filters"`
-	Choice          []tradeItem       `json:"choice"`
-	filter          *definition.Filter
-}
-
-// UnmarshalJSON reads a want or give: one of the item, unless it has a quantity. The least
-// wins over a smaller most.
-func (it *tradeItem) UnmarshalJSON(b []byte) error {
-	type plain tradeItem
-	*it = tradeItem{Quantity: tradeRange{Min: 1, Max: 1}}
-	if err := json.Unmarshal(b, (*plain)(it)); err != nil {
-		return err
-	}
-	it.Quantity.Max = max(it.Quantity.Min, it.Quantity.Max)
-	return nil
-}
-
-// tradeFunction is one function on a give.
-type tradeFunction struct {
-	Function           string     `json:"function"`
-	Levels             tradeRange `json:"levels"`
-	Values             tradeRange `json:"values"`
-	Treasure           bool       `json:"treasure"`
-	ID                 string     `json:"id"`
-	Destination        string     `json:"destination"`
-	BaseCost           *int32     `json:"base_cost"`
-	BaseRandomCost     *int32     `json:"base_random_cost"`
-	PerLevelCost       *int32     `json:"per_level_cost"`
-	PerLevelRandomCost *int32     `json:"per_level_random_cost"`
-}
-
-// tradeRange is a number or {min, max}.
-type tradeRange struct{ Min, Max int32 }
-
-func (r *tradeRange) UnmarshalJSON(b []byte) error {
-	var n float64
-	if json.Unmarshal(b, &n) == nil {
-		r.Min, r.Max = int32(n), int32(n)
-		return nil
-	}
-	var o struct{ Min, Max float64 }
-	if err := json.Unmarshal(b, &o); err != nil {
-		return err
-	}
-	r.Min, r.Max = int32(o.Min), int32(o.Max)
-	return nil
-}
 
 // tradeOffer is one offer (MerchantRecipe).
 type tradeOffer struct {
@@ -248,55 +72,6 @@ type villagerTrades struct {
 	levelPlayer behavior.ID
 	// player is the player in the window, nil for none.
 	player *Player
-}
-
-// loadTradeTables reads every trade table in helix-data's vanilla pack, by the path the
-// components name ("trading/economy_trades/farmer_trades.json"). Runs: boot.
-func (s *Host) loadTradeTables() error {
-	s.tradeTables = map[string]*tradeTable{}
-	return fs.WalkDir(files.Files(), tradesPath, func(path string, d fs.DirEntry, err error) error {
-		if err != nil || d.IsDir() || !strings.HasSuffix(path, ".json") {
-			return err
-		}
-		raw, err := fs.ReadFile(files.Files(), path)
-		if err != nil {
-			return fmt.Errorf("player: trade table %s: %w", path, err)
-		}
-		t, err := parseTradeTable(raw)
-		if err != nil {
-			s.log.Debug("trade table not read", "path", path, "err", err)
-			return nil
-		}
-		s.compileTradeFilters(t)
-		s.tradeTables[strings.TrimPrefix(path, "vanilla/")] = t
-		return nil
-	})
-}
-
-// compileTradeFilters reads every item's filters once.
-func (s *Host) compileTradeFilters(t *tradeTable) {
-	var compile func(items []tradeItem)
-	compile = func(items []tradeItem) {
-		for i := range items {
-			it := &items[i]
-			if len(it.Filters) != 0 {
-				f, err := s.mobs.ParseFilter(it.Filters)
-				if err != nil {
-					s.log.Debug("trade filter not read", "item", it.Item, "err", err)
-				}
-				it.filter = f
-			}
-			compile(it.Choice)
-		}
-	}
-	for ti := range t.Tiers {
-		for _, g := range t.Tiers[ti].Groups {
-			for _, e := range g.Trades {
-				compile(e.Wants)
-				compile(e.Gives)
-			}
-		}
-	}
 }
 
 // tickTrades keeps a villager's offers in step with its trade component: none without it
@@ -469,19 +244,6 @@ func (o *Mob) tradeStack(it tradeItem) (s ItemStack, mult float32, cost int32, o
 	return st, it.PriceMultiplier, cost, true
 }
 
-// tradeItem makes a stack of a trade's item, a block item with its block.
-func (s *Host) tradeItem(name string, aux int16, count int32) (ItemStack, bool) {
-	if _, ok := s.reg.Items.ByName(name); !ok || count <= 0 {
-		return ItemStack{}, false
-	}
-	it := ItemStack{Name: name, Meta: aux, Count: uint8(min(count, 255))} //nolint:gosec // bounded
-	if id, ok := s.reg.Blocks.Block(name); ok {
-		blocks := s.reg.Blocks
-		it.Block = map[string]any{nbtkey.BlockName: blocks.Name(id), nbtkey.States: blocks.States(id), nbtkey.Version: blocks.Version(id)}
-	}
-	return it, true
-}
-
 // tradeFunction runs one give function and returns the price enchant_book_for_trading
 // sets, 0 for none. random_dye is not built: its item stays plain.
 func (o *Mob) tradeFunction(st *ItemStack, f tradeFunction) int32 {
@@ -559,13 +321,6 @@ func (o *Mob) syncTradeWants() {
 		}
 	}
 	o.m.SetTradeWants(w)
-}
-
-func behaviorItem(s ItemStack) behavior.Item {
-	if s.Empty() {
-		return behavior.Item{}
-	}
-	return behavior.Item{Name: s.Name, Aux: s.Meta, Count: int32(s.Count)}
 }
 
 // resupplyTrades restocks (resupplyTrades): demand follows how much of each offer was used,
@@ -649,69 +404,6 @@ func (p *Player) sendTrade(o *Mob) {
 		TradeTier: o.m.TradeTier(), VillagerUniqueID: o.entity.UniqueID(), EntityUniqueID: p.entity.UniqueID(),
 		DisplayName: name, NewTradeUI: true, DemandBasedPrices: true, SerialisedOffers: data,
 	})
-}
-
-// The keys of an offer, as saved and as sent.
-const (
-	// tradeKeyBuyA is the first item it asks for.
-	tradeKeyBuyA = "buyA"
-	// tradeKeyBuyB is the second item it asks for.
-	tradeKeyBuyB = "buyB"
-	// tradeKeySell is what it gives.
-	tradeKeySell = "sell"
-	// tradeKeyOfferTier is the level it opens at.
-	tradeKeyOfferTier = "tier"
-	// tradeKeyUses is how often it was used since the last restock.
-	tradeKeyUses = "uses"
-	// tradeKeyMaxUses is how often it can be used.
-	tradeKeyMaxUses = "maxUses"
-	// tradeKeyTraderExp is the experience the trader gets.
-	tradeKeyTraderExp = "traderExp"
-	// tradeKeyRewardExp is set when the player gets experience.
-	tradeKeyRewardExp = "rewardExp"
-	// tradeKeyDemand is how much its price rises with use.
-	tradeKeyDemand = "demand"
-	// tradeKeyCountA is the base count of the first item.
-	tradeKeyCountA = "buyCountA"
-	// tradeKeyCountB is the base count of the second item.
-	tradeKeyCountB = "buyCountB"
-	// tradeKeyMultiplierA is how much the first item's price moves.
-	tradeKeyMultiplierA = "priceMultiplierA"
-	// tradeKeyMultiplierB is how much the second item's price moves.
-	tradeKeyMultiplierB = "priceMultiplierB"
-	// tradeKeyResupplied is set in a villager's save once its trade_resupply restocked, so
-	// loading it does not restock again.
-	tradeKeyResupplied = "HasResupplied"
-	// tradeKeyNetID is the ID clients name the offer by; not saved.
-	tradeKeyNetID = "netId"
-)
-
-// offersTag is MerchantRecipeList's tag: the recipes and each tier's experience.
-func (o *Mob) offersTag(network bool) map[string]any { return offersTagOf(o.trades, network) }
-
-// offersTagOf is offersTag for any offer list.
-func offersTagOf(t *villagerTrades, network bool) map[string]any {
-	recipes := make([]any, 0, len(t.offers))
-	for _, off := range t.offers {
-		m := map[string]any{
-			tradeKeyBuyA: off.buyA.NBT(0, false), tradeKeySell: off.sell.NBT(0, false),
-			tradeKeyOfferTier: off.tier, tradeKeyUses: off.uses, tradeKeyMaxUses: off.maxUses, tradeKeyTraderExp: off.traderExp,
-			tradeKeyRewardExp: boolByte(off.rewardExp), tradeKeyDemand: off.dem, tradeKeyCountA: off.baseA, tradeKeyCountB: off.baseB,
-			tradeKeyMultiplierA: off.multA, tradeKeyMultiplierB: off.multB,
-		}
-		if !off.buyB.Empty() {
-			m[tradeKeyBuyB] = off.buyB.NBT(0, false)
-		}
-		if network {
-			m[tradeKeyNetID] = off.netID
-		}
-		recipes = append(recipes, m)
-	}
-	tiers := make([]any, 0, len(t.tierExp))
-	for i, e := range t.tierExp {
-		tiers = append(tiers, map[string]any{strconv.Itoa(i): e})
-	}
-	return map[string]any{tradeKeyRecipes: recipes, tradeKeyTierExp: tiers}
 }
 
 // endTrade forgets the player in the villager's window.
@@ -891,103 +583,6 @@ func (t *villagerTrades) tierFor(exp int32) int32 {
 	return tier
 }
 
-// saveTrades writes the trade component and the trade data as BDS saves them.
-func (o *Mob) saveTrades(data map[string]any) {
-	if tier := o.m.TradeTier(); tier != 0 || o.trades != nil {
-		data[tradeKeyTier] = tier
-		data[tradeKeyExp] = o.m.TradeExperience()
-	}
-	if p := o.persisting; p != nil {
-		data[tradeKeyPersisting] = offersTagOf(p, false)
-		data[tradeKeyPersistRich] = p.riches
-	}
-	if o.trades == nil {
-		return
-	}
-	o.saveCured(data)
-	data[tradeKeyOffers] = o.offersTag(false)
-	data[tradeKeyRiches] = o.trades.riches
-	if o.m.Resupplying() {
-		data[tradeKeyResupplied] = boolByte(o.trades.resupplied)
-	} else {
-		delete(data, tradeKeyResupplied)
-	}
-	data[tradeKeyTablePath] = o.trades.path
-}
-
-// loadTrades reads them back.
-func (o *Mob) loadTrades(data map[string]any) {
-	if v, ok := data[tradeKeyTier].(int32); ok {
-		o.m.SetTradeTier(v)
-	}
-	if v, ok := data[tradeKeyExp].(int32); ok {
-		o.m.SetTradeExperience(v)
-	}
-	if tag, ok := data[tradeKeyPersisting].(map[string]any); ok {
-		o.persisting = o.readOffers(tag)
-		o.persisting.riches, _ = data[tradeKeyPersistRich].(int32)
-	}
-	tag, ok := data[tradeKeyOffers].(map[string]any)
-	if !ok {
-		return
-	}
-	t := o.readOffers(tag)
-	t.riches, _ = data[tradeKeyRiches].(int32)
-	t.path, _ = data[tradeKeyTablePath].(string)
-	resupplied, _ := data[tradeKeyResupplied].(uint8)
-	t.resupplied = resupplied != 0
-	o.trades = t
-	o.loadCured(data)
-	o.syncTradeWants()
-}
-
-// readOffers reads a MerchantRecipeList tag.
-func (o *Mob) readOffers(tag map[string]any) *villagerTrades {
-	t := &villagerTrades{levelPlayer: behavior.NoID}
-	recipes, _ := tag[tradeKeyRecipes].([]any)
-	for _, raw := range recipes {
-		m, ok := raw.(map[string]any)
-		if !ok {
-			continue
-		}
-		off := tradeOffer{netID: o.s.tradeIDs.Add(1)}
-		off.buyA = item.FromNBT(asMap(m[tradeKeyBuyA]))
-		off.buyB = item.FromNBT(asMap(m[tradeKeyBuyB]))
-		off.sell = item.FromNBT(asMap(m[tradeKeySell]))
-		off.tier, _ = m[tradeKeyOfferTier].(int32)
-		off.uses, _ = m[tradeKeyUses].(int32)
-		off.maxUses, _ = m[tradeKeyMaxUses].(int32)
-		off.traderExp, _ = m[tradeKeyTraderExp].(int32)
-		off.dem, _ = m[tradeKeyDemand].(int32)
-		off.baseA, _ = m[tradeKeyCountA].(int32)
-		off.baseB, _ = m[tradeKeyCountB].(int32)
-		off.multA, _ = m[tradeKeyMultiplierA].(float32)
-		off.multB, _ = m[tradeKeyMultiplierB].(float32)
-		reward, _ := m[tradeKeyRewardExp].(uint8)
-		off.rewardExp = reward != 0
-		if off.buyA.Empty() || off.sell.Empty() {
-			continue
-		}
-		if off.baseA == 0 {
-			off.baseA = int32(off.buyA.Count)
-		}
-		t.offers = append(t.offers, off)
-	}
-	tiers, _ := tag[tradeKeyTierExp].([]any)
-	for i, raw := range tiers {
-		if m, ok := raw.(map[string]any); ok {
-			v, _ := m[strconv.Itoa(i)].(int32)
-			t.tierExp = append(t.tierExp, v)
-		}
-	}
-	return t
-}
-
-func asMap(v any) map[string]any {
-	m, _ := v.(map[string]any)
-	return m
-}
-
 // Carried shows the item trade_interest holds up (mob.ShowHooks): only those who see the
 // villager get it; the villager's real hand stays as it was.
 func (o *Mob) Carried(m *mob.Mob) {
@@ -1027,4 +622,11 @@ func (p *Player) tradeAllowed(o *Mob, off *tradeOffer, times uint8) bool {
 	e := TradeEvent{Player: p, Mob: o, BuyA: off.buyA, BuyB: off.buyB, Sell: off.sell, Times: times}
 	ev.fire(&e)
 	return !e.Cancelled()
+}
+
+func behaviorItem(s ItemStack) behavior.Item {
+	if s.Empty() {
+		return behavior.Item{}
+	}
+	return behavior.Item{Name: s.Name, Aux: s.Meta, Count: int32(s.Count)}
 }
