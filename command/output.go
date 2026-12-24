@@ -54,6 +54,12 @@ func (o *Output) Answer(key string, params ...string) {
 	o.messages[len(o.messages)-1].Always = true
 }
 
+// Also adds a further line to the success before it: one more line of the same answer, which counts
+// as no success of its own. Text that is no key is shown as it is.
+func (o *Output) Also(key string, params ...string) {
+	o.messages = append(o.messages, Message{Success: true, Text: key, Translate: true, Params: params, Always: true})
+}
+
 // Fail adds a line of failure in the game's words.
 func (o *Output) Fail(key string, params ...string) {
 	o.messages = append(o.messages, Message{Text: key, Translate: true, Params: params})

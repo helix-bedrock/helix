@@ -142,7 +142,7 @@ func (list) Run(src command.Source, out *command.Output) {
 		names[i] = p.Name()
 	}
 	out.Answer(messagekey.CommandsPlayersList, strconv.Itoa(len(online)), strconv.Itoa(h.MaxPlayers()))
-	out.Answer(messagekey.CommandsPlayersListNames, strings.Join(names, ", "))
+	out.Also(messagekey.CommandsPlayersListNames, strings.Join(names, ", "))
 }
 
 // kick is /kick <name> [reason].
