@@ -4,6 +4,7 @@ import (
 	"math"
 
 	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix-data/data"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
 )
@@ -52,10 +53,19 @@ func (t *Ticker) water(r *world.Region, pos cube.Pos) bool {
 	return ok && t.blocks.Properties(b).Material == materialWater
 }
 
-// farmlandSurvives is FarmBlock's canSurvive: nothing solid above it.
-func (t *Ticker) farmlandSurvives(r *world.Region, pos cube.Pos) bool {
+// staysUnder reports whether farmland or a path, by its kind, stays under the block above it: farmland
+// under all but a full solid block, a path under nothing of a solid material but doors and fence
+// gates. Measured on BDS 1.26.70 under every block.
+func (t *Ticker) staysUnder(r *world.Region, pos cube.Pos, soil kind) bool {
 	above, ok := r.Block(pos.Side(cube.FaceUp), 0)
-	return !ok || !t.blocks.Properties(above).SolidMaterial
+	if !ok {
+		return true
+	}
+	p := t.blocks.Properties(above)
+	if soil == kindPath {
+		return !p.SolidMaterial || p.TypeFlags&(data.BlockPropertyDoor|data.BlockPropertyFenceGate) != 0
+	}
+	return !p.BlockSolid
 }
 
 // toDirt is FarmBlock's turn to dirt, a fade the guard may refuse. True if it turned.

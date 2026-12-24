@@ -109,6 +109,8 @@ type kind uint8
 const (
 	kindNone kind = iota
 	kindFarmland
+	// kindPath is a dirt path, which turns to dirt under a block as farmland does.
+	kindPath
 	kindCrop
 	kindStem
 	// kindComposter is the composter, not a plant; age is its fill level.
@@ -267,6 +269,9 @@ func NewTicker(reg *registry.Registry, fall FallFunc, next world.BlockTicker) *T
 				t.info[id] = stateInfo{kind: kindFarmland, age: int8(m)}
 			}
 		}
+	}
+	if path, ok := b.Block(blockname.GrassPath); ok {
+		t.info[path] = stateInfo{kind: kindPath}
 	}
 	defs := make([]Crop, 0, len(cropNames))
 	for _, name := range cropNames {
@@ -465,12 +470,12 @@ func (t *Ticker) RandomTick(r *world.Region, pos cube.Pos, block uint32, layer u
 	}
 }
 
-// QueuedTick turns farmland under something solid to dirt, and breaks crops and stems that
+// QueuedTick turns farmland and paths under a block they do not stand to dirt, and breaks crops and stems that
 // lost their footing.
 func (t *Ticker) QueuedTick(r *world.Region, pos cube.Pos, block uint32) {
-	switch t.state(block).kind {
-	case kindFarmland:
-		if now, ok := r.Block(pos, 0); ok && t.state(now).kind == kindFarmland && !t.farmlandSurvives(r, pos) {
+	switch k := t.state(block).kind; k {
+	case kindFarmland, kindPath:
+		if now, ok := r.Block(pos, 0); ok && t.state(now).kind == k && !t.staysUnder(r, pos, k) {
 			t.toDirt(r, pos)
 		}
 	case kindCrop, kindStem:
@@ -523,13 +528,13 @@ func (t *Ticker) QueuedTick(r *world.Region, pos cube.Pos, block uint32) {
 	}
 }
 
-// NeighbourChanged is farmland's, a crop's and a stem's neighborChanged: what can no longer
+// NeighbourChanged is farmland's, a path's, a crop's and a stem's neighborChanged: what can no longer
 // stay goes on its next tick, and a stem whose fruit's place changed lets go of it.
 func (t *Ticker) NeighbourChanged(r *world.Region, pos, from cube.Pos, block uint32, layer uint8) {
 	if layer == 0 {
 		switch s := t.state(block); s.kind {
-		case kindFarmland:
-			if !t.farmlandSurvives(r, pos) {
+		case kindFarmland, kindPath:
+			if !t.staysUnder(r, pos, s.kind) {
 				r.ScheduleTick(pos, block, surviveDelay, 0)
 			}
 		case kindCrop:
@@ -577,7 +582,7 @@ func (t *Ticker) NeighbourChanged(r *world.Region, pos, from cube.Pos, block uin
 func (t *Ticker) MayPlace(r *world.Region, pos cube.Pos, block uint32) bool {
 	switch t.state(block).kind {
 	case kindFarmland:
-		return t.farmlandSurvives(r, pos)
+		return t.staysUnder(r, pos, kindFarmland)
 	case kindCrop, kindStem:
 		return t.survives(r, pos, block)
 	}
