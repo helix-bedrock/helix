@@ -4,6 +4,7 @@ import (
 	"math/rand/v2"
 
 	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/helix/block/spawner"
 	"github.com/helix-bedrock/helix/internal/nbtnum"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
@@ -59,9 +60,9 @@ func trialEjectVelocity() mgl32.Vec3 {
 // counts, one random coin picks the run's own mobs (if it has any) or the registered players
 // as candidates, one candidate that counts is picked at random, and an item spawner goes 2 to
 // 5 blocks over its head, holding an item picked by weight from the ominous drop table.
-func (t *TrialSpawner) dropOminousItem(r *world.Region, pos cube.Pos, cfg *trialConfig) {
+func (t *TrialSpawner) dropOminousItem(r *world.Region, pos cube.Pos, cfg *spawner.Config) {
 	s := t.s
-	if cfg.ominousDrops == "" || s.entityLoot == nil || len(t.registered) == 0 {
+	if cfg.OminousDrops == "" || s.entityLoot == nil || len(t.registered) == 0 {
 		return
 	}
 	corner := blockVec(pos)
@@ -98,7 +99,7 @@ func (t *TrialSpawner) dropOminousItem(r *world.Region, pos cube.Pos, cfg *trial
 	if !ok {
 		return
 	}
-	item, ok := s.ominousDrop(cfg.ominousDrops)
+	item, ok := s.ominousDrop(cfg.OminousDrops)
 	if !ok {
 		return
 	}

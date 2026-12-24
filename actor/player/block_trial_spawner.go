@@ -10,6 +10,8 @@ import (
 	"github.com/helix-bedrock/entity/spawn"
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/statename"
+	"github.com/helix-bedrock/helix/actor/mob"
+	"github.com/helix-bedrock/helix/block/spawner"
 	"github.com/helix-bedrock/helix/game/particle"
 	"github.com/helix-bedrock/helix/internal/nbtnum"
 	"github.com/helix-bedrock/helix/world"
@@ -44,20 +46,12 @@ import (
 
 // Trial spawner values (BDS 1.26.70).
 const (
-	// trialMobWeight is the weight of a mob given none.
-	trialMobWeight = 1
 	// trialRequiredRange is the default range, in blocks, players are found in.
 	trialRequiredRange = 14
-	// trialScanInterval is the ticks between player scans.
-	trialScanInterval = 20
 	// trialTrackRange is how far, in blocks, a tracked mob may wander before it is forgotten.
 	trialTrackRange = 47
 	// trialFirstSpawnDelay is the least wait, in ticks, from a registration to a spawn.
 	trialFirstSpawnDelay = 40
-	// trialEjectDelay is the ticks from a finished run to the reward being picked.
-	trialEjectDelay = 40
-	// trialEjectInterval is the ticks between two reward throws.
-	trialEjectInterval = 30
 	// trialOmenTicks is the Trial Omen's duration per Bad Omen level.
 	trialOmenTicks = 18000
 	// trialItemSpawnerInterval is the ticks between an ominous run's item drops.
@@ -86,10 +80,6 @@ const (
 	trialKeyCooldownEnd   = "cooldown_end_at"
 	trialKeySelectedLoot  = "selected_loot_table"
 	trialKeySpawnData     = "spawn_data"
-	// trialNetTypeID and trialNetWeight are the client's spawn_data fields: the mob's type
-	// and its weight.
-	trialNetTypeID        = "TypeId"
-	trialNetWeight        = "Weight"
 	trialKeyNormalConfig  = "normal_config"
 	trialKeyOminousConfig = "ominous_config"
 	// trialKeyUUID is the actor ID in each entry of the player and mob lists.
@@ -116,16 +106,16 @@ type TrialSpawner struct {
 	// selectedLoot is the reward table picked for this run, "" for none.
 	selectedLoot string
 	// spawnData is the mob it spawns next (and shows spinning inside), nil for none.
-	spawnData *trialMob
+	spawnData *spawner.Mob
 	// normal and ominous are its two configs.
-	normal, ominous trialConfig
+	normal, ominous spawner.Config
 	// saved is the data it was loaded with, written back for the fields not run here.
 	saved map[string]any
 }
 
 // newTrialSpawner is a trial spawner with BDS's defaults and no mobs.
 func (s *Host) newTrialSpawner() *TrialSpawner {
-	without := s.game.trials.without
+	without := s.game.trials.Without
 	return &TrialSpawner{s: s, requiredRange: trialRequiredRange, normal: without, ominous: without}
 }
 
@@ -144,10 +134,10 @@ func (s *Host) loadTrialSpawner(saved map[string]any) *TrialSpawner {
 	if v, ok := saved[trialKeySelectedLoot].(string); ok {
 		t.selectedLoot = v
 	}
-	t.normal = s.game.trials.read(saved[trialKeyNormalConfig])
-	t.ominous = s.game.trials.read(saved[trialKeyOminousConfig])
+	t.normal = s.game.trials.Read(saved[trialKeyNormalConfig])
+	t.ominous = s.game.trials.Read(saved[trialKeyOminousConfig])
 	if d, ok := saved[trialKeySpawnData].(map[string]any); ok {
-		t.spawnData = readSpawnData(d)
+		t.spawnData = spawner.ReadNext(d)
 	}
 	return t
 }
@@ -200,10 +190,10 @@ func (t *TrialSpawner) SaveData(pos cube.Pos) map[string]any {
 	}
 	delete(data, trialKeySpawnData)
 	if t.spawnData != nil {
-		data[trialKeySpawnData] = t.spawnData.spawnData()
+		data[trialKeySpawnData] = t.spawnData.Next()
 	}
-	data[trialKeyNormalConfig] = t.normal.save()
-	data[trialKeyOminousConfig] = t.ominous.save()
+	data[trialKeyNormalConfig] = t.normal.Save()
+	data[trialKeyOminousConfig] = t.ominous.Save()
 	return data
 }
 
@@ -216,7 +206,7 @@ func (t *TrialSpawner) NetworkData(pos cube.Pos) map[string]any {
 		nbtkey.X: int32(pos[0]), nbtkey.Y: int32(pos[1]), nbtkey.Z: int32(pos[2]), //nolint:gosec // block coordinates fit int32
 	}
 	if t.spawnData != nil {
-		m[trialKeySpawnData] = t.spawnData.spawnData()
+		m[trialKeySpawnData] = t.spawnData.Next()
 	}
 	return m
 }
@@ -245,7 +235,7 @@ func (t *TrialSpawner) setBlock(r *world.Region, pos cube.Pos, block uint32, sta
 }
 
 // config is the config the spawner runs now.
-func (t *TrialSpawner) config(ominous bool) *trialConfig {
+func (t *TrialSpawner) config(ominous bool) *spawner.Config {
 	if ominous {
 		return &t.ominous
 	}
@@ -267,7 +257,7 @@ func (t *TrialSpawner) TickBlockEntity(r *world.Region, pos cube.Pos) {
 	now := r.CurrentTick()
 	cfg := t.config(ominous)
 	t.tickTracked(r, pos)
-	if t.spawnData == nil && len(cfg.mobs) > 0 {
+	if t.spawnData == nil && len(cfg.Mobs) > 0 {
 		t.rollSpawnData(r, pos, cfg)
 	}
 	switch state {
@@ -285,7 +275,7 @@ func (t *TrialSpawner) TickBlockEntity(r *world.Region, pos cube.Pos) {
 			}
 			return
 		}
-		if trialScanTick(pos, now) {
+		if spawner.ScanTick(pos, now) {
 			if t.scan(r, pos, now, true, ominous) {
 				ominous = true
 				block, _ = r.Block(pos, 0)
@@ -300,12 +290,12 @@ func (t *TrialSpawner) TickBlockEntity(r *world.Region, pos cube.Pos) {
 			t.tickActive(r, pos, block, now, cfg, ominous)
 		}
 	case trialWaitingEject:
-		if trialPickDue(now, t.cooldownEnd, cfg.cooldown) {
-			t.selectedLoot = pickTrialTable(cfg.eject)
+		if spawner.PickDue(now, t.cooldownEnd, cfg.Cooldown) {
+			t.selectedLoot = spawner.PickTable(cfg.Eject)
 			t.setBlock(r, pos, block, trialEjecting, ominous)
 		}
 	case trialEjecting:
-		if !trialEjectDue(now, t.cooldownEnd, cfg.cooldown) {
+		if !spawner.EjectDue(now, t.cooldownEnd, cfg.Cooldown) {
 			return
 		}
 		if len(t.registered) == 0 {
@@ -317,7 +307,7 @@ func (t *TrialSpawner) TickBlockEntity(r *world.Region, pos cube.Pos) {
 	case trialCooldown:
 		// A cooling spawner registers players only by turning ominous, and then starts an
 		// ominous run at once, as BDS 1.26.70.
-		if !ominous && trialScanTick(pos, now) && t.scan(r, pos, now, false, false) {
+		if !ominous && spawner.ScanTick(pos, now) && t.scan(r, pos, now, false, false) {
 			block, _ = r.Block(pos, 0)
 			ominous = true
 		}
@@ -334,31 +324,12 @@ func (t *TrialSpawner) TickBlockEntity(r *world.Region, pos cube.Pos) {
 	}
 }
 
-// trialScanTick reports the tick a spawner at pos looks for players: one tick in 20, offset
-// by a hash of its position in wrapping 32-bit integers, as BDS.
-func trialScanTick(pos cube.Pos, now int64) bool {
-	h := int32(pos[1]) ^ int32(pos[0])*3129871 ^ int32(pos[2])*116129781 //nolint:gosec // wraps as BDS's hash does
-	h *= h*42317861 + 11
-	return (now+int64(h))%trialScanInterval == 0
-}
-
-// trialPickDue reports the tick a finished run picks its reward: 40 ticks after it finished
-// (the cooldown's start, end - cooldown).
-func trialPickDue(now, end int64, cooldown int32) bool {
-	return now >= end-int64(cooldown)+trialEjectDelay
-}
-
-// trialEjectDue reports a tick a reward is thrown on: every 30 ticks counted from the finish.
-func trialEjectDue(now, end int64, cooldown int32) bool {
-	return (now-(end-int64(cooldown)))%trialEjectInterval == 0
-}
-
 // SetEntity makes typ the only mob of both configs, which keep the rest, and starts the spawner
 // afresh, as a spawn egg does on BDS 1.26.70.
 func (t *TrialSpawner) SetEntity(r *world.Region, pos cube.Pos, typ string) {
-	for _, c := range []*trialConfig{&t.normal, &t.ominous} {
+	for _, c := range []*spawner.Config{&t.normal, &t.ominous} {
 		// The config is the spawner's own now, no longer the one it was named by.
-		c.name, c.mobs = "", []trialMob{{typ: typ, weight: trialMobWeight}}
+		c.Name, c.Mobs = "", []spawner.Mob{{Type: typ, Weight: spawner.MobWeight}}
 	}
 	t.clearRun()
 	t.cooldownEnd, t.selectedLoot, t.spawnData = 0, "", nil
@@ -513,7 +484,7 @@ func (t *TrialSpawner) becomeOminous(r *world.Region, pos cube.Pos, now int64) {
 	t.spawnData = nil
 	t.totalSpawned = 0
 	t.tracked = t.tracked[:0]
-	t.nextSpawn = now + int64(t.ominous.ticksBetween)
+	t.nextSpawn = now + int64(t.ominous.TicksBetween)
 	t.rollSpawnData(r, pos, &t.ominous)
 	r.SendBlockEntity(pos)
 }
@@ -530,11 +501,11 @@ func (t *TrialSpawner) isTracked(id int64) bool {
 
 // tickActive is an active tick: the finish check, a spawn when one is due, and an ominous
 // run's item drops.
-func (t *TrialSpawner) tickActive(r *world.Region, pos cube.Pos, block uint32, now int64, cfg *trialConfig, ominous bool) {
-	total, simultaneous := cfg.limits(len(t.registered))
+func (t *TrialSpawner) tickActive(r *world.Region, pos cube.Pos, block uint32, now int64, cfg *spawner.Config, ominous bool) {
+	total, simultaneous := cfg.Limits(len(t.registered))
 	if t.totalSpawned >= total && len(t.tracked) == 0 {
 		playSound(r, pos, soundEvent{name: packet.SoundEventTrialSpawnerOpenShutter, pos: blockVec(pos), extra: -1}, nil)
-		t.cooldownEnd = now + int64(cfg.cooldown)
+		t.cooldownEnd = now + int64(cfg.Cooldown)
 		t.setBlock(r, pos, block, trialWaitingEject, ominous)
 		return
 	}
@@ -548,13 +519,13 @@ func (t *TrialSpawner) tickActive(r *world.Region, pos cube.Pos, block uint32, n
 
 // spawnMob tries one spawn of the current mob; a spot that fails changes nothing, and the
 // spawner tries again next tick.
-func (t *TrialSpawner) spawnMob(r *world.Region, pos cube.Pos, now int64, cfg *trialConfig, ominous bool) {
+func (t *TrialSpawner) spawnMob(r *world.Region, pos cube.Pos, now int64, cfg *spawner.Config, ominous bool) {
 	sd := t.spawnData
 	if sd == nil {
 		return
 	}
 	s := t.s
-	rng := float32(cfg.spawnRange)
+	rng := float32(cfg.SpawnRange)
 	at := mgl32.Vec3{
 		float32(pos[0]) + rng*(rand.Float32()-rand.Float32()) + 0.5, //nolint:gosec // gameplay randomness
 		float32(pos[1] + rand.IntN(3) - 1),                          //nolint:gosec // gameplay randomness
@@ -568,7 +539,7 @@ func (t *TrialSpawner) spawnMob(r *world.Region, pos cube.Pos, now int64, cfg *t
 	if sg := s.spawning; sg != nil && sg.blocks.Block(id).Flags&spawn.FlagSolidBlocking != 0 {
 		return
 	}
-	if absInt(b[0]-pos[0])+absInt(b[1]-pos[1])+absInt(b[2]-pos[2]) > int(cfg.spawnRange) {
+	if absInt(b[0]-pos[0])+absInt(b[1]-pos[1])+absInt(b[2]-pos[2]) > int(cfg.SpawnRange) {
 		return
 	}
 	if !s.trialSees(r, pos, at, trialSightRange) {
@@ -584,30 +555,30 @@ func (t *TrialSpawner) spawnMob(r *world.Region, pos cube.Pos, now int64, cfg *t
 	playSound(r, b, soundEvent{name: packet.SoundEventTrialSpawnerSpawnMob, pos: at, extra: -1}, nil)
 	levelEvent(r, pos, blockVec(pos), packet.LevelEventParticlesTrialSpawnerSpawning, data)
 	t.totalSpawned++
-	t.nextSpawn = now + int64(cfg.ticksBetween)
+	t.nextSpawn = now + int64(cfg.TicksBetween)
 	t.rollSpawnData(r, pos, cfg)
 }
 
 // makeActor makes the spawner's actor sd at the spot, a mob or, as BDS does, any other (a minecart), and
 // gives its unique ID. False when there is no such actor.
-func (t *TrialSpawner) makeActor(r *world.Region, sd *trialMob, at mgl32.Vec3) (int64, bool) {
+func (t *TrialSpawner) makeActor(r *world.Region, sd *spawner.Mob, at mgl32.Vec3) (int64, bool) {
 	s := t.s
-	if e, ok := s.placeActor(r, sd.typ, at, 0, ""); ok {
+	if e, ok := s.placeActor(r, sd.Type, at, 0, ""); ok {
 		if e == nil {
 			return 0, false
 		}
 		return e.UniqueID(), true
 	}
 	method, event := definition.InitSpawned, ""
-	if sd.baby {
+	if sd.Baby {
 		method, event = definition.InitEvent, eventname.AsBaby
 	}
 	// Facing yaw 0 and pitch 0, as BDS: the spawner does not turn the mob.
-	o, ok := s.newMob(sd.typ, at, 0, method, event)
+	o, ok := s.newMob(sd.Type, at, 0, method, event)
 	if !ok {
 		return 0, false
 	}
-	geared := sd.gear != nil && s.entityLoot != nil && s.entityLoot.Has(sd.gear.table)
+	geared := sd.Gear != nil && s.entityLoot != nil && s.entityLoot.Has(sd.Gear.Table)
 	if geared {
 		o.needEquip = false
 	}
@@ -616,50 +587,19 @@ func (t *TrialSpawner) makeActor(r *world.Region, sd *trialMob, at mgl32.Vec3) (
 		return 0, false
 	}
 	if geared {
-		o.equipTrial(sd.gear)
+		o.equipTrial(sd.Gear)
 	}
 	return int64(o.m.ID()), true
 }
 
 // rollSpawnData picks the next mob by weight from cfg and shows it. Mobs that all weigh nothing give none.
-func (t *TrialSpawner) rollSpawnData(r *world.Region, pos cube.Pos, cfg *trialConfig) {
-	i := pickTrialWeight(len(cfg.mobs), func(i int) int32 { return cfg.mobs[i].weight })
-	if i < 0 || t.spawnData == &cfg.mobs[i] {
+func (t *TrialSpawner) rollSpawnData(r *world.Region, pos cube.Pos, cfg *spawner.Config) {
+	i := spawner.PickWeight(len(cfg.Mobs), func(i int) int32 { return cfg.Mobs[i].Weight })
+	if i < 0 || t.spawnData == &cfg.Mobs[i] {
 		return
 	}
-	t.spawnData = &cfg.mobs[i]
+	t.spawnData = &cfg.Mobs[i]
 	r.SendBlockEntity(pos)
-}
-
-// pickTrialTable picks a table by weight, "" from an empty list or one of tables that weigh nothing.
-func pickTrialTable(l []trialTable) string {
-	i := pickTrialWeight(len(l), func(i int) int32 { return l[i].weight })
-	if i < 0 {
-		return ""
-	}
-	return l[i].name
-}
-
-// pickTrialWeight picks one of n entries by weight, as measured on BDS with weights a map maker may write:
-// none (-1) when they add up to nothing, and the first when they add up to less.
-func pickTrialWeight(n int, weight func(i int) int32) int {
-	var sum int32
-	for i := range n {
-		sum += weight(i)
-	}
-	switch {
-	case sum == 0:
-		return -1
-	case sum < 0:
-		return 0
-	}
-	left := rand.Int32N(sum) //nolint:gosec // gameplay randomness
-	for i := range n {
-		if left -= weight(i); left < 0 {
-			return i
-		}
-	}
-	return -1
 }
 
 // trialSees reports the spawner at pos seen from from, as BDS: from is at most reach from the
@@ -674,17 +614,24 @@ func (s *Host) trialSees(r *world.Region, pos cube.Pos, from mgl32.Vec3, reach f
 	return hit && at == pos
 }
 
+// trialEquipSlots are the mobs' slots of the slots a trial spawner may give a drop chance.
+var trialEquipSlots = map[spawner.Slot]int{
+	spawner.SlotMainhand: mob.EquipMainhand, spawner.SlotOffhand: mob.EquipOffhand,
+	spawner.SlotHead: mob.EquipHead, spawner.SlotChest: mob.EquipChest,
+	spawner.SlotLegs: mob.EquipLegs, spawner.SlotFeet: mob.EquipFeet,
+}
+
 // equipTrial dresses the mob in its spawn data's gear, with the data's drop chances, as a
 // trial spawner's ominous mobs are.
-func (m *Mob) equipTrial(gear *trialGear) {
+func (m *Mob) equipTrial(gear *spawner.Gear) {
 	s := m.s
-	for _, d := range s.entityLoot.Roll(gear.table, m.lootContext(), nil) {
+	for _, d := range s.entityLoot.Roll(gear.Table, m.lootContext(), nil) {
 		for _, it := range s.lootStacks(d) {
 			m.setItem(s.equipSlotFor(it), it)
 		}
 	}
-	for _, d := range gear.drops {
-		m.items.drop[d.slot] = d.chance
+	for _, d := range gear.Drops {
+		m.items.drop[trialEquipSlots[d.Slot]] = d.Chance
 	}
 	m.sendEquipment()
 }

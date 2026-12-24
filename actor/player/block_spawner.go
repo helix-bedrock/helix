@@ -12,6 +12,7 @@ import (
 	"github.com/helix-bedrock/entity/spawn"
 	"github.com/helix-bedrock/helix-data/entityname"
 	"github.com/helix-bedrock/helix-data/itemname"
+	"github.com/helix-bedrock/helix/block/spawner"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
@@ -255,7 +256,7 @@ func (m *MobSpawner) spot(r *world.Region, pos cube.Pos) (mgl32.Vec3, bool) {
 func (m *MobSpawner) nearbyCount(r *world.Region, pos cube.Pos) int32 {
 	side := float32(m.spawnRange) * 2
 	px, py, pz := float32(pos[0]), float32(pos[1]), float32(pos[2])
-	typ := spawnerType(m.entity)
+	typ := spawner.EntityType(m.entity)
 	sc := m.s.scratch()
 	defer sc.done()
 	sc.list = r.AppendEntitiesIn(sc.list, px-side, pz-side, px+side, pz+side)
@@ -274,18 +275,10 @@ func (m *MobSpawner) nearbyCount(r *world.Region, pos cube.Pos) int32 {
 	return n
 }
 
-// spawnerType is the mob type of an identifier that may carry a spawn event.
-func spawnerType(id string) string {
-	if i := strings.IndexByte(id, '<'); i > 0 {
-		return id[:i]
-	}
-	return id
-}
-
 // spawnAt makes the spawner's entity at the spot: a mob if its own spawn check lets it, or any other actor
 // (TNT, a boat, an arrow) as /summon does, those /summon refuses included. Measured on BDS 1.26.70.
 func (m *MobSpawner) spawnAt(r *world.Region, pos cube.Pos, at mgl32.Vec3) bool {
-	if e, ok := m.s.placeActor(r, spawnerType(m.entity), at, rand.Float32()*fullTurn, ""); ok { //nolint:gosec // gameplay randomness
+	if e, ok := m.s.placeActor(r, spawner.EntityType(m.entity), at, rand.Float32()*fullTurn, ""); ok { //nolint:gosec // gameplay randomness
 		if e != nil {
 			lo, hi := EntityTarget{e: e}.body(m.s)
 			spawnerFlames(r, pos, hi[0]-lo[0], hi[1]-lo[1])
@@ -301,7 +294,7 @@ func (m *MobSpawner) spawnAt(r *world.Region, pos cube.Pos, at mgl32.Vec3) bool 
 	if sm == nil {
 		return false
 	}
-	if !spawn.CheckSpawnRules(&rs.w, &rs.lv, &rs.rnd, spawnerType(m.entity), sm) {
+	if !spawn.CheckSpawnRules(&rs.w, &rs.lv, &rs.rnd, spawner.EntityType(m.entity), sm) {
 		return false
 	}
 	o, ok := sm.(*spawnedMob)

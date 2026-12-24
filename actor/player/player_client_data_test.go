@@ -84,7 +84,7 @@ func TestTrialSpawnerFromBDS(t *testing.T) {
 		"normal_config": "minecraft:trial_chamber/melee/spider/normal",
 		"spawn_data":    map[string]any{"TypeId": "minecraft:spider", "Weight": int32(1)},
 	})
-	if sp.spawnData == nil || *sp.spawnData != sp.normal.mobs[0] {
+	if sp.spawnData == nil || *sp.spawnData != sp.normal.Mobs[0] {
 		t.Fatalf("loaded %+v", sp.spawnData)
 	}
 	if d, _ := sp.SaveData(cube.Pos{})["spawn_data"].(map[string]any); d["TypeId"] != "minecraft:spider" {

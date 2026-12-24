@@ -5,6 +5,7 @@ import (
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/data"
 	"github.com/helix-bedrock/helix/actor/mob"
+	"github.com/helix-bedrock/helix/block/spawner"
 	"github.com/helix-bedrock/helix/game/loot"
 	"github.com/helix-bedrock/helix/game/ride"
 	"github.com/helix-bedrock/helix/server/plugin"
@@ -366,7 +367,7 @@ type gameplay struct {
 	// signs is which sign item and blocks belong together.
 	signs signTable
 	// trials are what trial spawners do.
-	trials trialConfigs
+	trials spawner.Configs
 	// combat is helix-data's item_combat table of items.json.
 	combat *combatTable
 	// kinetic is each item's minecraft:kinetic_weapon, piercing its minecraft:piercing_weapon,
@@ -689,7 +690,7 @@ func (s *Setup) freezeGameplay() (*gameplay, error) {
 	if err != nil {
 		return nil, err
 	}
-	trials, err := loadTrialConfigs()
+	trials, err := spawner.LoadConfigs()
 	if err != nil {
 		return nil, err
 	}
