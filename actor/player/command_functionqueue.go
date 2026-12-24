@@ -151,8 +151,12 @@ func (h *Host) functionArea(w function.Waiting) (lo, hi mcdb.ChunkPos, ok bool) 
 	return lo, hi, false
 }
 
-// functionTick has the functions run whose turn it is this tick. Runs: the global owner.
+// functionTick has the functions run whose turn it is this tick, once the functions are loaded: one
+// that was due before stays set. Runs: the global owner.
 func (h *Host) functionTick() {
+	if h.Functions() == nil {
+		return
+	}
 	if len(h.Functions().Tick()) > 0 {
 		h.functions.ticked.Store(true)
 	} else if h.overworld == nil || !h.functions.schedule.DueBy(h.overworld.CurrentTick()) {
@@ -161,11 +165,11 @@ func (h *Host) functionTick() {
 	h.wakeFunctions()
 }
 
-// tickFunctionQueue runs the functions that waited for an area whose first chunk just ticked. Runs:
-// owner of r.
+// tickFunctionQueue runs the functions that waited for an area whose first chunk just ticked, once the
+// functions are loaded. Runs: owner of r.
 func (h *Host) tickFunctionQueue(r *world.Region, pos mcdb.ChunkPos) {
 	waiting := h.functions.schedule.Waiting()
-	if len(waiting) == 0 {
+	if len(waiting) == 0 || h.Functions() == nil {
 		return
 	}
 	dim := r.Dimension().ID()

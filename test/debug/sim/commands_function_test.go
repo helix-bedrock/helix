@@ -64,8 +64,15 @@ func functionServer(ctx context.Context, t *testing.T, dir string) *sim.World {
 // scoreIs waits until the console finds a score of n in a range.
 func scoreIs(t *testing.T, w *sim.World, who, scores string) {
 	t.Helper()
+	last := ""
+	defer func() {
+		if t.Failed() {
+			t.Log("last answer:", last)
+		}
+	}()
 	eventually(t, who+" to have "+scores, func() bool {
-		return strings.HasPrefix(console(w, "scoreboard players test "+who+" n "+scores), "+")
+		last = console(w, "scoreboard players test "+who+" n "+scores)
+		return strings.HasPrefix(last, "+")
 	})
 }
 

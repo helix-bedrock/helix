@@ -34,7 +34,8 @@ func (h *Host) LoadFunctions(packs []fs.FS) {
 	h.functions.library.Store(l)
 }
 
-// Functions are the world's functions, which do not change while it runs. Runs: anywhere.
+// Functions are the world's functions, which do not change while it runs, nil
+// until LoadFunctions. Runs: anywhere.
 func (h *Host) Functions() *function.Library { return h.functions.library.Load() }
 
 // RunFunction runs a function's lines one after the other as src and returns how many entries that
