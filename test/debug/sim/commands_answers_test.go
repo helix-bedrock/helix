@@ -164,8 +164,8 @@ func TestStarTarget(t *testing.T) {
 		check("testfor @e[name=!*,c=1]", key(messagekey.CommandsTestforSuccess, "alpha"))
 		check("testfor @e[name=*a]", key(command.KeySyntax, " @e[name=*", "a", "]"))
 		check("execute as nobody run time query day", nobody)
-		check("scoreboard players reset * w", key(messagekey.CommandsScoreboardPlayersResetscoreSuccess, "w", "alpha"),
-			key(messagekey.CommandsScoreboardPlayersResetscoreSuccess, "w", "fake"))
+		check("scoreboard players reset * w", key(messagekey.CommandsScoreboardPlayersResetscoreSuccess, "w", "fake"),
+			key(messagekey.CommandsScoreboardPlayersResetscoreSuccess, "w", "alpha"))
 		check("tag @e list", key(messagekey.CommandsTagListMultipleEmpty, "3"))
 		if p.Position() != at {
 			t.Errorf("moved from %v to %v", at, p.Position())
