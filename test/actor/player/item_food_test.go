@@ -2,12 +2,14 @@ package player_test
 
 import (
 	"math"
+	"slices"
 	"testing"
 
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/itemname"
 	"github.com/helix-bedrock/helix/actor/player"
 	"github.com/helix-bedrock/helix/internal/playertest"
+	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
 )
@@ -138,4 +140,32 @@ func TestEatingInterrupted(t *testing.T) {
 			}
 		})
 	}
+}
+
+// TestEatingWhenFull has a player who is not hungry try every food: these few are eaten all the same, measured on BDS
+// 1.26.70.
+func TestEatingWhenFull(t *testing.T) {
+	t.Parallel()
+	w := playertest.Open(t, player.Start{})
+	p := w.Player
+	*w.In.Flush = func() {}
+	always := []string{itemname.Apple, itemname.GoldenApple, itemname.EnchantedGoldenApple, itemname.HoneyBottle, itemname.ChorusFruit, itemname.SuspiciousStew}
+	w.Run(func(*world.Region) {
+		full := p.Food()
+		w.Host.Registry().Items.Each(func(it registry.ItemType) {
+			name := it.Name
+			st := player.ItemStack{Name: name, Count: 1}
+			if _, food := w.HostIn.Systems().FoodOf(p, st); !food {
+				return
+			}
+			p.SetFood(full)
+			p.Inventory().SetItem(p.HeldSlot(), st)
+			w.HostIn.Systems().UseItem(p, st)
+			if got, want := w.In.Using(), slices.Contains(always, name); got != want {
+				t.Errorf("%s: eaten when full is %v, want %v", name, got, want)
+			}
+			p.Inventory().Clear()
+			w.In.TickUsing()
+		})
+	})
 }

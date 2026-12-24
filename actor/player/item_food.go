@@ -126,6 +126,9 @@ func foodFromComponents(item map[string]any) (FoodItem, bool) {
 		return FoodItem{}, false
 	}
 	f := FoodItem{Nutrition: nbtnum.Int(m[itemcomponent.Nutrition]), SaturationModifier: nbtFloat(m[itemcomponent.SaturationModifier]), CanAlwaysEat: nbtnum.Int(m[itemcomponent.CanAlwaysEat]) != 0}
+	if use, ok := itemcomponent.Fields(item, itemcomponent.UseModifiers); ok && use[itemcomponent.StartUsing] == itemcomponent.StartUsingAlways {
+		f.CanAlwaysEat = true // the apple, which the food itself does not say
+	}
 	f.Becomes, _ = m[itemcomponent.UsingConvertsTo].(string)
 	if v := itemcomponent.In(item, itemcomponent.UseDurationComponent); v != nil {
 		f.Duration = nbtnum.Int(v)
