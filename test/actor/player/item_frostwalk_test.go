@@ -140,6 +140,36 @@ func TestFrostedIceTicks(t *testing.T) {
 	})
 }
 
+// TestFrostedIceBesideLights compares ice in the dark beside a light with BDS 1.26.70: a light of 12 cracks it, one of 11
+// never does. Its ticks wait on the random ticking queue, so none of them is on the ordinary one.
+func TestFrostedIceBesideLights(t *testing.T) {
+	t.Parallel()
+	w, y := playertest.OpenLine(t, blockname.Stone, nil)
+	ice := blockState(t, w, blockname.FrostedIce, nil)
+	k := liquid.NewFrostedIceTicker(w.Blocks, w.Host, nil)
+	bright, dim := cube.Pos{4, y - 3, 4}, cube.Pos{10, y - 3, 10}
+	w.Run(func(r *world.Region) {
+		for at, light := range map[cube.Pos]string{bright: blockname.LightBlock12, dim: blockname.LightBlock11} {
+			r.SetBlock(at, 0, ice)
+			r.SetBlock(at.Side(cube.FaceEast), 0, blockState(t, w, light, nil))
+		}
+	})
+	w.WaitTicks(t, 2)
+	w.Run(func(r *world.Region) {
+		k.QueuedTick(r, bright, ice)
+		k.QueuedTick(r, dim, ice)
+		if b, _ := r.Block(bright, 0); b != blockState(t, w, blockname.FrostedIce, map[string]any{statename.Age: int32(1)}) {
+			t.Error("ice beside a light of 12 did not crack")
+		}
+		if b, _ := r.Block(dim, 0); b != ice {
+			t.Error("ice beside a light of 11 cracked")
+		}
+		if !r.HasScheduledTick(dim, ice) || len(r.AppendTickDelays(nil, dim)) != 0 {
+			t.Error("the ice's tick is not on the random ticking queue")
+		}
+	})
+}
+
 // TestIceMinedLeavesWater checks what mined ice leaves: water over a block
 // that blocks motion, air over air, air with Silk Touch (but water when the Silk Touch is
 // on an enchanted book), and air in creative.
