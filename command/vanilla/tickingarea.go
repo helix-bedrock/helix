@@ -1,6 +1,7 @@
 package vanilla
 
 import (
+	"cmp"
 	"slices"
 	"strconv"
 	"strings"
@@ -111,11 +112,11 @@ func addTickingArea(src command.Source, out *command.Output, a tickingarea.Area,
 	}
 	a = h.AddTickingArea(a)
 	key, preloadKey := messagekey.CommandsTickingareaAddBoundsSuccess, messagekey.CommandsTickingareaAddBoundsPreloadSuccess
-	params := []string{coord(a.MinX), "0", coord(a.MinZ), coord(a.MaxX + 15), "0", coord(a.MaxZ + 15)}
+	params := []string{columnWords(a.MinX, a.MinZ), columnWords(a.MaxX+15, a.MaxZ+15)}
 	if a.Circle {
 		x, z, r := a.Centre()
 		key, preloadKey = messagekey.CommandsTickingareaAddCircleSuccess, messagekey.CommandsTickingareaAddCirclePreloadSuccess
-		params = []string{coord(x), "0", coord(z), coord(r)}
+		params = []string{columnWords(x, z), coord(r)}
 	}
 	if preload {
 		key = preloadKey
@@ -123,6 +124,9 @@ func addTickingArea(src command.Source, out *command.Output, a tickingarea.Area,
 	out.Success(key, params...)
 	inUse(out, areas)
 }
+
+// dimensionNameKey is the message naming a dimension, before its number.
+const dimensionNameKey = "dimension.dimensionName"
 
 // tickingAreaHost is the host and the dimension a /tickingarea works in, or false after
 // answering why there is none.
@@ -138,16 +142,19 @@ func tickingAreaHost(src command.Source, out *command.Output) (*player.Host, *wo
 
 // inUse is the line telling how many of the world's areas are used.
 func inUse(out *command.Output, areas *tickingarea.Areas) {
-	out.Success(messagekey.CommandsTickingareaInuse, strconv.Itoa(areas.Len()), strconv.Itoa(tickingarea.MaxAreas))
+	out.Also(messagekey.CommandsTickingareaInuse, strconv.Itoa(areas.Len()), strconv.Itoa(tickingarea.MaxAreas))
 }
 
 // coord is a coordinate in decimal.
 func coord(v int32) string { return strconv.Itoa(int(v)) }
 
-// blockWords is a block position as three parameters.
-func blockWords(p cube.Pos) []string {
-	return []string{strconv.Itoa(p[0]), strconv.Itoa(p[1]), strconv.Itoa(p[2])}
+// blockWords is a block position as one parameter.
+func blockWords(x, y, z int) string {
+	return strconv.Itoa(x) + ", " + strconv.Itoa(y) + ", " + strconv.Itoa(z)
 }
+
+// columnWords is a column as blockWords tells the areas' corners and centres: at height 0.
+func columnWords(x, z int32) string { return blockWords(int(x), 0, int(z)) }
 
 // taRemovePos is /tickingarea remove <position>.
 type taRemovePos struct {
@@ -160,7 +167,7 @@ func (c taRemovePos) Run(src command.Source, out *command.Output) {
 	at := cube.Pos(c.Position.Resolve(src))
 	removeTickingAreas(src, out, messagekey.CommandsTickingareaRemoveSuccess, func(a tickingarea.Area) bool {
 		return a.Contains(int32(at[0]), int32(at[2])) //nolint:gosec // block coordinates
-	}, messagekey.CommandsTickingareaRemoveFailure, blockWords(at)...)
+	}, messagekey.CommandsTickingareaRemoveFailure, blockWords(at[0], at[1], at[2]))
 }
 
 // taRemoveName is /tickingarea remove <name>.
@@ -199,8 +206,8 @@ func removeTickingAreas(src command.Source, out *command.Output, done string, ma
 		out.Fail(none, params...)
 		return
 	}
-	out.Success(done, "")
-	out.Print(describeAreas(gone))
+	out.Success(done)
+	out.Also(describeAreas(gone))
 	inUse(out, h.TickingAreas())
 }
 
@@ -227,13 +234,21 @@ func (c taList) Run(src command.Source, out *command.Output) {
 		}
 		return
 	}
-	key := messagekey.CommandsTickingareaListSuccessAllDimensions
-	if !c.All.Set {
+	key, list := messagekey.CommandsTickingareaListSuccessAllDimensions, ""
+	if c.All.Set {
+		slices.SortStableFunc(all, func(a, b tickingarea.Area) int { return cmp.Compare(b.Dimension, a.Dimension) })
+		for i, a := range all {
+			if i == 0 || all[i-1].Dimension != a.Dimension {
+				list += clientText + dimensionNameKey + strconv.Itoa(int(a.Dimension)) + ": \n"
+			}
+			list += describeArea(a) + "\n"
+		}
+	} else {
 		key = messagekey.CommandsTickingareaListSuccessCurrentDimension
-		all = slices.DeleteFunc(all, func(a tickingarea.Area) bool { return a.Dimension != d.ID() })
+		list = describeAreas(slices.DeleteFunc(all, func(a tickingarea.Area) bool { return a.Dimension != d.ID() }))
 	}
-	out.Success(key, "")
-	out.Print(strings.TrimSuffix(describeAreas(all), "\n"))
+	out.Success(listColour + clientText + key)
+	out.Also(strings.TrimSuffix(list, "\n"))
 	inUse(out, areas)
 }
 
@@ -280,7 +295,7 @@ type taPreloadPos struct {
 // Run tells or sets whether the areas holding the block preload.
 func (c taPreloadPos) Run(src command.Source, out *command.Output) {
 	at := cube.Pos(c.Position.Resolve(src))
-	preloadTickingAreas(src, out, c.Preload, messagekey.CommandsTickingareaPreloadBypositionFailure, blockWords(at)...)(func(a tickingarea.Area) bool {
+	preloadTickingAreas(src, out, c.Preload, messagekey.CommandsTickingareaPreloadBypositionFailure, blockWords(at[0], at[1], at[2]))(func(a tickingarea.Area) bool {
 		return a.Contains(int32(at[0]), int32(at[2])) //nolint:gosec // block coordinates
 	})
 }
@@ -300,7 +315,7 @@ func (c taPreloadName) Run(src command.Source, out *command.Output) {
 }
 
 // preloadTickingAreas sets the preload flag of the matching areas of the source's dimension
-// and lists them, or tells how many of them preload.
+// if set, lists them and tells how many of them preload.
 func preloadTickingAreas(src command.Source, out *command.Output, set command.Optional[bool], none string, params ...string) func(match func(tickingarea.Area) bool) {
 	return func(match func(tickingarea.Area) bool) {
 		h, d, ok := tickingAreaHost(src, out)
@@ -319,9 +334,9 @@ func preloadTickingAreas(src command.Source, out *command.Output, set command.Op
 			}
 		}
 		if set.Set {
-			out.Success(messagekey.CommandsTickingareaPreloadSuccess, "")
-			out.Print(describeAreas(found))
+			out.Also(messagekey.CommandsTickingareaPreloadSuccess)
 		}
+		out.Also(describeAreas(found))
 		out.Success(messagekey.CommandsTickingareaPreloadCount, strconv.Itoa(count))
 	}
 }
