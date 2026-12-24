@@ -8,10 +8,28 @@ import (
 	"github.com/helix-bedrock/helix-data/entityname"
 	"github.com/helix-bedrock/helix-data/statename"
 	"github.com/helix-bedrock/helix/actor/player"
+	"github.com/helix-bedrock/helix/block/egg"
 	"github.com/helix-bedrock/helix/internal/playertest"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
 )
+
+// TestDriedGhastWaits: a dried ghast put down waits on the random ticking queue, whose clock goes with
+// the random tick speed, as BDS 1.26.70, measured.
+func TestDriedGhastWaits(t *testing.T) {
+	t.Parallel()
+	w, y := playertest.OpenLine(t, blockname.Stone, nil)
+	pos := cube.Pos{10, y + 1, 5}
+	ghast := blockState(t, w, blockname.DriedGhast, nil)
+	k := egg.NewDriedGhastTicker(w.Blocks, w.Host, nil)
+	w.Run(func(r *world.Region) {
+		r.SetBlock(pos, 0, ghast)
+		k.Placed(r, pos, ghast, 0)
+		if !r.HasScheduledTick(pos, ghast) || len(r.AppendTickDelays(nil, pos)) != 0 {
+			t.Error("the first tick is not on the random ticking queue")
+		}
+	})
+}
 
 // TestDriedGhastHatches: in water a dried ghast rehydrates a stage a tick and the tick at
 // stage 3 hatches a ghastling and removes the block; out of water it dries back.

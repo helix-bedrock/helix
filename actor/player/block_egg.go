@@ -271,7 +271,7 @@ func (s *Host) TickDriedGhast(r *world.Region, pos cube.Pos, block uint32) {
 }
 
 func (s *Host) setDriedGhastStage(r *world.Region, pos cube.Pos, block uint32, level int32) {
-	if next := s.withState(block, statename.RehydrationLevel, level); next != block && r.SetBlock(pos, 0, next) {
+	if next := s.withState(block, statename.RehydrationLevel, level); next != block && r.SetState(pos, next) {
 		r.UpdateNeighbours(pos)
 		// BDS 1.26.60 plays state_change at the block's centre with the block as data.
 		playSound(r, pos, s.blockSound(packet.SoundEventStateChange, blockCenter(pos), next), nil)

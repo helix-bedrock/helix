@@ -1,7 +1,8 @@
 package egg
 
 // The dried ghast block's ticking, as BDS does it: a block put down
-// asks for a scheduled tick 6000 ticks out, and every such tick rehydrates it one stage in
+// asks for a tick 6000 ticks out on the random ticking queue, whose clock goes
+// with the random tick speed, and every such tick rehydrates it one stage in
 // water or dries it one stage out of water, then asks for the next. The stages and the
 // ghastling are the player package's, reached through DriedGhastBlocks.
 
@@ -16,7 +17,7 @@ import (
 // DriedGhastName is the dried ghast block.
 const DriedGhastName = blockname.DriedGhast
 
-// DriedGhastDelay is the fixed wait between stages, in ticks.
+// DriedGhastDelay is the fixed wait between stages, in ticks at random tick speed 1.
 const DriedGhastDelay = 6000
 
 // DriedGhastBlocks is the engine side of a dried ghast's tick. Runs: owner of the region.
@@ -50,7 +51,7 @@ func (t *DriedGhastTicker) isGhast(block uint32) bool {
 // Placed asks for a dried ghast's first tick.
 func (t *DriedGhastTicker) Placed(r *world.Region, pos cube.Pos, block uint32, layer uint8) {
 	if layer == 0 && t.isGhast(block) {
-		r.ScheduleTick(pos, block, DriedGhastDelay, 0)
+		r.ScheduleRandomTick(pos, block, DriedGhastDelay, 0)
 	}
 	if t.BlockTicker != nil {
 		t.BlockTicker.Placed(r, pos, block, layer)
@@ -73,7 +74,7 @@ func (t *DriedGhastTicker) QueuedTick(r *world.Region, pos cube.Pos, block uint3
 		t.blocks.TickDriedGhast(r, pos, now)
 	}
 	if now, ok = r.Block(pos, 0); ok && t.isGhast(now) {
-		r.ScheduleTick(pos, now, DriedGhastDelay, 0)
+		r.ScheduleRandomTick(pos, now, DriedGhastDelay, 0)
 	}
 }
 
