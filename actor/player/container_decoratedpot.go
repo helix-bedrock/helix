@@ -7,7 +7,6 @@ import (
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix/block/circuit"
 	"github.com/helix-bedrock/helix/game/gameevent"
-	"github.com/helix-bedrock/helix/game/loot"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
@@ -256,7 +255,7 @@ func (dp *DecoratedPot) unpack(r *world.Region, pos cube.Pos) {
 	if s.entityLoot == nil || !s.entityLoot.Has(table) {
 		return
 	}
-	c := &loot.EntityContext{Random: lootRandom{}, Difficulty: s.Difficulty()}
+	c := s.lootContext(lootRandom{})
 	for _, d := range s.entityLoot.Roll(table, c, nil) {
 		if stacks := s.lootStacks(d); len(stacks) > 0 {
 			dp.SetItem(r, pos, s.freshStack(stacks[0]))

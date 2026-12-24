@@ -154,8 +154,21 @@ func (s *Host) Items(r *world.Region, dst []behavior.Actor, b behavior.Box) []be
 }
 
 // SpecialMultiplier is the level's special multiplier.
-func (s *Host) SpecialMultiplier(r *world.Region) float32 {
-	return loot.SpecialMultiplier(s.Difficulty(), max(r.CurrentTick(), 0), int64(s.DayTime()))
+func (s *Host) SpecialMultiplier(*world.Region) float32 { return s.levelSpecial() }
+
+// levelSpecial is the level's special multiplier now. Runs: anywhere.
+func (s *Host) levelSpecial() float32 {
+	var tick int64
+	if s.overworld != nil {
+		tick = max(s.overworld.CurrentTick(), 0)
+	}
+	return loot.SpecialMultiplier(s.Difficulty(), tick, int64(s.DayTime()))
+}
+
+// lootContext is what every roll of a loot table depends on: the level's difficulty and special
+// multiplier, drawn from rnd. The caller adds what its own roll knows. Runs: anywhere.
+func (s *Host) lootContext(rnd loot.Random) *loot.EntityContext {
+	return &loot.EntityContext{Random: rnd, Difficulty: s.Difficulty(), Special: s.levelSpecial()}
 }
 
 // itemActorByID is the item entity with the unique ID in r, nil when there is none.

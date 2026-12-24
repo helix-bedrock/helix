@@ -10,7 +10,6 @@ import (
 	"github.com/helix-bedrock/entity/spawn"
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/statename"
-	"github.com/helix-bedrock/helix/game/loot"
 	"github.com/helix-bedrock/helix/game/particle"
 	"github.com/helix-bedrock/helix/internal/nbtnum"
 	"github.com/helix-bedrock/helix/world"
@@ -628,7 +627,7 @@ func (t *TrialSpawner) makeActor(r *world.Region, sd *trialMob, at mgl32.Vec3) (
 		return 0, false
 	}
 	if geared {
-		o.equipTrial(r, sd.gear)
+		o.equipTrial(sd.gear)
 	}
 	return int64(o.m.ID()), true
 }
@@ -680,7 +679,7 @@ func (t *TrialSpawner) ejectReward(r *world.Region, pos cube.Pos, block uint32, 
 	s := t.s
 	at := blockVec(pos).Add(mgl32.Vec3{0.5, trialEjectHeight, 0.5})
 	if t.selectedLoot != "" && s.entityLoot != nil {
-		c := &loot.EntityContext{Random: lootRandom{}, Difficulty: s.Difficulty()}
+		c := s.lootContext(lootRandom{})
 		for _, d := range s.entityLoot.Roll(t.selectedLoot, c, nil) {
 			for _, it := range s.lootStacks(d) {
 				s.spawnItemFor(r, it, at, trialEjectVelocity(), 0, 0)
@@ -718,9 +717,9 @@ func (s *Host) trialSees(r *world.Region, pos cube.Pos, from mgl32.Vec3, reach f
 
 // equipTrial dresses the mob in its spawn data's gear, with the data's drop chances, as a
 // trial spawner's ominous mobs are.
-func (m *Mob) equipTrial(r *world.Region, gear *trialGear) {
+func (m *Mob) equipTrial(gear *trialGear) {
 	s := m.s
-	for _, d := range s.entityLoot.Roll(gear.table, m.lootContext(r), nil) {
+	for _, d := range s.entityLoot.Roll(gear.table, m.lootContext(), nil) {
 		for _, it := range s.lootStacks(d) {
 			m.setItem(s.equipSlotFor(it), it)
 		}
@@ -810,7 +809,7 @@ func (t *TrialSpawner) dropTarget(list []*world.Entity, id int64, pos cube.Pos) 
 // ominousDrop rolls the table and picks one of the rolled stacks by weight; every entry of
 // the vanilla table has weight 1, so each rolled stack is as likely.
 func (s *Host) ominousDrop(table string) (ItemStack, bool) {
-	c := &loot.EntityContext{Random: lootRandom{}, Difficulty: s.Difficulty()}
+	c := s.lootContext(lootRandom{})
 	var item ItemStack
 	n := 0
 	for _, d := range s.entityLoot.Roll(table, c, nil) {

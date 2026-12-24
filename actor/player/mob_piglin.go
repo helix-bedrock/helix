@@ -29,7 +29,7 @@ func (m *Mob) SpawnBarterLoot(_ *mob.Mob, table string, at, vel behavior.Vec3) {
 	if r == nil || m.gone || m.s.entityLoot == nil || !m.s.mobLoot() {
 		return
 	}
-	c := m.lootContext(r)
+	c := m.lootContext()
 	pos, v := mglVec(at), mglVec(vel)
 	for _, d := range m.s.entityLoot.Roll(table, c, nil) {
 		for _, it := range m.s.lootStacks(d) {

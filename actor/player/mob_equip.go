@@ -84,16 +84,11 @@ func (l lootRandom) Float() float32 {
 }
 
 // lootContext is what the mob's loot rolls depend on.
-func (m *Mob) lootContext(r *world.Region) *loot.EntityContext {
-	s := m.s
-	diff := s.Difficulty()
-	day := int64(s.DayTime())
-	c := &loot.EntityContext{
-		Random: lootRandom{m.m.Rand()}, Difficulty: diff,
-		Special: loot.SpecialMultiplier(diff, max(r.CurrentTick(), 0), day),
-		OnFire:  m.m.FireTicks() > 0, Baby: m.m.Flag(behavior.FlagBaby),
-		Variant: m.m.Variant(), MarkVariant: m.m.MarkVariant(), Color: m.m.Color(), BoolProperty: m.m.BoolProperty,
-	}
+func (m *Mob) lootContext() *loot.EntityContext {
+	c := m.s.lootContext(lootRandom{m.m.Rand()})
+	c.OnFire, c.Baby = m.m.FireTicks() > 0, m.m.Flag(behavior.FlagBaby)
+	c.Variant, c.MarkVariant, c.Color = m.m.Variant(), m.m.MarkVariant(), m.m.Color()
+	c.BoolProperty = m.m.BoolProperty
 	return c
 }
 
@@ -112,7 +107,7 @@ const defaultDropChance = 0.25
 
 // equipFromTable rolls the definition's equipment table once the mob has read its
 // components. Runs: the mob's Apply.
-func (m *Mob) equipFromTable(r *world.Region) {
+func (m *Mob) equipFromTable() {
 	cfg, ready := m.m.EquipmentTable()
 	if !ready {
 		return
@@ -121,7 +116,7 @@ func (m *Mob) equipFromTable(r *world.Region) {
 	if cfg == nil || cfg.Table == "" || m.s.entityLoot == nil {
 		return
 	}
-	for _, d := range m.s.entityLoot.Roll(cfg.Table, m.lootContext(r), nil) {
+	for _, d := range m.s.entityLoot.Roll(cfg.Table, m.lootContext(), nil) {
 		for _, it := range m.s.lootStacks(d) {
 			m.setItem(m.s.equipSlotFor(it), it)
 		}
@@ -422,7 +417,7 @@ func (m *Mob) dropOnDeath(r *world.Region) {
 	if table == "" || m.s.entityLoot == nil {
 		return
 	}
-	c := m.lootContext(r)
+	c := m.lootContext()
 	c.KillerPlayer = killer != nil
 	// BDS counts what the killer holds as the mob dies and its luck attribute, wherever it is by now.
 	c.Looting, c.Tool, c.Luck = looting, m.s.lootTool(gear.held), gear.luck

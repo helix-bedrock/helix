@@ -491,7 +491,7 @@ func (v *Vault) pickDisplay(r *world.Region, pos cube.Pos) {
 			table = v.lootTable
 		}
 		rnd := lootRandom{}
-		c := &loot.EntityContext{Random: rnd, Difficulty: v.s.Difficulty()}
+		c := v.s.lootContext(rnd)
 		if items := v.roll(table, c); len(items) > 0 {
 			it = items[rnd.Intn(int32(len(items)))] //nolint:gosec // a loot roll's stacks
 		}
@@ -623,11 +623,8 @@ func (p *Player) useVault(r *world.Region, u *BlockUse) bool {
 		return true
 	}
 	// The player is the roll's entity: their luck counts.
-	c := &loot.EntityContext{
-		Random:     containerLootRandom{wgrand.NewMT(vaultLootSeed(p.s.level.Seed, u.Pos, id))},
-		Difficulty: p.s.Difficulty(),
-		Luck:       p.attributes.get(attrLuck),
-	}
+	c := p.s.lootContext(containerLootRandom{wgrand.NewMT(vaultLootSeed(p.s.level.Seed, u.Pos, id))})
+	c.Luck = p.attributes.get(attrLuck)
 	if !v.open(id, now, v.roll(v.lootTable, c)) {
 		return true
 	}

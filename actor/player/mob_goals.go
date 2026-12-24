@@ -119,7 +119,7 @@ func (m *Mob) DropLoot(_ *mob.Mob, table string, at behavior.Vec3, killed behavi
 	if r == nil || m.gone || table == "" || m.s.entityLoot == nil || !m.s.mobLoot() {
 		return
 	}
-	c := m.lootContext(r)
+	c := m.lootContext()
 	if a := m.s.Actor(r, killed); a != nil {
 		c.Killed = a.Type()
 	}

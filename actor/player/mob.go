@@ -344,7 +344,7 @@ func (m *Mob) added(e *world.Entity) {
 		m.witherSpawned()
 	}
 	if m.needEquip {
-		m.equipFromTable(e.Region())
+		m.equipFromTable()
 	}
 }
 
@@ -443,7 +443,7 @@ func (m *Mob) apply(e *world.Entity) {
 		return
 	}
 	if m.needEquip {
-		m.equipFromTable(e.Region())
+		m.equipFromTable()
 	}
 	if m.s.checkVoid(e); m.gone || e.Region() == nil || m.m.Dead() {
 		return

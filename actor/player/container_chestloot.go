@@ -4,7 +4,6 @@ import (
 	"math/rand/v2"
 	"slices"
 
-	"github.com/helix-bedrock/helix/game/loot"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/nbtkey"
 	wgrand "github.com/helix-bedrock/worldgen/rand"
@@ -58,7 +57,7 @@ func (c *Chest) rollLoot(table string, seed int32, opener *Player) {
 		seed = rand.Int32() //nolint:gosec // gameplay randomness, as BDS draws a seed
 	}
 	rnd := containerLootRandom{wgrand.NewMT(uint32(seed))} //nolint:gosec // the seed's bits as saved
-	ctx := &loot.EntityContext{Random: rnd, Difficulty: s.Difficulty()}
+	ctx := s.lootContext(rnd)
 	if opener != nil && opener.entity != nil {
 		if r := opener.entity.Region(); r != nil {
 			at := opener.eyeBlock()

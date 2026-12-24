@@ -11,7 +11,6 @@ import (
 	"github.com/helix-bedrock/helix/actor/projectile"
 	"github.com/helix-bedrock/helix/block/shape"
 	"github.com/helix-bedrock/helix/game/item"
-	"github.com/helix-bedrock/helix/game/loot"
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
@@ -825,7 +824,8 @@ func (h *FishingHook) catch(r *world.Region) bool {
 		return false
 	}
 	luck := float32(heldEnchant(p.inventory.Held(), item.EnchantLuckOfTheSea)) + p.attributes.get(attrLuck)
-	c := &loot.EntityContext{Random: lootRandom{}, Difficulty: s.Difficulty(), Luck: luck}
+	c := s.lootContext(lootRandom{})
+	c.Luck = luck
 	ev := FishCatchEvent{Player: p, Hook: h}
 	for _, d := range s.entityLoot.Roll(h.table, c, nil) {
 		for _, it := range s.lootStacks(d) {

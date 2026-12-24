@@ -166,7 +166,7 @@ func (p *Player) runInteraction(r *world.Region, o *Mob, it interaction) {
 	case it.UseItem:
 		p.useUpHeld()
 	}
-	p.addInteractItems(r, o, it)
+	p.addInteractItems(o, it)
 	if it.Swing {
 		r.Broadcast(p.eyeBlock(), &packet.Animate{
 			ActionType: packet.AnimateActionSwingArm, EntityRuntimeID: p.runtimeID, SwingSource: packet.AnimateSwingSourceInteract,
@@ -189,11 +189,11 @@ func (p *Player) spawnInteractItems(r *world.Region, o *Mob, it interaction) {
 
 // addInteractItems rolls the interaction's add_items table for the player, after the used item
 // is gone, so a last bowl leaves its slot free for the stew. What does not fit is dropped.
-func (p *Player) addInteractItems(r *world.Region, o *Mob, it interaction) {
+func (p *Player) addInteractItems(o *Mob, it interaction) {
 	if it.AddItems.Table == "" || p.s.entityLoot == nil {
 		return
 	}
-	c := o.lootContext(r)
+	c := o.lootContext()
 	c.MarkVariant = it.markVariant
 	for _, d := range p.s.entityLoot.Roll(it.AddItems.Table, c, nil) {
 		for _, st := range p.s.lootStacks(d) {
@@ -209,7 +209,7 @@ func (s *Host) throwInteractLoot(r *world.Region, o *Mob, table string, up float
 		return
 	}
 	from := o.entity.Position().Add(mgl32.Vec3{0, up, 0})
-	for _, d := range s.entityLoot.Roll(table, o.lootContext(r), nil) {
+	for _, d := range s.entityLoot.Roll(table, o.lootContext(), nil) {
 		for _, st := range s.lootStacks(d) {
 			s.spawnInteractDrop(r, st, from)
 		}

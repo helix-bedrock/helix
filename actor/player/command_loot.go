@@ -22,7 +22,7 @@ func (h *Host) TableLoot(name string) ([]ItemStack, bool) {
 	if h.entityLoot == nil || !h.entityLoot.Has(table) {
 		return nil, false
 	}
-	return h.rollStacks(table, &loot.EntityContext{Random: lootRandom{}, Difficulty: h.Difficulty()}), true
+	return h.rollStacks(table, h.lootContext(lootRandom{})), true
 }
 
 // rollStacks rolls a table into items.
@@ -52,7 +52,7 @@ func (h *Host) KillLoot(t command.Target, tool ItemStack, killer *Player) ([]Ite
 		if r == nil || table == "" || h.entityLoot == nil {
 			return nil, true
 		}
-		c := o.lootContext(r)
+		c := o.lootContext()
 		c.Looting, c.Tool = h.lootingOn(tool), h.lootTool(tool)
 		if killer != nil {
 			c.KillerPlayer, c.Killer, c.Damager = true, entityname.Player, entityname.Player
