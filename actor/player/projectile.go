@@ -64,13 +64,6 @@ const (
 	// least draw that shoots, and bowPullSpan how many ticks are a second in the draw's sum.
 	bowUseTicks = 72000
 
-	// The enchantments a bow reads, by BDS's IDs.
-	enchantPower    = int16(19)
-	enchantPunch    = int16(20)
-	enchantInfinity = int16(22)
-	// enchantFlame is BDS's Flame enchantment ID; flameArrowTicks how long its arrow burns
-	// (BDS sets it on fire for 5 seconds as it is made, whatever the level).
-	enchantFlame    = int16(21)
 	flameArrowTicks = 5 * ticksPerSec
 
 	// dispenseProjectilePitch is the data of that sound, BDS's.

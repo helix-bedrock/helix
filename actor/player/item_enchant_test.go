@@ -6,6 +6,7 @@ import (
 
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/itemname"
+	"github.com/helix-bedrock/helix/game/item"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/world/cube"
 	"github.com/helix-bedrock/world/nbtkey"
@@ -83,19 +84,19 @@ func TestAddRules(t *testing.T) {
 	g := enchantPlayer(t).s.game
 	l := enchantList{slot: allSlots}
 	for range 2 {
-		if !g.add(&l, EnchantLevel{ID: EnchantSharpness, Level: 3}) {
+		if !g.add(&l, EnchantLevel{ID: item.EnchantSharpness, Level: 3}) {
 			t.Fatal("refused")
 		}
 	}
-	if got := l.lists[g.activationOf(EnchantSharpness)][0].Level; got != 4 {
+	if got := l.lists[g.activationOf(item.EnchantSharpness)][0].Level; got != 4 {
 		t.Fatalf("level %d", got)
 	}
 	if g.add(&l, EnchantLevel{ID: 10, Level: 1}) {
 		t.Fatal("smite went on with sharpness")
 	}
 	l = enchantList{slot: allSlots}
-	g.add(&l, EnchantLevel{ID: EnchantRiptide, Level: 1})
-	if g.add(&l, EnchantLevel{ID: EnchantChanneling, Level: 1}) {
+	g.add(&l, EnchantLevel{ID: item.EnchantRiptide, Level: 1})
+	if g.add(&l, EnchantLevel{ID: item.EnchantChanneling, Level: 1}) {
 		t.Fatal("channeling went on with riptide")
 	}
 }

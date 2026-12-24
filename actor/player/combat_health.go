@@ -66,17 +66,6 @@ const (
 	protectHitScale  = 2
 )
 
-// Vanilla enchantment and effect IDs that damage reads (BDS 1.26.60).
-const (
-	EnchantProtection           int16 = 0
-	EnchantFireProtection       int16 = 1
-	EnchantFeatherFalling       int16 = 2
-	EnchantBlastProtection      int16 = 3
-	EnchantProjectileProtection int16 = 4
-	// EnchantFireAspect sets what a sword hits on fire.
-	EnchantFireAspect int16 = 13
-)
-
 // hurtState is what is left of the player's last hurt.
 type hurtState struct {
 	// ticks count down to 0; last is the damage dealt while they run.

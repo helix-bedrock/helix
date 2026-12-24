@@ -8,6 +8,7 @@ import (
 	"github.com/helix-bedrock/helix/actor/mob"
 	"github.com/helix-bedrock/helix/block/shape"
 	"github.com/helix-bedrock/helix/game/item"
+	"github.com/helix-bedrock/helix/internal/nbtnum"
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
@@ -361,10 +362,10 @@ func (o *Mob) loadArmorStand(data map[string]any) {
 	if !ok {
 		return
 	}
-	if v, ok := tagInt(m, armorStandIndexTag); ok {
+	if v, ok := nbtnum.IntAt(m, armorStandIndexTag); ok {
 		o.stand.pose = ((v % armorStandPoses) + armorStandPoses) % armorStandPoses
 	}
-	if v, ok := tagInt(m, armorStandSignalTag); ok {
+	if v, ok := nbtnum.IntAt(m, armorStandSignalTag); ok {
 		o.stand.lastSignal = v
 	}
 }

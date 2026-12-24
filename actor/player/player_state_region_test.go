@@ -11,6 +11,7 @@ import (
 	"github.com/helix-bedrock/entity/definition"
 	"github.com/helix-bedrock/helix-data/entityname"
 	"github.com/helix-bedrock/helix-data/itemname"
+	"github.com/helix-bedrock/helix/game/item"
 	"github.com/helix-bedrock/helix/game/loot"
 	"github.com/helix-bedrock/helix/internal/regiontest"
 	"github.com/helix-bedrock/helix/world"
@@ -38,7 +39,7 @@ func TestShotFromOtherRegion(t *testing.T) {
 		pl.attributes.set(attrHealth, 20)
 		pl.rng = rand.New(rand.NewPCG(1, 2)) //nolint:gosec // a test's dice
 	}
-	q.inventory.armor[armorChest] = ItemStack{Name: itemname.IronChestplate, Count: 1}.WithEnchant(EnchantThorns, 12)
+	q.inventory.armor[armorChest] = ItemStack{Name: itemname.IronChestplate, Count: 1}.WithEnchant(item.EnchantThorns, 12)
 	d.Add(q.entity)
 	var o *Mob
 	regiontest.Run(d, far, func(r *world.Region) {
@@ -131,7 +132,7 @@ func TestFarKillerLoots(t *testing.T) {
 	freeze(d)
 	const level = 1000
 	runIn(t, d, func(*world.Region) {
-		p.inventory.main[p.inventory.held] = ItemStack{Name: itemname.DiamondSword, Count: 1}.WithEnchant(enchantLooting, level)
+		p.inventory.main[p.inventory.held] = ItemStack{Name: itemname.DiamondSword, Count: 1}.WithEnchant(item.EnchantLooting, level)
 		p.publishState()
 	})
 	flesh := 0

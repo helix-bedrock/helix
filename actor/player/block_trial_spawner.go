@@ -12,6 +12,7 @@ import (
 	"github.com/helix-bedrock/helix-data/statename"
 	"github.com/helix-bedrock/helix/game/loot"
 	"github.com/helix-bedrock/helix/game/particle"
+	"github.com/helix-bedrock/helix/internal/nbtnum"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
@@ -144,12 +145,12 @@ func (s *Host) newTrialSpawner() *TrialSpawner {
 func (s *Host) loadTrialSpawner(saved map[string]any) *TrialSpawner {
 	t := s.newTrialSpawner()
 	t.saved = maps.Clone(saved)
-	if v, ok := tagInt(saved, trialKeyRequiredRange); ok {
+	if v, ok := nbtnum.IntAt(saved, trialKeyRequiredRange); ok {
 		t.requiredRange = v
 	}
 	t.registered = readTrialIDs(saved[trialKeyRegistered])
 	t.tracked = readTrialIDs(saved[trialKeyCurrentMobs])
-	t.totalSpawned, _ = tagInt(saved, trialKeyTotalSpawned)
+	t.totalSpawned, _ = nbtnum.IntAt(saved, trialKeyTotalSpawned)
 	t.nextSpawn, _ = saved[trialKeyNextSpawn].(int64)
 	t.cooldownEnd, _ = saved[trialKeyCooldownEnd].(int64)
 	if v, ok := saved[trialKeySelectedLoot].(string); ok {

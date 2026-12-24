@@ -13,6 +13,7 @@ import (
 	"github.com/helix-bedrock/helix/block/blockuse"
 	"github.com/helix-bedrock/helix/game/daytime"
 	"github.com/helix-bedrock/helix/game/direction"
+	"github.com/helix-bedrock/helix/game/item"
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
@@ -210,7 +211,7 @@ func (p *Player) breathesWater() bool {
 	}
 	for _, it := range p.Armour().Items() {
 		for _, e := range it.Enchants() {
-			if e.ID == enchantRespiration && e.Level > 0 {
+			if e.ID == item.EnchantRespiration && e.Level > 0 {
 				return true
 			}
 		}

@@ -7,6 +7,7 @@ import (
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix-data/itemname"
 	"github.com/helix-bedrock/helix-data/statename"
+	"github.com/helix-bedrock/helix/game/item"
 	"github.com/helix-bedrock/helix/game/loot"
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/helix/world"
@@ -18,12 +19,9 @@ import (
 // BDS's numbers for items a broken block throws out, and the enchantments its drop
 // rules read from the tool.
 const (
-	dropInset        = 0.15
-	dropSpan         = 0.7
-	blockDropDelay   = 10
-	enchantSilkTouch = int16(16)
-	enchantFortune   = int16(18)
-	enchantLooting   = int16(14)
+	dropInset      = 0.15
+	dropSpan       = 0.7
+	blockDropDelay = 10
 	// Every new item's speed, from BDS 1.26.60's ItemActor constructor:
 	// sideways r*0.2-0.1 on x and z, up 0.2.
 	dropDriftSpan = 0.2
@@ -39,7 +37,7 @@ func minesEnchanted(held ItemStack) bool {
 // minesSilky reports whether what the player holds breaks a block with Silk Touch.
 func (p *Player) minesSilky() bool {
 	held := p.inventory.main[p.inventory.held]
-	return minesEnchanted(held) && held.HasEnchant(enchantSilkTouch)
+	return minesEnchanted(held) && held.HasEnchant(item.EnchantSilkTouch)
 }
 
 // harvests reports whether the item in b is the right tool, or none is needed. Only

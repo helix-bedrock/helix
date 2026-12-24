@@ -9,6 +9,7 @@ import (
 	"github.com/helix-bedrock/helix-data/entityname"
 	"github.com/helix-bedrock/helix-data/itemname"
 	"github.com/helix-bedrock/helix/actor/projectile"
+	"github.com/helix-bedrock/helix/game/item"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
@@ -112,7 +113,7 @@ func arrowAux(s ItemStack) uint8 {
 
 // mayDrawBow is BDS's rule: anyone in creative, with Infinity, or with arrows.
 func (p *Player) mayDrawBow(held ItemStack) bool {
-	if p.creative() || heldEnchant(held, enchantInfinity) > 0 {
+	if p.creative() || heldEnchant(held, item.EnchantInfinity) > 0 {
 		return true
 	}
 	_, ok := p.inventory.arrowSlot()
@@ -147,7 +148,7 @@ func (p *Player) releaseBow(held ItemStack, pulled int32) {
 	if !ok {
 		return
 	}
-	infinity := heldEnchant(held, enchantInfinity) > 0
+	infinity := heldEnchant(held, item.EnchantInfinity) > 0
 	creative := p.creative()
 	slot, hasArrow := p.inventory.arrowSlot()
 	if !hasArrow && !creative && !infinity {
@@ -159,9 +160,9 @@ func (p *Player) releaseBow(held ItemStack, pulled int32) {
 	if hasArrow {
 		t.aux = arrowAux(p.inventory.arrowAt(slot))
 	}
-	t.power = heldEnchant(held, enchantPower)
-	t.punch = float32(heldEnchant(held, enchantPunch)) * punchPerLevel
-	if heldEnchant(held, enchantFlame) > 0 {
+	t.power = heldEnchant(held, item.EnchantPower)
+	t.punch = float32(heldEnchant(held, item.EnchantPunch)) * punchPerLevel
+	if heldEnchant(held, item.EnchantFlame) > 0 {
 		t.setFlame()
 	}
 	switch {

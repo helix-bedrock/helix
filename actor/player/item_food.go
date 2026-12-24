@@ -3,10 +3,8 @@ package player
 import (
 	"github.com/helix-bedrock/helix-data/entityname"
 	"github.com/helix-bedrock/helix-data/identifier"
-	"github.com/helix-bedrock/helix-data/itemcomponent"
 	"github.com/helix-bedrock/helix-data/itemname"
-	"github.com/helix-bedrock/helix/internal/nbtnum"
-	"github.com/helix-bedrock/helix/server/registry"
+	"github.com/helix-bedrock/helix/game/item"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
 )
@@ -17,44 +15,10 @@ const (
 	// ticks once fewer than 26 are left.
 	eatEffectStart = 26
 	eatEffectEvery = 4
-	// foodEffectTicks turns a food effect's seconds into ticks.
-	foodEffectTicks = 20
 	// useMethodNone is the use method BDS names for an item whose use counts as none: milk
 	// and a loaded crossbow.
 	useMethodNone = -1
 )
-
-// FoodEffect is an effect a food may give.
-type FoodEffect struct {
-	ID, Amplifier int32
-	// Duration is in ticks.
-	Duration int32
-	// Chance is 0 to 1.
-	Chance float32
-}
-
-// FoodItem is what eating an item does, from the item's own data.
-type FoodItem struct {
-	Nutrition          int32
-	SaturationModifier float32
-	CanAlwaysEat       bool
-	// Duration is how many ticks eating takes.
-	Duration int32
-	// Becomes names the item left over, such as a bowl.
-	Becomes string
-	Effects []FoodEffect
-	// RemoveEffects are the effect IDs eating it takes away (remove_effects: the honey
-	// bottle's poison).
-	RemoveEffects []int32
-	// OnUseAction is what eating it does besides feeding (on_use_action): "chorus_teleport"
-	// moves the player within OnUseRange blocks each way on x, y and z.
-	OnUseAction string
-	OnUseRange  [3]float32
-	// CooldownType and CooldownTime are the cooldown eating it starts, in ticks; while it
-	// runs the food is not eaten.
-	CooldownType string
-	CooldownTime int32
-}
 
 // usingState is the item the player is using, as BDS keeps a copy of it.
 type usingState struct {
@@ -107,102 +71,6 @@ type EatFunc func(p *Player, held ItemStack, food FoodItem)
 
 // FoodOfFunc returns what eating an item does; false if it is not eaten.
 type FoodOfFunc func(p *Player, item ItemStack) (FoodItem, bool)
-
-// foodTable reads every item's food from its item data.
-func foodTable(items *registry.Items) map[string]FoodItem {
-	foods := map[string]FoodItem{}
-	items.Each(func(t registry.ItemType) {
-		if f, ok := foodFromComponents(t.Components); ok {
-			foods[t.Name] = f
-		}
-	})
-	return foods
-}
-
-// foodFromComponents reads a food from an item's component data.
-func foodFromComponents(item map[string]any) (FoodItem, bool) {
-	m, ok := itemcomponent.Fields(item, itemcomponent.Food)
-	if !ok {
-		return FoodItem{}, false
-	}
-	f := FoodItem{Nutrition: nbtnum.Int(m[itemcomponent.Nutrition]), SaturationModifier: nbtFloat(m[itemcomponent.SaturationModifier]), CanAlwaysEat: nbtnum.Int(m[itemcomponent.CanAlwaysEat]) != 0}
-	if use, ok := itemcomponent.Fields(item, itemcomponent.UseModifiers); ok && use[itemcomponent.StartUsing] == itemcomponent.StartUsingAlways {
-		f.CanAlwaysEat = true // the apple, which the food itself does not say
-	}
-	f.Becomes, _ = m[itemcomponent.UsingConvertsTo].(string)
-	if v := itemcomponent.In(item, itemcomponent.UseDurationComponent); v != nil {
-		f.Duration = nbtnum.Int(v)
-	} else if props, ok := itemcomponent.Fields(item, itemcomponent.Properties); ok {
-		f.Duration = nbtnum.Int(props[itemcomponent.UseDuration])
-	}
-	f.RemoveEffects = nbtnum.Ints(m[itemcomponent.RemoveEffects])
-	f.OnUseAction = onUseAction(m[itemcomponent.OnUseAction])
-	if reach := nbtFloats(m[itemcomponent.OnUseRange]); len(reach) == len(f.OnUseRange) {
-		copy(f.OnUseRange[:], reach)
-	}
-	f.CooldownType, _ = m[itemcomponent.CooldownType].(string)
-	f.CooldownTime = nbtnum.Int(m[itemcomponent.CooldownTime])
-	if list, ok := m[itemcomponent.Effects].([]any); ok {
-		for _, e := range list {
-			if em, ok := e.(map[string]any); ok {
-				f.Effects = append(f.Effects, FoodEffect{
-					ID: nbtnum.Int(em[itemcomponent.EffectID]), Amplifier: nbtnum.Int(em[itemcomponent.EffectAmplifier]),
-					Duration: nbtnum.Int(em[itemcomponent.EffectDuration]) * foodEffectTicks, Chance: nbtFloat(em[itemcomponent.EffectChance]),
-				})
-			}
-		}
-	}
-	return f, true
-}
-
-// onUseAction reads a food's on_use_action: the name, or BDS's number in the item's network
-// data (0 chorus_teleport, 1 suspicious_stew_effect, -1 none).
-func onUseAction(v any) string {
-	if name, ok := v.(string); ok {
-		return name
-	}
-	switch nbtnum.Int(v) {
-	case 0:
-		if v != nil {
-			return onUseChorusTeleport
-		}
-	case 1:
-		return onUseSuspiciousStew
-	}
-	return ""
-}
-
-// nbtFloats reads an NBT list of numbers.
-func nbtFloats(v any) []float32 {
-	switch l := v.(type) {
-	case []float32:
-		return l
-	case []int32:
-		out := make([]float32, 0, len(l))
-		for _, x := range l {
-			out = append(out, float32(x))
-		}
-		return out
-	case []any:
-		out := make([]float32, 0, len(l))
-		for _, x := range l {
-			out = append(out, nbtFloat(x))
-		}
-		return out
-	}
-	return nil
-}
-
-// nbtFloat reads an NBT float.
-func nbtFloat(v any) float32 {
-	switch n := v.(type) {
-	case float32:
-		return n
-	case float64:
-		return float32(n)
-	}
-	return float32(nbtnum.Int(v))
-}
 
 // vanillaFoodOf is the item's own food data.
 func vanillaFoodOf(p *Player, item ItemStack) (FoodItem, bool) {
@@ -427,9 +295,9 @@ func vanillaEat(p *Player, held ItemStack, food FoodItem) {
 	// BDS runs the food's on_use_action before it is eaten, so the burp is heard where the
 	// player arrives.
 	switch food.OnUseAction {
-	case onUseChorusTeleport:
+	case item.OnUseChorusTeleport:
 		p.chorusTeleport(food.OnUseRange)
-	case onUseSuspiciousStew:
+	case item.OnUseSuspiciousStew:
 		p.stewEffect(held)
 	}
 	p.feed(food.Nutrition, food.SaturationModifier)

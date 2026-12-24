@@ -23,8 +23,6 @@ const (
 
 // Item locks, as BDS keeps them in an item's "minecraft:item_lock" tag: locked in its slot,
 // or kept in the player's inventory.
-const ()
-
 // assignmentsKept is how many past requests' slots a request may name by
 // request ID (the client does so for requests not yet answered).
 const assignmentsKept = 32
@@ -763,7 +761,7 @@ func (p *Player) mayPlace(r slotRef, s ItemStack) bool {
 		// Only what a grindstone can work on: an enchanted item or one with durability.
 		return s.Tag[nbtkey.Ench] != nil || p.damageable(s)
 	case protocol.ContainerLoomInput:
-		return defaultBanner(s)
+		return s.NormalBanner()
 	case protocol.ContainerLoomDye:
 		_, ok := p.s.banners().Dyes[s.Name]
 		return ok

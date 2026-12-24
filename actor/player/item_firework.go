@@ -6,7 +6,6 @@ import (
 
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix/actor/projectile"
-	"github.com/helix-bedrock/helix/internal/nbtnum"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
@@ -22,12 +21,6 @@ const (
 
 	// fireworkHalf is half of its 0.25 box.
 	fireworkHalf = 0.125
-	// Lifetime: fireworkLifeBase ticks, or fireworkLifePerFlight per Flight
-	// level plus fireworkLifeBase with one, plus nextInt(6) + nextInt(7).
-	fireworkLifeBase      = 10
-	fireworkLifePerFlight = 10
-	fireworkLifeRandA     = 6
-	fireworkLifeRandB     = 7
 	// It starts with a gaussian push of fireworkJitter and fireworkThrust along its
 	// direction; flying free its speed grows by fireworkSpeedUp and
 	// fireworkThrust along its direction each tick.
@@ -133,7 +126,7 @@ func (f *FireworkRocket) Dispensed() bool { return f.dispensed }
 func (f *FireworkRocket) Age() int32 { return f.age }
 
 // Explosions returns how many explosions (stars) its item holds.
-func (f *FireworkRocket) Explosions() int { return fireworkExplosions(f.item) }
+func (f *FireworkRocket) Explosions() int { return f.item.RocketExplosions() }
 
 // FireworkFunc is a firework rocket exploding in r: what its clients are shown and whom it
 // hurts.
@@ -157,36 +150,10 @@ func OnFirework(s *Setup, fn func(e *FireworkEvent), p Priority, opts ...ListenO
 	return addListener(s, &s.h.game.fireworkEv, fn, p, opts...)
 }
 
-// fireworksTag is the Fireworks compound of an item's tag.
-func fireworksTag(item ItemStack) map[string]any {
-	m, _ := item.Tag[RocketTag].(map[string]any)
-	return m
-}
-
-// fireworkExplosions counts the explosions in the item's Fireworks compound.
-func fireworkExplosions(item ItemStack) int {
-	switch l := fireworksTag(item)[RocketExplosionsTag].(type) {
-	case []any:
-		return len(l)
-	case []map[string]any:
-		return len(l)
-	}
-	return 0
-}
-
-// fireworkLifetime is BDS's lifetime for an item.
-func fireworkLifetime(item ItemStack) int32 {
-	life := int32(fireworkLifeBase)
-	if v, ok := fireworksTag(item)[rocketFlightTag]; ok {
-		life = fireworkLifePerFlight*nbtnum.Int(v) + fireworkLifeBase
-	}
-	return life + rand.Int32N(fireworkLifeRandA) + rand.Int32N(fireworkLifeRandB) //nolint:gosec // a flight, not a secret
-}
-
 // LaunchFirework adds a firework rocket made from item at pos, flying along dir, or riding
 // with attached when it is not nil, as BDS's rocket init starts one. Runs: as w's Add does.
 func (s *Host) LaunchFirework(w world.Place, pos, dir mgl32.Vec3, item ItemStack, attached *Player) *FireworkRocket {
-	f := &FireworkRocket{s: s, dir: dir, item: item, attached: attached, lifetime: fireworkLifetime(item)}
+	f := &FireworkRocket{s: s, dir: dir, item: item, attached: attached, lifetime: item.RocketLifetime()}
 	f.launch(w, pos)
 	return f
 }
@@ -444,7 +411,7 @@ func (s *Host) dispenseFirework(r *world.Region, pos cube.Pos, face cube.Face, a
 	}
 	one := item
 	one.Count = 1
-	f := &FireworkRocket{s: s, dir: dir, item: one, lifetime: fireworkLifetime(one), dispensed: true}
+	f := &FireworkRocket{s: s, dir: dir, item: one, lifetime: one.RocketLifetime(), dispensed: true}
 	f.launch(r, start)
 	playSound(r, pos, soundEvent{name: packet.SoundEventBlockClick, pos: at, extra: -1}, nil)
 	return true

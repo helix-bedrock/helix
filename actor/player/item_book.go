@@ -4,7 +4,6 @@ import (
 	"github.com/helix-bedrock/helix-data/itemname"
 	"github.com/helix-bedrock/helix/game/item"
 	"github.com/helix-bedrock/protocol/packet"
-	"github.com/helix-bedrock/world/nbtkey"
 )
 
 // Books and quills as BDS 1.26.60: the BookEdit handler (with text filtering off) takes
@@ -19,15 +18,8 @@ import (
 // XUID is over bookMaxFieldBytes, is ignored. Both are far above what the client's book screen
 // lets a player type.
 const (
-	bookMaxPages      = 50
 	bookMaxPageBytes  = 4096
 	bookMaxFieldBytes = 256
-	bookPageTextTag   = "text"
-	bookPagePhotoTag  = "photoname"
-	bookAuthorTag     = "author"
-	bookTitleTag      = "title"
-	bookXUIDTag       = "xuid"
-	bookGenerationTag = "generation"
 )
 
 // BookEditEvent fires when a player edits or signs a book and quill, before the book in its slot
@@ -69,13 +61,13 @@ func handleBookEdit(p *Player, pk *packet.BookEdit) {
 	book.Tag = cloneNBT(item.WithPages(book.Tag))
 	switch pk.ActionType {
 	case packet.BookActionReplacePage:
-		replacePage(book.Tag, int(pk.PageNumber), pk.Text, pk.PhotoName)
+		item.ReplacePage(book.Tag, int(pk.PageNumber), pk.Text, pk.PhotoName)
 	case packet.BookActionAddPage:
-		addPage(book.Tag, int(pk.PageNumber), pk.Text, pk.PhotoName)
+		item.AddPage(book.Tag, int(pk.PageNumber), pk.Text, pk.PhotoName)
 	case packet.BookActionDeletePage:
-		deletePage(book.Tag, int(pk.PageNumber))
+		item.DeletePage(book.Tag, int(pk.PageNumber))
 	case packet.BookActionSwapPages:
-		swapPages(book.Tag, int(pk.PageNumber), int(pk.SecondaryPageNumber))
+		item.SwapPages(book.Tag, int(pk.PageNumber), int(pk.SecondaryPageNumber))
 	case packet.BookActionSign:
 		book = p.s.signBook(book, pk)
 	default:
@@ -108,80 +100,9 @@ func bookEditFits(pk *packet.BookEdit) bool {
 // the author and title are what the client sent, and it is the original (generation 0).
 func (s *Host) signBook(book ItemStack, pk *packet.BookEdit) ItemStack {
 	tag := book.Tag
-	tag[bookAuthorTag] = pk.Author
-	tag[bookXUIDTag] = pk.XUID
-	tag[bookTitleTag] = pk.Title
-	tag[bookGenerationTag] = int32(0)
+	tag[item.BookAuthorTag] = pk.Author
+	tag[item.BookXUIDTag] = pk.XUID
+	tag[item.BookTitleTag] = pk.Title
+	tag[item.BookGenerationTag] = int32(0)
 	return s.freshStack(ItemStack{Name: itemname.WrittenBook, Count: 1, Tag: tag})
-}
-
-// bookPage is one page as BDS saves it.
-func bookPage(text, photo string) map[string]any {
-	return map[string]any{bookPageTextTag: text, bookPagePhotoTag: photo}
-}
-
-// pageList is the book's pages, made empty if there were none.
-func pageList(tag map[string]any) []any {
-	list, _ := tag[nbtkey.Pages].([]any)
-	return list
-}
-
-// padPages fills the book with empty pages up to page, then adds the page: what BDS does
-// when an edit names a page past the end.
-func padPages(list []any, page int, text, photo string) []any {
-	for len(list) < page {
-		list = append(list, bookPage("", ""))
-	}
-	return append(list, bookPage(text, photo))
-}
-
-// replacePage sets the text of page, adding empty pages up to it when it is past the end.
-func replacePage(tag map[string]any, page int, text, photo string) {
-	if page < 0 || page >= bookMaxPages {
-		return
-	}
-	list := pageList(tag)
-	if page >= len(list) {
-		tag[nbtkey.Pages] = padPages(list, page, text, photo)
-		return
-	}
-	list[page] = bookPage(text, photo)
-	tag[nbtkey.Pages] = list
-}
-
-// addPage inserts a page at page, moving the later ones on; a book of 50 pages takes none.
-func addPage(tag map[string]any, page int, text, photo string) {
-	if page < 0 || page >= bookMaxPages {
-		return
-	}
-	list := pageList(tag)
-	if len(list) >= bookMaxPages {
-		return
-	}
-	if page >= len(list) {
-		tag[nbtkey.Pages] = padPages(list, page, text, photo)
-		return
-	}
-	list = append(list, nil)
-	copy(list[page+1:], list[page:])
-	list[page] = bookPage(text, photo)
-	tag[nbtkey.Pages] = list
-}
-
-// deletePage takes page out, the later ones moving back.
-func deletePage(tag map[string]any, page int) {
-	list := pageList(tag)
-	if page < 0 || page >= len(list) {
-		return
-	}
-	tag[nbtkey.Pages] = append(list[:page:page], list[page+1:]...)
-}
-
-// swapPages swaps two pages that are both in the book.
-func swapPages(tag map[string]any, a, b int) {
-	list := pageList(tag)
-	if a < 0 || b < 0 || a >= len(list) || b >= len(list) {
-		return
-	}
-	list[a], list[b] = list[b], list[a]
 }

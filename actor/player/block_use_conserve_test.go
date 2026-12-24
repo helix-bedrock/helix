@@ -12,6 +12,7 @@ import (
 	"github.com/helix-bedrock/helix-data/itemname"
 	"github.com/helix-bedrock/helix-data/statename"
 	"github.com/helix-bedrock/helix/block/farm"
+	"github.com/helix-bedrock/helix/game/item"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
@@ -37,7 +38,7 @@ var (
 
 // usesItems are the items of the players of a usesScene.
 func usesItems() []ItemStack {
-	colour := map[string]any{customColorTag: int32(77)}
+	colour := map[string]any{item.CustomColorTag: int32(77)}
 	return []ItemStack{
 		{Name: itemname.Bucket, Count: 9}, {Name: itemname.WaterBucket, Count: 1}, {Name: itemname.WaterBucket, Count: 1}, {Name: itemname.LavaBucket, Count: 1}, {Name: itemname.PowderSnowBucket, Count: 1},
 		{Name: itemname.GlassBottle, Count: 20}, {Name: itemname.Potion, Count: 1}, {Name: itemname.Potion, Meta: 7, Count: 1}, {Name: nameSplashPotion, Meta: 7, Count: 1},

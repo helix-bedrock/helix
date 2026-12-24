@@ -10,6 +10,7 @@ import (
 	"github.com/helix-bedrock/helix-data/statename"
 	"github.com/helix-bedrock/helix/actor/mob"
 	"github.com/helix-bedrock/helix/block/liquid"
+	"github.com/helix-bedrock/helix/game/item"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
 )
@@ -57,7 +58,7 @@ func (s *Host) frostWalkStep(r *world.Region, f *frostWalk, feet mgl32.Vec3, onG
 	if !onGround || riding || !moved && was {
 		return
 	}
-	lvl, ok := boots.EnchantLevel(enchantFrostWalker)
+	lvl, ok := boots.EnchantLevel(item.EnchantFrostWalker)
 	if !ok {
 		return
 	}

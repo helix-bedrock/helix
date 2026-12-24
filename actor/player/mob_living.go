@@ -9,6 +9,7 @@ import (
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/entityname"
 	"github.com/helix-bedrock/helix/actor/mob"
+	"github.com/helix-bedrock/helix/game/item"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
@@ -217,7 +218,7 @@ func (m *Mob) fireProtection() int32 {
 	var n int32
 	for _, slot := range mobArmourSlots {
 		m.items.stacks[slot].EachEnchant(func(id, lvl int16) {
-			if id == EnchantFireProtection {
+			if id == item.EnchantFireProtection {
 				n += int32(lvl)
 			}
 		})

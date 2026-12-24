@@ -66,14 +66,6 @@ const (
 	knockbackMinLength = 0.0001
 )
 
-// Vanilla enchantment and effect IDs a hit reads (BDS 1.26.60).
-const (
-	EnchantSharpness int16 = 9
-	EnchantSmite     int16 = 10
-	EnchantBane      int16 = 11
-	EnchantKnockback int16 = 12
-)
-
 // AttackFunc is a player hitting target; false if nothing happened.
 type AttackFunc func(p, target *Player) bool
 

@@ -9,6 +9,7 @@ import (
 	"github.com/helix-bedrock/helix-data/statename"
 	"github.com/helix-bedrock/helix/actor/mob"
 	"github.com/helix-bedrock/helix/block/shape"
+	"github.com/helix-bedrock/helix/game/item"
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
@@ -182,7 +183,7 @@ func (p *Player) fireProtection() int32 {
 	var n int32
 	for _, s := range p.inventory.armor {
 		s.EachEnchant(func(id, lvl int16) {
-			if id == EnchantFireProtection {
+			if id == item.EnchantFireProtection {
 				n += int32(lvl)
 			}
 		})

@@ -1,8 +1,12 @@
-// Package nbtnum reads whole numbers out of NBT that was decoded without a type, whatever
-// kind of number it was saved as.
+// Package nbtnum reads numbers and lists out of NBT that was decoded without a type, whatever
+// kind of number they were saved as.
 //
 // API: internal (a small helper of the engine).
 package nbtnum
+
+import (
+	"reflect"
+)
 
 // Int reads any NBT whole number that is known to be small.
 func Int(v any) int32 {
@@ -34,6 +38,77 @@ func Ints(v any) []int32 {
 		out := make([]int32, 0, len(l))
 		for _, x := range l {
 			out = append(out, Int(x))
+		}
+		return out
+	}
+	return nil
+}
+
+// IntAt is an int tag of m, and whether it is there.
+func IntAt(m map[string]any, key string) (int32, bool) {
+	v, ok := m[key].(int32)
+	return v, ok
+}
+
+// Float reads an NBT float.
+func Float(v any) float32 {
+	switch n := v.(type) {
+	case float32:
+		return n
+	case float64:
+		return float32(n)
+	}
+	return float32(Int(v))
+}
+
+// Floats reads an NBT list of numbers.
+func Floats(v any) []float32 {
+	switch l := v.(type) {
+	case []float32:
+		return l
+	case []int32:
+		out := make([]float32, 0, len(l))
+		for _, x := range l {
+			out = append(out, float32(x))
+		}
+		return out
+	case []any:
+		out := make([]float32, 0, len(l))
+		for _, x := range l {
+			out = append(out, Float(x))
+		}
+		return out
+	}
+	return nil
+}
+
+// Bytes is b as the array NBT writes as a byte array.
+func Bytes(b []byte) any {
+	a := reflect.New(reflect.ArrayOf(len(b), reflect.TypeFor[byte]())).Elem()
+	reflect.Copy(a, reflect.ValueOf(b))
+	return a.Interface()
+}
+
+// ReadBytes reads a byte array out of a tag, nil if v is none.
+func ReadBytes(v any) []byte {
+	a := reflect.ValueOf(v)
+	if !a.IsValid() || (a.Kind() != reflect.Array && a.Kind() != reflect.Slice) || a.Type().Elem().Kind() != reflect.Uint8 {
+		return nil
+	}
+	out := make([]byte, a.Len())
+	reflect.Copy(reflect.ValueOf(out), a)
+	return out
+}
+
+// List reads an NBT list of any kind as a slice.
+func List(v any) []any {
+	switch l := v.(type) {
+	case []any:
+		return l
+	case []map[string]any:
+		out := make([]any, len(l))
+		for i, m := range l {
+			out[i] = m
 		}
 		return out
 	}

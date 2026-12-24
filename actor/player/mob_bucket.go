@@ -6,6 +6,7 @@ import (
 	"github.com/helix-bedrock/entity/definition"
 	"github.com/helix-bedrock/entity/eventname"
 	"github.com/helix-bedrock/helix/game/item"
+	"github.com/helix-bedrock/helix/internal/nbtnum"
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
@@ -192,7 +193,7 @@ func restoreBucketData(tag map[string]any) ([]definition.StackEntry, float32, fl
 	if attrs, ok := tag[nbtkey.Attributes].([]any); ok {
 		for _, a := range attrs {
 			if m, ok := a.(map[string]any); ok && m[nbtkey.Name] == attrHealthName {
-				health, maxHealth = nbtFloat(m[nbtkey.Current]), nbtFloat(m[nbtkey.Max])
+				health, maxHealth = nbtnum.Float(m[nbtkey.Current]), nbtnum.Float(m[nbtkey.Max])
 			}
 		}
 	}

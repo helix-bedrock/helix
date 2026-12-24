@@ -28,13 +28,6 @@ type BreakInfo struct {
 	Enchantable bool
 }
 
-// Vanilla enchantment IDs used by the break speed (BDS 1.26.60: read in its destroy speed
-// and digger code).
-const (
-	EnchantAquaAffinity int16 = 8
-	EnchantEfficiency   int16 = 15
-)
-
 // breakEnd is the progress at which BDS counts a block as broken.
 const breakEnd = 0.99999
 

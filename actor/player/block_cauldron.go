@@ -7,6 +7,7 @@ import (
 
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix/game/gameevent"
+	"github.com/helix-bedrock/helix/game/item"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
@@ -45,20 +46,10 @@ const (
 	// cauldronWaterColour is BDS's WATER_COLOR (0.2065, 0.3185, 0.35,
 	// alpha 0.75) as the ARGB its level events carry.
 	cauldronWaterColour uint32 = 0xBF345159
-	// customColorTag is the item tag a dyed armour piece keeps its colour in.
-	customColorTag = "customColor"
-
-	tagArmor       = "minecraft:is_armor"
-	tagHorseArmor  = "minecraft:horse_armor"
-	tagLeatherTier = "minecraft:leather_tier"
+	tagArmor                   = "minecraft:is_armor"
+	tagHorseArmor              = "minecraft:horse_armor"
+	tagLeatherTier             = "minecraft:leather_tier"
 )
-
-// cauldronDyeColours is BDS's dye colour table the cauldron mixes with, RGB by
-// dye colour (black 0 to white 15). Black is not the sign table's pure black.
-var cauldronDyeColours = [16]uint32{
-	0x1d1d21, 0xb02e26, 0x5e7c16, 0x835432, 0x3c44aa, 0x8932b8, 0x169c9c, 0x9d9d97,
-	0x474f52, 0xf38baa, 0x80c71f, 0xfed83d, 0x3ab3da, 0xc74ebd, 0xf9801d, 0xf0f0f0,
-}
 
 // potionItems are the potion items by the potion type a cauldron saves.
 var potionItemsByType = [...]string{itemname.Potion, nameSplashPotion, nameLingeringPotion}
@@ -162,7 +153,7 @@ func (c *Cauldron) mixDye(dye uint8) {
 	if c.dyed {
 		r, g, b, n = channel(c.colour, 16), channel(c.colour, 8), channel(c.colour, 0), 1
 	}
-	rgb := cauldronDyeColours[dye&colorMask]
+	rgb := item.DyeColour(dye)
 	r, g, b, n = r+channel(rgb, 16), g+channel(rgb, 8), b+channel(rgb, 0), n+1
 	toByte := func(v float32) uint32 { return uint32(min(max(v/n, 0), 1) * 0xFF) }
 	c.colour = 0xFF000000 | toByte(r)<<16 | toByte(g)<<8 | toByte(b)
@@ -514,7 +505,7 @@ func humanoidArmourName(name string) bool {
 // keepsColour is whether an item's colour shows and can be washed off: leather armour, leather
 // horse armour and wolf armour (BDS's hasCustomColor, which checks the tier).
 func (s *Host) keepsColour(it ItemStack) bool {
-	if _, ok := it.Tag[customColorTag]; !ok {
+	if _, ok := it.Tag[item.CustomColorTag]; !ok {
 		return false
 	}
 	if it.Name == itemname.WolfArmor || it.Name == itemname.LeatherHorseArmor {
@@ -536,9 +527,9 @@ func (cu *cauldronUse) dyeArmour() {
 		if held.Tag == nil {
 			held.Tag = map[string]any{}
 		}
-		held.Tag[customColorTag] = int32(cu.c.colour) //nolint:gosec // ARGB bits
+		held.Tag[item.CustomColorTag] = int32(cu.c.colour) //nolint:gosec // ARGB bits
 	case s.keepsColour(held):
-		delete(held.Tag, customColorTag)
+		delete(held.Tag, item.CustomColorTag)
 		if len(held.Tag) == 0 {
 			held.Tag = nil
 		}
@@ -593,16 +584,16 @@ func (cu *cauldronUse) addDye(dye uint8) {
 func (cu *cauldronUse) washBanner() {
 	s := cu.p.s
 	b := s.bannerOf(cu.held)
-	if b.Type != BannerNormal || len(b.Patterns) == 0 {
+	if b.Type != item.BannerNormal || len(b.Patterns) == 0 {
 		return
 	}
 	washed := cu.held
 	washed.Count = 1
 	washed.Tag = maps.Clone(washed.Tag)
 	if len(b.Patterns) == 1 {
-		delete(washed.Tag, bannerPatternsTag)
+		delete(washed.Tag, item.BannerPatternsTag)
 	} else {
-		washed.Tag[bannerPatternsTag] = patternList(b.Patterns[:len(b.Patterns)-1])
+		washed.Tag[item.BannerPatternsTag] = item.PatternList(b.Patterns[:len(b.Patterns)-1])
 	}
 	if len(washed.Tag) == 0 {
 		washed.Tag = nil

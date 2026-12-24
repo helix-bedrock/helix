@@ -8,6 +8,7 @@ import (
 	"github.com/helix-bedrock/helix-data/data"
 	"github.com/helix-bedrock/helix/actor/mob"
 	"github.com/helix-bedrock/helix/game/effect"
+	"github.com/helix-bedrock/helix/game/item"
 	"github.com/helix-bedrock/helix/server/plugin"
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/protocol/packet"
@@ -46,19 +47,6 @@ const (
 	freqRare     = 3
 	freqUncommon = 10
 	freqCommon   = 30
-)
-
-// The enchantments vanilla's systems read by ID (BDS 1.26.60).
-const (
-	EnchantThorns     int16 = 5
-	EnchantImpaling   int16 = 29
-	EnchantRiptide    int16 = 30
-	EnchantChanneling int16 = 32
-	EnchantMultishot  int16 = 33
-	EnchantPiercing   int16 = 34
-	EnchantDensity    int16 = 39
-	EnchantBreach     int16 = 40
-	EnchantMending    int16 = 26
 )
 
 // Enchantment is an enchantment's entry. Vanilla's carry BDS 1.26.60's numbers, on
@@ -228,11 +216,11 @@ type enchanting struct {
 	material string
 	// repairable are the items with BDS's repairable component, which work out repairs
 	// through their own rules.
-	repairable map[string]*repairRules
+	repairable map[string]*item.RepairRules
 }
 
 func newEnchanting() *enchanting {
-	return &enchanting{items: map[string]data.EnchantItem{}, repair: map[string]map[string]bool{}, transmit: map[string]bool{}, repairable: map[string]*repairRules{}}
+	return &enchanting{items: map[string]data.EnchantItem{}, repair: map[string]map[string]bool{}, transmit: map[string]bool{}, repairable: map[string]*item.RepairRules{}}
 }
 
 // clone is a copy that can be changed without touching what others read.
@@ -366,7 +354,7 @@ func vanillaEnchanting(s *Setup) error {
 	for item, materials := range d.Repair {
 		rep[item] = set(materials)
 	}
-	rules, err := loadRepairRules()
+	rules, err := item.LoadRepairRules()
 	if err != nil {
 		return err
 	}
@@ -403,61 +391,61 @@ func linearCost(c [2]int32) func(level int32) int32 {
 // those systems read them.
 func vanillaEnchantHooks(e *Enchantment) {
 	switch e.ID {
-	case EnchantProtection:
+	case item.EnchantProtection:
 		e.Protection = protectionKind(protectAll)
-	case EnchantFireProtection:
+	case item.EnchantFireProtection:
 		e.Protection = protectionKind(protectFire)
-	case EnchantFeatherFalling:
+	case item.EnchantFeatherFalling:
 		e.Protection = protectionKind(protectFall)
-	case EnchantBlastProtection:
+	case item.EnchantBlastProtection:
 		e.Protection = protectionKind(protectBlast)
-	case EnchantProjectileProtection:
+	case item.EnchantProjectileProtection:
 		e.Protection = protectionKind(protectProjectile)
-	case EnchantThorns:
+	case item.EnchantThorns:
 		e.AfterHurt = thornsAfterHurt
-	case EnchantAquaAffinity:
+	case item.EnchantAquaAffinity:
 		e.Underwater = true
-	case EnchantSharpness:
+	case item.EnchantSharpness:
 		e.Melee = sharpnessDamage
-	case EnchantSmite:
+	case item.EnchantSmite:
 		e.Melee = familyDamage(familyUndead)
-	case EnchantBane:
+	case item.EnchantBane:
 		e.Melee = familyDamage(familyArthropod)
 		e.AfterAttack = baneAfterAttack
-	case EnchantFireAspect:
+	case item.EnchantFireAspect:
 		e.AfterAttack = fireAspectAfterAttack
-	case EnchantEfficiency:
+	case item.EnchantEfficiency:
 		e.ToolSpeed = efficiencySpeed
-	case EnchantUnbreaking:
+	case item.EnchantUnbreaking:
 		e.DamageChance = unbreakingChance
-	case EnchantMending:
+	case item.EnchantMending:
 		e.Mends = true
-	case EnchantKnockback:
+	case item.EnchantKnockback:
 		e.Knockback = true
-	case enchantSilkTouch:
+	case item.EnchantSilkTouch:
 		e.SilkTouch = true
-	case enchantFortune:
+	case item.EnchantFortune:
 		e.Fortune = true
-	case enchantLooting:
+	case item.EnchantLooting:
 		e.Looting = true
-	case enchantBinding:
+	case item.EnchantBinding:
 		e.StaysWorn, e.Curse = true, true
-	case enchantVanishing:
+	case item.EnchantVanishing:
 		e.VanishesOnDeath, e.Curse = true, true
-	case EnchantImpaling:
+	case item.EnchantImpaling:
 		e.Melee = impalingDamage
-	case EnchantDensity:
+	case item.EnchantDensity:
 		e.Melee = densityDamage
-	case EnchantBreach:
+	case item.EnchantBreach:
 		e.Breach = breachShare
-	case EnchantRiptide:
-		e.Compatible = excludes(EnchantChanneling)
-	case EnchantChanneling:
-		e.Compatible = excludes(EnchantRiptide)
-	case EnchantMultishot:
-		e.Compatible = excludes(EnchantPiercing)
-	case EnchantPiercing:
-		e.Compatible = excludes(EnchantMultishot)
+	case item.EnchantRiptide:
+		e.Compatible = excludes(item.EnchantChanneling)
+	case item.EnchantChanneling:
+		e.Compatible = excludes(item.EnchantRiptide)
+	case item.EnchantMultishot:
+		e.Compatible = excludes(item.EnchantPiercing)
+	case item.EnchantPiercing:
+		e.Compatible = excludes(item.EnchantMultishot)
 	}
 }
 

@@ -11,6 +11,7 @@ import (
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix-data/entityname"
 	"github.com/helix-bedrock/helix-data/itemname"
+	"github.com/helix-bedrock/helix/internal/nbtnum"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/nbt"
@@ -346,7 +347,7 @@ func (p *Player) useEmptyMap(held ItemStack) bool {
 	}
 	p.mapIndex++
 	filled = filled.WithTag(mapTagNameIndex, p.mapIndex)
-	scale, _ := tagInt(held.Tag, mapTagScale)
+	scale, _ := nbtnum.IntAt(held.Tag, mapTagScale)
 	pos := p.eyeBlock()
 	d := p.s.createMaps(p.s.mapDimension(p.dim), pos, uint8(min(max(scale, 0), mapMaxScale))) //nolint:gosec // clamped
 	filled = filled.WithTag(mapTagUUID, d.id)

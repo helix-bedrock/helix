@@ -7,6 +7,7 @@ import (
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/entity/path"
 	"github.com/helix-bedrock/helix/actor/mob"
+	"github.com/helix-bedrock/helix/game/item"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/chunk"
 	"github.com/helix-bedrock/world/cube"
@@ -177,7 +178,7 @@ func (m *Mob) skipHotBlock() bool { return m.m.FirstTick() || m.m.Vehicle() != b
 
 func (m *Mob) magmaSafe() bool {
 	st, _ := m.m.Equipment(mob.EquipFeet).Data.(ItemStack)
-	return st.HasEnchant(enchantFrostWalker) || m.FireImmune() || m.m.Sneaking()
+	return st.HasEnchant(item.EnchantFrostWalker) || m.FireImmune() || m.m.Sneaking()
 }
 
 func (m *Mob) standingOn(*world.Region) cube.Pos {

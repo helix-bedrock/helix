@@ -7,6 +7,7 @@ import (
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/helix/actor/mob"
 	"github.com/helix-bedrock/helix/game/gameevent"
+	"github.com/helix-bedrock/helix/game/item"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
 )
@@ -139,7 +140,7 @@ func (m *Mob) Respiration(*mob.Mob) int32 {
 	best := int32(0)
 	for slot := mob.EquipHead; slot <= mob.EquipFeet; slot++ {
 		for _, e := range m.items.stacks[slot].Enchants() {
-			if e.ID == enchantRespiration {
+			if e.ID == item.EnchantRespiration {
 				best = max(best, int32(e.Level))
 			}
 		}
@@ -161,6 +162,6 @@ func (m *Mob) SetOffFirework(_ *mob.Mob, at behavior.Vec3, c mob.FireworkColours
 	if r == nil || m.gone {
 		return
 	}
-	star := fireworkStar(StarBurst, []byte{c.Colour}, []byte{c.Fade}, false, false)
-	m.s.LaunchFirework(r, mglVec(at), mgl32.Vec3{0, fireworkUseRise, 0}, fireworkRocket(1, star), nil)
+	star := item.NewStar(item.StarBurst, []byte{c.Colour}, []byte{c.Fade}, false, false)
+	m.s.LaunchFirework(r, mglVec(at), mgl32.Vec3{0, fireworkUseRise, 0}, item.NewRocket(1, star), nil)
 }

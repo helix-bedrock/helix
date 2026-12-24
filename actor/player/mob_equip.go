@@ -7,6 +7,7 @@ import (
 
 	"github.com/helix-bedrock/helix/game/crafting"
 	"github.com/helix-bedrock/helix/game/item"
+	"github.com/helix-bedrock/helix/internal/nbtnum"
 
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/entity/behavior"
@@ -143,7 +144,7 @@ func (s *Host) equipSlotFor(it ItemStack) int {
 	case ok && t.Wearable:
 		return mob.EquipHead + int(t.ArmorSlot)
 	case it.Name == itemname.Banner:
-		if typ, _ := tagInt(it.Tag, BannerTypeTag); typ == BannerOminous {
+		if typ, _ := nbtnum.IntAt(it.Tag, item.BannerTypeTag); typ == item.BannerOminous {
 			return mob.EquipChest
 		}
 		return mob.EquipHead
@@ -597,12 +598,12 @@ func (m *Mob) enchantArrow(t *Projectile) {
 	if held.Empty() {
 		return
 	}
-	t.power = heldEnchant(held, enchantPower)
-	t.punch = float32(heldEnchant(held, enchantPunch)) * punchPerLevel
-	if heldEnchant(held, enchantFlame) > 0 {
+	t.power = heldEnchant(held, item.EnchantPower)
+	t.punch = float32(heldEnchant(held, item.EnchantPunch)) * punchPerLevel
+	if heldEnchant(held, item.EnchantFlame) > 0 {
 		t.setFlame()
 	}
-	t.pierce = heldEnchant(held, EnchantPiercing)
+	t.pierce = heldEnchant(held, item.EnchantPiercing)
 }
 
 // Explode is minecraft:explode going off, matching BDS, with the mob as the source, so it is not hurt and distances

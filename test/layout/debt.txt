@@ -147,7 +147,7 @@ file-min world/settle.go 74
 file-min world/sound.go 20
 file-min world/visibility.go 44
 name-banned world/generator/types.go 0
-pkg-max actor/player 104000
+pkg-max actor/player 103000
 pkg-min server/chat 103
 unprefixed actor/mob 90
 unprefixed world 60

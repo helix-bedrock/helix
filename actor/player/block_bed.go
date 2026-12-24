@@ -42,9 +42,6 @@ const (
 	minSkyDarken = 4
 	// dayTicks is the length of a day.
 	dayTicks = 24000
-	// enchantRespiration on what it wears lets a player sleep in a bed under water, as do
-	// Water Breathing and Conduit Power.
-	enchantRespiration = int16(6)
 )
 
 // standUpSpots are where BDS looks for somewhere to get up, from the bed's head, for a bed

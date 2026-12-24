@@ -10,6 +10,7 @@ import (
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/entity/state"
 	"github.com/helix-bedrock/helix/actor/mob"
+	"github.com/helix-bedrock/helix/game/item"
 	"github.com/helix-bedrock/helix/server/plugin"
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/helix/world"
@@ -297,7 +298,7 @@ func (b breather) Respiration() int32 {
 	best := int32(0)
 	for _, it := range b.p.Armour().Items() {
 		for _, e := range it.Enchants() {
-			if e.ID == enchantRespiration {
+			if e.ID == item.EnchantRespiration {
 				best = max(best, int32(e.Level))
 			}
 		}

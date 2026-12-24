@@ -7,6 +7,7 @@ import (
 
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/itemname"
+	"github.com/helix-bedrock/helix/game/item"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/nbtkey"
 )
@@ -27,7 +28,7 @@ func TestStationsKeepFields(t *testing.T) {
 	pickaxe := marked(ItemStack{Name: itemname.DiamondPickaxe}, worn)
 	plain := ItemStack{Name: itemname.DiamondPickaxe, Count: 1, Tag: maps.Clone(worn)}
 	chestplate := marked(ItemStack{Name: itemname.DiamondChestplate}, nil)
-	enchanted := pickaxe.WithEnchant(EnchantEfficiency, 1)
+	enchanted := pickaxe.WithEnchant(item.EnchantEfficiency, 1)
 	banner := marked(ItemStack{Name: itemname.Banner}, nil)
 	filled := marked(ItemStack{Name: itemname.FilledMap}, nil)
 	runIn(t, d, func(*world.Region) {
@@ -39,7 +40,7 @@ func TestStationsKeepFields(t *testing.T) {
 			"grindstone, one":       vanillaGrindstone(p, enchanted, ItemStack{}).Result,
 			"grindstone, two":       vanillaGrindstone(p, pickaxe, plain).Result,
 			"smithing table, trim":  trimmed,
-			"loom":                  withPattern(banner, "bo", 1),
+			"loom":                  banner.WithPattern("bo", 1),
 			"cartography table map": mapResult(filled),
 		} {
 			if got.Empty() {

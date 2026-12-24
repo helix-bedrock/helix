@@ -421,7 +421,7 @@ func NewHost(conf HostConfig, setup *Setup) (*Host, error) {
 		discs:              t.discs,
 		drops:              t.drops,
 		entityLoot:         t.entityLoot,
-		foods:              foodTable(conf.Registry.Items),
+		foods:              item.Foods(conf.Registry.Items),
 		operators:          conf.Operators,
 	}
 	h.mobFoods = mobFoodTable(h.foods)

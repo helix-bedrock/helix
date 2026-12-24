@@ -5,6 +5,7 @@ import (
 
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix/block/shape"
+	"github.com/helix-bedrock/helix/game/item"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
@@ -27,8 +28,7 @@ import (
 // The trident's names and numbers.
 const (
 	// tridentMinUse is how long it must be held back before it throws or launches.
-	tridentMinUse  = 10
-	enchantLoyalty = int16(31)
+	tridentMinUse = 10
 	// tridentReturnAfter is how long it stays stuck before Loyalty brings it back.
 	tridentReturnAfter = 5
 	// Each tick of the return: the height closes by dy * tridentClimb * level; the speed
@@ -68,7 +68,7 @@ func (p *Player) releaseTrident(held ItemStack, used int32) {
 	if r == nil || used < tridentMinUse {
 		return
 	}
-	if level := heldEnchant(held, EnchantRiptide); level > 0 {
+	if level := heldEnchant(held, item.EnchantRiptide); level > 0 {
 		if p.Wet() && p.vehicle == nil {
 			sound := riptideSounds[min(int(level), len(riptideSounds))-1]
 			playSound(r, p.eyeBlock(), soundEvent{name: sound, pos: p.AttachPos(AttachWeapon), extra: -1, entity: entityname.Player}, nil)
@@ -119,7 +119,7 @@ func (t *Projectile) carryTrident(it ItemStack) {
 	t.item = it
 	t.item.Count = 1
 	t.trident = &tridentState{
-		loyalty: heldEnchant(it, enchantLoyalty), impaling: heldEnchant(it, EnchantImpaling), channeling: heldEnchant(it, EnchantChanneling),
+		loyalty: heldEnchant(it, item.EnchantLoyalty), impaling: heldEnchant(it, item.EnchantImpaling), channeling: heldEnchant(it, item.EnchantChanneling),
 	}
 }
 
@@ -227,7 +227,7 @@ func (t *Projectile) loadTrident(data map[string]any) {
 		t.slot = slot
 	}
 	t.trident = &tridentState{
-		loyalty: heldEnchant(t.item, enchantLoyalty), impaling: heldEnchant(t.item, EnchantImpaling), channeling: heldEnchant(t.item, EnchantChanneling),
+		loyalty: heldEnchant(t.item, item.EnchantLoyalty), impaling: heldEnchant(t.item, item.EnchantImpaling), channeling: heldEnchant(t.item, item.EnchantChanneling),
 	}
 }
 

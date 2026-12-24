@@ -10,6 +10,7 @@ import (
 	"github.com/helix-bedrock/entity/componentname"
 	"github.com/helix-bedrock/helix/actor/projectile"
 	"github.com/helix-bedrock/helix/block/shape"
+	"github.com/helix-bedrock/helix/game/item"
 	"github.com/helix-bedrock/helix/game/loot"
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/helix/world"
@@ -115,10 +116,6 @@ const (
 	hookXPAhead     = 0.5
 	hookCatchDelay  = mobDropDelay
 	radianToDegrees = 57.295776
-
-	// The enchantments a rod reads, by BDS's IDs.
-	enchantLuckOfTheSea = int16(23)
-	enchantLure         = int16(24)
 
 	// The biome tags fishing reads.
 	biomeTagOcean  = "ocean"
@@ -763,7 +760,7 @@ func (h *FishingHook) lureTease(pos mgl32.Vec3) {
 func (h *FishingHook) newLureTime(r *world.Region, pos mgl32.Vec3) {
 	lure := int32(0)
 	if h.owner.inRegion(r) {
-		lure = heldEnchant(h.owner.inventory.Held(), enchantLure)
+		lure = heldEnchant(h.owner.inventory.Held(), item.EnchantLure)
 	}
 	h.untilLured = hookLureBase - hookLurePerLevel*lure + rand.Int32N(hookLureRand) //nolint:gosec // gameplay randomness
 	if h.waterAnimalsNear(r, pos) {
@@ -827,7 +824,7 @@ func (h *FishingHook) catch(r *world.Region) bool {
 	if h.table == "" || s.entityLoot == nil || !s.entityLoot.Has(h.table) {
 		return false
 	}
-	luck := float32(heldEnchant(p.inventory.Held(), enchantLuckOfTheSea)) + p.attributes.get(attrLuck)
+	luck := float32(heldEnchant(p.inventory.Held(), item.EnchantLuckOfTheSea)) + p.attributes.get(attrLuck)
 	c := &loot.EntityContext{Random: lootRandom{}, Difficulty: s.Difficulty(), Luck: luck}
 	ev := FishCatchEvent{Player: p, Hook: h}
 	for _, d := range s.entityLoot.Roll(h.table, c, nil) {

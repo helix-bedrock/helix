@@ -38,8 +38,6 @@ const (
 	// campfireDamage and soulCampfireDamage are the fire damage a lit one deals each tick.
 	campfireDamage     = 1
 	soulCampfireDamage = 2
-	// enchantFrostWalker on boots stops a campfire hurting.
-	enchantFrostWalker = int16(25)
 	// armorFeet is the boots' armour slot.
 	armorFeet       = 3
 	campfireTimeTag = "ItemTime"
@@ -358,7 +356,7 @@ func ignitesCampfire(s ItemStack) bool {
 		return false
 	}
 	for _, e := range s.Enchants() {
-		if e.ID == EnchantFireAspect {
+		if e.ID == item.EnchantFireAspect {
 			return true
 		}
 	}
@@ -379,7 +377,7 @@ type campfireTouch struct {
 
 // frostWalking reports whether the player wears boots with Frost Walker.
 func (p *Player) frostWalking() bool {
-	return p.inventory.armor[armorFeet].HasEnchant(enchantFrostWalker)
+	return p.inventory.armor[armorFeet].HasEnchant(item.EnchantFrostWalker)
 }
 
 // campfireHurt matches BDS for a player or mob: something burning lights an unlit campfire,

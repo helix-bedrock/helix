@@ -4,6 +4,8 @@ import (
 	"maps"
 
 	"github.com/google/uuid"
+	"github.com/helix-bedrock/helix/game/item"
+	"github.com/helix-bedrock/helix/internal/nbtnum"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/world/nbtkey"
 
@@ -53,7 +55,7 @@ func shieldAndBanner(grid []ItemStack) (shield, banner ItemStack, ok bool) {
 			}
 			shield = s
 		case s.Name == itemname.Banner:
-			if l, _ := s.Tag[bannerPatternsTag].([]any); len(l) > shieldBannerPatterns {
+			if l, _ := s.Tag[item.BannerPatternsTag].([]any); len(l) > shieldBannerPatterns {
 				return ItemStack{}, ItemStack{}, false
 			}
 			banners++
@@ -80,8 +82,8 @@ func vanillaShieldBanner(_ *Host, grid []ItemStack) ItemStack {
 	if result.Tag == nil {
 		result.Tag = map[string]any{}
 	}
-	if t, _ := tagInt(banner.Tag, BannerTypeTag); t == BannerOminous {
-		result.Tag[bannerPatternsTag] = []any{map[string]any{bannerPatternTag: ominousPattern, bannerColorTag: int32(ominousColor)}}
+	if t, _ := nbtnum.IntAt(banner.Tag, item.BannerTypeTag); t == item.BannerOminous {
+		result.Tag[item.BannerPatternsTag] = []any{map[string]any{item.BannerPatternTag: ominousPattern, item.BannerColorTag: int32(ominousColor)}}
 	} else {
 		maps.Copy(result.Tag, banner.Tag)
 	}

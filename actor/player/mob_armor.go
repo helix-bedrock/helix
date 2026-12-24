@@ -3,6 +3,7 @@ package player
 import (
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/helix/actor/mob"
+	"github.com/helix-bedrock/helix/game/item"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
 )
@@ -156,13 +157,10 @@ func (m *Mob) thornsHurt(r *world.Region, by behavior.ID, cause DamageCause) {
 	}
 }
 
-// enchantDepthStrider is Depth Strider's enchantment ID.
-const enchantDepthStrider = int16(7)
-
 // DepthStrider is the Depth Strider level of the boots the mob wears, which speeds it in
 // water as a player's does.
 func (m *Mob) DepthStrider(*mob.Mob) int32 {
-	return heldEnchant(m.items.stacks[mob.EquipFeet], enchantDepthStrider)
+	return heldEnchant(m.items.stacks[mob.EquipFeet], item.EnchantDepthStrider)
 }
 
 // witchMagicShare is the part of magic damage a witch takes.

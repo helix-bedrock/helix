@@ -419,7 +419,7 @@ func (r itemRules) Wearable(it behavior.Item) (int, bool) {
 // Bound reports curse of binding on the stack.
 func (r itemRules) Bound(it behavior.Item) bool {
 	for _, e := range realStack(it).Enchants() {
-		if e.ID == enchantBinding {
+		if e.ID == item.EnchantBinding {
 			return true
 		}
 	}

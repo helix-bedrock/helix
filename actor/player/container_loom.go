@@ -1,10 +1,9 @@
 package player
 
 import (
+	"github.com/helix-bedrock/helix/game/item"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
-
-	"github.com/helix-bedrock/helix-data/itemname"
 )
 
 // BDS 1.26.60's loom (CraftHandlerLoom). The research note is private.
@@ -48,16 +47,6 @@ func (p *Player) useLoom(r *world.Region, u *BlockUse) bool {
 	return true
 }
 
-// defaultBanner is BDS's isDefaultBanner: a banner whose Type, if it is an int, is 0, so
-// an ominous banner takes no pattern.
-func defaultBanner(s ItemStack) bool {
-	if s.Name != itemname.Banner {
-		return false
-	}
-	t, ok := tagInt(s.Tag, BannerTypeTag)
-	return !ok || t == BannerNormal
-}
-
 // vanillaLoom is BDS's loom: a known pattern, a normal banner with fewer than the most
 // patterns, a dye, enough of both for every banner made, and the pattern's own item in
 // the third slot, or nothing there for a pattern drawn with a dye alone. The banner keeps
@@ -66,10 +55,10 @@ func defaultBanner(s ItemStack) bool {
 func vanillaLoom(p *Player, in LoomInput) ItemStack {
 	t := p.s.banners()
 	pat, ok := t.Pattern(in.Pattern)
-	if !ok || !defaultBanner(in.Banner) {
+	if !ok || !in.Banner.NormalBanner() {
 		return ItemStack{}
 	}
-	old, _ := in.Banner.Tag[bannerPatternsTag].([]any)
+	old, _ := in.Banner.Tag[item.BannerPatternsTag].([]any)
 	if len(old) >= t.MaxPatterns {
 		return ItemStack{}
 	}
@@ -84,28 +73,9 @@ func vanillaLoom(p *Player, in LoomInput) ItemStack {
 	} else if kind, isPattern := t.PatternItems[in.Material.Name]; in.Material.Empty() || !isPattern || kind != pat.ItemType {
 		return ItemStack{}
 	}
-	result := withPattern(in.Banner, pat.ID, color)
+	result := in.Banner.WithPattern(pat.ID, color)
 	result.Count = in.Times
 	return result
-}
-
-// withPattern is one banner with a pattern on top of those it has. It keeps its data; its
-// patterns are rebuilt from their Pattern and Color.
-func withPattern(banner ItemStack, id string, color uint8) ItemStack {
-	old, _ := banner.Tag[bannerPatternsTag].([]any)
-	layers := make([]any, 0, len(old)+1)
-	for _, x := range old {
-		m, isCompound := x.(map[string]any)
-		if !isCompound {
-			continue
-		}
-		id, _ := m[bannerPatternTag].(string)
-		c, _ := tagInt(m, bannerColorTag)
-		layers = append(layers, map[string]any{bannerPatternTag: id, bannerColorTag: c})
-	}
-	layers = append(layers, map[string]any{bannerPatternTag: id, bannerColorTag: int32(color)})
-	banner.Count = 1
-	return banner.WithTag(bannerPatternsTag, layers)
 }
 
 // craftLoom is BDS's loom action: the result is worked out by the server from the

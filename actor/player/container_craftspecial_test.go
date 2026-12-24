@@ -9,6 +9,7 @@ import (
 	"github.com/helix-bedrock/helix-data/itemname"
 	"github.com/helix-bedrock/helix/game/effect"
 	"github.com/helix-bedrock/helix/game/item"
+	"github.com/helix-bedrock/helix/internal/nbtnum"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/world/mcdb"
@@ -36,7 +37,7 @@ func TestStarsAreTheCreativeOnes(t *testing.T) {
 			stars[it.Meta] = it
 		}
 	}
-	if len(stars) != len(cauldronDyeColours) || len(p.s.banners().Dyes) < len(stars) {
+	if len(stars) != item.ColorMask+1 || len(p.s.banners().Dyes) < len(stars) {
 		t.Fatalf("%d creative stars, %d dyes", len(stars), len(p.s.banners().Dyes))
 	}
 	for dye, colour := range p.s.banners().Dyes {
@@ -58,19 +59,19 @@ func TestFireworksRecipe(t *testing.T) {
 	if len(star) != 1 {
 		t.Fatal("no star")
 	}
-	e, _ := star[0].Tag[starTag].(map[string]any)
-	if e[StarShapeTag] != uint8(StarCreeper) || e[starTrailTag] != uint8(1) || e[starFlickerTag] != uint8(1) || len(byteArray(e[starColoursTag])) != 2 {
+	e, _ := star[0].Tag[item.StarTag].(map[string]any)
+	if e[item.StarShapeTag] != uint8(item.StarCreeper) || e[item.StarTrailTag] != uint8(1) || e[item.StarFlickerTag] != uint8(1) || len(nbtnum.ReadBytes(e[item.StarColoursTag])) != 2 {
 		t.Fatalf("star %+v", e)
 	}
 	faded := craftFireworks(p.s, append(oneOfEach(itemname.WhiteDye), star[0]))
 	if len(faded) != 1 {
 		t.Fatal("no faded star")
 	}
-	if f, _ := faded[0].Tag[starTag].(map[string]any); len(byteArray(f[starFadeTag])) != 1 || f[StarShapeTag] != uint8(StarCreeper) || f[starTrailTag] != uint8(1) {
+	if f, _ := faded[0].Tag[item.StarTag].(map[string]any); len(nbtnum.ReadBytes(f[item.StarFadeTag])) != 1 || f[item.StarShapeTag] != uint8(item.StarCreeper) || f[item.StarTrailTag] != uint8(1) {
 		t.Fatalf("faded %+v", f)
 	}
 	rocket := craftFireworks(p.s, append(oneOfEach(powder, powder, paper), star[0], faded[0]))
-	if len(rocket) != 1 || rocket[0].Count != 3 || fireworkExplosions(rocket[0]) != 2 || fireworksTag(rocket[0])[rocketFlightTag] != uint8(2) {
+	if len(rocket) != 1 || rocket[0].Count != 3 || rocket[0].RocketExplosions() != 2 || rocket[0].Rocket()[item.RocketFlightTag] != uint8(2) {
 		t.Fatalf("rocket %+v", rocket)
 	}
 	for name, grid := range map[string][]ItemStack{
@@ -94,7 +95,7 @@ func TestFireworksRecipe(t *testing.T) {
 func TestBannerRecipes(t *testing.T) {
 	p := craftTestPlayer(t, nil)
 	plain := ItemStack{Name: itemname.Banner, Meta: 1, Count: 1}
-	drawn := plain.WithTag(bannerPatternsTag, patternList([]BannerLayer{{"bo", 15}}))
+	drawn := plain.WithTag(item.BannerPatternsTag, item.PatternList([]BannerLayer{{Pattern: "bo", Color: 15}}))
 	if got := copyBanner(p.s, []ItemStack{plain, drawn}); len(got) != 1 || got[0].Count != 2 || !got[0].StacksWith(drawn) {
 		t.Errorf("copy %+v", got)
 	}
@@ -102,7 +103,7 @@ func TestBannerRecipes(t *testing.T) {
 	other.Meta = 2
 	for name, grid := range map[string][]ItemStack{
 		"two plain": {plain, plain}, "two drawn": {drawn, drawn}, "other colour": {other, drawn}, "alone": {drawn},
-		"ominous": {plain, drawn.WithTag(BannerTypeTag, BannerOminous)},
+		"ominous": {plain, drawn.WithTag(item.BannerTypeTag, item.BannerOminous)},
 	} {
 		if got := copyBanner(p.s, grid); got != nil {
 			t.Errorf("%s: %+v", name, got)
@@ -133,8 +134,8 @@ func TestBannerRecipes(t *testing.T) {
 			t.Errorf("%s: not made", pat.Name)
 			continue
 		}
-		l := p.s.banners().readPatterns(got[0].Tag[bannerPatternsTag], p.s.banners().MaxPatterns)
-		if len(l) != 2 || l[1] != (BannerLayer{pat.ID, 1}) || got[0].Meta != plain.Meta {
+		l := p.s.banners().ReadPatterns(got[0].Tag[item.BannerPatternsTag], p.s.banners().MaxPatterns)
+		if len(l) != 2 || l[1] != (BannerLayer{Pattern: pat.ID, Color: 1}) || got[0].Meta != plain.Meta {
 			t.Errorf("%s: %+v", pat.Name, l)
 		}
 	}
@@ -182,13 +183,13 @@ func TestCraftRocketsAndBooks(t *testing.T) {
 		t.Fatalf("book refused: %d", s)
 	}
 	copies, original := p.inventory.main[20], p.inventory.main[21]
-	if g, _ := tagInt(copies.Tag, bookGenerationTag); copies.Count != 2 || g != 1 || copies.CustomName() != "mine" {
+	if g, _ := nbtnum.IntAt(copies.Tag, item.BookGenerationTag); copies.Count != 2 || g != 1 || copies.CustomName() != "mine" {
 		t.Errorf("copies %+v", copies)
 	}
 	if original.Count != 1 || !original.StacksWith(book) {
 		t.Errorf("original %+v", original)
 	}
-	if got := copyBook(p.s, append(oneOfEach(itemname.WritableBook), book.WithTag(bookGenerationTag, int32(bookMaxGeneration)))); got != nil {
+	if got := copyBook(p.s, append(oneOfEach(itemname.WritableBook), book.WithTag(item.BookGenerationTag, int32(item.BookMaxGeneration)))); got != nil {
 		t.Errorf("a copy of a copy was copied: %+v", got)
 	}
 }
@@ -263,7 +264,7 @@ func TestStewAndArrowRecipes(t *testing.T) {
 	p, d := machineWorld(t)
 	freeze(d)
 	p.flush = func() {}
-	if food := foodTable(p.s.reg.Items)[itemname.SuspiciousStew]; food.OnUseAction != onUseSuspiciousStew {
+	if food := item.Foods(p.s.reg.Items)[itemname.SuspiciousStew]; food.OnUseAction != item.OnUseSuspiciousStew {
 		t.Fatalf("a suspicious stew does %q", food.OnUseAction)
 	}
 	stews, arrows := 0, 0

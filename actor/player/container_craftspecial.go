@@ -1,12 +1,13 @@
 package player
 
 import (
-	"reflect"
 	"slices"
 
 	"github.com/google/uuid"
 	"github.com/helix-bedrock/helix-data/itemname"
 	"github.com/helix-bedrock/helix/game/crafting"
+	"github.com/helix-bedrock/helix/game/item"
+	"github.com/helix-bedrock/helix/internal/nbtnum"
 	"github.com/helix-bedrock/protocol"
 )
 
@@ -137,45 +138,11 @@ func (p *Player) specialResults(a *protocol.CraftRecipeStackRequestAction, recip
 	return made, protocol.ItemStackResponseStatusOK
 }
 
-// The tags of firework stars and rockets, as BDS saves them.
-const (
-	starTag = "FireworksItem"
-	// StarShapeTag holds an explosion's StarShape.
-	StarShapeTag   = "FireworkType"
-	starColoursTag = "FireworkColor"
-	starFadeTag    = "FireworkFade"
-	starTrailTag   = "FireworkTrail"
-	starFlickerTag = "FireworkFlicker"
-	// RocketTag is a rocket's own compound, and RocketExplosionsTag the list of explosions in it.
-	RocketTag           = "Fireworks"
-	RocketExplosionsTag = "Explosions"
-	rocketFlightTag     = "Flight"
-)
-
 const (
 	// rocketMaxPowder is the most gunpowder in a rocket, one a flight level.
 	rocketMaxPowder = 3
 	// rocketsMade is how many rockets one craft makes.
 	rocketsMade = 3
-	// starMaxColours is how many colours, and how many fade colours, a star keeps.
-	starMaxColours = 8
-)
-
-// StarShape is the shape of a firework star's explosion, as BDS saves it.
-type StarShape uint8
-
-// The shapes: a star without an item for its shape is a small ball.
-const (
-	// StarSmallBall is a small ball.
-	StarSmallBall StarShape = iota
-	// StarLargeBall is a large ball, made with a fire charge.
-	StarLargeBall
-	// StarStar is a star, made with a gold nugget.
-	StarStar
-	// StarCreeper is a creeper's face, made with any mob head.
-	StarCreeper
-	// StarBurst is a burst, made with a feather.
-	StarBurst
 )
 
 // starShapeOf is the shape an item gives a star, if it gives one: any mob head makes the
@@ -183,16 +150,16 @@ const (
 func starShapeOf(name string) (StarShape, bool) {
 	switch name {
 	case itemname.FireCharge:
-		return StarLargeBall, true
+		return item.StarLargeBall, true
 	case itemname.GoldNugget:
-		return StarStar, true
+		return item.StarStar, true
 	case itemname.Feather:
-		return StarBurst, true
+		return item.StarBurst, true
 	}
 	if _, head := skullTypes[name]; head {
-		return StarCreeper, true
+		return item.StarCreeper, true
 	}
-	return StarSmallBall, false
+	return item.StarSmallBall, false
 }
 
 // fireworkGrid is what a grid holds for the fireworks recipe.
@@ -250,83 +217,23 @@ func craftFireworks(s *Host, grid []ItemStack) []ItemStack {
 	added := g.shapes + g.extras
 	switch {
 	case g.powder > 0 && g.paper == 1 && added == 0 && len(g.dyes) == 0:
-		rockets := fireworkRocket(uint8(g.powder), g.stars...) //nolint:gosec // at most rocketMaxPowder
+		rockets := item.NewRocket(uint8(g.powder), g.stars...) //nolint:gosec // at most rocketMaxPowder
 		rockets.Count = rocketsMade
 		return []ItemStack{rockets}
 	case g.powder == 1 && g.paper == 0 && len(g.stars) == 0 && len(g.dyes) > 0:
-		return []ItemStack{fireworkStar(g.shape, g.dyes, nil, g.trail, g.flicker)}
+		return []ItemStack{item.NewStar(g.shape, g.dyes, nil, g.trail, g.flicker)}
 	case g.powder == 0 && g.paper == 0 && len(g.stars) == 1 && len(g.dyes) > 0 && added == 0:
-		old, isStar := g.stars[0].Tag[starTag].(map[string]any)
-		colours := byteArray(old[starColoursTag])
+		old, isStar := g.stars[0].Tag[item.StarTag].(map[string]any)
+		colours := nbtnum.ReadBytes(old[item.StarColoursTag])
 		if !isStar || len(colours) == 0 {
 			return nil
 		}
-		shape, _ := old[StarShapeTag].(uint8)
-		trail, _ := old[starTrailTag].(uint8)
-		flicker, _ := old[starFlickerTag].(uint8)
-		return []ItemStack{fireworkStar(StarShape(shape), colours, g.dyes, trail != 0, flicker != 0)}
+		shape, _ := old[item.StarShapeTag].(uint8)
+		trail, _ := old[item.StarTrailTag].(uint8)
+		flicker, _ := old[item.StarFlickerTag].(uint8)
+		return []ItemStack{item.NewStar(StarShape(shape), colours, g.dyes, trail != 0, flicker != 0)}
 	}
 	return nil
-}
-
-// fireworkRocket is one rocket that flies for flight gunpowder with the explosions of the stars.
-func fireworkRocket(flight uint8, stars ...ItemStack) ItemStack {
-	explosions := make([]any, 0, len(stars))
-	for _, star := range stars {
-		if e, isStar := star.Tag[starTag].(map[string]any); isStar {
-			explosions = append(explosions, e)
-		}
-	}
-	return ItemStack{Name: itemname.FireworkRocket, Count: 1, Tag: map[string]any{
-		RocketTag: map[string]any{RocketExplosionsTag: explosions, rocketFlightTag: flight},
-	}}
-}
-
-// fireworkStar is a star with its explosion, showing the mix of its colours.
-func fireworkStar(shape StarShape, colours, fade []byte, trail, flicker bool) ItemStack {
-	flag := func(on bool) uint8 {
-		if on {
-			return 1
-		}
-		return 0
-	}
-	colours, fade = colours[:min(len(colours), starMaxColours)], fade[:min(len(fade), starMaxColours)]
-	return ItemStack{Name: itemname.FireworkStar, Meta: int16(colours[0]), Count: 1, Tag: map[string]any{
-		starTag: map[string]any{
-			StarShapeTag: uint8(shape), starColoursTag: nbtBytes(colours), starFadeTag: nbtBytes(fade),
-			starTrailTag: flag(trail), starFlickerTag: flag(flicker),
-		},
-		customColorTag: int32(mixColours(colours)), //nolint:gosec // ARGB bits
-	}}
-}
-
-// mixColours is the average of dye colours as ARGB, each channel cut down to a whole step.
-func mixColours(dyes []byte) uint32 {
-	var sum [3]uint32
-	for _, d := range dyes {
-		rgb := cauldronDyeColours[d&colorMask]
-		sum[0], sum[1], sum[2] = sum[0]+rgb>>16&0xFF, sum[1]+rgb>>8&0xFF, sum[2]+rgb&0xFF
-	}
-	n := uint32(len(dyes)) //nolint:gosec // at most starMaxColours
-	return 0xFF000000 | sum[0]/n<<16 | sum[1]/n<<8 | sum[2]/n
-}
-
-// nbtBytes is b as the array NBT writes as a byte array.
-func nbtBytes(b []byte) any {
-	a := reflect.New(reflect.ArrayOf(len(b), reflect.TypeFor[byte]())).Elem()
-	reflect.Copy(a, reflect.ValueOf(b))
-	return a.Interface()
-}
-
-// byteArray reads a byte array out of a tag, nil if v is none.
-func byteArray(v any) []byte {
-	a := reflect.ValueOf(v)
-	if !a.IsValid() || (a.Kind() != reflect.Array && a.Kind() != reflect.Slice) || a.Type().Elem().Kind() != reflect.Uint8 {
-		return nil
-	}
-	out := make([]byte, a.Len())
-	reflect.Copy(reflect.ValueOf(out), a)
-	return out
 }
 
 // bannerCopies is how many banners copying one gives: the one copied and the plain one.
@@ -341,10 +248,10 @@ func copyBanner(_ *Host, grid []ItemStack) []ItemStack {
 			continue
 		}
 		slot := &plain
-		if l, _ := it.Tag[bannerPatternsTag].([]any); len(l) != 0 {
+		if l, _ := it.Tag[item.BannerPatternsTag].([]any); len(l) != 0 {
 			slot = &patterned
 		}
-		if !defaultBanner(it) || !slot.Empty() {
+		if !it.NormalBanner() || !slot.Empty() {
 			return nil
 		}
 		*slot = it
@@ -361,7 +268,7 @@ func copyBanner(_ *Host, grid []ItemStack) []ItemStack {
 // pattern's item.
 func craftBannerPattern(s *Host, grid []ItemStack) []ItemStack {
 	t := s.banners()
-	var banner, dye, item ItemStack
+	var banner, dye, material ItemStack
 	dyes, items := 0, 0
 	cells := make([]byte, len(grid))
 	for i, it := range grid {
@@ -370,14 +277,14 @@ func craftBannerPattern(s *Host, grid []ItemStack) []ItemStack {
 			continue
 		}
 		if it.Name == itemname.Banner {
-			if !defaultBanner(it) || !banner.Empty() {
+			if !it.NormalBanner() || !banner.Empty() {
 				return nil
 			}
 			banner = it
 			continue
 		}
 		if _, isDye := t.Dyes[it.Name]; !isDye {
-			item = it
+			material = it
 			items++
 			continue
 		}
@@ -388,19 +295,19 @@ func craftBannerPattern(s *Host, grid []ItemStack) []ItemStack {
 		dyes++
 		cells[i] = bannerShapeDye
 	}
-	if old, _ := banner.Tag[bannerPatternsTag].([]any); banner.Empty() || dyes == 0 || len(old) >= t.MaxPatterns {
+	if old, _ := banner.Tag[item.BannerPatternsTag].([]any); banner.Empty() || dyes == 0 || len(old) >= t.MaxPatterns {
 		return nil
 	}
 	at := slices.IndexFunc(t.Patterns, func(pat BannerPattern) bool {
 		if items != 0 {
-			return items == 1 && dyes == 1 && pat.Ingredient == item.Name
+			return items == 1 && dyes == 1 && pat.Ingredient == material.Name
 		}
 		return pat.Shape != "" && pat.Shape == string(cells)
 	})
 	if at < 0 {
 		return nil
 	}
-	return []ItemStack{withPattern(banner, t.Patterns[at].ID, t.Dyes[dye.Name])}
+	return []ItemStack{banner.WithPattern(t.Patterns[at].ID, t.Dyes[dye.Name])}
 }
 
 // The cells of a banner pattern's shape.
@@ -408,9 +315,6 @@ const (
 	bannerShapeEmpty = ' '
 	bannerShapeDye   = '#'
 )
-
-// bookMaxGeneration is the generation of a written book that can no longer be copied.
-const bookMaxGeneration = 2
 
 // copyBook is BDS's book copying: one written book that may be copied and any books and
 // quills give a copy for each of those, one generation on, and the book itself back.
@@ -428,11 +332,11 @@ func copyBook(_ *Host, grid []ItemStack) []ItemStack {
 			return nil
 		}
 	}
-	generation, _ := tagInt(book.Tag, bookGenerationTag)
-	if book.Empty() || blank == 0 || generation >= bookMaxGeneration {
+	generation, _ := nbtnum.IntAt(book.Tag, item.BookGenerationTag)
+	if book.Empty() || blank == 0 || generation >= item.BookMaxGeneration {
 		return nil
 	}
 	book.Count = 1
-	copies := ItemStack{Name: itemname.WrittenBook, Count: blank, Tag: book.Tag}.WithTag(bookGenerationTag, generation+1)
+	copies := ItemStack{Name: itemname.WrittenBook, Count: blank, Tag: book.Tag}.WithTag(item.BookGenerationTag, generation+1)
 	return []ItemStack{copies, book}
 }

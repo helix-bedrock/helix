@@ -13,6 +13,7 @@ import (
 	"github.com/helix-bedrock/helix/block/copper"
 	"github.com/helix-bedrock/helix/block/fire"
 	"github.com/helix-bedrock/helix/game/gamerule"
+	"github.com/helix-bedrock/helix/game/item"
 	"github.com/helix-bedrock/helix/game/loot"
 	"github.com/helix-bedrock/helix/game/portal"
 	"github.com/helix-bedrock/helix/internal/inside"
@@ -93,7 +94,7 @@ func InsidePlayer(k inside.Key, st Start) (*Player, error) {
 	for _, c := range s.game.changes() {
 		c.Run()
 	}
-	s.tuning, s.foods = newTuningOver(s.game.tuning), foodTable(st.Registry.Items)
+	s.tuning, s.foods = newTuningOver(s.game.tuning), item.Foods(st.Registry.Items)
 	setup.Owners().OnChange(s.game.refreshPlugins)
 	setup.Owners().OnChange(s.tuning.server.Refresh)
 	setup.freeze()

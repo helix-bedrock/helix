@@ -3,6 +3,7 @@ package player
 import (
 	"testing"
 
+	"github.com/helix-bedrock/helix/game/item"
 	"github.com/helix-bedrock/protocol"
 )
 
@@ -13,7 +14,7 @@ func TestCraftRepair(t *testing.T) {
 	craftGame(t, p, nil)
 	p.window.open, p.window.kind = true, ContainerInventory
 	pick := ItemStack{Name: "minecraft:iron_pickaxe", Count: 1}
-	first := pick.WithDamage(200).WithEnchant(enchantVanishing, 1).WithEnchant(15, 3)
+	first := pick.WithDamage(200).WithEnchant(item.EnchantVanishing, 1).WithEnchant(15, 3)
 	p.inventory.ui[28] = p.s.freshStack(first)
 	p.inventory.ui[31] = p.s.freshStack(pick.WithDamage(150))
 	req := protocol.ItemStackRequest{RequestID: 1, Actions: []protocol.StackRequestAction{
@@ -30,7 +31,7 @@ func TestCraftRepair(t *testing.T) {
 	if got.Name != pick.Name || got.Damage() != 88 {
 		t.Fatalf("result %+v", got)
 	}
-	if e := got.Enchants(); len(e) != 1 || e[0].ID != enchantVanishing {
+	if e := got.Enchants(); len(e) != 1 || e[0].ID != item.EnchantVanishing {
 		t.Fatalf("enchants %+v", e)
 	}
 	if !p.inventory.ui[28].Empty() || !p.inventory.ui[31].Empty() {

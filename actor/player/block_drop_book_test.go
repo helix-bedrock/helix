@@ -5,6 +5,7 @@ import (
 
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/itemname"
+	"github.com/helix-bedrock/helix/game/item"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
 )
@@ -19,7 +20,7 @@ func TestBookMinesPlain(t *testing.T) {
 		setNamed(t, p, r, at, blockname.BeeNest, map[string]any{"honey_level": int32(3)})
 		nest, _ := r.Block(at, 0)
 		for name, counts := range map[string]bool{itemname.EnchantedBook: false, itemname.DiamondPickaxe: true} {
-			held := ItemStack{Name: name, Count: 1}.WithEnchant(enchantSilkTouch, 1).WithEnchant(enchantFortune, 3)
+			held := ItemStack{Name: name, Count: 1}.WithEnchant(item.EnchantSilkTouch, 1).WithEnchant(item.EnchantFortune, 3)
 			p.inventory.main[p.inventory.held] = held
 			if c := p.breakContext(r, at); c.Silk != counts || (c.Fortune > 0) != counts {
 				t.Errorf("%s: Silk Touch %v, Fortune %d", name, c.Silk, c.Fortune)

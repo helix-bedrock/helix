@@ -8,6 +8,7 @@ import (
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/helix-data/entityname"
 	"github.com/helix-bedrock/helix-data/itemname"
+	"github.com/helix-bedrock/helix/game/item"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/chunk"
 	"github.com/helix-bedrock/world/cube"
@@ -59,7 +60,7 @@ func TestTridentKeepsOwner(t *testing.T) {
 		spec, _ := p.s.projectileSpec(entityname.ThrownTrident, "")
 		at := p.entity.Position()
 		shot := p.s.SpawnProjectile(r.Dimension(), spec, at, mgl32.Vec3{0, 0, 1}, spec.Power, p)
-		shot.carryTrident(ItemStack{Name: itemname.Trident, Count: 1, Tag: map[string]any{"ench": []any{map[string]any{"id": enchantLoyalty, "lvl": int16(3)}}}})
+		shot.carryTrident(ItemStack{Name: itemname.Trident, Count: 1, Tag: map[string]any{"ench": []any{map[string]any{"id": item.EnchantLoyalty, "lvl": int16(3)}}}})
 		shot.slot = 7
 		back := reloaded(t, r, shot, world.BlockAt(at))
 		if back.pickedUpBy(r, back.entity, other) {

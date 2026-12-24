@@ -5,6 +5,7 @@ import (
 	"github.com/helix-bedrock/helix-data/identifier"
 	"github.com/helix-bedrock/helix/actor/mob"
 	"github.com/helix-bedrock/helix/game/loot"
+	"github.com/helix-bedrock/helix/internal/nbtnum"
 )
 
 // Trial spawner configs: what a trial spawner spawns, how many, how fast, and what it gives
@@ -201,7 +202,7 @@ func readTrialConfig(c trialConfig, m map[string]any) trialConfig {
 	f(trialKeyTotalPerPlayer, &c.totalPerPlayer)
 	f(trialKeySimultaneousPerPlayer, &c.simultaneousPerPlayer)
 	i := func(key string, dst *int32) {
-		if v, ok := tagInt(m, key); ok {
+		if v, ok := nbtnum.IntAt(m, key); ok {
 			*dst = v
 		}
 	}
@@ -245,7 +246,7 @@ func readTrialConfig(c trialConfig, m map[string]any) trialConfig {
 // trialWeight is a weighted entry's weight, or missing without one: BDS counts a mob then as 1 and a
 // loot table as 0.
 func trialWeight(entry map[string]any, missing int32) int32 {
-	if w, ok := tagInt(entry, trialKeyWeight); ok {
+	if w, ok := nbtnum.IntAt(entry, trialKeyWeight); ok {
 		return w
 	}
 	return missing
@@ -258,7 +259,7 @@ func readTrialMob(id string, ent, saved map[string]any) trialMob {
 	if baby, ok := ent[trialKeyBaby].(uint8); ok {
 		mb.baby = baby != 0
 	}
-	if size, ok := tagInt(ent, trialKeySize); ok {
+	if size, ok := nbtnum.IntAt(ent, trialKeySize); ok {
 		mb.size = &size
 	}
 	if eq, ok := saved[trialKeyEquipment].(map[string]any); ok {
@@ -294,7 +295,7 @@ func readSpawnData(saved map[string]any) *trialMob {
 	}
 	typ, _ := id.(string)
 	mb := readTrialMob(typ, ent, saved)
-	mb.weight, _ = tagInt(saved, trialNetWeight)
+	mb.weight, _ = nbtnum.IntAt(saved, trialNetWeight)
 	return &mb
 }
 

@@ -3,9 +3,9 @@ package player
 import (
 	"maps"
 	"math"
-	"strings"
 
-	"github.com/helix-bedrock/helix-data/data"
+	"github.com/helix-bedrock/helix/game/item"
+	"github.com/helix-bedrock/helix/internal/nbtnum"
 	"github.com/helix-bedrock/helix/server/plugin"
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/helix/world"
@@ -22,97 +22,9 @@ import (
 // Banners as BDS 1.26.60 runs them (BannerBlockActor, BannerItem, BannerBlock). The research
 // note is private.
 const (
-	// BannerTypeTag holds what kind of banner it is: BannerNormal or BannerOminous.
-	BannerTypeTag     = "Type"
-	bannerPatternsTag = "Patterns"
-	bannerPatternTag  = "Pattern"
-	bannerColorTag    = "Color"
 	// bannerRotations is how many ways a standing banner turns.
 	bannerRotations = 16
-	// colorMask keeps an aux value to a colour.
-	colorMask = 0xf
 )
-
-// The banner types BDS saves.
-const (
-	// BannerNormal is any banner made by players.
-	BannerNormal int32 = 0
-	// BannerOminous is the illager banner: no loom changes it.
-	BannerOminous int32 = 1
-)
-
-// BannerLayer is one pattern on a banner: the pattern's ID as banners save it (such as
-// "bo" for border) and its colour in dye order (black 0 to white 15).
-type BannerLayer struct {
-	Pattern string
-	Color   uint8
-}
-
-// Banner is what a banner shows: its base colour in dye order, its type and its
-// patterns, bottom first.
-type Banner struct {
-	Base     uint8
-	Type     int32
-	Patterns []BannerLayer
-}
-
-// BannerPattern is a pattern looms can draw: its name, the ID banners save, and the
-// type of banner pattern item it needs, -1 for one drawn with a dye alone.
-type BannerPattern struct {
-	Name, ID string
-	ItemType int16
-	// Shape is where a crafting table takes the dye to draw it, the 3x3 grid row by row with
-	// # for a dye; empty for a pattern no shape draws.
-	Shape string
-	// Ingredient is the item a crafting grid takes with one dye to draw it, empty for none.
-	Ingredient string
-}
-
-// BannerTable is what banners and looms read: BDS 1.26.60's patterns in its order, how
-// many patterns one banner holds, the dyes with their colour and the banner pattern
-// items with their type. Change it in Setup through [Setup.EditBanners].
-type BannerTable struct {
-	MaxPatterns  int
-	Patterns     []BannerPattern
-	Dyes         map[string]uint8
-	PatternItems map[string]int16
-	byID         map[string]int
-}
-
-// vanillaBanners reads helix-data's banner facts.
-func vanillaBanners() (*BannerTable, error) {
-	d, err := data.BannerData()
-	if err != nil {
-		return nil, err
-	}
-	t := &BannerTable{MaxPatterns: d.MaxPatterns, Dyes: d.Dyes, PatternItems: d.PatternItems}
-	for _, p := range d.Patterns {
-		t.Patterns = append(t.Patterns, BannerPattern{Name: p.Name, ID: p.ID, ItemType: p.ItemType, Shape: strings.Join(p.Shape, ""), Ingredient: p.Ingredient})
-	}
-	return t, nil
-}
-
-// index builds the lookup by ID: the first pattern with an ID wins, as BDS searches.
-func (t *BannerTable) index() {
-	t.byID = make(map[string]int, len(t.Patterns))
-	for i, p := range t.Patterns {
-		if _, ok := t.byID[p.ID]; !ok {
-			t.byID[p.ID] = i
-		}
-	}
-}
-
-// Pattern finds a pattern by the ID banners save.
-func (t *BannerTable) Pattern(id string) (BannerPattern, bool) {
-	if t.byID == nil {
-		t.index()
-	}
-	i, ok := t.byID[id]
-	if !ok {
-		return BannerPattern{}, false
-	}
-	return t.Patterns[i], true
-}
 
 // Banners returns the banner table as it is so far. Runs: Setup only.
 func (s *Setup) Banners() (*BannerTable, error) {
@@ -136,7 +48,7 @@ func (s *Setup) EditBanners(fn func(t *BannerTable)) error {
 		fn(&next)
 		edits := plugin.Diff("banners", cur, &next)
 		for i, e := range edits {
-			edits[i].Apply = func(t *BannerTable) { e.Apply(t); t.index() }
+			edits[i].Apply = func(t *BannerTable) { e.Apply(t); t.Index() }
 		}
 		return edits
 	})
@@ -148,11 +60,11 @@ func (g *gameState) loadBanners() error {
 	if g.banners != nil {
 		return nil
 	}
-	t, err := vanillaBanners()
+	t, err := item.VanillaBanners()
 	if err != nil {
 		return err
 	}
-	t.index()
+	t.Index()
 	g.banners = plugin.Value(*t)
 	return nil
 }
@@ -172,10 +84,10 @@ func (e *bannerEntity) SaveData(pos cube.Pos) map[string]any {
 	m[nbtkey.ID] = nbtkey.BlockEntityBanner
 	m[nbtkey.X], m[nbtkey.Y], m[nbtkey.Z] = int32(pos[0]), int32(pos[1]), int32(pos[2]) //nolint:gosec // block coordinates fit int32
 	m[nbtkey.Base] = int32(e.Base)
-	m[BannerTypeTag] = e.Type
-	delete(m, bannerPatternsTag)
+	m[item.BannerTypeTag] = e.Type
+	delete(m, item.BannerPatternsTag)
 	if len(e.Patterns) > 0 {
-		m[bannerPatternsTag] = patternList(e.Patterns)
+		m[item.BannerPatternsTag] = item.PatternList(e.Patterns)
 	}
 	return m
 }
@@ -183,56 +95,15 @@ func (e *bannerEntity) SaveData(pos cube.Pos) map[string]any {
 // NetworkData is the same: BDS sends a banner as it saves it.
 func (e *bannerEntity) NetworkData(pos cube.Pos) map[string]any { return e.SaveData(pos) }
 
-// patternList is patterns as BDS saves them.
-func patternList(patterns []BannerLayer) []any {
-	l := make([]any, 0, len(patterns))
-	for _, p := range patterns {
-		l = append(l, map[string]any{bannerPatternTag: p.Pattern, bannerColorTag: int32(p.Color)})
-	}
-	return l
-}
-
-// tagInt is an int tag of m, and whether it is there.
-func tagInt(m map[string]any, key string) (int32, bool) {
-	v, ok := m[key].(int32)
-	return v, ok
-}
-
-// readPatterns is BDS's reading of a Patterns list: at most limit, each a compound with
-// both a Pattern and a Color; an unknown pattern becomes the first in the table.
-func (t *BannerTable) readPatterns(v any, limit int) []BannerLayer {
-	var out []BannerLayer
-	l, _ := v.([]any)
-	for i, x := range l {
-		if i >= limit {
-			break
-		}
-		m, ok := x.(map[string]any)
-		if !ok {
-			continue
-		}
-		id, hasID := m[bannerPatternTag].(string)
-		color, hasColor := tagInt(m, bannerColorTag)
-		if !hasID || !hasColor {
-			continue
-		}
-		if _, known := t.Pattern(id); !known && len(t.Patterns) > 0 {
-			id = t.Patterns[0].ID
-		}
-		out = append(out, BannerLayer{Pattern: id, Color: uint8(color)}) //nolint:gosec // BDS keeps the low byte
-	}
-	return out
-}
-
 // loadBanner brings back a saved banner as BDS loads one.
 func (s *Host) loadBanner(saved map[string]any) *bannerEntity {
 	t := s.banners()
 	e := &bannerEntity{saved: maps.Clone(saved)}
-	base, _ := tagInt(saved, nbtkey.Base)
+	base, _ := nbtnum.IntAt(saved, nbtkey.Base)
 	e.Base = uint8(base) //nolint:gosec // BDS keeps the low byte
-	e.Type, _ = tagInt(saved, BannerTypeTag)
-	e.Patterns = t.readPatterns(saved[bannerPatternsTag], t.MaxPatterns)
-	for _, k := range [...]string{nbtkey.Base, BannerTypeTag, bannerPatternsTag} {
+	e.Type, _ = nbtnum.IntAt(saved, item.BannerTypeTag)
+	e.Patterns = t.ReadPatterns(saved[item.BannerPatternsTag], t.MaxPatterns)
+	for _, k := range [...]string{nbtkey.Base, item.BannerTypeTag, item.BannerPatternsTag} {
 		delete(e.saved, k)
 	}
 	return e
@@ -240,14 +111,14 @@ func (s *Host) loadBanner(saved map[string]any) *bannerEntity {
 
 // bannerOf is what a banner item puts on its block, as BDS's setItemValues: the Base tag
 // or else the aux value, at most the table's patterns, and the Type tag.
-func (s *Host) bannerOf(item ItemStack) Banner {
+func (s *Host) bannerOf(held ItemStack) Banner {
 	t := s.banners()
-	b := Banner{Base: uint8(item.Meta) & colorMask} //nolint:gosec // masked to a colour
-	if base, ok := tagInt(item.Tag, nbtkey.Base); ok {
+	b := Banner{Base: uint8(held.Meta) & item.ColorMask} //nolint:gosec // masked to a colour
+	if base, ok := nbtnum.IntAt(held.Tag, nbtkey.Base); ok {
 		b.Base = uint8(base) //nolint:gosec // BDS keeps the low byte
 	}
-	b.Type, _ = tagInt(item.Tag, BannerTypeTag)
-	b.Patterns = t.readPatterns(item.Tag[bannerPatternsTag], t.MaxPatterns)
+	b.Type, _ = nbtnum.IntAt(held.Tag, item.BannerTypeTag)
+	b.Patterns = t.ReadPatterns(held.Tag[item.BannerPatternsTag], t.MaxPatterns)
 	return b
 }
 

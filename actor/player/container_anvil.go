@@ -2,10 +2,9 @@ package player
 
 import (
 	"slices"
-	"strings"
 	"unicode/utf8"
 
-	"github.com/helix-bedrock/helix-data/data"
+	"github.com/helix-bedrock/helix/game/item"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
@@ -15,7 +14,6 @@ import (
 	"github.com/helix-bedrock/helix-data/blockname"
 
 	"github.com/helix-bedrock/helix-data/identifier"
-	"github.com/helix-bedrock/helix-data/itemcomponent"
 	"github.com/helix-bedrock/helix-data/itemname"
 )
 
@@ -53,84 +51,10 @@ const (
 	grindstoneBonusShare = 20
 	// A blockname.Grindstone's result is priced by how many curses it keeps.
 	grindstoneMaxCurses = 3
-
-	repairAmountOther   = "context.other->query.remaining_durability"
-	repairAmountQuarter = "query.max_durability * 0.25"
-	repairTagPrefix     = "q.all_tags('"
-	repairTagSuffix     = "')"
 )
 
 // grindstoneCurseCost is the result's RepairCost by how many curses it kept.
 var grindstoneCurseCost = [grindstoneMaxCurses + 1]int32{0, 1, 3}
-
-// The curses. BDS's blockname.Grindstone names one more ID that no enchantment has.
-const (
-	enchantBinding   int16 = 27
-	enchantVanishing int16 = 28
-)
-
-// repairRule is an entry of BDS's repairable component.
-type repairRule struct {
-	names, tags []string
-	amount      string
-}
-
-// repairRules are an item's rules, with its durability as the component holds it.
-type repairRules struct {
-	rules []repairRule
-	max   int32
-}
-
-// loadRepairRules reads the repairable component of each item that has one.
-func loadRepairRules() (map[string]*repairRules, error) {
-	entries, err := data.ItemRegistry()
-	if err != nil {
-		return nil, err
-	}
-	out := map[string]*repairRules{}
-	for _, it := range entries {
-		r, ok := itemcomponent.Fields(it.Data, itemcomponent.Repairable)
-		if !ok {
-			continue
-		}
-		rules := &repairRules{}
-		if d, ok := itemcomponent.Fields(it.Data, itemcomponent.Durability); ok {
-			rules.max, _ = d[itemcomponent.MaxDurability].(int32)
-		}
-		for _, entry := range anyList(r[itemcomponent.RepairItems]) {
-			m, _ := entry.(map[string]any)
-			rule := repairRule{}
-			rule.amount, _ = m[itemcomponent.RepairAmount].(string)
-			for _, x := range anyList(m[itemcomponent.Items]) {
-				d, _ := x.(map[string]any)
-				if name, ok := d[itemcomponent.ItemName].(string); ok {
-					rule.names = append(rule.names, name)
-				}
-				if tag, ok := d[itemcomponent.ItemTags].(string); ok {
-					rule.tags = append(rule.tags, strings.TrimSuffix(strings.TrimPrefix(tag, repairTagPrefix), repairTagSuffix))
-				}
-			}
-			rules.rules = append(rules.rules, rule)
-		}
-		out[it.Name] = rules
-	}
-	return out, nil
-}
-
-// anyList reads an NBT list of any kind as a slice.
-func anyList(v any) []any {
-	switch l := v.(type) {
-	case []any:
-		return l
-	case []map[string]any:
-		out := make([]any, len(l))
-		for i, m := range l {
-			out[i] = m
-		}
-		return out
-	}
-	return nil
-}
 
 // AnvilResult is what an anvil makes.
 type AnvilResult struct {
@@ -214,14 +138,14 @@ func (s *Host) maxDamage(name string) int32 {
 		return int32(d.MaxDamage)
 	}
 	if r, ok := g.rules().repairable[name]; ok {
-		return r.max
+		return r.Max
 	}
 	return 0
 }
 
-// repairRuleFor is the component rule that takes other as a repair of item.
-func (s *Host) repairRuleFor(item string, other ItemStack) *repairRule {
-	r, ok := s.game.rules().repairable[item]
+// repairRuleFor is the component rule that takes other as a repair of the item called name.
+func (s *Host) repairRuleFor(name string, other ItemStack) *item.RepairRule {
+	r, ok := s.game.rules().repairable[name]
 	if !ok {
 		return nil
 	}
@@ -229,29 +153,23 @@ func (s *Host) repairRuleFor(item string, other ItemStack) *repairRule {
 	if t, ok := s.reg.Items.ByName(other.Name); ok {
 		tags = t.Tags
 	}
-	for i := range r.rules {
-		rule := &r.rules[i]
-		if slices.Contains(rule.names, other.Name) || slices.ContainsFunc(rule.tags, func(t string) bool { return slices.Contains(tags, t) }) {
-			return rule
-		}
-	}
-	return nil
+	return r.For(other.Name, tags)
 }
 
 // repairAmount is the amount a rule restores, by BDS's two expressions.
-func (s *Host) repairAmount(rule *repairRule, item string, other ItemStack) int32 {
-	switch rule.amount {
-	case repairAmountOther:
+func (s *Host) repairAmount(rule *item.RepairRule, name string, other ItemStack) int32 {
+	switch rule.Amount {
+	case item.RepairAmountOther:
 		return s.maxDamage(other.Name) - other.Damage()
-	case repairAmountQuarter:
-		return s.maxDamage(item) / anvilMaterialShare
+	case item.RepairAmountQuarter:
+		return s.maxDamage(name) / anvilMaterialShare
 	}
 	return 0
 }
 
 // componentRepair is BDS's repair through the component: damage falls by the amount, up
 // to the damage left, once per item of other. It reports how many of other went.
-func (s *Host) componentRepair(item ItemStack, rule *repairRule, other ItemStack) (ItemStack, int32) {
+func (s *Host) componentRepair(item ItemStack, rule *item.RepairRule, other ItemStack) (ItemStack, int32) {
 	amount, damage := s.repairAmount(rule, item.Name, other), item.Damage()
 	var used int32
 	for step := min(amount, damage); step > 0 && used < int32(other.Count); step = min(amount, damage) {

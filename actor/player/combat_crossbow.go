@@ -110,7 +110,7 @@ func (p *Player) loadCrossbow(held ItemStack, drawn int32) {
 		ammo = ItemStack{Name: nameArrow}
 	}
 	count := uint8(1)
-	if heldEnchant(held, EnchantMultishot) > 0 {
+	if heldEnchant(held, item.EnchantMultishot) > 0 {
 		count = crossbowMultishotCount
 	}
 	loaded := ammo
@@ -188,7 +188,7 @@ func (p *Player) shootCrossbow(held ItemStack) {
 func (p *Player) shootCrossbowRocket(r *world.Region, loaded ItemStack, dir mgl32.Vec3) {
 	one := loaded
 	one.Count = 1
-	f := &FireworkRocket{s: p.s, dir: dir, item: one, lifetime: fireworkLifetime(one), shot: true, shooter: p}
+	f := &FireworkRocket{s: p.s, dir: dir, item: one, lifetime: one.RocketLifetime(), shot: true, shooter: p}
 	f.launch(r, p.entity.Position())
 }
 
@@ -203,7 +203,7 @@ func (p *Player) shootCrossbowArrow(r *world.Region, held, loaded ItemStack, dir
 	}
 	t := p.s.newProjectile(spec, spec.Start(p.EyePosition(), p.entity.Rotation()), dir, spec.Power, p)
 	t.critical = true
-	t.pierce = heldEnchant(held, EnchantPiercing)
+	t.pierce = heldEnchant(held, item.EnchantPiercing)
 	// BDS gives the arrow the loaded arrow's aux, its potion.
 	t.aux = arrowAux(loaded)
 	if p.creative() || side {
