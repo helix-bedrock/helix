@@ -516,8 +516,9 @@ Folders:
   (radius 96, height 75) with its outer partner. The dragon fight: the first arrival spawns the
   ender dragon at (0, 128, 0) (`DragonSpawned`); its death (`player.Config.OnDragonDeath`) opens the
   exit portal, opens the next ring gateway, places the egg on the first kill (`PreviouslyKilled`)
-  and drops 12000 experience, 500 after. The dragon itself is `actor/mob/dragon.go` (node graph, A* path,
-  flight, head and wing hits, block breaking, crystal healing, its damage rules) with
+  and drops 12000 experience, 500 after. The dragon itself is `actor/mob/dragon.go` (flight, head
+  and wing hits, block breaking, crystal healing, its damage rules) over the package `actor/mob/dragon` (`graph.go`: the node graph and
+  A* path, `parts.go`: the boxes of its parts and the blocks it flies through) with
   `actor/player/mob_dragon.go` as its engine side (crystal lookup, wing push, breath cloud). The dragon
   ticks wherever it is, as BDS's global actor, and while it lives the fight keeps the chunks within
   96 blocks of the origin loaded (`Fight.area`), so it flies while the players stand on the

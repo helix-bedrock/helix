@@ -113,9 +113,9 @@ func (m *Mob) steerMove() (air float32, steered bool) {
 	if m.cameraSteered() {
 		return m.cameraMove()
 	}
-	diff := wrapDegrees(s.yaw - m.yaw)
+	diff := direction.WrapTurn(s.yaw - m.yaw)
 	turn := max(0.18, (45-min(45, absf(diff)))/90) * 0.7
-	m.yaw = wrapDegrees(m.yaw + diff*turn)
+	m.yaw = direction.WrapTurn(m.yaw + diff*turn)
 	m.bodyYaw, m.headYaw = m.yaw, m.yaw
 	m.pitch = s.pitch * 0.5
 	m.body.Yaw = m.yaw
@@ -157,7 +157,7 @@ func (m *Mob) cameraSteered() bool {
 // the rider's forward input is split by the pitch into a level and an up or down part.
 func (m *Mob) cameraMove() (air float32, steered bool) {
 	s, c := &m.steer, m.states.FreeCameraControlled
-	m.yaw = wrapDegrees(s.yaw)
+	m.yaw = direction.WrapTurn(s.yaw)
 	m.bodyYaw, m.headYaw = m.yaw, m.yaw
 	m.pitch = s.pitch
 	m.body.Yaw = m.yaw

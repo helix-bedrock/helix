@@ -316,3 +316,13 @@ func WrapDegrees(v float32) float32 {
 	}
 	return v
 }
+
+// WrapTurn is the angle d within -180 up to but not 180, as a mob's rotation step wraps it: it
+// moves the angle by half a turn first, so its last digits can differ from [WrapDegrees].
+func WrapTurn(d float32) float32 {
+	m := float32(math.Mod(float64(d+180), 360))
+	if m < 0 {
+		m += 360
+	}
+	return m - 180
+}

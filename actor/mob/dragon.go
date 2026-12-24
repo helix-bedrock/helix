@@ -6,39 +6,18 @@ import (
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/entity/componentname"
 	"github.com/helix-bedrock/entity/path"
-	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/protocol/packet"
 
+	"github.com/helix-bedrock/helix/actor/mob/dragon"
 	"github.com/helix-bedrock/helix/game/direction"
 	"github.com/helix-bedrock/helix/world"
 )
 
-// The ender dragon's own half, as BDS 1.26.70 runs it: the node graph and path search its
-// goals fly by, its flight toward the goals' fly target, its head and wings hitting what they
+// The ender dragon's own half, as BDS 1.26.70 runs it (its node graph and the boxes of its parts
+// are the package dragon below): its flight toward the goals' fly target, its head and wings hitting what they
 // touch, the blocks it flies through, the end crystals that heal it and the damage it takes.
 // Its goals live in the entity library (behavior.Dragon*); they reach this half through the
 // dragon view below.
-
-// The dragon's node graph: dragonNodes nodes on three rings around the origin.
-const (
-	dragonNodes = 24
-	// dragonOuter, dragonMiddle and dragonInner are the first node of each ring.
-	dragonOuter, dragonMiddle, dragonInner = 0, 12, 20
-	// The rings' radii and the height each is raised above the ground.
-	dragonOuterRadius, dragonMiddleRadius, dragonInnerRadius = 60, 40, 20
-	dragonOuterRise, dragonMiddleRise, dragonInnerRise       = 5, 15, 5
-	// dragonNodeTop is the highest a node goes; dragonNodeFloor is how far above sea level
-	// the lowest node goes.
-	dragonNodeTop   = 128
-	dragonNodeFloor = 10
-)
-
-// dragonLinks are the nodes each node links to, as bit masks over the node indices.
-var dragonLinks = [dragonNodes]uint32{
-	6146, 8197, 8202, 16404, 32808, 32848, 65696, 131392, 131712, 263424, 526848, 525313,
-	1581057, 3166214, 2138120, 6373424, 4358208, 12910976, 9044480, 9706496,
-	15216640, 13688832, 11763712, 8257536,
-}
 
 // The dragon's flight numbers.
 const (
@@ -60,8 +39,8 @@ const (
 	dragonDragBase  = 0.875
 	dragonDragAlign = 0.075
 	dragonDragY     = 0.91
-	// dragonLatency is how many past ticks of yaw and height it keeps for its parts.
-	dragonLatency = 64
+	// dragonSitPitch is the head's pitch while it sits.
+	dragonSitPitch = -45
 	// dragonDeathTicks is how long its death lasts.
 	dragonDeathTicks = 200
 	// dragonDeathSoundAt is the death tick its death sound plays on.
@@ -81,27 +60,6 @@ const (
 	// its step in flight.
 	dragonFlapSit = 0.1
 	dragonFlapFly = 0.2
-)
-
-// The dragon's parts it hits with: offsets ahead of the body and sizes.
-const (
-	dragonHeadAhead = 6.5
-	dragonNeckAhead = 5.5
-	dragonHeadSize  = 1
-	dragonNeckSize  = 3
-	dragonWingSide  = 4.5
-	dragonWingRise  = 2
-	dragonWingW     = 4
-	dragonWingH     = 3
-	// dragonHeadSitDrop is the head's height offset while it sits; dragonSitPitch the
-	// head's pitch then.
-	dragonHeadSitDrop = -1
-	dragonSitPitch    = -45
-	// dragonPitchScale turns the height change of the last ticks into the neck's pitch.
-	dragonPitchScale = 10
-	// The latency records the neck pitch and head height read.
-	dragonPitchFrom, dragonPitchTo = 5, 10
-	dragonHeadFrom                 = 5
 )
 
 // The dragon's hits.
@@ -173,11 +131,8 @@ type dragonState struct {
 	flames int32
 	// turnSpeed is how fast it turns toward the target; yawSpeed is its turn of the tick.
 	turnSpeed, yawSpeed float32
-	// nodes is its node graph. built is set once it is built and loaded once it was built
-	// with every chunk within dragonOuterRadius of the origin loaded; until then it is built
-	// again each time it is used, so no node keeps the height of ground that was missing.
-	nodes         [dragonNodes]behavior.Pos
-	built, loaded bool
+	// graph is its node graph.
+	graph dragon.Graph
 	// heal is the end crystal healing it, healAt where it stands.
 	heal   behavior.ID
 	healAt behavior.Vec3
@@ -185,9 +140,8 @@ type dragonState struct {
 	sitDamage float32
 	// inWall is set when its head, neck or body is in blocks it could not break.
 	inWall bool
-	// lat holds the yaw and height of the last dragonLatency ticks; latAt is the newest.
-	lat   [dragonLatency][2]float32
-	latAt int
+	// past is the yaw and height of its last ticks, which its parts trail along.
+	past dragon.History
 	// dying is set once its death started.
 	dying bool
 	// flap is the wing beat, one per whole number; oldFlap is last tick's.
@@ -208,7 +162,7 @@ func (m *Mob) dragonInit() {
 	if m.drag != nil {
 		return
 	}
-	m.drag = &dragonState{turnSpeed: dragonTurnSpeed, heal: behavior.NoID, latAt: -1, growl: dragonGrowlFirst}
+	m.drag = &dragonState{turnSpeed: dragonTurnSpeed, heal: behavior.NoID, past: dragon.NewHistory(), growl: dragonGrowlFirst}
 }
 
 // DragonDying reports an ender dragon whose death has started: it keeps 1 health while it
@@ -264,8 +218,8 @@ func (d dragonView) SetSitting(on bool) {
 
 // Nodes implements behavior.Dragon.
 func (d dragonView) Nodes() []behavior.Pos {
-	d.dragonNodes()
-	return d.drag.nodes[:]
+	d.drag.graph.Build(dragonGround{&d.v})
+	return d.drag.graph.Nodes[:]
 }
 
 // ClosestNode implements behavior.Dragon.
@@ -301,7 +255,7 @@ func (d dragonView) HeadLook(float32) behavior.Vec3 {
 }
 
 // HeadBox implements behavior.Dragon.
-func (d dragonView) HeadBox() behavior.Box { return d.dragonPart(dragonHeadAhead, dragonHeadSize) }
+func (d dragonView) HeadBox() behavior.Box { p := d.dragonPose(); return p.Head() }
 
 // YawSpeed implements behavior.Dragon.
 func (d dragonView) YawSpeed() float32 { return d.drag.yawSpeed }
@@ -344,196 +298,36 @@ func (d dragonView) SpawnBreath(p behavior.Vec3, radius float32, duration int32,
 // flight to the podium, so neither does Helix.
 func (dragonView) Particle(int32, behavior.Vec3) {}
 
-// dragonNodes builds the node graph, and builds it again once the ground under every node is
-// loaded.
-func (m *Mob) dragonNodes() {
-	d := m.drag
-	if d.built && d.loaded {
-		return
-	}
-	loaded := m.dragonGroundLoaded()
-	if d.built && !loaded {
-		return
-	}
-	w := goalWorld{&m.v}
-	for i := range dragonNodes {
-		var a float64
-		var r, rise int32
-		switch {
-		case i < dragonMiddle:
-			a, r, rise = float64(float32(i)*0.5235988-6.2831855), dragonOuterRadius, dragonOuterRise
-		case i < dragonInner:
-			a, r, rise = float64(float32(i-dragonMiddle)*0.7853982-6.2831855), dragonMiddleRadius, dragonMiddleRise
-		default:
-			a, r, rise = float64(float32(i-dragonInner)*1.5707964-6.2831855), dragonInnerRadius, dragonInnerRise
-		}
-		x := int32(float32(math.Cos(a)) * float32(r))
-		z := int32(float32(math.Sin(a)) * float32(r))
-		y := min(int32(dragonNodeTop), max(w.AboveTopSolid(x, z)+rise, w.SeaLevel()+dragonNodeFloor))
-		d.nodes[i] = behavior.Pos{X: x, Y: y, Z: z}
-	}
-	d.built, d.loaded = true, loaded
-}
+// dragonGround is the world as the dragon's node graph reads it.
+type dragonGround struct{ *view }
 
-// dragonGroundLoaded reports whether every chunk within dragonOuterRadius of the world origin
-// is loaded, so the ground height under every node is known.
-func (m *Mob) dragonGroundLoaded() bool {
-	for cx := int32(-dragonOuterRadius) >> 4; cx <= dragonOuterRadius>>4; cx++ {
-		for cz := int32(-dragonOuterRadius) >> 4; cz <= dragonOuterRadius>>4; cz++ {
-			if !m.v.loaded(path.Pos{X: cx << 4, Z: cz << 4}) {
-				return false
-			}
-		}
-	}
-	return true
-}
+// ColumnLoaded reports whether the chunk that holds the column x, z is loaded.
+func (g dragonGround) ColumnLoaded(x, z int32) bool { return g.loaded(path.Pos{X: x, Z: z}) }
 
-// dragonFirstNode is the first node the dragon may fly to: the outer ring only while
-// crystals stand.
-func (m *Mob) dragonFirstNode() int {
-	if m.drag.crystals == 0 {
-		return dragonMiddle
-	}
-	return dragonOuter
-}
+// AboveTopSolid is the height above the highest solid block of a column.
+func (g dragonGround) AboveTopSolid(x, z int32) int32 { return goalWorld(g).AboveTopSolid(x, z) }
 
-// closestNode is the node nearest (x, y, z), node 0 when none is nearer than the search.
+// SeaLevel is the height of the sea.
+func (g dragonGround) SeaLevel() int32 { return goalWorld(g).SeaLevel() }
+
+// closestNode is the node of its graph nearest (x, y, z), node 0 when none is near.
 func (m *Mob) closestNode(x, y, z int32) int {
-	m.dragonNodes()
-	best, most := 0, behavior.DefaultDragonFlight().NodeSearch
-	for i := m.dragonFirstNode(); i < dragonNodes; i++ {
-		n := m.drag.nodes[i]
-		dx, dy, dz := float32(n.X-x), float32(n.Y-y), float32(n.Z-z)
-		if d := dx*dx + dy*dy + dz*dz; d < most {
-			best, most = i, d
-		}
-	}
-	return best
+	m.drag.graph.Build(dragonGround{&m.v})
+	return m.drag.graph.Closest(x, y, z, m.drag.crystals)
 }
 
-// nodeDist is the distance between two nodes.
-func nodeDist(a, b behavior.Pos) float32 {
-	dx, dy, dz := float32(a.X-b.X), float32(a.Y-b.Y), float32(a.Z-b.Z)
-	return float32(math.Sqrt(float64(dx*dx + dy*dy + dz*dz)))
-}
-
-// dragonPath is the A* search over the node graph from node from to node to, appended to
-// dst and followed by final when hasFinal. When to cannot be reached it is the path to the
-// node that came nearest; dst comes back unchanged when there is no path at all.
+// dragonPath is the path over its graph from node from to node to, see [dragon.Graph.Path].
 func (m *Mob) dragonPath(dst []behavior.Pos, from, to int, final behavior.Pos, hasFinal bool) []behavior.Pos {
-	m.dragonNodes()
-	if from < 0 || from >= dragonNodes || to < 0 || to >= dragonNodes {
-		return dst
-	}
-	nodes := &m.drag.nodes
-	var g, f [dragonNodes]float32
-	var came [dragonNodes]int8
-	var open, closed uint32
-	for i := range came {
-		came[i] = -1
-	}
-	end := nodes[to]
-	f[from] = nodeDist(nodes[from], end)
-	open = 1 << from
-	closest, least := from, float32(math.MaxFloat32)
-	first := m.dragonFirstNode()
-	reached := false
-	for open != 0 {
-		n := -1
-		for i := range dragonNodes {
-			if open&(1<<i) != 0 && (n < 0 || f[i] < f[n]) { //nolint:gosec // n is a node index once set
-				n = i
-			}
-		}
-		open &^= 1 << n
-		if n == to {
-			closest, reached = n, true
-			break
-		}
-		if d := nodeDist(nodes[n], end); d < least {
-			closest, least = n, d
-		}
-		closed |= 1 << n
-		for l := first; l < dragonNodes; l++ {
-			if dragonLinks[n]&(1<<l) == 0 || closed&(1<<l) != 0 {
-				continue
-			}
-			cost := g[n] + nodeDist(nodes[n], nodes[l]) //nolint:gosec // n is a node index
-			if open&(1<<l) == 0 || cost < g[l] {
-				came[l], g[l] = int8(n), cost //nolint:gosec // node indices are below 24
-				f[l] = cost + nodeDist(nodes[l], end)
-				open |= 1 << l
-			}
-		}
-	}
-	if !reached && closest == from {
-		return dst
-	}
-	start := len(dst)
-	for n := closest; n >= 0; n = int(came[n]) {
-		dst = append(dst, nodes[n])
-		if n == from {
-			break
-		}
-	}
-	for i, j := start, len(dst)-1; i < j; i, j = i+1, j-1 {
-		dst[i], dst[j] = dst[j], dst[i]
-	}
-	if hasFinal {
-		dst = append(dst, final)
-	}
-	return dst
+	m.drag.graph.Build(dragonGround{&m.v})
+	return m.drag.graph.Path(dst, from, to, final, hasFinal, m.drag.crystals)
 }
 
-// latency is the height of back ticks ago.
-func (m *Mob) latency(back int) float32 {
-	d := m.drag
-	return d.lat[(d.latAt-back)&(dragonLatency-1)][1]
-}
-
-// dragonPart is the box of a part ahead of the body (the head or the neck), size wide,
-// centred half the dragon's height above the point ahead of it, as BDS places it.
-func (m *Mob) dragonPart(ahead, size float32) behavior.Box {
-	y5 := m.latency(dragonPitchFrom)
-	y10 := m.latency(dragonPitchTo)
-	a := float64((y5 - y10) * dragonPitchScale * direction.DegToRad)
-	cosA, sinA := float32(math.Cos(a)), float32(math.Sin(a))
-	yaw := float64(m.yaw*direction.DegToRad - m.drag.yawSpeed*0.01)
-	sinY, cosY := float32(math.Sin(yaw)), float32(math.Cos(yaw))
-	rise := float32(dragonHeadSitDrop)
-	if !m.Flag(behavior.FlagSitting) {
-		yh := m.latency(dragonHeadFrom)
-		y0 := m.latency(0)
-		rise = yh - y0
+// dragonPose is how the dragon is held now, for the boxes of its parts.
+func (m *Mob) dragonPose() dragon.Pose {
+	return dragon.Pose{
+		Pos: m.body.Pos, Height: m.body.Height, Yaw: m.yaw, YawSpeed: m.drag.yawSpeed,
+		Sitting: m.Flag(behavior.FlagSitting), Past: &m.drag.past,
 	}
-	p := m.body.Pos
-	cx, cz := p.X+sinY*ahead*cosA, p.Z-cosY*ahead*cosA
-	cy := p.Y + rise + m.body.Height/2 + sinA*ahead
-	h := size / 2
-	return behavior.Box{
-		Min: behavior.Vec3{X: cx - h, Y: cy - h, Z: cz - h},
-		Max: behavior.Vec3{X: cx + h, Y: cy + h, Z: cz + h},
-	}
-}
-
-// dragonWing is the box of the wing on side (1 or -1), centred dragonWingRise above the
-// dragon's middle height.
-func (m *Mob) dragonWing(side float32) behavior.Box {
-	yaw := float64(m.yaw * direction.DegToRad)
-	sinY, cosY := float32(math.Sin(yaw)), float32(math.Cos(yaw))
-	p := m.body.Pos
-	cx, cz := p.X+cosY*dragonWingSide*side, p.Z+sinY*dragonWingSide*side
-	cy := p.Y + dragonWingRise + m.body.Height/2
-	return behavior.Box{
-		Min: behavior.Vec3{X: cx - dragonWingW/2, Y: cy - float32(dragonWingH)/2, Z: cz - dragonWingW/2},
-		Max: behavior.Vec3{X: cx + dragonWingW/2, Y: cy + float32(dragonWingH)/2, Z: cz + dragonWingW/2},
-	}
-}
-
-// dragonBody is the body's centre on x and z.
-func (m *Mob) dragonBody() (x, z float32) {
-	yaw := float64(m.yaw * direction.DegToRad)
-	return m.body.Pos.X + float32(math.Sin(yaw))*0.5, m.body.Pos.Z - float32(math.Cos(yaw))*0.5
 }
 
 // dragonStep is the dragon's move of the tick in place of the physics every other mob
@@ -542,25 +336,20 @@ func (m *Mob) dragonStep() {
 	d := m.drag
 	m.dragonSounds()
 	m.body.PrevPos = m.body.Pos
-	if d.latAt < 0 {
-		for i := range d.lat {
-			d.lat[i] = [2]float32{m.yaw, m.body.Pos.Y}
-		}
-	}
-	d.latAt = (d.latAt + 1) & (dragonLatency - 1)
-	d.lat[d.latAt] = [2]float32{m.yaw, m.body.Pos.Y}
+	d.past.Record(m.yaw, m.body.Pos.Y)
 	m.dragonCrystals()
 	if d.target != (behavior.Vec3{}) {
 		m.dragonFly()
 	}
 	m.body.Box = boxAt(m.body.Pos, m.body.Width, m.body.Height)
-	if !m.Flag(behavior.FlagSitting) {
+	pose := m.dragonPose()
+	if !pose.Sitting {
 		if m.hurtTime == 0 {
-			m.dragonWingHits(m.dragonWing(1))
-			m.dragonWingHits(m.dragonWing(-1))
+			m.dragonWingHits(pose.Wing(1))
+			m.dragonWingHits(pose.Wing(-1))
 		}
-		m.dragonBites(m.dragonPart(dragonHeadAhead, dragonHeadSize))
-		m.dragonBites(m.dragonPart(dragonNeckAhead, dragonNeckSize))
+		m.dragonBites(pose.Head())
+		m.dragonBites(pose.Neck())
 	}
 	// Blocks break while perched too, so the torches on the exit portal pillar go.
 	d.inWall = m.dragonWalls()
@@ -619,7 +408,7 @@ func (m *Mob) dragonFly() {
 		}
 		b.Vel.Y += s * dragonClimb
 	}
-	m.yaw = wrapDegrees(m.yaw)
+	m.yaw = direction.WrapTurn(m.yaw)
 	dist := float32(math.Sqrt(float64(distSq)))
 	var tx, ty, tz float32
 	if dist > 0 {
@@ -633,7 +422,7 @@ func (m *Mob) dragonFly() {
 	align := max((lx*tx+ly*ty+lz*tz)*0.6666667+0.33333334, 0)
 	if abs32(dx) > 1e-5 || abs32(dz) > 1e-5 {
 		turn := 180 - float32(math.Atan2(float64(dx), float64(dz)))*direction.RadToDeg - m.yaw
-		turn = min(max(wrapDegrees(turn), -dragonMaxTurn), dragonMaxTurn)
+		turn = min(max(direction.WrapTurn(turn), -dragonMaxTurn), dragonMaxTurn)
 		hs := float32(math.Sqrt(float64(b.Vel.X*b.Vel.X+b.Vel.Z*b.Vel.Z))) + 1
 		capped := min(hs, dragonTurnCap)
 		k := capped / hs
@@ -722,7 +511,8 @@ func (m *Mob) dragonWingHits(w behavior.Box) {
 	d := m.drag
 	w.Min.X, w.Min.Y, w.Min.Z = w.Min.X-dragonWingGrowX, w.Min.Y-dragonWingGrowY-dragonWingDrop, w.Min.Z-dragonWingGrowX
 	w.Max.X, w.Max.Y, w.Max.Z = w.Max.X+dragonWingGrowX, w.Max.Y+dragonWingGrowY-dragonWingDrop, w.Max.Z+dragonWingGrowX
-	cx, cz := m.dragonBody()
+	pose := m.dragonPose()
+	cx, cz := pose.Centre()
 	d.hitBuf = m.rt.Env.Entities(m.v.r, d.hitBuf[:0], m.id, w)
 	for _, a := range d.hitBuf {
 		if !a.Alive() || !a.HasHealth() || untouchable(a) {
@@ -758,10 +548,11 @@ func (m *Mob) dragonBites(b behavior.Box) {
 // block stops the check, so the parts after it break nothing that tick.
 func (m *Mob) dragonWalls() bool {
 	wall := false
+	pose := m.dragonPose()
 	for _, b := range [...]behavior.Box{
-		m.dragonPart(dragonHeadAhead, dragonHeadSize),
-		m.dragonPart(dragonNeckAhead, dragonNeckSize),
-		m.dragonBodyBox(),
+		pose.Head(),
+		pose.Neck(),
+		pose.Body(),
 	} {
 		hit, broke := m.dragonBreak(b)
 		wall = wall || hit
@@ -781,70 +572,18 @@ func (m *Mob) dragonWalls() bool {
 	return wall
 }
 
-// dragonBodyBox is the body part's box: 5 wide and 3 high, centred at the dragon's middle
-// height.
-func (m *Mob) dragonBodyBox() behavior.Box {
-	x, z := m.dragonBody()
-	y := m.body.Pos.Y + m.body.Height/2
-	return behavior.Box{Min: behavior.Vec3{X: x - 2.5, Y: y - 1.5, Z: z - 2.5}, Max: behavior.Vec3{X: x + 2.5, Y: y + 1.5, Z: z + 2.5}}
-}
-
-// DragonParts is how many part boxes an ender dragon has: head, neck, body, three tail
-// parts and two wings.
-const DragonParts = 8
-
-// Dragon tail parts: how many, their size and how far back each one sits.
-const (
-	// dragonTails is how many tail parts it has.
-	dragonTails = 3
-	// dragonTailSize is each tail part's width and height.
-	dragonTailSize = 2
-	// dragonTailBack is how far behind the body the tail starts.
-	dragonTailBack = 1.5
-	// dragonTailLatency is the latency record the first tail part follows; each next one
-	// follows dragonTailLatencyStep ticks further back.
-	dragonTailLatency, dragonTailLatencyStep = 4, 2
-)
+// DragonParts is how many part boxes an ender dragon has, [dragon.PartCount].
+const DragonParts = dragon.PartCount
 
 // DragonPartBoxes writes an ender dragon's part boxes into dst, in the order head, neck,
 // body, the three tail parts and the two wings, and reports false for any other mob.
 func (m *Mob) DragonPartBoxes(dst *[DragonParts]behavior.Box) bool {
-	if m.drag == nil || m.drag.latAt < 0 {
+	if m.drag == nil || !m.drag.past.Started() {
 		return false
 	}
-	dst[0] = m.dragonPart(dragonHeadAhead, dragonHeadSize)
-	dst[1] = m.dragonPart(dragonNeckAhead, dragonNeckSize)
-	dst[2] = m.dragonBodyBox()
-	for i := range dragonTails {
-		dst[3+i] = m.dragonTail(i)
-	}
-	dst[3+dragonTails] = m.dragonWing(1)
-	dst[4+dragonTails] = m.dragonWing(-1)
+	pose := m.dragonPose()
+	pose.Boxes(dst)
 	return true
-}
-
-// dragonTail is the box of tail part i (0 is the one next to the body): it trails the
-// body along the yaw and height of earlier ticks.
-func (m *Mob) dragonTail(i int) behavior.Box {
-	d := m.drag
-	at := d.lat[(d.latAt-dragonPitchFrom)&(dragonLatency-1)]
-	was := d.lat[(d.latAt-dragonTailLatency-dragonTailLatencyStep*i)&(dragonLatency-1)]
-	a := float64((m.latency(dragonPitchFrom) - m.latency(dragonPitchTo)) * dragonPitchScale * direction.DegToRad)
-	cosA, sinA := float32(math.Cos(a)), float32(math.Sin(a))
-	yaw := float64(m.yaw * direction.DegToRad)
-	sinY, cosY := float32(math.Sin(yaw)), float32(math.Cos(yaw))
-	turn := yaw + float64(wrapDegrees(was[0]-at[0])*direction.DegToRad)
-	sinT, cosT := float32(math.Sin(turn)), float32(math.Cos(turn))
-	c := float32(dragonTailSize * (i + 1))
-	p := m.body.Pos
-	cx := p.X - (c*sinT+sinY*dragonTailBack)*cosA
-	cz := p.Z + (c*cosT+cosY*dragonTailBack)*cosA
-	cy := p.Y + (was[1] - at[1]) - (c+dragonTailBack)*sinA + dragonTailBack
-	h := float32(dragonTailSize) / 2
-	return behavior.Box{
-		Min: behavior.Vec3{X: cx - h, Y: cy - h, Z: cz - h},
-		Max: behavior.Vec3{X: cx + h, Y: cy + h, Z: cz + h},
-	}
 }
 
 // dragonBreak breaks the blocks in b. hit reports a block it could not break, broke one
@@ -857,10 +596,10 @@ func (m *Mob) dragonBreak(b behavior.Box) (hit, broke bool) {
 			for z := floor32(b.Min.Z); z <= floor32(b.Max.Z); z++ {
 				p := path.Pos{X: x, Y: y, Z: z}
 				name := reg.Name(m.v.block(p, 0))
-				if dragonSkips[name] {
+				if dragon.FliesThrough(name) {
 					continue
 				}
-				if !grief || dragonImmune[name] {
+				if !grief || dragon.Withstands(name) {
 					hit = true
 					continue
 				}
@@ -870,24 +609,6 @@ func (m *Mob) dragonBreak(b behavior.Box) (hit, broke bool) {
 		}
 	}
 	return hit, broke
-}
-
-// dragonSkips are the blocks the dragon flies through as if they were not there.
-var dragonSkips = map[string]bool{
-	blockname.Air: true, blockname.StructureVoid: true, blockname.LightBlock0: true, blockname.LightBlock1: true,
-	blockname.LightBlock2: true, blockname.LightBlock3: true, blockname.LightBlock4: true, blockname.LightBlock5: true,
-	blockname.LightBlock6: true, blockname.LightBlock7: true, blockname.LightBlock8: true, blockname.LightBlock9: true,
-	blockname.LightBlock10: true, blockname.LightBlock11: true, blockname.LightBlock12: true, blockname.LightBlock13: true,
-	blockname.LightBlock14: true, blockname.LightBlock15: true, blockname.Fire: true, blockname.SoulFire: true,
-}
-
-// dragonImmune are the blocks the dragon cannot break.
-var dragonImmune = map[string]bool{
-	blockname.Bedrock: true, blockname.Obsidian: true, blockname.CryingObsidian: true, blockname.RespawnAnchor: true,
-	blockname.EndStone: true, blockname.EndPortalFrame: true, blockname.EndPortal: true, blockname.EndGateway: true,
-	blockname.IronBars: true, blockname.ReinforcedDeepslate: true, blockname.Barrier: true, blockname.Allow: true,
-	blockname.Deny: true, blockname.BorderBlock: true, blockname.CommandBlock: true, blockname.RepeatingCommandBlock: true,
-	blockname.ChainCommandBlock: true, blockname.StructureBlock: true, blockname.Jigsaw: true,
 }
 
 // dragonHurt is the dragon's own say on damage: it notices only damage from a player or a

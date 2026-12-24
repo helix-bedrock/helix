@@ -31,20 +31,10 @@ const (
 	movingSpeed2 = 0.00000025000003
 )
 
-// wrapDegrees is BDS's angle wrap into [-180, 180): fmodf(d+180, 360), plus 360 below 0,
-// minus 180, in float32.
-func wrapDegrees(d float32) float32 {
-	m := float32(math.Mod(float64(d+180), 360))
-	if m < 0 {
-		m += 360
-	}
-	return m - 180
-}
-
 // turnToward is BDS's rotation step: from plus the wrapped way to target, at most limit
 // degrees either side.
 func turnToward(from, target, limit float32) float32 {
-	return max(-limit, min(limit, wrapDegrees(target-from))) + from
+	return max(-limit, min(limit, direction.WrapTurn(target-from))) + from
 }
 
 // lookControl is BDS's LookControl tick: the pitch and head turn toward what a goal looks
@@ -82,7 +72,7 @@ func (m *Mob) lookControl() {
 
 // limitHead keeps the head within headMaxTurn of the body, as BDS's look control does.
 func (m *Mob) limitHead(head float32) float32 {
-	d := wrapDegrees(head - m.bodyYaw)
+	d := direction.WrapTurn(head - m.bodyYaw)
 	switch {
 	case d > headMaxTurn:
 		return m.bodyYaw + headMaxTurn

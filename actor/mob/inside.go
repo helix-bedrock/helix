@@ -7,6 +7,7 @@ import (
 	"github.com/helix-bedrock/entity/path"
 	"github.com/helix-bedrock/entity/physics"
 	"github.com/helix-bedrock/entity/state"
+	"github.com/helix-bedrock/helix/actor/mob/dragon"
 
 	"github.com/helix-bedrock/helix/internal/inside"
 	"github.com/helix-bedrock/helix/world"
@@ -190,13 +191,14 @@ func InsideDragon(k inside.Key, m *Mob, crystals int32) DragonInside {
 	if !k.Valid() {
 		return DragonInside{}
 	}
-	m.drag = &dragonState{turnSpeed: dragonTurnSpeed, heal: behavior.NoID, crystals: crystals, built: true, loaded: true}
+	m.drag = &dragonState{turnSpeed: dragonTurnSpeed, heal: behavior.NoID, crystals: crystals, graph: dragon.Graph{Built: true, Loaded: true}}
 	return DragonInside{
-		View: dragonView{m}, Nodes: m.drag.nodes[:], MiddleRing: dragonMiddle,
-		Links: func(a, b int) bool { return dragonLinks[a]&(1<<b) != 0 },
+		View: dragonView{m}, Nodes: m.drag.graph.Nodes[:], MiddleRing: dragon.MiddleRing,
+		Links: dragon.Linked,
 		Growl: &m.drag.growl, Path: m.dragonPath, ClosestNode: m.closestNode, Fly: m.dragonFly, Sounds: m.dragonSounds,
-		Head: func() behavior.Box { return m.dragonPart(dragonHeadAhead, dragonHeadSize) },
-		Neck: func() behavior.Box { return m.dragonPart(dragonNeckAhead, dragonNeckSize) },
-		Body: m.dragonBodyBox, Wing: m.dragonWing,
+		Head: func() behavior.Box { p := m.dragonPose(); return p.Head() },
+		Neck: func() behavior.Box { p := m.dragonPose(); return p.Neck() },
+		Body: func() behavior.Box { p := m.dragonPose(); return p.Body() },
+		Wing: func(side float32) behavior.Box { p := m.dragonPose(); return p.Wing(side) },
 	}
 }
