@@ -184,7 +184,11 @@ func (c *Command) chained() bool {
 
 // match finds the overload a line fits and returns how to run it.
 func (c *Command) match(mt *matcher, name, rest string) (func(Source, *Output), *ParseError) {
-	full := name + " " + rest // BDS leaves the slash out of what it quotes
+	// BDS leaves the slash out of what it quotes, and the space of a command without arguments.
+	full := name
+	if rest != "" {
+		full += " " + rest
+	}
 	sc := &Scanner{Line: rest, Base: len(full) - len(rest), Full: full}
 	m := *mt
 	m.cmd, m.lazy = c, mt.lazy || c.chained()
