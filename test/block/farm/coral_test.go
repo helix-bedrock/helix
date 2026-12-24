@@ -76,3 +76,44 @@ func TestCoralDriesOut(t *testing.T) {
 		}
 	})
 }
+
+// TestDryCoralPutDown puts coral down out of water: a fan is dead at once, as BDS 1.26.70, measured,
+// a plant waits on the random ticking queue, so it never dies at random tick speed 0, and a block of
+// coral waits on the other.
+func TestDryCoralPutDown(t *testing.T) {
+	reg := regtest.Vanilla(t)
+	plants := farm.NewTicker(reg, nil, &regiontest.TickLog{})
+	d := regiontest.OpenFlat(t, reg, func(c *world.Config) { c.Ticker = plants })
+	ticket := d.KeepLoaded(world.Radius(0, 0, 0), false)
+	t.Cleanup(ticket.Release)
+	pos := cube.Pos{8, 0, 8}
+	regiontest.Wait(t, d, mcdb.ChunkPos{0, 0}, func(r *world.Region) bool {
+		_, ok := r.Block(pos, 0)
+		return ok
+	})
+	regiontest.Run(d, mcdb.ChunkPos{0, 0}, func(r *world.Region) {
+		for _, c := range []struct {
+			name, left      string
+			waits, ordinary bool
+		}{
+			{blockname.HornCoral, blockname.HornCoral, true, false},
+			{blockname.DeadHornCoral, blockname.DeadHornCoral, false, false},
+			{blockname.HornCoralFan, blockname.DeadHornCoralFan, false, false},
+			{blockname.HornCoralBlock, blockname.HornCoralBlock, true, true},
+		} {
+			coral, ok := reg.Blocks.Block(c.name)
+			if !ok {
+				t.Fatal("no block", c.name)
+			}
+			r.SetBlock(pos, 0, coral)
+			now, _ := r.Block(pos, 0)
+			if got := reg.Blocks.Name(now); got != c.left {
+				t.Errorf("%s put down dry is %s, want %s", c.name, got, c.left)
+			}
+			waits, ordinary := r.HasScheduledTick(pos, now), len(r.AppendTickDelays(nil, pos)) != 0
+			if waits != c.waits || ordinary != c.ordinary {
+				t.Errorf("%s put down dry: waits %v, on the ordinary queue %v, want %v and %v", c.name, waits, ordinary, c.waits, c.ordinary)
+			}
+		}
+	})
+}

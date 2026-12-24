@@ -67,8 +67,8 @@ func (t *Ticker) newDeadCorals() map[uint32]uint32 {
 	return dead
 }
 
-// coralPlaced is a coral that was just set: a block of coral looks for water later, a fan without
-// water is dead at once.
+// coralPlaced is a coral that was just set: a block of coral and a plant look for water later, the
+// plant on the random ticking queue; a fan without water is dead at once.
 func (t *Ticker) coralPlaced(r *world.Region, pos cube.Pos, block uint32) {
 	switch {
 	case t.state(block).kind == kindCoralBlock:
@@ -77,7 +77,14 @@ func (t *Ticker) coralPlaced(r *world.Region, pos cube.Pos, block uint32) {
 		}
 	case t.seabedKit.live[block] && !t.water(r, pos):
 		t.coralDies(r, pos, block)
+	case t.deadCoral[block] != 0 && !t.water(r, pos):
+		r.ScheduleRandomTick(pos, block, t.coralLater(r), 0)
 	}
+}
+
+// coralLater is how many ticks after a change a coral looks for water.
+func (t *Ticker) coralLater(r *world.Region) int32 {
+	return coralDryMin + t.rng(r).Int32N(coralDrySpread)
 }
 
 // coralNeighbourChanged has a coral look for water some ticks after a block beside it changed. A
@@ -87,14 +94,13 @@ func (t *Ticker) coralNeighbourChanged(r *world.Region, pos cube.Pos, block uint
 	if _, live := t.deadCoral[block]; !live {
 		return false
 	}
-	later := func() int32 { return coralDryMin + t.rng(r).Int32N(coralDrySpread) }
 	switch s := t.state(block); {
 	case s.kind == kindCoralBlock:
-		r.ScheduleTick(pos, block, later(), 0)
+		r.ScheduleTick(pos, block, t.coralLater(r), 0)
 	case !t.plantSurvives(r, pos, s):
 		return false
 	case t.seabedKit.live[block]:
-		r.ScheduleRandomTick(pos, block, later(), 0)
+		r.ScheduleRandomTick(pos, block, t.coralLater(r), 0)
 	default:
 		r.ScheduleTick(pos, block, coralPlantDelay, 0)
 	}
