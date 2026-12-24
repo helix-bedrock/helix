@@ -24,8 +24,11 @@ func TestFoodFromItemData(t *testing.T) {
 		return w.HostIn.Systems().FoodOf(w.Player, player.ItemStack{Name: name, Count: 1})
 	}
 	apple, ok := food(itemname.Apple)
-	if !ok || apple.Nutrition != 4 || !near(apple.SaturationModifier, 0.3) || apple.Duration != 32 || apple.CanAlwaysEat {
+	if !ok || apple.Nutrition != 4 || !near(apple.SaturationModifier, 0.3) || apple.Duration != 32 || !apple.CanAlwaysEat {
 		t.Errorf("apple = %+v", apple)
+	}
+	if bread, _ := food(itemname.Bread); bread.Nutrition != 5 || bread.CanAlwaysEat {
+		t.Errorf("bread = %+v", bread)
 	}
 	golden, _ := food(itemname.GoldenApple)
 	if !golden.CanAlwaysEat || len(golden.Effects) != 2 || golden.Effects[0].Duration != 100 {
