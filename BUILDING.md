@@ -35,14 +35,24 @@ nobody else can take it later. With `online-mode=false` the list grants nothing.
 ## Build a program
 
 ```bash
-go build -o helix ./cmd/helix
+go build ./cmd/helix
 ./helix
 ```
+
+This makes `helix.exe` on Windows and `helix` elsewhere.
 
 For another system, set `GOOS` and `GOARCH`, for example a Linux server from Windows:
 
 ```bash
 GOOS=linux GOARCH=amd64 go build -o helix ./cmd/helix
+```
+
+In PowerShell, which sets variables for the whole window:
+
+```powershell
+$env:GOOS = "linux"; $env:GOARCH = "amd64"
+go build -o helix ./cmd/helix
+Remove-Item Env:GOOS, Env:GOARCH
 ```
 
 ## Options
