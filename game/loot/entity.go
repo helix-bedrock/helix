@@ -76,13 +76,12 @@ type Drop struct {
 	Data int32
 	// Damage is the share of durability used (set_damage), -1 for none.
 	Damage float32
-	// EnchantLevel enchants the item at that level (enchant_random_gear,
-	// enchant_with_levels), Treasure letting treasure enchantments in; 0 for none.
+	// EnchantDraw enchants the item at EnchantLevel, which can be 0, Treasure letting
+	// treasure enchantments in. EnchantBonus is added to the item's enchantability for the
+	// draw.
+	EnchantDraw  bool
 	EnchantLevel int32
 	Treasure     bool
-	// EnchantDraw enchants the item even at EnchantLevel 0 (enchant_randomly, whose level
-	// can be 0), and EnchantBonus is added to the item's enchantability for the draw.
-	EnchantDraw  bool
 	EnchantBonus int32
 	// Enchants are specific enchantments by name and level.
 	Enchants []Enchant
@@ -612,9 +611,11 @@ func (f *function) apply(t *EntityTables, d *Drop, c *EntityContext) {
 		// BDS: when chance * special beats the draw, enchant at level
 		// special * random(18) + 5.
 		if f.Chance*c.Special > c.Random.Float() {
+			d.EnchantDraw = true
 			d.EnchantLevel = int32(c.Special*float32(c.Random.Intn(18)) + 5)
 		}
 	case FunctionEnchantWithLevels:
+		d.EnchantDraw = true
 		d.EnchantLevel = randomFloatInt(f.Levels, c.Random)
 		d.Treasure = f.Treasure
 	case FunctionEnchantRandomly:

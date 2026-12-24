@@ -4,6 +4,7 @@ import (
 	"math"
 	"testing"
 
+	"github.com/helix-bedrock/helix-data/itemname"
 	"github.com/helix-bedrock/helix/actor/player"
 	"github.com/helix-bedrock/helix/game/loot"
 	"github.com/helix-bedrock/helix/internal/playertest"
@@ -51,5 +52,34 @@ func TestTableLootEnchantsAsBDS(t *testing.T) {
 		if d := math.Abs(float64(got - want)); d > 5*math.Sqrt(2*gearRolls*p*(1-p)) {
 			t.Errorf("%s: %d of %d rolls enchanted, %d on BDS", table, got, gearRolls, want)
 		}
+	}
+}
+
+// TestLevelledLootIsAlwaysEnchanted rolls a table whose axes and chestplates are enchanted at a
+// level from 0: BDS 1.26.70 gave no plain one in gearRolls rolls, as a draw at level 0 gives an
+// enchantment too.
+func TestLevelledLootIsAlwaysEnchanted(t *testing.T) {
+	t.Parallel()
+	w := playertest.Open(t, player.Start{})
+	tables, err := loot.NewEntityTables()
+	if err != nil {
+		t.Fatal(err)
+	}
+	*w.HostIn.EntityLoot = tables
+	seen := 0
+	for range gearRolls {
+		items, _ := w.Host.TableLoot("chests/trial_chambers/reward_rare")
+		for _, it := range items {
+			if it.Name != itemname.IronAxe && it.Name != itemname.IronChestplate {
+				continue
+			}
+			seen++
+			if len(it.Enchants()) == 0 {
+				t.Fatalf("a plain %s", it.Name)
+			}
+		}
+	}
+	if seen == 0 {
+		t.Fatal("no gear in the table")
 	}
 }
