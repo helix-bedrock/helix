@@ -88,8 +88,8 @@ func (m *Manager) usage(t *table, c *Command, p param, src Source) string {
 		return of(p.list)
 	case kindChain:
 		return of(chainName(c.name))
-	case kindLevels:
-		return of(kindNames[kindInt]) + strings.ToUpper(levelsSuffix)
+	case kindSuffixed:
+		return of(kindNames[kindInt]) + strings.ToUpper(p.suffix)
 	case kindEnum:
 		if isDynamic(p.enum) {
 			if own, ok := listedKinds[p.enum.Type()]; ok {

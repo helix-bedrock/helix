@@ -1,6 +1,7 @@
 package command
 
 import (
+	"fmt"
 	"reflect"
 	"strings"
 )
@@ -147,6 +148,26 @@ func (m *matcher) checkLine(sc *Scanner, start int) *ParseError {
 	rest := &Scanner{Line: sc.Line, i: at, Base: sc.Base, Full: sc.Full}
 	_, _, err := inner.best(rest)
 	return err
+}
+
+// CheckLine reports what is wrong with a line of a function, a command without its slash, as BDS
+// words it: a command that is not there, or arguments that do not read. What it names, such as a
+// player or a function, is not looked for, nor is whether src may run it.
+func (m *Manager) CheckLine(src Source, line string) error {
+	name, rest, _ := strings.Cut(line, " ")
+	if strings.HasPrefix(name, "/") {
+		return fmt.Errorf("unknown or invalid command '%s' (Commands in functions may not begin with '/')", name)
+	}
+	t := m.state.Load()
+	c, ok := t.byName[strings.ToLower(name)]
+	if !ok || c.permission == Internal {
+		return fmt.Errorf("unknown or invalid command '%s'", name)
+	}
+	mt := &matcher{m: m, t: t, src: src, cmd: c, lazy: true}
+	if _, _, err := mt.best(&Scanner{Line: rest, Base: len(line) - len(rest), Full: line}); err != nil {
+		return fmt.Errorf("command failed to parse with error '%w'", err)
+	}
+	return nil
 }
 
 // chained reports whether the command has a Chain argument.

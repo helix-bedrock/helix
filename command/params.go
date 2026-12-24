@@ -191,8 +191,15 @@ type BlockState struct {
 // against any block; the command does that.
 type BlockStates []BlockState
 
-// Levels is a whole number written with an l or L right after it, as /xp takes levels.
+// Suffixed is a whole number type written with a letter right after it, small or capital, such as
+// the 5L of /xp or the 10s of /schedule.
+type Suffixed interface{ Suffix() string }
+
+// Levels is a whole number written with an l right after it, as /xp takes levels.
 type Levels int32
+
+// Suffix is what follows the number.
+func (Levels) Suffix() string { return "l" }
 
 // Range is a range of whole numbers as typed: 5, 1.., ..5 or 1..5, with a ! before it for
 // everything else. The command reads it.
@@ -225,6 +232,12 @@ type DynamicEnum interface {
 type PrefixedEnum interface {
 	DynamicEnum
 	Prefix() string
+}
+
+// PathEnum is a DynamicEnum of paths, such as functions' names: a word may have / inside.
+type PathEnum interface {
+	DynamicEnum
+	Path()
 }
 
 // TypedEnum is an Enum whose value is the word as it was typed, whatever its case, instead of
@@ -292,8 +305,8 @@ const (
 	kindWildcardInt
 	// kindBlockStates is BlockStates.
 	kindBlockStates
-	// kindLevels is Levels.
-	kindLevels
+	// kindSuffixed is a Suffixed number.
+	kindSuffixed
 	// kindRange is Range.
 	kindRange
 	// kindTimeMarker is TimeMarker.
@@ -311,6 +324,8 @@ type param struct {
 	// none lets a target argument find nobody.
 	none    bool
 	literal string
+	// suffix is what follows a Suffixed number.
+	suffix string
 	// list is the name of the list a literal is sent as.
 	list string
 	enum Enum
@@ -346,7 +361,7 @@ var (
 	typeCompare       = reflect.TypeFor[CompareOperator]()
 	typeWildcardInt   = reflect.TypeFor[WildcardInt]()
 	typeBlockStates   = reflect.TypeFor[BlockStates]()
-	typeLevels        = reflect.TypeFor[Levels]()
+	typeSuffixed      = reflect.TypeFor[Suffixed]()
 	typeRange         = reflect.TypeFor[Range]()
 	typeTimeMarker    = reflect.TypeFor[TimeMarker]()
 	typeOptional      = reflect.TypeFor[optionalField]()
@@ -399,8 +414,9 @@ func paramOf(name string, t reflect.Type, literal string) (param, error) {
 		p.kind = kindWildcardInt
 	case t == typeBlockStates:
 		p.kind = kindBlockStates
-	case t == typeLevels:
-		p.kind = kindLevels
+	case t.Implements(typeSuffixed) && t.Kind() == reflect.Int32:
+		s, _ := reflect.Zero(t).Interface().(Suffixed)
+		p.kind, p.suffix = kindSuffixed, s.Suffix()
 	case t == typeRange:
 		p.kind = kindRange
 	case t == typeTimeMarker:

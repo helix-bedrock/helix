@@ -46,8 +46,9 @@ type listedKind struct {
 
 // listedKinds are the lists whose arguments have a type of their own.
 var listedKinds = map[string]listedKind{
-	commandenum.PoiType:    {arg: argTypePoiType, name: "poi type"},
-	commandenum.PoiTypeTag: {arg: argTypePoiTag, name: "poi tag"},
+	commandenum.PoiType:      {arg: argTypePoiType, name: "poi type"},
+	commandenum.PoiTypeTag:   {arg: argTypePoiTag, name: "poi tag"},
+	commandenum.FunctionName: {arg: protocol.CommandArgTypeFilepath, name: "filepath"},
 }
 
 // What the names of the lists made for one command end in.
@@ -57,9 +58,6 @@ const (
 	// aliasSuffix ends the name of the list of a command's other names.
 	aliasSuffix = "CommandAliases"
 )
-
-// levelsSuffix is what follows a Levels number.
-const levelsSuffix = "l"
 
 // chainWord is the index of a chained subcommand's word, added once.
 func (b *listBuilder) chainWord(w string) uint32 {
@@ -132,7 +130,7 @@ func (b *listBuilder) soft(enumType string, values []string) uint32 {
 	if i, ok := b.softIndex[enumType]; ok {
 		return i
 	}
-	b.names[enumType] = true
+	// A fixed list may have the same name, as BDS's two called FunctionName.
 	i := uint32(len(b.pk.DynamicEnums)) //nolint:gosec // few enums
 	b.pk.DynamicEnums = append(b.pk.DynamicEnums, protocol.DynamicEnum{Type: enumType, Values: values})
 	b.softIndex[enumType] = i
@@ -165,13 +163,13 @@ func (b *listBuilder) param(m *Manager, t *table, src Source, p param, chain uin
 		out.Options = protocol.ParamOptionHasSemanticConstraint
 	case kindBool:
 		out.Type = protocol.CommandArgValid | protocol.CommandArgEnum | b.enum(EnumBoolean, []string{commandword.True, commandword.False})
-	case kindLevels:
-		i := slices.Index(b.pk.Suffixes, levelsSuffix)
+	case kindSuffixed:
+		i := slices.Index(b.pk.Suffixes, p.suffix)
 		if i < 0 {
 			i = len(b.pk.Suffixes)
-			b.pk.Suffixes = append(b.pk.Suffixes, levelsSuffix)
+			b.pk.Suffixes = append(b.pk.Suffixes, p.suffix)
 		}
-		out.Type = protocol.CommandArgSuffixed | uint32(i) //nolint:gosec // one suffix
+		out.Type = protocol.CommandArgSuffixed | uint32(i) //nolint:gosec // few suffixes
 	case kindLiteral:
 		out.Type = protocol.CommandArgValid | protocol.CommandArgEnum | b.enum(p.list, []string{p.literal})
 		out.Options = b.options(t, p.list)

@@ -2,6 +2,7 @@ package command
 
 import (
 	"errors"
+	"fmt"
 	"math"
 	"reflect"
 	"slices"
@@ -108,13 +109,27 @@ const syntaxContext = 10
 // Report writes the error as BDS words it.
 func (e *ParseError) Report(out *Output) {
 	if e.Syntax {
-		end := min(max(e.End, e.Start), len(e.Full))
-		start := min(e.Start, end)
-		before, after := e.Full[max(start-syntaxContext, 0):start], e.Full[end:min(end+syntaxContext, len(e.Full))]
-		out.Fail(KeySyntax, before, e.Full[start:end], after)
+		before, token, after := e.around()
+		out.Fail(KeySyntax, before, token, after)
 		return
 	}
 	out.Fail(e.Key, e.Params...)
+}
+
+// Error is the error in English: BDS's words for a syntax error, else the message's key and values.
+func (e *ParseError) Error() string {
+	if !e.Syntax {
+		return strings.TrimSpace(e.Key + " " + strings.Join(e.Params, " "))
+	}
+	before, token, after := e.around()
+	return fmt.Sprintf("Syntax error: Unexpected %q: at \"%s>>%s<<%s\"", token, before, token, after)
+}
+
+// around is the part a syntax error is about, and what it shows before and after it.
+func (e *ParseError) around() (before, token, after string) {
+	end := min(max(e.End, e.Start), len(e.Full))
+	start := min(e.Start, end)
+	return e.Full[max(start-syntaxContext, 0):start], e.Full[start:end], e.Full[end:min(end+syntaxContext, len(e.Full))]
 }
 
 // Scanner reads arguments off a line.
@@ -576,10 +591,13 @@ func (m *matcher) read(sc *Scanner, p param) (reflect.Value, *ParseError) {
 			return reflect.Value{}, sc.syntaxAt(start)
 		}
 		return reflect.ValueOf(Range(w)), nil
-	case kindLevels:
-		n := strings.TrimRight(w, levelsSuffix+strings.ToUpper(levelsSuffix))
-		v, err := strconv.ParseInt(n, 10, 32)
-		if err != nil || len(n) != len(w)-1 {
+	case kindSuffixed:
+		n := len(w) - len(p.suffix)
+		if n < 0 || !strings.EqualFold(w[n:], p.suffix) {
+			return reflect.Value{}, sc.syntaxAt(start)
+		}
+		v, err := strconv.ParseInt(w[:n], 10, 32)
+		if err != nil {
 			return reflect.Value{}, sc.syntaxAt(start)
 		}
 		return reflect.ValueOf(v), nil

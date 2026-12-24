@@ -43,7 +43,10 @@ func (sc *Scanner) syntaxToken(start int) *ParseError {
 }
 
 // ReadText reads a string argument: a word or quoted text.
-func (sc *Scanner) ReadText() (string, *ParseError) {
+func (sc *Scanner) ReadText() (string, *ParseError) { return sc.readText(":") }
+
+// readText is ReadText with the characters a word may have inside, not at its start.
+func (sc *Scanner) readText(inside string) (string, *ParseError) {
 	sc.skipSpace()
 	start := sc.i
 	if start >= len(sc.Line) {
@@ -63,7 +66,7 @@ func (sc *Scanner) ReadText() (string, *ParseError) {
 	if star {
 		sc.i += len(wildcard)
 	}
-	for sc.i < len(sc.Line) && !star && (wordByte(sc.Line[sc.i]) || sc.Line[sc.i] == ':' && sc.i > start) {
+	for sc.i < len(sc.Line) && !star && (wordByte(sc.Line[sc.i]) || sc.i > start && strings.IndexByte(inside, sc.Line[sc.i]) >= 0) {
 		sc.i++
 	}
 	w := sc.Line[start:sc.i]
@@ -81,6 +84,9 @@ func (sc *Scanner) ReadText() (string, *ParseError) {
 // dynamicWord reads a soft enum's word: what a string argument takes, after the enum's prefix
 // if it has one ([PrefixedEnum]).
 func (sc *Scanner) dynamicWord(e Enum) (string, *ParseError) {
+	if _, ok := e.(PathEnum); ok {
+		return sc.readText(":/")
+	}
 	p, ok := e.(PrefixedEnum)
 	if !ok {
 		return sc.ReadText()
