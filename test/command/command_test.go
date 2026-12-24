@@ -43,6 +43,13 @@ type warp string
 func (warp) Type() string { return "Warp" }
 func (warp) Dynamic()     {}
 
+// team is a dynamic enum whose words start with a #.
+type team string
+
+func (team) Type() string   { return "Team" }
+func (team) Dynamic()       {}
+func (team) Prefix() string { return "#" }
+
 type setTime struct {
 	Set    command.Literal `cmd:"set"`
 	Amount int
@@ -235,5 +242,28 @@ func TestNumbersFinite(t *testing.T) {
 	}
 	if got := first(m.Execute(&testSource{perm: command.Owner}, "scale 2.5")); !got.Success || got.Text != "2.5" {
 		t.Errorf("scale 2.5: %+v", got)
+	}
+}
+
+// TestDynamicWords checks which words a soft enum takes, with and without a prefix: those of a
+// string argument, so no number.
+func TestDynamicWords(t *testing.T) {
+	c, err := command.NewBuilder("go", "Goes there.").Overload(func(_ command.Source, a command.Args, out *command.Output) {
+		out.Printf("warp %s", a.String("to"))
+	}, command.Param("to", warp(""))).Overload(func(_ command.Source, a command.Args, out *command.Output) {
+		out.Printf("team %s", a.String("to"))
+	}, command.Param("to", team(""))).Build()
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := command.NewManager(nil)
+	m.Register("plugin", c)
+	for line, want := range map[string]string{
+		"5a": "warp 5a", ".5": "warp .5", `"5"`: "warp 5", "a:b": "warp a:b", "*": "warp *", "#a": "team #a",
+		"5": "", "-5": "", "5.5": "", "@s": "", "~": "", "a/b": "", "#5": "", "#": "", "a!": "",
+	} {
+		if got := first(m.Execute(&testSource{}, "go "+line)); got.Success != (want != "") || want != "" && got.Text != want {
+			t.Errorf("%s: got %+v, want %q", line, got, want)
+		}
 	}
 }

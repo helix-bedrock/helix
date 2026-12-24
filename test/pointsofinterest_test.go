@@ -63,6 +63,7 @@ func TestPointsOfInterest(t *testing.T) {
 			{"0 100 0", "#minecraft:bee_home", poiAnswer("#minecraft:bee_home (minecraft:bee_nest)", 40, 0, 40)},
 			{"0 100 0", "lodestone", noPOI("[Unknown Type]")},
 			{"0 100 0", "#village", noPOI("#[Unknown Tag]")},
+			{"0 100 0", `"5"`, noPOI("[Unknown Type]")},
 		} {
 			out := s.RunCommandAndWait("execute positioned " + c.at + " run locate poi " + c.word)
 			if out == nil || len(out.Messages()) == 0 {

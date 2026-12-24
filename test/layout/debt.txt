@@ -79,7 +79,6 @@ file-min block/circuit/lectern.go 46
 file-min block/circuit/lightningrod.go 70
 file-min block/circuit/record.go 66
 file-min command/message.go 37
-file-min command/text.go 76
 file-min debug/sim/latency.go 64
 file-min debug/sim/slowtrace.go 70
 file-min game/scoreboard/ops.go 60

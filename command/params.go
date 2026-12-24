@@ -213,11 +213,18 @@ type EnumOptions interface {
 
 // DynamicEnum is an Enum whose options change while running (players online, warps): it
 // is sent as BDS's soft enum, and Manager.RefreshEnum sends new options at once. As in
-// BDS, any word is read for it, exactly as typed: the options are only suggestions, and
-// the command checks the word.
+// BDS, any word a string argument takes is read for it, exactly as typed: the options are
+// only suggestions, and the command checks the word. A number is no word without quotes.
 type DynamicEnum interface {
 	Enum
 	Dynamic()
+}
+
+// PrefixedEnum is a DynamicEnum whose words all start with the same characters, as the # of a
+// group's name. A word without them is a syntax error.
+type PrefixedEnum interface {
+	DynamicEnum
+	Prefix() string
 }
 
 // TypedEnum is an Enum whose value is the word as it was typed, whatever its case, instead of

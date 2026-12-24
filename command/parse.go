@@ -546,6 +546,15 @@ func (m *matcher) read(sc *Scanner, p param) (reflect.Value, *ParseError) {
 		}
 		return reflect.ValueOf(TimeMarker(w)), nil
 	}
+	if p.kind == kindEnum && isDynamic(p.enum) {
+		// A soft enum's options are only suggestions: BDS takes any word a string argument
+		// takes, as typed, and the command checks it.
+		w, err := sc.dynamicWord(p.enum)
+		if err != nil {
+			return reflect.Value{}, err
+		}
+		return reflect.ValueOf(w), nil
+	}
 	w, start, ok := sc.word()
 	if !ok {
 		return reflect.Value{}, sc.syntaxAt(start)
@@ -611,11 +620,6 @@ func (m *matcher) read(sc *Scanner, p param) (reflect.Value, *ParseError) {
 		if i := strings.IndexByte(w, '['); i > 0 && p.enum.Type() == EnumBlock && sc.Line[start] != '"' {
 			// Block states may touch the block's name: stone["a"=1].
 			w, sc.i = w[:i], start+i
-		}
-		if isDynamic(p.enum) {
-			// A soft enum's options are only suggestions: BDS takes any word, as typed, and
-			// the command checks it.
-			return reflect.ValueOf(w), nil
 		}
 		for _, o := range m.m.optionsOf(m.t, p.enum, m.src) {
 			if strings.EqualFold(o, w) {

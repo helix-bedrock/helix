@@ -77,3 +77,19 @@ func (sc *Scanner) ReadText() (string, *ParseError) {
 	}
 	return w, nil
 }
+
+// dynamicWord reads a soft enum's word: what a string argument takes, after the enum's prefix
+// if it has one ([PrefixedEnum]).
+func (sc *Scanner) dynamicWord(e Enum) (string, *ParseError) {
+	p, ok := e.(PrefixedEnum)
+	if !ok {
+		return sc.ReadText()
+	}
+	sc.skipSpace()
+	if !strings.HasPrefix(sc.Line[sc.i:], p.Prefix()) {
+		return "", sc.syntaxAt(sc.i)
+	}
+	sc.i += len(p.Prefix())
+	w, err := sc.ReadText()
+	return p.Prefix() + w, err
+}

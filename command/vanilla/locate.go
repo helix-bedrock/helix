@@ -84,8 +84,8 @@ type locatePOIWord string
 // Type is the list's name in BDS.
 func (locatePOIWord) Type() string { return commandenum.LocatePoiCommand }
 
-// poiType is BDS's poi_type list, the types of points of interest. Any word is read; the list only
-// suggests, and a group's word ends up here too.
+// poiType is BDS's poi_type list, the types of points of interest. The list only suggests: any
+// word is read.
 type poiType string
 
 // Type is the list's name in BDS.
@@ -102,6 +102,9 @@ func (poiTag) Type() string { return commandenum.PoiTypeTag }
 
 // Dynamic makes the list a soft enum.
 func (poiTag) Dynamic() {}
+
+// Prefix is what every group's name starts with.
+func (poiTag) Prefix() string { return identifier.TagPrefix }
 
 // locateStructure is /locate structure <structure> [useNewChunksOnly].
 type locateStructure struct {
