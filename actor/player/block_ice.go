@@ -93,7 +93,7 @@ func (s *Host) crackBrittleIce(r *world.Region, pos cube.Pos, block uint32, age 
 // blocks around show breaking particles only when the ice turns into air.
 func (s *Host) crackIce(r *world.Region, pos cube.Pos, block uint32, age int32, spread bool, name string, replace uint32) {
 	if age < brittleMaxAge {
-		if r.SetBlock(pos, 0, s.withState(block, statename.Age, age+1)) {
+		if r.SetState(pos, s.withState(block, statename.Age, age+1)) {
 			r.UpdateNeighbours(pos)
 		}
 		s.postBlockGameEvent(r, gameevent.BlockChange, pos, nil, block, true)

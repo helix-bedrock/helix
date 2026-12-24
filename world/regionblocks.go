@@ -165,6 +165,18 @@ func (r *Region) Biome(pos cube.Pos) (int16, bool) {
 // nothing, if the chunk is not loaded in this region or the call is made
 // outside the region's tick. Runs: owner.
 func (r *Region) SetBlock(pos cube.Pos, layer uint8, block uint32) bool {
+	return r.setBlock(pos, layer, block, true)
+}
+
+// SetState is SetBlock on layer 0 for a block that changes its own state, such as ice that cracks
+// one stage on: nothing new is put down, so the Ticker's Placed does not run, as BDS's onPlace.
+// Runs: owner.
+func (r *Region) SetState(pos cube.Pos, block uint32) bool {
+	return r.setBlock(pos, 0, block, false)
+}
+
+// setBlock is SetBlock, with placed for a block put down and without for a new state of the one there.
+func (r *Region) setBlock(pos cube.Pos, layer uint8, block uint32, placed bool) bool {
 	c, ok := r.chunkAt(pos)
 	if !ok {
 		if pos[1] >= r.d.r[0] && pos[1] <= r.d.r[1] && r.ticking.Load() {
@@ -187,7 +199,7 @@ func (r *Region) SetBlock(pos cube.Pos, layer uint8, block uint32) bool {
 	if layer == 0 && old != block {
 		r.blockTypeChanged(c, pos, old, block)
 	}
-	if t := r.d.conf.Ticker; t != nil && old != block {
+	if t := r.d.conf.Ticker; t != nil && placed && old != block {
 		t.Placed(r, pos, block, layer)
 	}
 	return true
