@@ -113,6 +113,7 @@ type regionSpawnKey struct{}
 // Runs: owner of the region.
 func (s *Host) SpawnTick(r *world.Region, pos mcdb.ChunkPos) {
 	s.tickStructureQueue(r, pos)
+	s.tickFunctionQueue(r, pos)
 	if s.villages != nil {
 		s.villages.chunkTick(r, pos)
 	}

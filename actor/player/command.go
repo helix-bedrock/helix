@@ -56,6 +56,15 @@ func SourcePlayer(src command.Source) (*Player, bool) {
 	return nil, false
 }
 
+// SourceReader is the player who is told what a command answers later, once it ran on another
+// region: SourcePlayer, but nobody for a line of a function, which gives no answers of its own.
+func SourceReader(src command.Source) (*Player, bool) {
+	if c, ok := src.(*ContextSource); ok && c.run != nil {
+		return nil, false
+	}
+	return SourcePlayer(src)
+}
+
 // Name is the player's name.
 func (s *CommandSource) Name() string { return s.p.name }
 

@@ -4,12 +4,15 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"path/filepath"
 	"runtime/debug"
 
 	"github.com/helix-bedrock/helix/game/daytime"
+	"github.com/helix-bedrock/helix/game/function"
 	"github.com/helix-bedrock/helix/game/gamerule"
 	"github.com/helix-bedrock/helix/game/scoreboard"
 	"github.com/helix-bedrock/helix/game/tickingarea"
+	"github.com/helix-bedrock/helix/server/pack"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/helix/world/level"
 	"github.com/helix-bedrock/world/convert"
@@ -41,7 +44,7 @@ func (w *World) Close() error {
 		}
 		w.Scheduler.Close()
 	}
-	errs = append(errs, w.saveScoreboard(), w.saveMobEvents(), w.saveTickingAreas())
+	errs = append(errs, w.saveScoreboard(), w.saveMobEvents(), w.saveTickingAreas(), w.saveSchedule(), w.Packs.Close())
 	if st := w.conf.Storage.World; st != nil {
 		errs = append(errs, st.Close())
 	}
@@ -61,7 +64,7 @@ func (w *World) Close() error {
 func (w *World) SaveLevel() error {
 	w.levelMu.Lock()
 	defer w.levelMu.Unlock()
-	if err := errors.Join(w.saveScoreboard(), w.saveMobEvents(), w.saveTickingAreas()); err != nil {
+	if err := errors.Join(w.saveScoreboard(), w.saveMobEvents(), w.saveTickingAreas(), w.saveSchedule()); err != nil {
 		return err
 	}
 	if w.db == nil {
@@ -202,6 +205,35 @@ func (w *World) saveTickingAreas() error {
 		return nil
 	}
 	return w.TickingAreas.Save(w.Store.StoreLevel, w.Store.DeleteLevel)
+}
+
+// openPacks opens the behaviour packs the world in dir uses. What is wrong with one is logged and it is
+// left out.
+func (w *World) openPacks(dir string) {
+	var err error
+	if w.Packs, err = pack.Open(filepath.Dir(w.conf.WorldsDir), dir); err != nil {
+		w.conf.Log.Warn("behaviour packs left out", "err", err)
+	}
+	for i, p := range w.Packs {
+		w.conf.Log.Info("Behaviour pack", "place", i, "name", p.Name, "id", p.ID, "version", p.Version, "path", p.Path)
+	}
+}
+
+// openSchedule loads the functions /schedule set to run later. An unreadable one is logged, left out
+// and stays in the world.
+func (w *World) openSchedule() {
+	var err error
+	if w.Schedule, err = function.LoadSchedule(w.Store.ForEachLevel); err != nil {
+		w.conf.Log.Warn("scheduled functions left out", "err", err)
+	}
+}
+
+// saveSchedule writes what changed of the functions set to run later since the last save.
+func (w *World) saveSchedule() error {
+	if w.Schedule == nil || w.Store == nil || !w.Schedule.Dirty() {
+		return nil
+	}
+	return w.Schedule.Save(w.Store.StoreLevel, w.Store.DeleteLevel)
 }
 
 // Export writes the open world into a new BDS world in dst, which must not hold a database, while

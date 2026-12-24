@@ -31,6 +31,8 @@ type ContextSource struct {
 	// runOn is the region the command runs on once RunOnExecutor moved it there; nil means
 	// the origin's.
 	runOn *world.Region
+	// run is the function the command is a line of, nil for a command of its own.
+	run *functionRun
 }
 
 // NewContextSource is the context a source runs a command in, as /execute starts from: the
@@ -100,8 +102,14 @@ func (c *ContextSource) Name() string {
 	return c.origin.Name()
 }
 
-// Permission is the origin's command level: running as another entity never changes it.
-func (c *ContextSource) Permission() command.Permission { return c.origin.Permission() }
+// Permission is the origin's command level: running as another entity never changes it. The lines
+// of a function all run at the same level, whoever runs it.
+func (c *ContextSource) Permission() command.Permission {
+	if c.run != nil {
+		return functionPermission
+	}
+	return c.origin.Permission()
+}
 
 // Position is where the command runs.
 func (c *ContextSource) Position() mgl32.Vec3 { return c.pos }

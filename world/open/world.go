@@ -23,12 +23,14 @@ import (
 	"github.com/helix-bedrock/helix/block/liquid"
 	"github.com/helix-bedrock/helix/game/daytime"
 	"github.com/helix-bedrock/helix/game/endfight"
+	"github.com/helix-bedrock/helix/game/function"
 	"github.com/helix-bedrock/helix/game/gamerule"
 	"github.com/helix-bedrock/helix/game/portal"
 	"github.com/helix-bedrock/helix/game/scoreboard"
 	"github.com/helix-bedrock/helix/game/tickingarea"
 	"github.com/helix-bedrock/helix/game/weather"
 	"github.com/helix-bedrock/helix/server/config"
+	"github.com/helix-bedrock/helix/server/pack"
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/helix/world/generator"
@@ -139,6 +141,10 @@ type World struct {
 	Scoreboard   *scoreboard.Board
 	MobEvents    *gamerule.MobEvents
 	TickingAreas *tickingarea.Areas
+	// Schedule is the functions set to run later, in level keys of their own too.
+	Schedule *function.Schedule
+	// Packs are the behaviour packs the world uses, the topmost first.
+	Packs pack.Stack
 	// Saves is what /save works on.
 	Saves *HeldSaves
 	// levelMu lets one save of level.dat run at a time.
@@ -193,6 +199,7 @@ func (w *World) Open() error {
 	}
 	ldat.Generator = gt.Level
 	w.useStores(db)
+	w.openPacks(dir)
 	// BDS never saves a count of 0: it starts at -1 and goes down. A Helix world made before
 	// Helix kept the count has 0, and its players saved small IDs, which -1 stays clear of.
 	if ldat.WorldStartCount == 0 {
@@ -325,6 +332,7 @@ func (w *World) openOverworld(typeName string, gt generator.Type, seed int64, fl
 	w.openScoreboard()
 	w.openMobEvents()
 	w.openTickingAreas()
+	w.openSchedule()
 	conf.Ticker = w.conf.BlockTicker
 	if conf.Ticker == nil {
 		circuits, err := w.vanillaTicker(doFireTick)

@@ -42,7 +42,7 @@ func runLater(out *command.Output, t command.Target, fn func(t command.Target)) 
 // one elsewhere runs on its own region's next tick, and a player who ran the command is
 // told that one's line then, as onEach does. It counts as a success already (runLater).
 func tally(src command.Source, out *command.Output, targets []command.Target, verdicts []verdict, fn func(t command.Target) int) {
-	runner, isPlayer := player.SourcePlayer(src)
+	runner, isPlayer := player.SourceReader(src)
 	names := make([][]string, len(verdicts))
 	for _, t := range targets {
 		if player.OnSource(src, t) {
@@ -68,7 +68,7 @@ func tally(src command.Source, out *command.Output, targets []command.Target, ve
 // tellLater gives a player who ran a command the lines it answered on another region: those of
 // a success only with the game rule for them on.
 func tellLater(src command.Source, out *command.Output) {
-	runner, ok := player.SourcePlayer(src)
+	runner, ok := player.SourceReader(src)
 	if !ok || out.Successes() > 0 && !runner.Host().GameRules().SendCommandFeedback {
 		return
 	}

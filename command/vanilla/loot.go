@@ -474,7 +474,7 @@ func (c lootEntity) replace(run *lootRun, items []player.ItemStack, count int) {
 		run.out.Fail(command.KeyNoTarget)
 		return
 	}
-	runner, isPlayer := player.SourcePlayer(run.src)
+	runner, isPlayer := player.SourceReader(run.src)
 	for _, t := range c.Entity.List {
 		if !run.late && player.OnSource(run.src, t) {
 			key, params, ok := c.fill(run.h, t, items, count)

@@ -54,7 +54,7 @@ file you touch before changing it, and update its entry when behaviour changes.
   moving a box or a ray through blocks, bounce, bubble columns).
 - `game/`: game-wide systems: `daytime`, `weather`, `village`, `loot`,
   `crafting`, `item` (item stacks), `portal`, `direction`, `effect` (mob effects), `gamerule`,
-  `particle`, `ride` (seats and riders), `scoreboard`, `tickingarea`, `structure`
+  `particle`, `ride` (seats and riders), `scoreboard`, `tickingarea`, `function`, `structure`
   (how a placed structure turns, mirrors and keeps cells),
   `endfight` (the dragon fight, exit portal and gateway ring; above `actor/player`).
 - `server/`: plumbing: `network` (NetherNet/RakNet transports, login steps in

@@ -30,6 +30,7 @@ import (
 	"github.com/helix-bedrock/helix/block/liquid"
 	"github.com/helix-bedrock/helix/game/crafting"
 	"github.com/helix-bedrock/helix/game/daytime"
+	"github.com/helix-bedrock/helix/game/function"
 	"github.com/helix-bedrock/helix/game/gamerule"
 	"github.com/helix-bedrock/helix/game/loot"
 	"github.com/helix-bedrock/helix/game/poi"
@@ -166,6 +167,8 @@ type HostConfig struct {
 	// TickingAreas are the world's ticking areas, held from HoldTickingAreas on; nil starts with none,
 	// unsaved.
 	TickingAreas *tickingarea.Areas
+	// Schedule is what /schedule set to run later; nil starts empty, unsaved.
+	Schedule *function.Schedule
 }
 
 // Host runs the players of one server: it admits them, owns the player
@@ -343,7 +346,9 @@ type Host struct {
 	// structures are the saved structures structure blocks and /structure share.
 	structures *structureStore
 	// queue holds the structure loads that are not finished.
-	queue      structureQueue
+	queue structureQueue
+	// functions are the world's functions and what runs them.
+	functions  functionQueue
 	mapPalette *mapPalette
 	// globalTicks counts the global owner's ticks, for saving maps.
 	globalTicks uint64
@@ -445,6 +450,7 @@ func NewHost(conf HostConfig, setup *Setup) (*Host, error) {
 	h.setUpScoreboard(conf.Scoreboard, conf.Overworld, conf.Nether, conf.End)
 	h.setUpTickingAreas(conf.TickingAreas)
 	h.startStructureQueue()
+	h.setUpFunctions(conf.Schedule)
 	h.setUpCommands()
 	if h.operators != nil {
 		h.operators.OnChange(h.operatorsChanged)
@@ -680,6 +686,7 @@ func (h *Host) panicked(v any, stack []byte) {
 func (h *Host) Close(reason int32) {
 	h.Kick(reason)
 	h.wg.Wait()
+	h.functions.close()
 	h.global.close()
 	h.saveMaps()
 	h.saveVillages()

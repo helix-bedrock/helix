@@ -86,6 +86,8 @@ var all = []command.Spec{
 	rideSpec,
 	spreadPlayersSpec,
 	helpSpec,
+	functionSpec,
+	scheduleSpec,
 }
 
 // Register puts every built-in command on a Setup. What a spec leaves out is what BDS says about
@@ -194,7 +196,7 @@ func onEach(src command.Source, out *command.Output, targets []*player.Player, f
 		out.Fail(command.KeyNoTarget)
 		return
 	}
-	runner, isPlayer := player.SourcePlayer(src)
+	runner, isPlayer := player.SourceReader(src)
 	for _, p := range targets {
 		if player.RunsOn(src, p) {
 			switch key, params, ok := fn(p); {

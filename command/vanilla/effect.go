@@ -177,7 +177,7 @@ func onEachHolder(src command.Source, out *command.Output, targets []command.Tar
 			continue
 		}
 		if !player.OnSource(src, et) {
-			runner, isPlayer := player.SourcePlayer(src)
+			runner, isPlayer := player.SourceReader(src)
 			runLater(out, et, func(t command.Target) {
 				if key, params, ok := fn(t.(player.EntityTarget)); key != "" && isPlayer && (!ok || runner.Host().GameRules().SendCommandFeedback) {
 					runner.Run(func(r *player.Player) { r.MessageTranslated(key, params...) })

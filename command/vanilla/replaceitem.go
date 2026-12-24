@@ -247,7 +247,7 @@ func (w replacement) onTargets(src command.Source, out *command.Output, targets 
 	if !ok {
 		return
 	}
-	runner, isPlayer := player.SourcePlayer(src)
+	runner, isPlayer := player.SourceReader(src)
 	var done []string
 	for _, t := range targets {
 		if player.OnSource(src, t) {

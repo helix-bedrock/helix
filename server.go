@@ -303,6 +303,7 @@ func (s *Server) newHost() (*player.Host, error) {
 		Scoreboard:         s.world.Scoreboard,
 		MobEvents:          s.world.MobEvents,
 		TickingAreas:       s.world.TickingAreas,
+		Schedule:           s.world.Schedule,
 	}, s.setup)
 	if err != nil {
 		return nil, err
@@ -318,6 +319,7 @@ func (s *Server) newHost() (*player.Host, error) {
 	}
 	s.players.Store(host)
 	s.world.HookCircuits(host)
+	host.LoadFunctions(s.world.Packs.Files())
 	host.HoldTickingAreas()
 	return host, nil
 }

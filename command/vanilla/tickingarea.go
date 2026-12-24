@@ -26,15 +26,6 @@ var tickingAreaSpec = command.Spec{
 	},
 }
 
-// taWord is a word of one of /tickingarea's one-word enums.
-type taWord[T taWordKind] string
-
-// taWordKind names a one-word enum.
-type taWordKind interface{ enum() string }
-
-// Type is the enum's name in BDS.
-func (taWord[T]) Type() string { var k T; return k.enum() }
-
 type (
 	taAddKind       struct{}
 	taRemoveKind    struct{}
@@ -55,7 +46,7 @@ func (taAllDimsKind) enum() string   { return commandenum.AllDimensions }
 
 // taAddBox is /tickingarea add <from> <to> [name] [preload].
 type taAddBox struct {
-	Mode    taWord[taAddKind]        `cmd:"mode"`
+	Mode    fixedWord[taAddKind]     `cmd:"mode"`
 	From    command.BlockPosition    `cmd:"from"`
 	To      command.BlockPosition    `cmd:"to"`
 	Name    command.Optional[string] `cmd:"name"`
@@ -71,8 +62,8 @@ func (c taAddBox) Run(src command.Source, out *command.Output) {
 
 // taAddCircle is /tickingarea add circle <center> <radius> [name] [preload].
 type taAddCircle struct {
-	Mode    taWord[taAddKind]        `cmd:"mode"`
-	Circle  taWord[taCircleKind]     `cmd:"circle"`
+	Mode    fixedWord[taAddKind]     `cmd:"mode"`
+	Circle  fixedWord[taCircleKind]  `cmd:"circle"`
 	Center  command.BlockPosition    `cmd:"center"`
 	Radius  int32                    `cmd:"radius"`
 	Name    command.Optional[string] `cmd:"name"`
@@ -160,8 +151,8 @@ func blockWords(p cube.Pos) []string {
 
 // taRemovePos is /tickingarea remove <position>.
 type taRemovePos struct {
-	Mode     taWord[taRemoveKind]  `cmd:"mode"`
-	Position command.BlockPosition `cmd:"position"`
+	Mode     fixedWord[taRemoveKind] `cmd:"mode"`
+	Position command.BlockPosition   `cmd:"position"`
 }
 
 // Run removes every area of the dimension holding the block's chunk.
@@ -174,8 +165,8 @@ func (c taRemovePos) Run(src command.Source, out *command.Output) {
 
 // taRemoveName is /tickingarea remove <name>.
 type taRemoveName struct {
-	Mode taWord[taRemoveKind] `cmd:"mode"`
-	Name string               `cmd:"name"`
+	Mode fixedWord[taRemoveKind] `cmd:"mode"`
+	Name string                  `cmd:"name"`
 }
 
 // Run removes the areas of the dimension so named.
@@ -187,7 +178,7 @@ func (c taRemoveName) Run(src command.Source, out *command.Output) {
 
 // taRemoveAll is /tickingarea remove_all.
 type taRemoveAll struct {
-	Mode taWord[taRemoveAllKind] `cmd:"mode"`
+	Mode fixedWord[taRemoveAllKind] `cmd:"mode"`
 }
 
 // Run removes every area of the dimension.
@@ -215,8 +206,8 @@ func removeTickingAreas(src command.Source, out *command.Output, done string, ma
 
 // taList is /tickingarea list [all-dimensions].
 type taList struct {
-	Mode taWord[taListKind]                      `cmd:"mode"`
-	All  command.Optional[taWord[taAllDimsKind]] `cmd:"all-dimensions"`
+	Mode fixedWord[taListKind]                      `cmd:"mode"`
+	All  command.Optional[fixedWord[taAllDimsKind]] `cmd:"all-dimensions"`
 }
 
 // Run lists the areas of the dimension, or of all of them.
@@ -281,9 +272,9 @@ func describeArea(a tickingarea.Area) string {
 
 // taPreloadPos is /tickingarea preload <position> [preload].
 type taPreloadPos struct {
-	Mode     taWord[taPreloadKind]  `cmd:"mode"`
-	Position command.BlockPosition  `cmd:"position"`
-	Preload  command.Optional[bool] `cmd:"preload"`
+	Mode     fixedWord[taPreloadKind] `cmd:"mode"`
+	Position command.BlockPosition    `cmd:"position"`
+	Preload  command.Optional[bool]   `cmd:"preload"`
 }
 
 // Run tells or sets whether the areas holding the block preload.
@@ -296,9 +287,9 @@ func (c taPreloadPos) Run(src command.Source, out *command.Output) {
 
 // taPreloadName is /tickingarea preload <name> [preload].
 type taPreloadName struct {
-	Mode    taWord[taPreloadKind]  `cmd:"mode"`
-	Name    string                 `cmd:"name"`
-	Preload command.Optional[bool] `cmd:"preload"`
+	Mode    fixedWord[taPreloadKind] `cmd:"mode"`
+	Name    string                   `cmd:"name"`
+	Preload command.Optional[bool]   `cmd:"preload"`
 }
 
 // Run tells or sets whether the area named preloads.

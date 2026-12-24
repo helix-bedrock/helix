@@ -242,10 +242,14 @@ func (s *Host) TickRate() float64 {
 // from's doing, in BDS's style for command output: in italics, "[name: text]". Runs:
 // anywhere.
 func (s *Host) TellOperators(from string, except *Player, text string) {
+	s.sendOperators(except, &packet.Text{TextType: packet.TextTypeRaw, Message: "§7§o[" + from + ": " + text + "]"})
+}
+
+// sendOperators sends a packet to every operator online but except, nil for no one. Runs: anywhere.
+func (s *Host) sendOperators(except *Player, pk packet.Packet) {
 	if s.global == nil {
 		return
 	}
-	pk := &packet.Text{TextType: packet.TextTypeRaw, Message: "§7§o[" + from + ": " + text + "]"}
 	for _, pl := range s.global.online() {
 		if pl == except {
 			continue

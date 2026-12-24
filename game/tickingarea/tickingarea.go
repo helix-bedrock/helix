@@ -201,6 +201,17 @@ func (s *Areas) Named(dim mcdb.Dimension, name string) bool {
 	return slices.ContainsFunc(s.list, func(a Area) bool { return a.Dimension == dim && strings.EqualFold(a.Name, name) })
 }
 
+// Covers reports whether one area of the dimension holds every chunk of the box from (minX, minZ) to
+// (maxX, maxZ), in chunk coordinates.
+func (s *Areas) Covers(dim mcdb.Dimension, minX, minZ, maxX, maxZ int32) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return slices.ContainsFunc(s.list, func(a Area) bool {
+		c := a.Chunks()
+		return a.Dimension == dim && c[0] <= minX && c[1] <= minZ && c[2] >= maxX && c[3] >= maxZ
+	})
+}
+
 // defaultName is what an area without a name of its own is called, before its number.
 const defaultName = "Area"
 

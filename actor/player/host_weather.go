@@ -49,8 +49,8 @@ func (s *Host) inRain(r *world.Region, top mgl32.Vec3) bool {
 	return c.RainingAt(r, pos)
 }
 
-// globalTick is what the global owner runs each tick: sleeping, plugin tasks, then the
-// weather. While the world's ticks are frozen (FreezeTicks) sleeping and the weather stand
+// globalTick is what the global owner runs each tick: sleeping, plugin tasks, the
+// weather, then the functions that are due. While the world's ticks are frozen (FreezeTicks) sleeping and the weather stand
 // still; plugin tasks run on. During a sprint the ticks the global loop owes run here in one
 // go, since the loop itself keeps the tick rate.
 func (s *Host) globalTick() {
@@ -71,9 +71,11 @@ func (s *Host) globalTick() {
 		return
 	}
 	s.weatherTick()
+	s.functionTick()
 	for sched := s.ticks.sched.Load(); sched != nil && sched.Sprinting() && s.globalSimulates(); {
 		s.sleepTick()
 		s.weatherTick()
+		s.functionTick()
 	}
 }
 

@@ -467,6 +467,11 @@ type ChestSpillEvent = moved.ChestSpillEvent
 // ChunkLoadEvent is player.ChunkLoadEvent.
 type ChunkLoadEvent = moved.ChunkLoadEvent
 
+// ChunkSquare is player.ChunkSquare.
+func ChunkSquare(a0 int, a1 int, a2 int32) (lo mcdb.ChunkPos, hi mcdb.ChunkPos) {
+	return moved.ChunkSquare(a0, a1, a2)
+}
+
 // ChunkUnloadEvent is player.ChunkUnloadEvent.
 type ChunkUnloadEvent = moved.ChunkUnloadEvent
 
@@ -3076,6 +3081,9 @@ func SourcePlace(a0 command.Source, a1 *world.Dimension) world.Place {
 
 // SourcePlayer is player.SourcePlayer.
 func SourcePlayer(a0 command.Source) (*moved.Player, bool) { return moved.SourcePlayer(a0) }
+
+// SourceReader is player.SourceReader.
+func SourceReader(a0 command.Source) (*moved.Player, bool) { return moved.SourceReader(a0) }
 
 // SourceRegion is player.SourceRegion.
 func SourceRegion(a0 command.Source) *world.Region { return moved.SourceRegion(a0) }
