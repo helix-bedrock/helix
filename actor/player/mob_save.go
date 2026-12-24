@@ -292,7 +292,7 @@ func (o *Mob) loadEquipment(data map[string]any) {
 		}
 		m, _ := l[0].(map[string]any)
 		it := itemFromNBT(m)
-		o.s.offload(it)
+		o.s.held.offloadStack(it)
 		return it, loadedPicked(m)
 	}
 	if it, picked := first(nbtkey.Mainhand); !it.Empty() {
@@ -310,7 +310,7 @@ func (o *Mob) loadEquipment(data map[string]any) {
 		}
 		m, _ := armour[i].(map[string]any)
 		if it := itemFromNBT(m); !it.Empty() {
-			o.s.offload(it)
+			o.s.held.offloadStack(it)
 			o.setItem(slot, it)
 			o.items.picked[slot] = loadedPicked(m)
 		}
@@ -444,7 +444,7 @@ func (o *Mob) loadMobItems(data map[string]any) {
 		if it.Empty() || int(slot) >= maxMobInventory {
 			continue
 		}
-		o.s.offload(it)
+		o.s.held.offloadStack(it)
 		for len(slots) <= int(slot) {
 			slots = append(slots, behavior.Item{})
 		}

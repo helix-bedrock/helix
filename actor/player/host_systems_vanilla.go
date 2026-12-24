@@ -733,7 +733,7 @@ func (s *Setup) freezeGameplay() (*gameplay, error) {
 		potions:        gs.potions,
 		blocks:         gs.blocks,
 		mining:         m,
-		durability:     durabilityTable(bp),
+		durability:     bp.Items,
 		fireResistant:  set(flags.FireResistant),
 		handEquipped:   set(flags.HandEquipped),
 		replaceables:   set(bp.Replaceable),

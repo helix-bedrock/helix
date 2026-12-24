@@ -77,9 +77,9 @@ const (
 	// ItemUnlocked is no lock.
 	ItemUnlocked ItemLock = 0
 	// ItemLockedInSlot keeps the item in its slot.
-	ItemLockedInSlot ItemLock = itemLockInSlot
+	ItemLockedInSlot ItemLock = 1
 	// ItemLockedInInventory keeps the item in the player's own slots.
-	ItemLockedInInventory ItemLock = itemLockInInventory
+	ItemLockedInInventory ItemLock = 2
 )
 
 // Lock is how the item is locked.

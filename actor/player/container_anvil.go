@@ -544,7 +544,7 @@ func (g *gameplay) keepCurses(result ItemStack, inputs ...ItemStack) (out ItemSt
 	if count > grindstoneMaxCurses {
 		return result, kept, false
 	}
-	writeEnchants(&result, l)
+	result = result.withEnchants(l.lists[:]...)
 	return withTag(result, nbtkey.RepairCost, grindstoneCurseCost[count]), kept, true
 }
 

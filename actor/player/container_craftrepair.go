@@ -103,7 +103,7 @@ func (g *gameplay) addCurses(result ItemStack, inputs ...ItemStack) ItemStack {
 		added = g.add(&l, v) || added
 	}
 	if added {
-		writeEnchants(&result, l)
+		result = result.withEnchants(l.lists[:]...)
 	}
 	return result
 }

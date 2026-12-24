@@ -282,8 +282,8 @@ func (s *Host) NewItem(name string, count int, meta int16) (ItemStack, bool) {
 		break
 	}
 	// Block items that are not in the creative inventory, such as command blocks.
-	if t := oldItemTables(); it.Block == nil && t != nil {
-		it.Block = t.savedBlock(name)
+	if it.Block == nil {
+		it.Block = itemBlock(name)
 	}
 	return it, true
 }

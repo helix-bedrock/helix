@@ -115,7 +115,7 @@ var savedDurability = sync.OnceValue(func() map[string]data.Durability {
 	if err != nil {
 		return nil // a server does not start without the table (setUpGameplay)
 	}
-	return durabilityTable(b)
+	return b.Items
 })
 
 // fixAux corrects the aux value of an item just read, as BDS does on load. Old worlds keep
@@ -138,6 +138,13 @@ func (s *ItemStack) fixAux() {
 		}
 		s.Meta = 0
 	}
+}
+
+// bare returns the stack without a network ID and without the saved fields Helix does not
+// use, as an item made anew.
+func (s ItemStack) bare() ItemStack {
+	s.netID, s.saved = 0, nil
+	return s
 }
 
 // nbt returns the item as BDS saves it: an empty slot in a list with slot

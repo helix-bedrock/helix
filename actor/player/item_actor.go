@@ -144,7 +144,7 @@ func (s *Host) placeItem(r *world.Region, i *ItemActor, pos mgl32.Vec3) {
 func (s *Host) newItem(stack ItemStack, vel mgl32.Vec3, pickupDelay, throwTime int32) *ItemActor {
 	// A stack in the world has no slot, so no network ID the client names.
 	stack.netID = 0
-	s.offload(stack)
+	s.held.offloadStack(stack)
 	return &ItemActor{s: s, stack: stack, vel: vel, pickupDelay: pickupDelay, throwTime: throwTime, health: itemHealth, thrower: behavior.NoID}
 }
 
@@ -285,7 +285,7 @@ func (s *Host) restoreItem(r *world.Region, at mcdb.ChunkPos, saved chunk.Entity
 	// shulker box of books twice, once as millions of map entries and strings. saveEntity
 	// writes Item from the stack again.
 	delete(saved.Data, nbtkey.Item)
-	s.offload(stack)
+	s.held.offloadStack(stack)
 	i := &ItemActor{s: s, stack: stack, saved: saved.Data, health: itemHealth, thrower: savedThrower(saved.Data)}
 	i.stay.load(saved.Data)
 	if h, isShort := saved.Data[nbtkey.Health].(int16); isShort {

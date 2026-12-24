@@ -1,6 +1,7 @@
 package player
 
 import (
+	"encoding/hex"
 	"maps"
 
 	"github.com/helix-bedrock/world/cube"
@@ -35,8 +36,10 @@ func (c *Chest) warmFromHeld() bool {
 	if h == nil {
 		return false
 	}
-	list := c.s.heldList(h)
-	if list == nil {
+	list, ok := c.s.held.list(h)
+	if !ok {
+		sum := h.record()
+		c.s.log.Error("read item contents", "record", hex.EncodeToString(sum[:8]))
 		return true
 	}
 	for _, item := range compounds(list) {

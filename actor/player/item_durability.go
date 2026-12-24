@@ -3,7 +3,6 @@ package player
 import (
 	"maps"
 
-	"github.com/helix-bedrock/helix-data/data"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/nbtkey"
 )
@@ -166,11 +165,11 @@ func (g *gameplay) applyWear(s *ItemStack, n int32) (changed, broke bool) {
 	return true, broke
 }
 
-// durabilityTable indexes helix-data's durability by item name.
-func durabilityTable(b *data.BreakPlace) map[string]data.Durability { return b.Items }
-
-// Damage is the damage an item has taken, 0 when new.
-func (s ItemStack) Damage() int32 { return itemDamage(s) }
+// Damage is the damage an item has taken, 0 when new (BDS's int tag "Damage").
+func (s ItemStack) Damage() int32 {
+	d, _ := s.Tag[nbtkey.Damage].(int32)
+	return d
+}
 
 // MaxDamage is the most damage an item can take before it breaks, 0 for an item without
 // durability.

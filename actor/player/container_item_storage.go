@@ -191,10 +191,10 @@ func (s ItemStack) withStored(reg *registry.Registry, items []ItemStack) ItemSta
 	return s
 }
 
-// itemWeight is what a stack weighs in a storage item, as BDS does: a storage
+// weight is what a stack weighs in a storage item, as BDS does: a storage
 // item weighs its StorageWeight plus what it holds, any other item its count times
 // 64 / its stack size (whole numbers).
-func itemWeight(reg *registry.Registry, s ItemStack) int {
+func (s ItemStack) weight(reg *registry.Registry) int {
 	if s.Empty() {
 		return 0
 	}
@@ -215,7 +215,7 @@ func itemWeight(reg *registry.Registry, s ItemStack) int {
 func storedWeight(reg *registry.Registry, items []ItemStack) int {
 	w := 0
 	for _, it := range items {
-		w += itemWeight(reg, it)
+		w += it.weight(reg)
 	}
 	return w
 }
@@ -241,7 +241,7 @@ func storeLimit(reg *registry.Registry, rules *registry.ItemStorage, inSlot, s I
 	}
 	one := s
 	one.Count = 1
-	w := itemWeight(reg, one)
+	w := one.weight(reg)
 	left := rules.WeightLimit - current
 	if w > left {
 		return 0
@@ -333,7 +333,7 @@ func (p *Player) storageAccepts(r slotRef, s ItemStack) bool {
 	reg := p.s.reg
 	current, inSlot := storedWeight(reg, w.items), *r.stack
 	if !inSlot.Empty() && !inSlot.stacksWith(s) {
-		current -= itemWeight(reg, inSlot)
+		current -= inSlot.weight(reg)
 		inSlot = ItemStack{}
 	}
 	return int(s.Count) <= storeLimit(reg, w.rules, inSlot, s, current)

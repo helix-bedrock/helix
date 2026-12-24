@@ -426,7 +426,7 @@ func NewHost(conf HostConfig, setup *Setup) (*Host, error) {
 	h.trackers = newTrackDB(conf.WorldStore)
 	h.structures = newStructureStore(conf.WorldStore)
 	if conf.Items != nil {
-		h.startHeldWriter(conf.Items)
+		h.held = newHeldWriter(conf.Items, h.log)
 	}
 	h.maxPlayers.Store(int32(conf.MaxPlayers)) //nolint:gosec // a player count
 	h.noCheats.Store(conf.Level.NoCheats)
@@ -682,7 +682,7 @@ func (h *Host) Close(reason int32) {
 	h.saveMaps()
 	h.saveVillages()
 	h.savePOIs()
-	h.stopHeldWriter()
+	h.held.stop()
 }
 
 // isClosed reports whether err only says the connection was closed.

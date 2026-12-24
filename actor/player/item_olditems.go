@@ -56,11 +56,16 @@ func namedItem(s string) (string, int16) {
 			s, aux = s[:i], int16(n)
 		}
 	}
-	s = identifier.Full(s)
+	return upgradedItem(identifier.Full(s), aux)
+}
+
+// upgradedItem is the current item and aux value of an item's full name, which may be an old
+// one, and its aux value.
+func upgradedItem(name string, aux int16) (string, int16) {
 	if t := oldItemTables(); t != nil {
-		return t.items.Upgrade(s, aux)
+		return t.items.Upgrade(name, aux)
 	}
-	return s, aux
+	return name, aux
 }
 
 // savedItemName is the name in a saved item, or the name its number stood for.
@@ -112,9 +117,13 @@ func (s *ItemStack) upgrade(m map[string]any) {
 	}
 }
 
-// savedBlock is the block of a block item that is saved without one and has aux value 0,
+// itemBlock is the block of a block item that is saved without one and has aux value 0,
 // or nil for an item that places none.
-func (t *oldItems) savedBlock(item string) map[string]any {
+func itemBlock(item string) map[string]any {
+	t := oldItemTables()
+	if t == nil {
+		return nil
+	}
 	name, ok := t.items.Block(item)
 	if !ok {
 		return nil

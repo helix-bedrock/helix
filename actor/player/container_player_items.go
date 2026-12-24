@@ -55,7 +55,7 @@ func (inv *playerItems) Slot(i int) ItemStack {
 func (inv *playerItems) offload(s *Host) {
 	for _, list := range [...][]ItemStack{inv.main[:], inv.armor[:], inv.offhand[:], inv.ui[:], inv.ender[:]} {
 		for _, it := range list {
-			s.offload(it)
+			s.held.offloadStack(it)
 		}
 	}
 }
@@ -139,6 +139,15 @@ func compounds(v any) []map[string]any {
 	return out
 }
 
+// loadedItem is a saved item read back with a network ID, its big contents handed to the
+// writer. Every holder of items loads through it.
+func (s *Host) loadedItem(m map[string]any) ItemStack {
+	st := withID(itemFromNBT(m), s.nextStackID)
+	s.held.offloadStack(st)
+	return st
+}
+
+// withID gives a stack that is not empty a new network ID from ids.
 func withID(s ItemStack, ids func() int32) ItemStack {
 	if !s.Empty() {
 		s.netID = ids()

@@ -114,7 +114,7 @@ func (p *Player) loadCrossbow(held ItemStack, drawn int32) {
 	}
 	loaded := ammo
 	loaded.Count = count
-	loaded.netID, loaded.saved = 0, nil
+	loaded = loaded.bare()
 	inv := &p.inventory
 	bow := &inv.main[inv.held]
 	bow.Tag = cloneTag(bow.Tag)

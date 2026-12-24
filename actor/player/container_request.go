@@ -22,10 +22,7 @@ const (
 
 // Item locks, as BDS keeps them in an item's "minecraft:item_lock" tag: locked in its slot,
 // or kept in the player's inventory.
-const (
-	itemLockInSlot      = 1
-	itemLockInInventory = 2
-)
+const ()
 
 // assignmentsKept is how many past requests' slots a request may name by
 // request ID (the client does so for requests not yet answered).
@@ -717,7 +714,7 @@ func (p *Player) mayRemove(r slotRef, s ItemStack) bool {
 	if !s.Empty() && !p.mayTake(r.kind) {
 		return false
 	}
-	if lock, _ := s.Tag[nbtkey.ItemLock].(uint8); lock == itemLockInSlot {
+	if s.Lock() == ItemLockedInSlot {
 		return false
 	}
 	return r.kind != containerArmor || p.creative() || !p.s.game.itemHas(s, func(e *Enchantment) bool { return e.StaysWorn })
@@ -730,7 +727,7 @@ func (p *Player) mayPlace(r slotRef, s ItemStack) bool {
 	if s.Empty() {
 		return true
 	}
-	if lock, _ := s.Tag[nbtkey.ItemLock].(uint8); lock == itemLockInSlot {
+	if s.Lock() == ItemLockedInSlot {
 		return false
 	}
 	// A locked item stays with the player: BDS 1.26.60's validation of every other container
@@ -809,12 +806,8 @@ func playerOwnSlot(kind byte) bool {
 // hasEnchant reports whether the item has an enchantment, read from the
 // "ench" list BDS saves.
 func hasEnchant(s ItemStack, id int16) bool {
-	for _, e := range compounds(s.Tag[nbtkey.Ench]) {
-		if v, _ := e[nbtkey.ID].(int16); v == id {
-			return true
-		}
-	}
-	return false
+	_, ok := firstEnchantLevel(s, id)
+	return ok
 }
 
 // mineBlockAction is the held tool's mine block action, sent in the player's input as it

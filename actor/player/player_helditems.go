@@ -2,6 +2,7 @@ package player
 
 import (
 	"crypto/sha256"
+	"log/slog"
 	"maps"
 	"sync/atomic"
 
@@ -126,6 +127,17 @@ func (h *heldItems) saved() (string, any) {
 	return "", nil
 }
 
+// onDisk reports whether the contents are in their record, no longer in memory only.
+func (h *heldItems) onDisk() bool { return h.stored.Load() }
+
+// record is the name of the contents' record, their SHA-256; zero until they are stored.
+func (h *heldItems) record() [32]byte {
+	if !h.stored.Load() {
+		return [32]byte{}
+	}
+	return h.sum
+}
+
 // listTag is the tag the holder stands in for.
 func (h *heldItems) listTag() string {
 	if h.pages {
@@ -240,7 +252,8 @@ type heldWriter struct {
 	store ItemContents
 	queue chan *heldItems
 	done  chan struct{}
-	host  *Host
+	// log gets the errors of the store.
+	log *slog.Logger
 }
 
 // heldQueue is how many holders may wait to be written; more stay in memory.
@@ -249,30 +262,40 @@ const heldQueue = 1 << 14
 // heldBatchBytes is about how much one commit of item contents writes.
 const heldBatchBytes = 32 << 20
 
-// startHeldWriter starts writing held items to store.
-func (s *Host) startHeldWriter(store ItemContents) {
-	w := &heldWriter{store: store, queue: make(chan *heldItems, heldQueue), done: make(chan struct{}), host: s}
-	s.held = w
+// newHeldWriter starts writing held items to store.
+func newHeldWriter(store ItemContents, log *slog.Logger) *heldWriter {
+	w := &heldWriter{store: store, queue: make(chan *heldItems, heldQueue), done: make(chan struct{}), log: log}
 	go w.run()
+	return w
 }
 
-// stopHeldWriter stops the writer; holders not written keep their items in memory and save
-// them in place.
-func (s *Host) stopHeldWriter() {
-	if s.held == nil {
+// stop stops the writer; holders not written keep their items in memory and save them in
+// place. A nil writer has nothing to stop.
+func (w *heldWriter) stop() {
+	if w == nil {
 		return
 	}
-	close(s.held.queue)
-	<-s.held.done
+	close(w.queue)
+	<-w.done
 }
 
-// offload hands every big holder in the stack's tag to the writer. Runs: anywhere.
-func (s *Host) offload(st ItemStack) {
-	if s.held == nil {
+// list is the items a holder holds, read from the writer's store if they are there. A nil
+// writer has no store; ok is false when they cannot be read.
+func (w *heldWriter) list(h *heldItems) (items nbt.Raw, ok bool) {
+	if w == nil {
+		return h.list(nil)
+	}
+	return h.list(w.store)
+}
+
+// offloadStack hands every big holder in the stack's tag to the writer; a nil writer takes
+// none. Runs: anywhere.
+func (w *heldWriter) offloadStack(st ItemStack) {
+	if w == nil {
 		return
 	}
 	for _, h := range [...]*heldItems{tagHolder(st.Tag), pagesHolder(st.Tag)} {
-		s.held.offload(h)
+		w.offload(h)
 	}
 }
 
@@ -296,33 +319,6 @@ func (w *heldWriter) offload(h *heldItems) {
 	default:
 		h.queued.Store(false)
 	}
-}
-
-// loadedItem is a saved item read back with a network ID, its big contents handed to the
-// writer. Every holder of items loads through it.
-func (s *Host) loadedItem(m map[string]any) ItemStack {
-	st := withID(itemFromNBT(m), s.nextStackID)
-	s.offload(st)
-	return st
-}
-
-// heldList is what a held item list holds: the holder's items, read from disk if they are
-// there, or v as it is.
-func (s *Host) heldList(v any) any {
-	h, ok := v.(*heldItems)
-	if !ok {
-		return v
-	}
-	var store ItemContents
-	if s.held != nil {
-		store = s.held.store
-	}
-	r, ok := h.list(store)
-	if !ok {
-		s.log.Error("read item contents", "sum", h.sum[:8])
-		return nil
-	}
-	return r
 }
 
 // run writes holders as they come, a batch at a time.
@@ -365,7 +361,7 @@ func (w *heldWriter) write(batch []*heldItems) {
 		kept = append(kept, h)
 	}
 	if err := w.store.StoreItems(list, sums); err != nil {
-		w.host.log.Error("store item contents", "err", err)
+		w.log.Error("store item contents", "err", err)
 		for _, h := range kept {
 			h.queued.Store(false)
 		}

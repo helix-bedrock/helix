@@ -201,10 +201,7 @@ func (inv *playerItems) findPicked(s ItemStack) int {
 }
 
 // lockedInSlot says the stack may not leave its slot.
-func lockedInSlot(s ItemStack) bool {
-	lock, _ := s.Tag[nbtkey.ItemLock].(uint8)
-	return lock == itemLockInSlot
-}
+func lockedInSlot(s ItemStack) bool { return s.Lock() == ItemLockedInSlot }
 
 // pick is BDS's pick into the inventory. What the inventory holds comes to the hotbar: selected
 // there, else swapped with an empty hotbar slot, else with the held slot. Only creative makes

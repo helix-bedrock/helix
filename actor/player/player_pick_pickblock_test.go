@@ -47,7 +47,7 @@ func TestPick(t *testing.T) {
 	for i := range hotbarSize {
 		inv.main[i] = dirt
 	}
-	inv.main[3].Tag = map[string]any{"minecraft:item_lock": uint8(itemLockInSlot)}
+	inv.main[3].Tag = map[string]any{"minecraft:item_lock": uint8(ItemLockedInSlot)}
 	if inv.pick(sand, true) {
 		t.Error("replaced an item locked in its slot")
 	}

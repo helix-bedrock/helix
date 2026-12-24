@@ -142,7 +142,7 @@ func (c *Chest) placedFrom(r *world.Region, pl *Placement) {
 		c.facing = uint8(pl.Face) //nolint:gosec // checked just here
 	}
 	c.changed = true
-	if h := tagHolder(pl.Item.Tag); h != nil && h.stored.Load() {
+	if h := tagHolder(pl.Item.Tag); h != nil && h.onDisk() {
 		c.holdFrom(h)
 	}
 	for _, item := range compounds(pl.Item.Tag[nbtkey.Items]) {

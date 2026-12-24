@@ -24,13 +24,13 @@ var commandItemNames = sync.OnceValue(func() *data.CommandItemNames {
 
 // itemFamilies are the old names of split items by the name of their first item.
 var itemFamilies = sync.OnceValue(func() map[string]string {
-	t, names := oldItemTables(), commandItemNames()
-	if t == nil || names == nil {
+	names := commandItemNames()
+	if names == nil {
 		return nil
 	}
 	families := make(map[string]string, len(names.Split))
 	for _, old := range names.Split {
-		first, _ := t.items.Upgrade(old, 0)
+		first, _ := upgradedItem(old, 0)
 		families[first] = old
 	}
 	return families
@@ -57,9 +57,9 @@ var kindBits = map[string]int16{
 // commandItem is the item and aux value a command means by a name and data value, in the order
 // NewItem takes them.
 func commandItem(name string, data int16, count int) (item string, n int, aux int16) {
-	t, names := oldItemTables(), commandItemNames()
+	names := commandItemNames()
 	full := identifier.Full(name)
-	if t == nil || names == nil || !identifier.Vanilla(full) {
+	if names == nil || !identifier.Vanilla(full) {
 		return name, count, data
 	}
 	if family, ok := itemFamilies()[full]; ok {
@@ -71,9 +71,9 @@ func commandItem(name string, data int16, count int) (item string, n int, aux in
 	if mask, ok := kindBits[full]; ok {
 		data &= mask
 	}
-	item, aux = t.items.Upgrade(full, data)
+	item, aux = upgradedItem(full, data)
 	// A value no item had is the first item.
-	if first, zero := t.items.Upgrade(full, 0); item != first && aux == data && data != 0 {
+	if first, zero := upgradedItem(full, 0); item != first && aux == data && data != 0 {
 		return first, count, zero
 	}
 	return item, count, aux

@@ -686,14 +686,15 @@ func (g *gameplay) add(l *enchantList, v EnchantLevel) bool {
 	return true
 }
 
-// writeEnchants saves a list on s, on a Tag of its own.
-func writeEnchants(s *ItemStack, l enchantList) {
+// withEnchants returns the stack with only the enchantments of lists, one list after the
+// other, on a Tag of its own.
+func (s ItemStack) withEnchants(lists ...[]EnchantLevel) ItemStack {
 	tag := maps.Clone(s.Tag)
 	if tag == nil {
 		tag = map[string]any{}
 	}
 	var saved []any
-	for _, list := range l.lists {
+	for _, list := range lists {
 		for _, v := range list {
 			saved = append(saved, map[string]any{nbtkey.ID: v.ID, nbtkey.EnchLevel: v.Level})
 		}
@@ -704,6 +705,7 @@ func writeEnchants(s *ItemStack, l enchantList) {
 		tag[nbtkey.Ench] = saved
 	}
 	s.Tag = tag
+	return s
 }
 
 // applyEnchants is BDS's adding of a list to an item: what fits goes on, and a book
@@ -721,7 +723,7 @@ func (g *gameplay) applyEnchants(s *ItemStack, from enchantList) {
 		if s.Name == itemname.Book {
 			s.Name = itemname.EnchantedBook
 		}
-		writeEnchants(s, l)
+		*s = s.withEnchants(l.lists[:]...)
 	}
 }
 
@@ -757,32 +759,35 @@ func (g *gameplay) enchantWeight(l enchantList, book bool) int32 {
 }
 
 // Enchants returns the enchantments saved on the item, in the order it saves them.
-func (s ItemStack) Enchants() []EnchantLevel { return flatEnchants(s) }
+func (s ItemStack) Enchants() []EnchantLevel {
+	var out []EnchantLevel
+	enchantLevels(s, func(id, level int16) { out = append(out, EnchantLevel{ID: id, Level: level}) })
+	return out
+}
 
 // WithEnchant returns the item with an enchantment at level, whatever the rules say:
 // level replaces one already there. Use Host.AddEnchant for the rules.
 func (s ItemStack) WithEnchant(id, level int16) ItemStack {
 	list := s.WithoutEnchant(id).Enchants()
-	var l enchantList
-	l.lists[0] = append(list, EnchantLevel{ID: id, Level: level})
-	writeEnchants(&s, l)
-	return s
+	return s.withEnchants(append(list, EnchantLevel{ID: id, Level: level}))
 }
 
 // WithoutEnchant returns the item without an enchantment.
 func (s ItemStack) WithoutEnchant(id int16) ItemStack {
-	var l enchantList
-	for _, v := range flatEnchants(s) {
+	var kept []EnchantLevel
+	for _, v := range s.Enchants() {
 		if v.ID != id {
-			l.lists[0] = append(l.lists[0], v)
+			kept = append(kept, v)
 		}
 	}
-	writeEnchants(&s, l)
-	return s
+	return s.withEnchants(kept)
 }
 
 // RepairCost returns what anvils have added to the item's price.
-func (s ItemStack) RepairCost() int32 { return repairCost(s) }
+func (s ItemStack) RepairCost() int32 {
+	v, _ := s.Tag[nbtkey.RepairCost].(int32)
+	return v
+}
 
 // WithRepairCost returns the item with that price.
 func (s ItemStack) WithRepairCost(cost int32) ItemStack { return withTag(s, nbtkey.RepairCost, cost) }

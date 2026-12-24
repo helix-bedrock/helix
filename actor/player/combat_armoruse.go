@@ -2,7 +2,6 @@ package player
 
 import (
 	"github.com/helix-bedrock/protocol/packet"
-	"github.com/helix-bedrock/world/nbtkey"
 
 	"github.com/helix-bedrock/helix-data/itemname"
 )
@@ -76,7 +75,7 @@ func vanillaEquipArmor(p *Player, held ItemStack) bool {
 	}
 	inv := &p.inventory
 	worn := inv.armor[t.ArmorSlot]
-	if lock, _ := held.Tag[nbtkey.ItemLock].(uint8); lock == itemLockInSlot {
+	if held.Lock() == ItemLockedInSlot {
 		return false
 	}
 	if !p.mayRemove(slotRef{kind: containerArmor, stack: &inv.armor[t.ArmorSlot]}, worn) {
