@@ -27,9 +27,10 @@ const (
 	// neighbourDelay is how long a column cell waits after a neighbour changed before it
 	// checks its base again: a base change travels up the column one cell per 6 ticks.
 	neighbourDelay = 6
-	// baseDelay is how long soul sand or magma waits after water arrived above it before
-	// it starts a column, on the random ticking queue.
-	baseDelay = 2
+	// baseDelay is how long soul sand waits after water arrived above it before it starts a
+	// column, on the random ticking queue, and magmaDelay how long magma does, on the other.
+	baseDelay  = 2
+	magmaDelay = 1
 )
 
 // kind is what the column code reads of a block state.
@@ -145,10 +146,14 @@ func (t *Ticker) NeighbourChanged(r *world.Region, pos, from cube.Pos, block uin
 	}
 }
 
-// queueBase asks for the tick of soul sand or magma at pos that starts a column, on the
-// random ticking queue as BDS; magma only when no tick of its own is waiting.
+// queueBase asks for the tick of soul sand or magma at pos that starts a column: soul sand on the
+// random ticking queue, so never at random tick speed 0; magma on the ticking queue, and only when
+// no tick of its own is waiting. As BDS 1.26.70, measured.
 func (t *Ticker) queueBase(r *world.Region, pos cube.Pos, block uint32) {
-	if t.kindOf(block) == kindMagma && r.HasScheduledTick(pos, block) {
+	if t.kindOf(block) == kindMagma {
+		if !r.HasScheduledTick(pos, block) {
+			r.ScheduleTick(pos, block, magmaDelay, 0)
+		}
 		return
 	}
 	r.ScheduleRandomTick(pos, block, baseDelay, 0)

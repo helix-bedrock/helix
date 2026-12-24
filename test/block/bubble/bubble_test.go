@@ -120,6 +120,18 @@ func TestColumnLifecycle(t *testing.T) {
 			fail = "the column climbed out of the water"
 			return
 		}
+		if len(r.AppendTickDelays(nil, p)) != 0 {
+			fail = "soul sand asked for a tick on the ordinary queue"
+			return
+		}
+		beside := p.Add(cube.Pos{2, 0, 0})
+		r.SetBlock(beside, 0, magma)
+		r.SetBlock(beside.Side(cube.FaceUp), 0, water)
+		r.UpdateNeighbours(beside.Side(cube.FaceUp))
+		if len(r.AppendTickDelays(nil, beside)) != 1 {
+			fail = "magma asked for no tick on the ordinary queue"
+			return
+		}
 		put(r, 0, magma)
 		tickUp(r)
 		for dy := 1; dy <= 3; dy++ {
