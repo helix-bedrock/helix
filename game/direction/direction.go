@@ -9,6 +9,8 @@
 // system whose order is its own alone lists the faces itself.
 //
 // All values are plain and safe to use from any goroutine.
+//
+// API: stable
 package direction
 
 import (

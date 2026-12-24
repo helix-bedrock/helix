@@ -1,6 +1,8 @@
 // Package blockuse is what vanilla's doors, trapdoors, fence gates, levers and
 // buttons do when used, as BDS 1.26.60 does it: their state, their sounds and
 // the blocks that react later. Power itself is the circuit package's.
+//
+// API: advanced (block behaviour follows Minecraft versions).
 package blockuse
 
 import (

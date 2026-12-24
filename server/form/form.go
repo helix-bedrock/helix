@@ -5,6 +5,8 @@
 // An answer is checked against the form it answers before anyone reads it: a client may send
 // anything, so one that does not fit (a button the form does not have, a value of the wrong
 // kind or out of range) counts as the form closed. That check is Helix's own rule.
+//
+// API: stable
 package form
 
 import (

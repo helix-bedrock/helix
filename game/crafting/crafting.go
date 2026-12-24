@@ -1,6 +1,8 @@
 // Package crafting holds the recipes a player crafts with and BDS 1.26.60's rule
 // for whether a crafting grid fits one. It knows nothing of players: the player
 // package checks requests and moves items.
+//
+// API: advanced (the recipe rules follow Minecraft versions).
 package crafting
 
 import (

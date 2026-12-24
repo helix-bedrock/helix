@@ -10,6 +10,8 @@
 // with `go tool pprof`.
 //
 // It is internal: the server program starts it, and it has no public settings yet.
+//
+// API: internal (the server's own watch; plugins have no use for it).
 package memwatch
 
 import (

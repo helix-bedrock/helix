@@ -18,6 +18,8 @@
 // sugar cane, cactus) are in plants.go. Bamboo and kelp are in bamboo.go; vines, weeping, twisting and cave vines in vines.go; big and
 // small dripleaf in dripleaf.go; sea pickles in pickle.go. Not ported: saplings, mobs trampling
 // (only players do in Helix), and raids eating crops (minecraft:on_raided).
+//
+// API: advanced (block behaviour follows Minecraft versions).
 package farm
 
 import (

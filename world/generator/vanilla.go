@@ -1,6 +1,8 @@
 // Package generator holds the world generators a server can pick by name:
 // vanilla terrain from the worldgen library, BDS's flat world and the void,
 // and the table plugins add their own to. See [Types].
+//
+// API: stable
 package generator
 
 import (

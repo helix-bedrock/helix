@@ -1,6 +1,8 @@
 // Package daytime is the world's clock and what the time of day means for the sky, as BDS
 // 1.26.60 has it: the overworld clock, the sun's angle, how dark the sky is, and what a
 // daylight sensor reads.
+//
+// API: advanced (may change with Minecraft versions).
 package daytime
 
 import (

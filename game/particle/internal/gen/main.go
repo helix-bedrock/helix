@@ -3,6 +3,8 @@
 // particle_effect.description.identifier).
 //
 //	go run ./game/particle/internal/gen <bedrock-samples checkout> [version]
+//
+// API: internal (a tool of this repo).
 package main
 
 import (

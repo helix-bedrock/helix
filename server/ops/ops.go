@@ -9,6 +9,8 @@
 // Only identities Xbox Live vouched for are trusted. With online mode off, a client may
 // claim any name and any XUID, so the list matches no one and binds nothing: it grants
 // nothing until online mode is on.
+//
+// API: internal; plugins reach operators through actor/player's Host.
 package ops
 
 import (

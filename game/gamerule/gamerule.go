@@ -1,6 +1,8 @@
 // Package gamerule holds the level's game rules: their names, limits and values, as BDS 1.26.70
 // has them. A Rules is a plain value; the engine shares one behind an atomic pointer and swaps in
 // a changed copy.
+//
+// API: advanced (the rules follow Minecraft versions).
 package gamerule
 
 import (

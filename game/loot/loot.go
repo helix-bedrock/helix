@@ -4,6 +4,8 @@
 // items.
 //
 // Enchantment loot functions and chest loot tables are not done yet.
+//
+// API: advanced (the drop rules follow Minecraft versions).
 package loot
 
 import (

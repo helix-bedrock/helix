@@ -2,6 +2,8 @@
 // Region.SpawnParticles and Player.SpawnParticle: a name is an effect's identifier, one of
 // the vanilla effects below or one a resource pack adds. vanilla.go is generated from Mojang's
 // bedrock-samples (go run ./server/particle/internal/gen <checkout> <version>).
+//
+// API: advanced (the names follow Minecraft versions).
 package particle
 
 import (

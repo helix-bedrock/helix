@@ -1,4 +1,6 @@
 // Package regiontest opens dimensions for tests and runs parts of the tests on their regions.
+//
+// API: internal (tests only).
 package regiontest
 
 import (

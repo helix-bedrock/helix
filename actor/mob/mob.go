@@ -5,6 +5,8 @@
 //
 // Sensors and event components run (sensors.go), and the mob state components (state.go);
 // loot and saving are not hooked up yet. The player package's Mob actor owns the entity, packets and damage.
+//
+// API: advanced (mobs follow Minecraft versions).
 package mob
 
 import (

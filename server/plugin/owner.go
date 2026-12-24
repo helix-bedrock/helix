@@ -3,6 +3,8 @@
 // whether the plugin is on, counts its panics and measures the time its code takes. The plugin
 // system itself is in package helix; this package only holds what every part of the engine
 // that calls plugin code shares.
+//
+// API: stable
 package plugin
 
 import (

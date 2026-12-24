@@ -4,6 +4,8 @@
 // portal frame. Moving players between dimensions is the player package's.
 //
 // Everything here runs on the owner of the region it is given.
+//
+// API: advanced (may change with Minecraft versions).
 package portal
 
 import (

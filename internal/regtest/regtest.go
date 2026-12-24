@@ -1,4 +1,6 @@
 // Package regtest gives tests vanilla's registry and tables without building them again for each.
+//
+// API: internal (tests only).
 package regtest
 
 import (

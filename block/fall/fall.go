@@ -9,6 +9,8 @@
 // test, starting to fall, waking the blocks around and landing; the snow layer's tick,
 // neighbour change, free-to-fall test, support check, starting to fall, stopping and
 // landing.
+//
+// API: advanced (block behaviour follows Minecraft versions).
 package fall
 
 import (

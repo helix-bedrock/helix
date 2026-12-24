@@ -5,6 +5,8 @@
 // its dripstone part) looks up for a tip again and fills it. The research note is
 // private. The cauldron itself (levels, block entity) is the player package's, reached
 // through Cauldrons.
+//
+// API: advanced (block behaviour follows Minecraft versions).
 package drip
 
 import (

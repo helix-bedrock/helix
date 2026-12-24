@@ -2,6 +2,8 @@
 // BDS 1.26.60's blocks do: which component each block makes, and what it does when
 // its power changes. Each region has a System of its own; regions that merge or
 // split move their components with their chunks, so nothing a player sees changes.
+//
+// API: advanced (redstone behaviour follows Minecraft versions).
 package circuit
 
 import (

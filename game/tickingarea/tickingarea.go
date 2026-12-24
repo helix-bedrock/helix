@@ -1,6 +1,8 @@
 // Package tickingarea holds the world's ticking areas, which /tickingarea adds and removes:
 // boxes of chunks kept loaded and ticked with nobody near, saved with the world one level key
 // each, as BDS keeps them.
+//
+// API: advanced (may change with Minecraft versions).
 package tickingarea
 
 import (

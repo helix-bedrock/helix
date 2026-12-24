@@ -5,6 +5,8 @@
 //
 // The limits sit well above what the game's own skins use, so a real player is not refused; and
 // by default a skin that fails is swapped for a plain one, so the player still joins.
+//
+// API: internal (the checks of a login's skin).
 package skin
 
 import (

@@ -1,6 +1,8 @@
 // Package helix is the Helix server: a Minecraft: Bedrock Edition server
 // engine. A Server accepts players over NetherNet and RakNet, logs them in
 // the way the Bedrock Dedicated Server does and hands them to the game.
+//
+// API: stable
 package helix
 
 import (

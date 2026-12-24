@@ -2,6 +2,8 @@
 // around them, as BDS 1.26.60 does it: which faces of a block hold something,
 // where such a block may be placed, how it turns to what holds it, and when it
 // falls off.
+//
+// API: advanced (which blocks hold what follows Minecraft versions).
 package attach
 
 import (

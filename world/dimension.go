@@ -4,6 +4,8 @@
 //
 // Each dimension is split into regions (RFC 0002) that tick in parallel on
 // a shared Scheduler; every loaded chunk belongs to exactly one region.
+//
+// API: stable
 package world
 
 import (

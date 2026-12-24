@@ -1,6 +1,8 @@
 // Package weather is BDS 1.26.60's weather: rain and thunder coming and going on its server
 // tick, /weather's change, sleep clearing it, and on every ticking chunk lightning, ice and
 // snow. Only the overworld has weather.
+//
+// API: advanced (may change with Minecraft versions).
 package weather
 
 import (

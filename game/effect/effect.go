@@ -2,6 +2,8 @@
 // (Actor's effects vector, MobEffectInstance): the merge of a new effect into one already
 // had, the countdown with stored effects, the save format and the visible effects actor
 // data. What each effect does is the engine's.
+//
+// API: advanced (the effects follow Minecraft versions).
 package effect
 
 import "slices"

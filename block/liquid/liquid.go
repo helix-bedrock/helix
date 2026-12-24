@@ -5,6 +5,8 @@
 // flow, at every depth. minecraft:flowing_water and minecraft:flowing_lava
 // are older names: placed or ticked, they turn into water or lava with
 // the same depth.
+//
+// API: advanced (block behaviour follows Minecraft versions).
 package liquid
 
 import (

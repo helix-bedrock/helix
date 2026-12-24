@@ -7,6 +7,8 @@
 // layer, as BDS keeps it: liquids, swimming and breathing see a water source there. What it
 // does to entities is the player package's (players, items, boats) and entity physics'
 // (mobs); its bubbles and sounds are drawn by the client.
+//
+// API: advanced (block behaviour follows Minecraft versions).
 package bubble
 
 import (

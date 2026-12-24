@@ -6,6 +6,8 @@
 // Chat event fires, one message at a time in the order they came, and the message goes to the
 // recipients its listeners leave, as the client's own "<name> message" line or in a format of
 // a listener's.
+//
+// API: stable
 package chat
 
 import (

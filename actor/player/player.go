@@ -10,6 +10,8 @@
 // player_save.go (saved data), player_view.go (what other players see), player_zones.go (the
 // chunks around it), player_tablist.go (the player list), host_setup.go (handlers),
 // player_input.go (the input queue), and the gameplay files.
+//
+// API: stable
 package player
 
 import (

@@ -3,6 +3,8 @@
 // groups them into villages, and the claims, job loss and the trade lock. It knows no block
 // or mob by name: the engine (the player package's Host) answers which block is which POI
 // (Env) and does what a claim does to a mob (Dweller).
+//
+// API: advanced (may change with Minecraft versions).
 package village
 
 import (

@@ -6,6 +6,8 @@
 // that is less oxidized stops it; the rest counts as the same stage or more oxidized. The
 // second number must be under ((more+1)/(more+same+1)) squared, times 0.75 when nothing
 // near is more oxidized.
+//
+// API: advanced (block behaviour follows Minecraft versions).
 package copper
 
 import (

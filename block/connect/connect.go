@@ -3,6 +3,8 @@
 // arms and corners are in the block's own state, so the server works them out when the
 // block is placed and when a neighbour changes. Walls have a rule of their own (wall.go):
 // short or tall arms and a post, set one tick after a neighbour changes.
+//
+// API: advanced (block behaviour follows Minecraft versions).
 package connect
 
 import (

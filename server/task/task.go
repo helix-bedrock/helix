@@ -2,6 +2,8 @@
 // player's or a place's region tick, or on its own goroutine. Every task belongs to a plugin's
 // Tasks and ends with them when the plugin is turned off. Package helix makes the Tasks
 // (Plugin.Tasks).
+//
+// API: stable
 package task
 
 import (

@@ -4,6 +4,8 @@
 // private.
 //
 // Not ported: nether portals lit by fire, and bees in a burning hive.
+//
+// API: advanced (block behaviour follows Minecraft versions).
 package fire
 
 import (

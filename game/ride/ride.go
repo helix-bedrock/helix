@@ -6,6 +6,8 @@
 // implements Rider, so a minecart, a mob or an entity that makes a block a seat share one
 // system. It keeps no global state; a Vehicle belongs to the region its owner ticks in and
 // is only touched from there.
+//
+// API: advanced (may change with Minecraft versions).
 package ride
 
 import (

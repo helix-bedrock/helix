@@ -6,6 +6,8 @@
 //
 // A Board is safe for use by many goroutines at once. What changes is told to the
 // watchers (Watch) in the order it happened, which the engine turns into packets.
+//
+// API: advanced (may change with Minecraft versions).
 package scoreboard
 
 import (

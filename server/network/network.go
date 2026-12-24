@@ -7,6 +7,8 @@
 // an allow list or a server-full check. A step refuses a player by returning
 // a [Refusal], which sends the player the disconnect reason BDS sends, so the
 // client shows its own translated message.
+//
+// API: internal; plugins reach players through actor/player.
 package network
 
 import (

@@ -8,6 +8,8 @@
 // items, biomes, entity types) cannot change after that; the numbers BDS
 // keeps per block state can, through [Blocks.UpdateProperties], and so can
 // the creative inventory and recipes, through [Live.Update].
+//
+// API: advanced (the registries follow Minecraft versions).
 package registry
 
 import (
