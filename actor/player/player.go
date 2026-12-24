@@ -178,9 +178,9 @@ type Player struct {
 	placeCredits int32
 	// aim is the player's latest look directions, for the aim check.
 	aim aimState
-	// anchor is the respawn anchor the player last placed or used (player_anchorpace.go).
+	// anchor is the respawn anchor the player last placed or used (block_respawnanchor.go).
 	anchor anchorPace
-	// heldAt is the world tick the player last changed its held hotbar slot (player_anchorpace.go).
+	// heldAt is the world tick the player last changed its held hotbar slot (block_respawnanchor.go).
 	heldAt int64
 	// takeCredits pay for taking items out of containers (player_steal.go).
 	takeCredits int32
@@ -192,7 +192,7 @@ type Player struct {
 	warden wardenTracker
 	// raid is the player's omen and the bar of the raid around it.
 	raid raidSight
-	// death is where the player last died, for the recovery compass (player_deathpos.go).
+	// death is where the player last died, for the recovery compass (combat_death.go).
 	death lastDeath
 	// inputLocks are the inputs locked on the client, a set of InputLock.
 	inputLocks atomic.Uint32
@@ -213,7 +213,7 @@ type Player struct {
 	sleep sleepState
 	spawn spawnPointState
 	// spawnHold keeps the chunks around spawn loaded while the player is online; spawnHeld is the
-	// spawn point it was placed for (host_spawnhold.go).
+	// spawn point it was placed for (player_spawnpoint.go).
 	spawnHold *world.AreaHold
 	spawnHeld spawnPointState
 	// reseatTicks counts down the ticks a joining player looks for the cushion it left on.

@@ -287,7 +287,7 @@ type Mob struct {
 	savedTimer *sensor.TimerProgress
 	births     []state.Birth
 	// pendingHome is a home set before the components were built (a loaded mob, a bee a
-	// hive lets out), put on minecraft:home once they are (hive.go).
+	// hive lets out), put on minecraft:home once they are (home.go).
 	pendingHome    behavior.Pos
 	pendingHomeDim int
 	hasPendingHome bool

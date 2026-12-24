@@ -120,9 +120,9 @@ type Mob struct {
 	// surface is set for a mob the natural spawner put on the surface; the spawner counts
 	// surface and underground mobs apart.
 	surface bool
-	// sentAttrs are the attributes viewers were last sent (mob_attrs.go).
+	// sentAttrs are the attributes viewers were last sent (mob_props.go).
 	sentAttrs mobAttrs
-	// sentBody is the body armour viewers were last sent (mob_attrs.go).
+	// sentBody is the body armour viewers were last sent (mob_props.go).
 	sentBody ItemStack
 	// sentProps are the property values viewers were last sent (mob_props.go).
 	sentProps []definition.Value

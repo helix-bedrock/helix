@@ -28,7 +28,7 @@ const (
 	stateParked
 	stateDead
 	// stateCrashed is after a tick that panicked: the region never ticks nor merges again and
-	// only waits for Close to save it (crash.go).
+	// only waits for Close to save it (close.go).
 	stateCrashed
 )
 

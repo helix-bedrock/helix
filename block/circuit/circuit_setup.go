@@ -1,8 +1,11 @@
 package circuit
 
 import (
+	"sync/atomic"
+
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/statename"
+	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/redstone"
 	"github.com/helix-bedrock/world/cube"
 )
@@ -221,4 +224,123 @@ func (t *Ticker) setup(c *regionCircuit, pos cube.Pos, block uint32, load bool) 
 	case kindSculk:
 		t.sculkComponent(c, p, name, states)
 	}
+}
+
+// AchievementHooks are the moments of redstone blocks that earn achievements. Any may be nil.
+// Runs: owner of the region.
+type AchievementHooks struct {
+	// HopperChanged is a hopper being placed at pos, or hearing a block beside it change.
+	HopperChanged func(r *world.Region, pos cube.Pos)
+	// PistonPulledBack is a sticky piston starting to pull back the piston at pos that pushed
+	// it there before.
+	PistonPulledBack func(r *world.Region, pos cube.Pos)
+}
+
+// SetAchievements sets what the moments that earn achievements run. Set before any player joins.
+func (t *Ticker) SetAchievements(h AchievementHooks) { t.achieve = h }
+
+// hopperChanged runs HopperChanged for the hopper at pos.
+func (t *Ticker) hopperChanged(r *world.Region, pos cube.Pos) {
+	if t.achieve.HopperChanged != nil {
+		t.achieve.HopperChanged(r, pos)
+	}
+}
+
+// markPushed keeps which piston pushed which, as BDS: e is about to move the block at at. A plain
+// piston pushing a sticky one that faces it marks that one; a marked sticky piston pulling back a
+// plain one that faces it runs PistonPulledBack, once for each piston pulled.
+func (e *pistonEntity) markPushed(r *world.Region, pos, at cube.Pos, block uint32) {
+	t := e.t
+	if t.kind(block) != kindPiston {
+		return
+	}
+	be, ok := r.BlockEntity(at)
+	if !ok {
+		return
+	}
+	o, ok := be.(*pistonEntity)
+	if !ok {
+		return
+	}
+	if o.sticky {
+		o.pushed = false
+	}
+	own, ok := r.Block(pos, 0)
+	if !ok || o.sticky == e.sticky || t.facingOf(block) != t.facingOf(own).opposite() {
+		return
+	}
+	switch {
+	case o.sticky && e.state == pistonExpanding:
+		o.pushed = true
+	case e.sticky && e.state == pistonRetracting && e.pushed && !o.pulled:
+		o.pulled = true
+		if t.achieve.PistonPulledBack != nil {
+			t.achieve.PistonPulledBack(r, at)
+		}
+	}
+}
+
+// BlockEntityMoving implements world.BlockEntityMover: a piston another one moves goes along as it
+// is, so what pushed it is not forgotten.
+func (e *pistonEntity) BlockEntityMoving(*world.Region, cube.Pos) {}
+
+// BlockEntityMoved implements world.BlockEntityMover.
+func (e *pistonEntity) BlockEntityMoved(*world.Region, cube.Pos) {}
+
+// hook is a function the engine gives the circuits. It may be replaced while regions tick.
+type hook[F any] struct{ p atomic.Pointer[F] }
+
+// set replaces the function.
+func (h *hook[F]) set(fn F) { h.p.Store(&fn) }
+
+// get is the function, the zero F when none was set.
+func (h *hook[F]) get() (fn F) {
+	if p := h.p.Load(); p != nil {
+		fn = *p
+	}
+	return fn
+}
+
+// ChangeKind says what a change the circuits make on their own is.
+type ChangeKind uint8
+
+const (
+	// Extend is a piston pushing out.
+	Extend ChangeKind = iota
+	// Retract is a piston pulling its arm in, and a sticky piston what is stuck to it.
+	Retract
+	// Note is a note block playing.
+	Note
+)
+
+// Change is one change the circuits are about to make on their own.
+type Change struct {
+	Kind ChangeKind
+	// Pos is the piston or the note block.
+	Pos cube.Pos
+	// Facing is the way a piston points, Sticky whether it is a sticky one.
+	Facing cube.Face
+	Sticky bool
+	// Moves is the blocks a piston moves, one block along Facing as it pushes and one back
+	// towards it as it pulls, and Breaks the blocks in their way that break and drop. The
+	// guard must not change them.
+	Moves, Breaks []cube.Pos
+	// Instrument and Pitch are what a note block plays, BDS's numbers: the guard may change
+	// them. Pitch is 0 to 24.
+	Instrument, Pitch uint8
+}
+
+// GuardFunc says whether the circuits may make change c: false and a piston stays as it is,
+// trying again on the next redstone tick, or a note block plays nothing. Runs: owner of the
+// region, before the change.
+type GuardFunc func(r *world.Region, c *Change) bool
+
+// SetGuard sets what allows or refuses the changes the circuits make on their own; nil
+// allows them all. Runs: any goroutine.
+func (t *Ticker) SetGuard(fn GuardFunc) { t.guard.set(fn) }
+
+// allowed asks the guard whether c may happen.
+func (t *Ticker) allowed(r *world.Region, c *Change) bool {
+	g := t.guard.get()
+	return g == nil || g(r, c)
 }

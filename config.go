@@ -4,11 +4,13 @@ import (
 	"log/slog"
 	"time"
 
+	"github.com/helix-bedrock/helix/actor/player"
 	"github.com/helix-bedrock/helix/block/circuit"
 	"github.com/helix-bedrock/helix/server/config"
 	"github.com/helix-bedrock/helix/server/network"
 	"github.com/helix-bedrock/helix/server/ops"
 	"github.com/helix-bedrock/helix/server/plugin/manager"
+	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/helix/world/generator"
 	"github.com/helix-bedrock/helix/world/open"
@@ -232,3 +234,19 @@ func (c *Config) LoadProperties(path string) error {
 // seed, any other text is hashed ([config.SeedFromText]). ok is false for an empty value,
 // which means a random seed.
 func SeedFromText(s string) (seed int64, ok bool) { return config.SeedFromText(s) }
+
+// Setup is the one boot builder (API_DESIGN.md, "Registry"): the registry
+// (blocks, items, biomes, entity types) and the player part (packet
+// handlers, movement, gameplay: player.Handle, player.OnBlockBreak, ...).
+// Vanilla registers through it first, then Config.Setup: there is no back
+// door. Everything is frozen before a transport opens.
+type Setup struct {
+	*registry.Setup
+	// Player is the player part of the Setup.
+	Player *player.Setup
+}
+
+// As returns the same Setup acting for owner, a plugin's name in the log.
+func (s *Setup) As(owner string) *Setup {
+	return &Setup{Setup: s.Setup.As(owner), Player: s.Player.As(owner)}
+}
