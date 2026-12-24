@@ -5,8 +5,6 @@ import (
 	"strings"
 	"sync/atomic"
 
-	"github.com/helix-bedrock/helix-data/commandname"
-
 	"github.com/helix-bedrock/helix-data/commandword"
 
 	"github.com/helix-bedrock/helix/game/daytime"
@@ -118,7 +116,6 @@ func registerTestCommands(setup *player.Setup, srv *atomic.Pointer[helix.Server]
 		run               testRun
 	}
 	entries := []entry{
-		{commandname.Gamemode, "Sets your game mode (test stand-in).", []testForm{form(command.Choice("mode", testModeNames...))}, gameMode},
 		{wordGm, "Sets your game mode (test stand-in).", []testForm{form(command.Choice("mode", testModeNames...))}, gameMode},
 		{itemTestCommand, "Tests the item API: private, life, server, timer, off.", []testForm{form(command.Choice("action", wordPrivate, wordTimer, commandword.Off)), form(command.Choice("set", wordLife, commandword.Server), command.Choice("time", wordForever, commandword.Default)), form(command.Choice("set", wordLife, commandword.Server), number("seconds"))}, func(p *player.Player, args []string) string {
 			return itemTest(settings(p), srv, args)

@@ -62,7 +62,7 @@ Remove-Item Env:GOOS, Env:GOARCH
 | Option | What it does |
 |---|---|
 | `-config file` | the settings file (default `server.properties`) |
-| `-testcmds` | stand-in commands while the real ones are built: `/gamemode`, `/damageitem`, `/enchanttest`, `/tune` and more |
+| `-testcmds` | test commands anyone may use: `/gm` (game mode), `/damageitem`, `/enchanttest`, `/tune` and more |
 | `-debug` | log every packet players send, and other details |
 | `-trace Name,Name` | log these packets whole, both ways |
 | `-log-file file` | also write the log to a file |

@@ -24,8 +24,8 @@ import (
 	"github.com/helix-bedrock/helix-data/itemname"
 )
 
-// testModeNames are the names /gamemode takes, as BDS's command accepts
-// them, in the order the client lists them.
+// testModeNames are the names /gm takes, the ones BDS's /gamemode accepts,
+// in the order the client lists them.
 var testModeNames = []string{"survival", "creative", "adventure", "default", "spectator", "s", "c", "a", "d", "0", "1", "2", "5", "6"}
 
 // testModes maps each name to its game mode.
@@ -529,8 +529,7 @@ func parseItemLifetime(s string) (int32, bool) {
 	return int32(seconds) * ticksPerSecond, true //nolint:gosec // checked above
 }
 
-// setUpTestCommands puts the stand-ins until commands are designed: /gamemode for
-// anyone, so break and place can be tested in game, /itemtest to try the item
+// setUpTestCommands puts the test commands on the server: /gm for anyone, so break and place can be tested in game, /itemtest to try the item
 // API, and a countdown over dropped items. Only with -testcmds. The command
 // list goes to each player with its first input. srv holds the server once it
 // is built.

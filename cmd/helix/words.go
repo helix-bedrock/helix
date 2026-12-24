@@ -17,7 +17,7 @@ const (
 	wordForever = "forever"
 	// wordFreeze stops the ticks of the world.
 	wordFreeze = "freeze"
-	// wordGm is the short name of /gamemode.
+	// wordGm is the test command that sets the game mode of whoever runs it.
 	wordGm = "gm"
 	// wordHideall hides every recipe.
 	wordHideall = "hideall"
