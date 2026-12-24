@@ -161,6 +161,20 @@ func TestExecuteErrors(t *testing.T) {
 	}
 }
 
+// TestPermissionBeforeTargets checks that a command a source may not run is refused before anyone looks
+// for who it means, but not before it reads right.
+func TestPermissionBeforeTargets(t *testing.T) {
+	m := testManager(t)
+	if err := m.Add("test", command.Spec{Name: "take", Permission: command.Admin, Overloads: []command.Runnable{giveCmd{}}}); err != nil {
+		t.Fatal(err)
+	}
+	for line, want := range map[string]string{"take Alex apple": command.KeyPermission, "take Alex pear": command.KeySyntax} {
+		if got := first(m.Execute(&testSource{perm: command.Any}, line)); got.Success || got.Text != want {
+			t.Errorf("%q: %+v, want %s", line, got, want)
+		}
+	}
+}
+
 func TestBuilderAndReplace(t *testing.T) {
 	m := testManager(t)
 	c, err := command.NewBuilder("warp", "Goes to a warp.").Alias("w").Overload(func(_ command.Source, a command.Args, out *command.Output) {

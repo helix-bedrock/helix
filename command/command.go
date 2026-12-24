@@ -503,13 +503,15 @@ func (m *Manager) Execute(src Source, line string) *Output {
 		out.Fail(KeySyntax, "", name, tail[:min(len(tail), syntaxContext)])
 		return out
 	}
-	run, err := c.match(&matcher{m: m, t: t, src: src}, name, rest)
+	// As BDS, a line that reads wrong says so before the permission is looked at, but who it means is
+	// looked for only after.
+	refused := src.Permission() < c.permission
+	run, err := c.match(&matcher{m: m, t: t, src: src, lazy: refused}, name, rest)
 	if err != nil {
 		err.Report(out)
 		return out
 	}
-	// As BDS, a line that reads wrong says so before the permission is looked at.
-	if src.Permission() < c.permission {
+	if refused {
 		out.Fail(KeyPermission, name)
 		return out
 	}

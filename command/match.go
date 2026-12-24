@@ -166,7 +166,7 @@ func (c *Command) match(mt *matcher, name, rest string) (func(Source, *Output), 
 	full := name + " " + rest // BDS leaves the slash out of what it quotes
 	sc := &Scanner{Line: rest, Base: len(full) - len(rest), Full: full}
 	m := *mt
-	m.cmd, m.lazy = c, c.chained()
+	m.cmd, m.lazy = c, mt.lazy || c.chained()
 	o, values, err := m.best(sc)
 	if err != nil {
 		return nil, err
