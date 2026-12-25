@@ -1,4 +1,4 @@
-package player
+package view
 
 import (
 	"image/color"
@@ -13,7 +13,7 @@ import (
 	"github.com/helix-bedrock/world/cube"
 )
 
-// Redstone links (part of the redstone view, debug_redstone.go): the circuit part the player
+// Redstone links (part of the redstone view, redstone.go): the circuit part the player
 // looks at, and each part the player pinned, gets a small panel above it, or beside it at eye
 // height when the player is close (panelAt): its name,
 // position and power, what powers it and what it powers, as the circuit graph links them
@@ -65,11 +65,11 @@ const (
 	redstonePinMax = 8
 )
 
-// Shape tags of the links (debugKey.tag), after the redstone view's own: one run of
+// Shape tags of the links (Key.tag), after the redstone view's own: one run of
 // redstoneTagsPerPanel tags per panel, the looked-at part's first (panel 0), then each pin's.
 const (
 	// redstoneTagPanel starts a panel's run of tags; the panel's text itself is drawn in its
-	// block's merged label (debug_labels.go), not under this tag.
+	// block's merged label (labels.go), not under this tag.
 	redstoneTagPanel uint8 = redstoneTagFlat + 1 + iota
 	// redstoneTagInBox is the box on a feeding part (x, y, z: that part).
 	redstoneTagInBox
@@ -166,9 +166,9 @@ func redstonePaintNamed(name string) (uint8, bool) {
 	return 0, false
 }
 
-// setRedstoneColour sets the colour the redstone links panel shows a role in; false for an
+// SetRedstoneColour sets the colour the redstone links panel shows a role in; false for an
 // unknown role or colour.
-func (m *debugViews) setRedstoneColour(role, colour string) bool {
+func (m *Manager) SetRedstoneColour(role, colour string) bool {
 	ro, ok := redstoneRoleNamed(role)
 	if !ok {
 		return false
@@ -178,13 +178,13 @@ func (m *debugViews) setRedstoneColour(role, colour string) bool {
 		return false
 	}
 	m.redstone.colours[ro] = c + 1
-	m.refreshSoon(redstoneName)
+	m.RefreshSoon(redstoneName)
 	return true
 }
 
-// redstoneColour is the name of the colour the links panel shows the role in, "" for an
+// RedstoneColour is the name of the colour the links panel shows the role in, "" for an
 // unknown role; a nil manager has the defaults.
-func (m *debugViews) redstoneColour(role string) string {
+func (m *Manager) RedstoneColour(role string) string {
 	ro, ok := redstoneRoleNamed(role)
 	if !ok {
 		return ""
@@ -195,7 +195,7 @@ func (m *debugViews) redstoneColour(role string) string {
 	return m.redstone.paint(redstoneRoles[ro]).name
 }
 
-// redstoneName is the redstone view's name in DebugViews.
+// redstoneName is the redstone view's name in Views.
 const redstoneName = "redstone"
 
 // paint is the colour the player shows the role in; a part with no role is shown as a
@@ -316,16 +316,16 @@ func linkRank(l redstoneLink) int {
 
 // lookedAt is the circuit part the player looks at within redstoneReach: the first block
 // along its look that is not air (wire has no collision box, so lookBlock's rule does not fit
-// here), if that is a part. It walks the look with blockRay (debug_lookray.go).
-func lookedAt(p *debugViewer, r *world.Region) (cube.Pos, bool) {
-	isPart := p.server.Circuits().IsComponent
+// here), if that is a part. It walks the look with BlockRay (blockray.go).
+func lookedAt(p *Viewer, r *world.Region) (cube.Pos, bool) {
+	isPart := p.Server.Circuits().IsComponent
 	if isPart == nil || r == nil {
 		return cube.Pos{}, false
 	}
-	ray := newBlockRay(p.entity.Position(), p.entity.Rotation().Direction(), redstoneReach)
-	air := p.server.Blocks().Air()
+	ray := NewBlockRay(p.Entity.Position(), p.Entity.Rotation().Direction(), redstoneReach)
+	air := p.Server.Blocks().Air()
 	for {
-		pos, _, ok := ray.advance()
+		pos, _, ok := ray.Advance()
 		if !ok {
 			return cube.Pos{}, false
 		}
@@ -341,7 +341,7 @@ func lookedAt(p *debugViewer, r *world.Region) (cube.Pos, bool) {
 
 // links adds the panels, paths and boxes of the pinned parts within the view's range and of
 // the looked-at part, dropping the pins whose block is no longer a part.
-func (v *redstoneView) links(p *debugViewer) {
+func (v *redstoneView) links(p *Viewer) {
 	if v.s.Circuits().Links == nil {
 		return
 	}
@@ -396,8 +396,8 @@ func (v *redstoneView) panel(pos cube.Pos, n int, pinned bool) {
 	b, lines = v.appendLinks(b, lines, pos, v.outs, "§fPowers:", true)
 	v.text = b
 	base := redstoneTagPanel + uint8(n)*redstoneTagsPerPanel //nolint:gosec // at most redstonePinMax + 1 panels
-	// The panel's text goes into the block's merged label (debug_labels.go).
-	v.m.labels.set(debugBlockLabel(pos), debugSecLinks, v.text, lines, redstonePanelScale, mgl32.Vec3{}, v.m.tick)
+	// The panel's text goes into the block's merged label (labels.go).
+	v.m.labels.set(BlockLabel(pos), secLinks, v.text, lines, redstonePanelScale, mgl32.Vec3{}, v.m.tick)
 	v.segs = 0
 	v.linkShapes(pos, v.ins, base, false)
 	v.linkShapes(pos, v.outs, base, true)
@@ -416,7 +416,7 @@ func panelAt(pos cube.Pos, eyes mgl32.Vec3, lines int, scale float32) mgl32.Vec3
 		d = d.Mul(redstonePanelBeside / l)
 		return mgl32.Vec3{centre[0] + d[0], eyes[1], centre[2] + d[1]}
 	}
-	return mgl32.Vec3{centre[0], float32(pos[1]) + 1 + redstonePanelAbove + float32(lines)*pathTextLine*scale/2, centre[2]}
+	return mgl32.Vec3{centre[0], float32(pos[1]) + 1 + redstonePanelAbove + float32(lines)*textLineHeight*scale/2, centre[2]}
 }
 
 // linkEnd is where a path and its box meet the part at pos: the block's centre, but for a low
@@ -649,7 +649,7 @@ func (v *redstoneView) linkShapes(from cube.Pos, list []redstoneLink, base uint8
 		c := v.paint(l.role).rgba
 		to := v.linkEnd(l.pos)
 		x, y, z := int32(l.pos[0]), int32(l.pos[1]), int32(l.pos[2]) //nolint:gosec // block coordinates fit int32
-		v.things = v.add(debugKey{tag: boxTag, x: x, y: y, z: z}, debugShape{kind: protocol.PrimitiveShapeBox, at: to, size: mgl32.Vec3{redstoneLinkBox, redstoneLinkBox, redstoneLinkBox}, colour: c}, v.at, v.things)
+		v.things = v.Add(Key{Tag: boxTag, X: x, Y: y, Z: z}, Shape{Kind: protocol.PrimitiveShapeBox, At: to, Size: mgl32.Vec3{redstoneLinkBox, redstoneLinkBox, redstoneLinkBox}, Colour: c}, v.at, v.things)
 		src, dst := l.pos, from
 		if fed {
 			src, dst = from, l.pos
@@ -689,25 +689,25 @@ func (v *redstoneView) segment(base uint8, a, b mgl32.Vec3, c color.RGBA) {
 	if v.segs >= redstoneSegMax {
 		return
 	}
-	key := debugKey{tag: base + redstoneTagPath - redstoneTagPanel, x: int32(v.segs)} //nolint:gosec // at most redstoneSegMax
+	key := Key{Tag: base + redstoneTagPath - redstoneTagPanel, X: int32(v.segs)} //nolint:gosec // at most redstoneSegMax
 	v.segs++
-	v.things = v.add(key, debugShape{kind: protocol.PrimitiveShapeLine, at: a, size: b, colour: c}, v.at, v.things)
+	v.things = v.Add(key, Shape{Kind: protocol.PrimitiveShapeLine, At: a, Size: b, Colour: c}, v.at, v.things)
 }
 
 // redstoneOn is the redstone view while it is on, with the region who is in; nil when the
 // view is off.
-func (m *debugViews) redstoneOn(who *debugViewer) (*redstoneView, *world.Region) {
-	if who.entity == nil {
+func (m *Manager) redstoneOn(who *Viewer) (*redstoneView, *world.Region) {
+	if who.Entity == nil {
 		return nil, nil
 	}
 	if s := m.slot(redstoneName); s == nil || s.radius == 0 {
 		return nil, nil
 	}
-	return &m.redstone, who.entity.Region()
+	return &m.redstone, who.Entity.Region()
 }
 
 // partNameIn is partName outside a refresh, reading the block in r.
-func (v *redstoneView) partNameIn(s debugServer, r *world.Region, pos cube.Pos) string {
+func (v *redstoneView) partNameIn(s Server, r *world.Region, pos cube.Pos) string {
 	keepR, keepS := v.r, v.s
 	v.r, v.s = r, s
 	name := v.partName(pos)
@@ -747,5 +747,5 @@ func (v *redstoneView) partName(pos cube.Pos) string {
 			break
 		}
 	}
-	return goalTitle(name)
+	return Title(name)
 }

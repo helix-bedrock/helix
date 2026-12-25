@@ -7,16 +7,17 @@ import (
 
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/entity/behavior"
+	"github.com/helix-bedrock/helix/debug/view"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
 )
 
-// Path view (the "paths" debug view, debug_view.go): the player sees where each mob near it
+// Path view (the "paths" debug view, debug/view/view.go): the player sees where each mob near it
 // is going, drawn with the client's debug shapes: a line from its feet through the rest of
 // its navigation path (the part already walked is gone, so the line shrinks as the mob walks
 // it), a box on where the path ends, a line to where its move control heads when it has no
 // path, and above its head its running goals with their parameters and the goals that
-// stopped lately (debug_pathgoals.go), as a section of the mob's merged label (debug_labels.go)
+// stopped lately (debug_pathgoals.go), as a section of the mob's merged label (debug/view/labels.go)
 // under the mob info panel. Only the shapes that changed are
 // sent again: a mob that walks along the same path resends its first path line and its
 // wanted line, not the whole path.
@@ -31,13 +32,6 @@ const (
 	pathLift = 0.1
 	// pathEndSize is the size of the box on the path's end, in blocks.
 	pathEndSize = 0.5
-	// pathTextAbove is the gap between the top of the mob's box and the bottom line of its
-	// merged label (debug_labels.go), in blocks.
-	pathTextAbove = 0.3
-	// pathTextLine is the height of one line of debug text, in blocks (measured in game: the
-	// client draws a line about 0.22 high). The client centres the text on its location, so
-	// the text is raised by half its height to grow upwards, clear of the mob.
-	pathTextLine = 0.25
 )
 
 var (
@@ -65,7 +59,7 @@ type pathView struct {
 	sig      pathSig
 	nodes    []behavior.Pos
 	// m is the view's manager, set by gather, whose labels take the goal text.
-	m *debugViews
+	m *view.Manager
 	// running and text are reused to build the goal text; now is the manager tick of the
 	// refresh, for the stopped goals' ages.
 	running []goalRun
@@ -125,15 +119,15 @@ func (a *pathSig) cost() int {
 	return n
 }
 
-// gather is every entity in range; prepare keeps the mobs.
-func (v *pathView) gather(m *debugViews, r *world.Region, at mgl32.Vec3, radius float32, dst []debugThing) []debugThing {
-	v.now, v.m = m.tick, m
-	return m.gatherEntities(r, at, radius, dst)
+// Gather is every entity in range; prepare keeps the mobs.
+func (v *pathView) Gather(m *view.Manager, r *world.Region, at mgl32.Vec3, radius float32, dst []view.Thing) []view.Thing {
+	v.now, v.m = m.Tick(), m
+	return m.GatherEntities(r, at, radius, dst)
 }
 
-// prepare reads the mob's path, wanted place and goal text.
-func (v *pathView) prepare(t *debugThing) (int, bool, bool) {
-	o, ok := t.e.Owner().(*Mob)
+// Prepare reads the mob's path, wanted place and goal text.
+func (v *pathView) Prepare(t *view.Thing) (int, bool, bool) {
+	o, ok := t.Entity.Owner().(*Mob)
 	if !ok || o.Dead() {
 		return 0, false, false
 	}
@@ -141,31 +135,31 @@ func (v *pathView) prepare(t *debugThing) (int, bool, bool) {
 	if !hasPath || idx >= len(nodes) {
 		nodes, idx = nil, 0
 	}
-	s := v.shown[t.e]
+	s := v.shown[t.Entity]
 	v.goalText(s, o)
-	sig := pathSig{feet: t.e.Position(), top: o.m.Box().Max.Y, at: idx, n: len(nodes)}
+	sig := pathSig{feet: t.Entity.Position(), top: o.m.Box().Max.Y, at: idx, n: len(nodes)}
 	if len(nodes) > 0 {
 		sig.first, sig.last = nodes[idx], nodes[len(nodes)-1]
 	}
 	if w, ok := o.m.Wanted(); ok && len(nodes) == 0 {
 		sig.wanted, sig.hasWanted = mglVec(w), true
 	}
-	v.cur, v.curShown, v.sig, v.nodes = t.e, s, sig, nodes
+	v.cur, v.curShown, v.sig, v.nodes = t.Entity, s, sig, nodes
 	return sig.cost(), s == nil || s.sig != sig, true
 }
 
-// keep marks the prepared mob as still shown.
-func (v *pathView) keep(tick uint64) {
+// Keep marks the prepared mob as still shown.
+func (v *pathView) Keep(tick uint64) {
 	if v.curShown != nil {
 		v.curShown.tick = tick
 	}
-	v.label(tick)
+	v.label()
 	v.nodes = nil
 }
 
 // label sets the prepared mob's goal text (in v.text, empty for none) as the paths section of
-// its merged label (debug_labels.go). The text is made a string only when it changed.
-func (v *pathView) label(tick uint64) {
+// its merged label (debug/view/labels.go). The text is made a string only when it changed.
+func (v *pathView) label() {
 	if v.m == nil || v.cur == nil {
 		return
 	}
@@ -173,11 +167,11 @@ func (v *pathView) label(tick uint64) {
 	if len(v.text) > 0 {
 		lines = bytes.Count(v.text, []byte{'\n'}) + 1
 	}
-	v.m.labels.set(debugEntityLabel(v.cur), debugSecPaths, v.text, lines, 0, mgl32.Vec3{v.sig.feet[0], v.sig.top, v.sig.feet[2]}, tick)
+	v.m.SetLabel(view.EntityLabel(v.cur), view.SecPaths, v.text, lines, 0, mgl32.Vec3{v.sig.feet[0], v.sig.top, v.sig.feet[2]})
 }
 
-// send sends what changed of the prepared mob's shapes.
-func (v *pathView) send(tick uint64, dst []protocol.PrimitiveShape) []protocol.PrimitiveShape {
+// Send sends what changed of the prepared mob's shapes.
+func (v *pathView) Send(tick uint64, dst []protocol.PrimitiveShape) []protocol.PrimitiveShape {
 	s := v.curShown
 	full := s == nil || !s.sig.samePath(&v.sig)
 	if s == nil {
@@ -192,12 +186,12 @@ func (v *pathView) send(tick uint64, dst []protocol.PrimitiveShape) []protocol.P
 	dst = s.appendShapes(dst, v.sig, v.nodes, full)
 	v.liveShapes += s.cost()
 	s.tick, v.nodes = tick, nil
-	v.label(tick)
+	v.label()
 	return dst
 }
 
-// sweep takes away the mobs not shown in this refresh.
-func (v *pathView) sweep(tick uint64, dst []protocol.PrimitiveShape) []protocol.PrimitiveShape {
+// Sweep takes away the mobs not shown in this refresh.
+func (v *pathView) Sweep(tick uint64, dst []protocol.PrimitiveShape) []protocol.PrimitiveShape {
 	for e, s := range v.shown {
 		if s.tick != tick {
 			v.liveShapes -= s.cost()
@@ -209,8 +203,8 @@ func (v *pathView) sweep(tick uint64, dst []protocol.PrimitiveShape) []protocol.
 	return dst
 }
 
-// clear takes every shape of the view away.
-func (v *pathView) clear(dst []protocol.PrimitiveShape) []protocol.PrimitiveShape {
+// Clear takes every shape of the view away.
+func (v *pathView) Clear(dst []protocol.PrimitiveShape) []protocol.PrimitiveShape {
 	for _, s := range v.shown {
 		dst = s.appendRemoves(dst)
 	}
@@ -218,8 +212,8 @@ func (v *pathView) clear(dst []protocol.PrimitiveShape) []protocol.PrimitiveShap
 	return dst
 }
 
-// live is how many shapes the client has of the view.
-func (v *pathView) live() int { return v.liveShapes }
+// Live is how many shapes the client has of the view.
+func (v *pathView) Live() int { return v.liveShapes }
 
 // cost is how many shapes the client has of the mob.
 func (s *pathShown) cost() int {
@@ -252,29 +246,29 @@ func (s *pathShown) appendShapes(dst []protocol.PrimitiveShape, sig pathSig, nod
 		for i := sig.at; i < len(nodes) && segments < pathMaxSegments; i++ {
 			to := pathNode(nodes[i])
 			if full || segments == 0 && moved {
-				dst = append(dst, hitboxShape(s.id+2+uint64(segments), protocol.PrimitiveShapeLine, from, pathColour, &protocol.LineShape{LineEndLocation: to})) //nolint:gosec // below pathMaxSegments
+				dst = append(dst, view.Primitive(s.id+2+uint64(segments), protocol.PrimitiveShapeLine, from, pathColour, &protocol.LineShape{LineEndLocation: to})) //nolint:gosec // below pathMaxSegments
 			}
 			from = to
 			segments++
 		}
 		if full {
 			end := pathNode(sig.last)
-			dst = append(dst, hitboxShape(s.id, protocol.PrimitiveShapeBox, end, pathEndColour,
+			dst = append(dst, view.Primitive(s.id, protocol.PrimitiveShapeBox, end, pathEndColour,
 				&protocol.BoxShape{BoxBound: mgl32.Vec3{pathEndSize, pathEndSize, pathEndSize}}))
 		}
 	} else if s.end {
-		dst = append(dst, debugRemove(s.id))
+		dst = append(dst, view.Remove(s.id))
 	}
 	s.end = len(nodes) > 0
 	if sig.hasWanted && (moved || !s.wanted || old.wanted != sig.wanted) {
-		dst = append(dst, hitboxShape(s.id+1, protocol.PrimitiveShapeLine, feet, pathWantedColour,
+		dst = append(dst, view.Primitive(s.id+1, protocol.PrimitiveShapeLine, feet, pathWantedColour,
 			&protocol.LineShape{LineEndLocation: sig.wanted.Add(mgl32.Vec3{0, pathLift, 0})}))
 	} else if !sig.hasWanted && s.wanted {
-		dst = append(dst, debugRemove(s.id+1))
+		dst = append(dst, view.Remove(s.id+1))
 	}
 	s.wanted = sig.hasWanted
 	for i := segments; i < s.segments; i++ {
-		dst = append(dst, debugRemove(s.id+2+uint64(i))) //nolint:gosec // below pathMaxSegments
+		dst = append(dst, view.Remove(s.id+2+uint64(i))) //nolint:gosec // below pathMaxSegments
 	}
 	s.segments = segments
 	return dst
@@ -283,13 +277,13 @@ func (s *pathShown) appendShapes(dst []protocol.PrimitiveShape, sig pathSig, nod
 // appendRemoves adds what takes away every shape the mob was sent.
 func (s *pathShown) appendRemoves(dst []protocol.PrimitiveShape) []protocol.PrimitiveShape {
 	if s.end {
-		dst = append(dst, debugRemove(s.id))
+		dst = append(dst, view.Remove(s.id))
 	}
 	if s.wanted {
-		dst = append(dst, debugRemove(s.id+1))
+		dst = append(dst, view.Remove(s.id+1))
 	}
 	for i := range s.segments {
-		dst = append(dst, debugRemove(s.id+2+uint64(i))) //nolint:gosec // below pathMaxSegments
+		dst = append(dst, view.Remove(s.id+2+uint64(i))) //nolint:gosec // below pathMaxSegments
 	}
 	return dst
 }

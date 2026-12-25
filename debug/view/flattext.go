@@ -1,12 +1,13 @@
-package player
+package view
 
 import (
 	"image/color"
 	"math"
 
 	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/helix/game/direction"
+	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
-	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
 )
 
@@ -38,7 +39,7 @@ const (
 	flatTestDistance = 3
 	flatTestWall     = 6
 	// flatTestShapeBase is the first debug shape ID of /debug texttest, after every view's.
-	flatTestShapeBase = 15 << debugShapeShift
+	flatTestShapeBase = 15 << shapeShift
 )
 
 // flatYaw is the yaw flat text takes to read upright for a viewer looking along yaw
@@ -55,7 +56,7 @@ func flatYaw(yaw float32) float32 {
 // flatFloorAt is where flat text lies on a surface h blocks above the bottom of the block
 // at pos, for text of yaw (degrees).
 func flatFloorAt(pos cube.Pos, h, yaw float32) mgl32.Vec3 {
-	s, c := math.Sincos(radians(float64(yaw)))
+	s, c := math.Sincos(direction.Radians(float64(yaw)))
 	x := flatFloorX*float32(c) - flatFloorZ*float32(s)
 	z := flatFloorX*float32(s) + flatFloorZ*float32(c)
 	return mgl32.Vec3{float32(pos[0]) + 0.5 + x, float32(pos[1]) + h + flatLift, float32(pos[2]) + 0.5 + z}
@@ -89,18 +90,14 @@ func wallYaw(yaw float32) float32 {
 	return y
 }
 
-// DebugTextTest lays flat test labels around the player for flatTestSeconds: "N", "E",
+// TextTest is flat test labels around the player, shown for flatTestSeconds: "N", "E",
 // "S" and "W" on the floor flatTestDistance blocks that way, upright for where the player
 // looks, and "North" to "West" upright flatTestWall blocks that way, reading towards the
-// player. They show which way flat text turns and how large it is. Runs: the player's
-// region.
-func (p *Player) DebugTextTest() {
-	if p.entity == nil {
-		return
-	}
-	feet := p.feet()
-	at := cube.Pos{int(math.Floor(float64(feet[0]))), int(math.Floor(float64(feet[1]))), int(math.Floor(float64(feet[2])))}
-	floorYaw := flatYaw(p.entity.Rotation().Yaw)
+// player. They show which way flat text turns and how large it is.
+func TextTest(who *Viewer) []protocol.PrimitiveShape {
+	at := world.BlockAt(who.Feet)
+	eyes := who.Entity.Position()
+	floorYaw := flatYaw(who.Entity.Rotation().Yaw)
 	dirs := [...]struct {
 		short, long string
 		dx, dz      int
@@ -117,14 +114,14 @@ func (p *Player) DebugTextTest() {
 		shapes = append(shapes, protocol.PrimitiveShape{
 			NetworkID: flatTestShapeBase + uint64(2*i), Type: protocol.Option(protocol.PrimitiveShapeText), //nolint:gosec // four
 			Location: protocol.Option(flatFloorAt(floor, 1, floorYaw)), Rotation: protocol.Option(mgl32.Vec3{90, floorYaw, 0}),
-			TotalTimeLeft: protocol.Option(float32(flatTestSeconds)), Colour: protocol.Option(hitboxColour), ExtraShapeData: flatData(d.short),
+			TotalTimeLeft: protocol.Option(float32(flatTestSeconds)), Colour: protocol.Option(White), ExtraShapeData: flatData(d.short),
 		})
-		wall := positionAt(feet.Add(mgl32.Vec3{float32(d.dx * flatTestWall), 0, float32(d.dz * flatTestWall)}))
+		wall := eyes.Add(mgl32.Vec3{float32(d.dx * flatTestWall), 0, float32(d.dz * flatTestWall)})
 		shapes = append(shapes, protocol.PrimitiveShape{
 			NetworkID: flatTestShapeBase + uint64(2*i+1), Type: protocol.Option(protocol.PrimitiveShapeText), //nolint:gosec // four
 			Location: protocol.Option(wall), Rotation: protocol.Option(mgl32.Vec3{0, wallYaw(d.look), 0}), Scale: protocol.Option(float32(flatWallScale)),
-			TotalTimeLeft: protocol.Option(float32(flatTestSeconds)), Colour: protocol.Option(hitboxColour), ExtraShapeData: flatData(d.long),
+			TotalTimeLeft: protocol.Option(float32(flatTestSeconds)), Colour: protocol.Option(White), ExtraShapeData: flatData(d.long),
 		})
 	}
-	p.send(&packet.PrimitiveShapes{Shapes: shapes})
+	return shapes
 }

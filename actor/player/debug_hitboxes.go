@@ -6,11 +6,12 @@ import (
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/helix/actor/mob"
+	"github.com/helix-bedrock/helix/debug/view"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
 )
 
-// Hitbox view (the "hitboxes" debug view, debug_view.go): the player sees the server's box of
+// Hitbox view (the "hitboxes" debug view, debug/view/view.go): the player sees the server's box of
 // every entity near it, a line at its eye height and a line along where it looks, drawn
 // with the client's debug shapes; an ender dragon also shows its part boxes (head, neck,
 // body, tail, wings). Each entity's shapes are sent again only when they
@@ -28,9 +29,8 @@ const (
 )
 
 var (
-	// hitboxColour, hitboxEyeColour and hitboxLookColour are the box's, the eye line's
-	// and the look line's colours.
-	hitboxColour     = color.RGBA{R: 255, G: 255, B: 255, A: 255}
+	// hitboxEyeColour and hitboxLookColour are the eye line's and the look line's colours; the
+	// box is view.White.
 	hitboxEyeColour  = color.RGBA{R: 255, A: 255}
 	hitboxLookColour = color.RGBA{B: 255, G: 80, A: 255}
 	// hitboxPartColour is the colour of a part box (the ender dragon's head, neck, body,
@@ -77,20 +77,20 @@ type hitboxShown struct {
 	tick uint64
 }
 
-// gather is every entity in range.
-func (v *hitboxView) gather(m *debugViews, r *world.Region, at mgl32.Vec3, radius float32, dst []debugThing) []debugThing {
-	return m.gatherEntities(r, at, radius, dst)
+// Gather is every entity in range.
+func (v *hitboxView) Gather(m *view.Manager, r *world.Region, at mgl32.Vec3, radius float32, dst []view.Thing) []view.Thing {
+	return m.GatherEntities(r, at, radius, dst)
 }
 
-// prepare reads the entity's box, eyes and look.
-func (v *hitboxView) prepare(t *debugThing) (int, bool, bool) {
-	lo, hi, eye, look, ok := hitboxOf(t.e)
+// Prepare reads the entity's box, eyes and look.
+func (v *hitboxView) Prepare(t *view.Thing) (int, bool, bool) {
+	lo, hi, eye, look, ok := hitboxOf(t.Entity)
 	if !ok {
 		return 0, false, false
 	}
-	v.cur, v.lo, v.hi, v.eye, v.look = t.e, lo, hi, eye, look
-	v.readParts(t.e)
-	s := v.shown[t.e]
+	v.cur, v.lo, v.hi, v.eye, v.look = t.Entity, lo, hi, eye, look
+	v.readParts(t.Entity)
+	s := v.shown[t.Entity]
 	v.curShown = s
 	changed := s == nil || s.lo != lo || s.hi != hi || s.eye != eye || s.look != look || s.parts != v.parts
 	return hitboxShapes + v.parts.n, changed, true
@@ -110,15 +110,15 @@ func (v *hitboxView) readParts(e *world.Entity) {
 	v.parts.n = len(v.partBuf)
 }
 
-// keep marks the prepared entity as still shown.
-func (v *hitboxView) keep(tick uint64) {
+// Keep marks the prepared entity as still shown.
+func (v *hitboxView) Keep(tick uint64) {
 	if v.curShown != nil {
 		v.curShown.tick = tick
 	}
 }
 
-// send sends the prepared entity's three shapes.
-func (v *hitboxView) send(tick uint64, dst []protocol.PrimitiveShape) []protocol.PrimitiveShape {
+// Send sends the prepared entity's three shapes.
+func (v *hitboxView) Send(tick uint64, dst []protocol.PrimitiveShape) []protocol.PrimitiveShape {
 	s := v.curShown
 	if s != nil && s.parts.n != v.parts.n {
 		// Its part count changed (a dragon shown before its first tick had none yet): its
@@ -138,8 +138,8 @@ func (v *hitboxView) send(tick uint64, dst []protocol.PrimitiveShape) []protocol
 	return s.appendShapes(dst)
 }
 
-// sweep takes away the entities not shown in this refresh.
-func (v *hitboxView) sweep(tick uint64, dst []protocol.PrimitiveShape) []protocol.PrimitiveShape {
+// Sweep takes away the entities not shown in this refresh.
+func (v *hitboxView) Sweep(tick uint64, dst []protocol.PrimitiveShape) []protocol.PrimitiveShape {
 	for e, s := range v.shown {
 		if s.tick != tick {
 			dst = s.appendRemoves(dst)
@@ -150,8 +150,8 @@ func (v *hitboxView) sweep(tick uint64, dst []protocol.PrimitiveShape) []protoco
 	return dst
 }
 
-// clear takes every shape of the view away.
-func (v *hitboxView) clear(dst []protocol.PrimitiveShape) []protocol.PrimitiveShape {
+// Clear takes every shape of the view away.
+func (v *hitboxView) Clear(dst []protocol.PrimitiveShape) []protocol.PrimitiveShape {
 	for _, s := range v.shown {
 		dst = s.appendRemoves(dst)
 	}
@@ -159,8 +159,8 @@ func (v *hitboxView) clear(dst []protocol.PrimitiveShape) []protocol.PrimitiveSh
 	return dst
 }
 
-// live is three shapes for each shown entity and one for each of its part boxes.
-func (v *hitboxView) live() int {
+// Live is three shapes for each shown entity and one for each of its part boxes.
+func (v *hitboxView) Live() int {
 	n := 0
 	for _, s := range v.shown {
 		n += hitboxShapes + s.parts.n
@@ -173,13 +173,13 @@ func (s *hitboxShown) appendShapes(dst []protocol.PrimitiveShape) []protocol.Pri
 	size, mid := s.hi.Sub(s.lo), s.lo.Add(s.hi).Mul(0.5)
 	dst = append(dst,
 		// The client draws a box centred on its location.
-		hitboxShape(s.id, protocol.PrimitiveShapeBox, mid, hitboxColour, &protocol.BoxShape{BoxBound: size}),
-		hitboxShape(s.id+1, protocol.PrimitiveShapeBox, mgl32.Vec3{mid[0], s.eye[1], mid[2]}, hitboxEyeColour, &protocol.BoxShape{BoxBound: mgl32.Vec3{size[0], 0, size[2]}}),
-		hitboxShape(s.id+2, protocol.PrimitiveShapeLine, s.eye, hitboxLookColour, &protocol.LineShape{LineEndLocation: s.eye.Add(s.look.Mul(hitboxLook))}),
+		view.Primitive(s.id, protocol.PrimitiveShapeBox, mid, view.White, &protocol.BoxShape{BoxBound: size}),
+		view.Primitive(s.id+1, protocol.PrimitiveShapeBox, mgl32.Vec3{mid[0], s.eye[1], mid[2]}, hitboxEyeColour, &protocol.BoxShape{BoxBound: mgl32.Vec3{size[0], 0, size[2]}}),
+		view.Primitive(s.id+2, protocol.PrimitiveShapeLine, s.eye, hitboxLookColour, &protocol.LineShape{LineEndLocation: s.eye.Add(s.look.Mul(hitboxLook))}),
 	)
 	for i := range s.parts.n {
 		lo, hi := s.parts.lo[i], s.parts.hi[i]
-		dst = append(dst, hitboxShape(s.id+hitboxShapes+uint64(i), protocol.PrimitiveShapeBox, lo.Add(hi).Mul(0.5), hitboxPartColour, &protocol.BoxShape{BoxBound: hi.Sub(lo)}))
+		dst = append(dst, view.Primitive(s.id+hitboxShapes+uint64(i), protocol.PrimitiveShapeBox, lo.Add(hi).Mul(0.5), hitboxPartColour, &protocol.BoxShape{BoxBound: hi.Sub(lo)}))
 	}
 	return dst
 }
@@ -188,17 +188,9 @@ func (s *hitboxShown) appendShapes(dst []protocol.PrimitiveShape) []protocol.Pri
 // removed.
 func (s *hitboxShown) appendRemoves(dst []protocol.PrimitiveShape) []protocol.PrimitiveShape {
 	for i := range uint64(hitboxShapes + s.parts.n) {
-		dst = append(dst, debugRemove(s.id+i))
+		dst = append(dst, view.Remove(s.id+i))
 	}
 	return dst
-}
-
-// hitboxShape is one debug shape.
-func hitboxShape(id uint64, kind uint8, at mgl32.Vec3, c color.RGBA, data protocol.ShapeData) protocol.PrimitiveShape {
-	return protocol.PrimitiveShape{
-		NetworkID: id, Type: protocol.Option(kind), Location: protocol.Option(at),
-		Colour: protocol.Option(c), ExtraShapeData: data,
-	}
 }
 
 // hitboxOf is an entity's box as the server uses it, its eyes and where it looks; false for

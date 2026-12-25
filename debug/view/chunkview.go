@@ -1,4 +1,4 @@
-package player
+package view
 
 import (
 	"fmt"
@@ -12,7 +12,7 @@ import (
 	"github.com/helix-bedrock/world/mcdb"
 )
 
-// Chunk views (debug_view.go), built on debug shape sets (debug_shapes.go):
+// Chunk views (view.go), built on debug shape sets (shapes.go):
 //
 //   - "chunks" draws chunk borders: the chunk the player stands in has its four corner
 //     edges, a ring on its walls at each sub-chunk boundary near the player, a 2-block grid
@@ -40,7 +40,7 @@ const (
 	chunkInfoAbove = 1
 )
 
-// Shape tags of the chunk views (debugKey.tag).
+// Shape tags of the chunk views (Key.tag).
 const (
 	// chunkTagOwnCorner is a corner edge of the player's chunk (x, z: corner).
 	chunkTagOwnCorner uint8 = iota + 1
@@ -157,7 +157,7 @@ func (c *regionCache) at(x, z int32) uint64 {
 
 // chunkView is the chunk border debug view of one player.
 type chunkView struct {
-	debugShapeSet
+	ShapeSet
 	// regions are the region IDs of this refresh.
 	regions regionCache
 	// labelChunk is the chunk the compass labels were placed for, labelY their height: the
@@ -167,27 +167,27 @@ type chunkView struct {
 	labelSet   bool
 }
 
-// gather wants the chunk borders around the player, radius in chunks.
-func (v *chunkView) gather(m *debugViews, r *world.Region, at mgl32.Vec3, radius float32, dst []debugThing) []debugThing {
-	v.reset()
+// Gather wants the chunk borders around the player, radius in chunks.
+func (v *chunkView) Gather(m *Manager, r *world.Region, at mgl32.Vec3, radius float32, dst []Thing) []Thing {
+	v.Reset()
 	d := r.Dimension()
 	rng := d.Range()
 	lo, hi := float32(rng[0]), float32(rng[1]+1)
 	cx, cz, sub := m.chunk[0], m.chunk[1], m.sub
 	n := int32(radius)
 	x0, z0 := float32(cx)*16, float32(cz)*16
-	line := func(x, z float32, c color.RGBA) debugShape {
-		return debugShape{kind: protocol.PrimitiveShapeLine, at: mgl32.Vec3{x, lo, z}, size: mgl32.Vec3{x, hi, z}, colour: c}
+	line := func(x, z float32, c color.RGBA) Shape {
+		return Shape{Kind: protocol.PrimitiveShapeLine, At: mgl32.Vec3{x, lo, z}, Size: mgl32.Vec3{x, hi, z}, Colour: c}
 	}
 	// Corner edges: the player's chunk's own, then the chunks' around.
 	for i := -n; i <= n+1; i++ {
 		for j := -n; j <= n+1; j++ {
 			x, z := float32(cx+i)*16, float32(cz+j)*16
 			if (i == 0 || i == 1) && (j == 0 || j == 1) {
-				dst = v.add(debugKey{tag: chunkTagOwnCorner, x: cx + i, z: cz + j}, line(x, z, chunkOwnColour), at, dst)
+				dst = v.Add(Key{Tag: chunkTagOwnCorner, X: cx + i, Z: cz + j}, line(x, z, chunkOwnColour), at, dst)
 				continue
 			}
-			dst = v.add(debugKey{tag: chunkTagCorner, x: cx + i, z: cz + j}, line(x, z, chunkNearColour), at, dst)
+			dst = v.Add(Key{Tag: chunkTagCorner, X: cx + i, Z: cz + j}, line(x, z, chunkNearColour), at, dst)
 		}
 	}
 	// Sub-chunk boundary rings near the player.
@@ -196,16 +196,16 @@ func (v *chunkView) gather(m *debugViews, r *world.Region, at mgl32.Vec3, radius
 		if y < lo || y > hi {
 			continue
 		}
-		dst = v.add(debugKey{tag: chunkTagSubRing, x: cx, y: s, z: cz}, debugShape{kind: protocol.PrimitiveShapeBox, at: mgl32.Vec3{x0 + 8, y, z0 + 8}, size: mgl32.Vec3{16, 0, 16}, colour: chunkSubColour}, at, dst)
+		dst = v.Add(Key{Tag: chunkTagSubRing, X: cx, Y: s, Z: cz}, Shape{Kind: protocol.PrimitiveShapeBox, At: mgl32.Vec3{x0 + 8, y, z0 + 8}, Size: mgl32.Vec3{16, 0, 16}, Colour: chunkSubColour}, at, dst)
 	}
 	// The wall grid through the player's sub-chunk.
 	y0 := float32(sub) * 16
 	for k := int32(1); k < 16/chunkGridStep; k++ {
 		o := float32(k * chunkGridStep)
 		for w, p := range [...][2]float32{{x0 + o, z0}, {x0 + o, z0 + 16}, {x0, z0 + o}, {x0 + 16, z0 + o}} {
-			dst = v.add(debugKey{tag: chunkTagGridLine, x: cx, y: int32(w)*8 + k, z: cz}, debugShape{kind: protocol.PrimitiveShapeLine, at: mgl32.Vec3{p[0], y0, p[1]}, size: mgl32.Vec3{p[0], y0 + 16, p[1]}, colour: chunkGridColour}, at, dst) //nolint:gosec // four walls
+			dst = v.Add(Key{Tag: chunkTagGridLine, X: cx, Y: int32(w)*8 + k, Z: cz}, Shape{Kind: protocol.PrimitiveShapeLine, At: mgl32.Vec3{p[0], y0, p[1]}, Size: mgl32.Vec3{p[0], y0 + 16, p[1]}, Colour: chunkGridColour}, at, dst) //nolint:gosec // four walls
 		}
-		dst = v.add(debugKey{tag: chunkTagGridRing, x: cx, y: sub*16 + k*chunkGridStep, z: cz}, debugShape{kind: protocol.PrimitiveShapeBox, at: mgl32.Vec3{x0 + 8, y0 + o, z0 + 8}, size: mgl32.Vec3{16, 0, 16}, colour: chunkGridColour}, at, dst)
+		dst = v.Add(Key{Tag: chunkTagGridRing, X: cx, Y: sub*16 + k*chunkGridStep, Z: cz}, Shape{Kind: protocol.PrimitiveShapeBox, At: mgl32.Vec3{x0 + 8, y0 + o, z0 + 8}, Size: mgl32.Vec3{16, 0, 16}, Colour: chunkGridColour}, at, dst)
 	}
 	// Region borders: a wall through the player's sub-chunk wherever two chunks next to
 	// each other belong to different regions.
@@ -215,10 +215,10 @@ func (v *chunkView) gather(m *debugViews, r *world.Region, at mgl32.Vec3, radius
 			x, z := cx+i, cz+j
 			id := v.regions.at(x, z)
 			if i < n && v.regions.at(x+1, z) != id {
-				dst = v.add(debugKey{tag: chunkTagRegionX, x: x, z: z}, debugShape{kind: protocol.PrimitiveShapeBox, at: mgl32.Vec3{float32(x+1) * 16, y0 + 8, float32(z)*16 + 8}, size: mgl32.Vec3{0, 16, 16}, colour: chunkRegionColour}, at, dst)
+				dst = v.Add(Key{Tag: chunkTagRegionX, X: x, Z: z}, Shape{Kind: protocol.PrimitiveShapeBox, At: mgl32.Vec3{float32(x+1) * 16, y0 + 8, float32(z)*16 + 8}, Size: mgl32.Vec3{0, 16, 16}, Colour: chunkRegionColour}, at, dst)
 			}
 			if j < n && v.regions.at(x, z+1) != id {
-				dst = v.add(debugKey{tag: chunkTagRegionZ, x: x, z: z}, debugShape{kind: protocol.PrimitiveShapeBox, at: mgl32.Vec3{float32(x)*16 + 8, y0 + 8, float32(z+1) * 16}, size: mgl32.Vec3{16, 16, 0}, colour: chunkRegionColour}, at, dst)
+				dst = v.Add(Key{Tag: chunkTagRegionZ, X: x, Z: z}, Shape{Kind: protocol.PrimitiveShapeBox, At: mgl32.Vec3{float32(x)*16 + 8, y0 + 8, float32(z+1) * 16}, Size: mgl32.Vec3{16, 16, 0}, Colour: chunkRegionColour}, at, dst)
 			}
 		}
 	}
@@ -227,14 +227,14 @@ func (v *chunkView) gather(m *debugViews, r *world.Region, at mgl32.Vec3, radius
 		v.labelChunk, v.labelY, v.labelSet = m.chunk, at[1], true
 	}
 	for i, c := range chunkCompass {
-		dst = v.add(debugKey{tag: chunkTagCompass, x: cx, y: int32(i), z: cz}, debugShape{kind: protocol.PrimitiveShapeText, at: mgl32.Vec3{x0 + c.x + c.ox*flatWallOut, v.labelY, z0 + c.z + c.oz*flatWallOut}, colour: hitboxColour, text: c.text, flat: true, rot: mgl32.Vec3{0, wallYaw(c.look), 0}, scale: flatWallScale}, at, dst) //nolint:gosec // four labels
+		dst = v.Add(Key{Tag: chunkTagCompass, X: cx, Y: int32(i), Z: cz}, Shape{Kind: protocol.PrimitiveShapeText, At: mgl32.Vec3{x0 + c.x + c.ox*flatWallOut, v.labelY, z0 + c.z + c.oz*flatWallOut}, Colour: White, Text: c.text, Flat: true, Rot: mgl32.Vec3{0, wallYaw(c.look), 0}, Scale: flatWallScale}, at, dst) //nolint:gosec // four labels
 	}
 	return dst
 }
 
 // chunkInfoView is the chunk info debug view of one player.
 type chunkInfoView struct {
-	debugShapeSet
+	ShapeSet
 	// regions are the region IDs of this refresh.
 	regions regionCache
 	// text is reused to build the panel's text.
@@ -247,40 +247,34 @@ type chunkInfoView struct {
 	panelSet   bool
 }
 
-// gather wants the info panel and the state squares, radius in chunks.
-func (v *chunkInfoView) gather(m *debugViews, r *world.Region, at mgl32.Vec3, radius float32, dst []debugThing) []debugThing {
-	v.reset()
+// Gather wants the info panel and the state squares, radius in chunks.
+func (v *chunkInfoView) Gather(m *Manager, r *world.Region, at mgl32.Vec3, radius float32, dst []Thing) []Thing {
+	v.Reset()
 	d := r.Dimension()
 	v.regions.reset(d)
 	cx, cz := m.chunk[0], m.chunk[1]
-	feet := world.BlockAt(m.who.feet)
+	feet := world.BlockAt(m.who.Feet)
 	n := int32(radius)
 	y := float32(feet[1]) + chunkSquareLift
 	for i := -n; i <= n; i++ {
 		for j := -n; j <= n; j++ {
 			x, z := cx+i, cz+j
 			st := v.state(r, &m.who, x, z)
-			dst = v.add(debugKey{tag: chunkTagState, x: x, z: z}, debugShape{kind: protocol.PrimitiveShapeBox, at: mgl32.Vec3{float32(x)*16 + 8, y, float32(z)*16 + 8}, size: mgl32.Vec3{16 - 2*chunkSquareInset, 0, 16 - 2*chunkSquareInset}, colour: chunkStateColours[st]}, at, dst)
+			dst = v.Add(Key{Tag: chunkTagState, X: x, Z: z}, Shape{Kind: protocol.PrimitiveShapeBox, At: mgl32.Vec3{float32(x)*16 + 8, y, float32(z)*16 + 8}, Size: mgl32.Vec3{16 - 2*chunkSquareInset, 0, 16 - 2*chunkSquareInset}, Colour: chunkStateColours[st]}, at, dst)
 		}
 	}
 	lines := v.panel(r, m, feet)
-	key := debugKey{tag: chunkTagInfo}
-	text := ""
-	if s := v.shown[key]; s != nil && s.shape.text == string(v.text) {
-		// Made a string only when it changed.
-		text = s.shape.text
-	} else {
-		text = string(v.text)
-	}
+	key := Key{Tag: chunkTagInfo}
+	text := v.ShownText(key, v.text)
 	if !v.panelSet || v.panelChunk != m.chunk || chunkFollow(v.panelY, at[1]) {
 		v.panelChunk, v.panelY, v.panelSet = m.chunk, at[1], true
 	}
-	top := v.panelY + chunkInfoAbove + float32(lines)*pathTextLine/2
-	return v.add(key, debugShape{kind: protocol.PrimitiveShapeText, at: mgl32.Vec3{float32(cx)*16 + 8, top, float32(cz)*16 + 8}, colour: hitboxColour, text: text}, at, dst)
+	top := v.panelY + chunkInfoAbove + float32(lines)*textLineHeight/2
+	return v.Add(key, Shape{Kind: protocol.PrimitiveShapeText, At: mgl32.Vec3{float32(cx)*16 + 8, top, float32(cz)*16 + 8}, Colour: White, Text: text}, at, dst)
 }
 
 // state is what the chunk at x, z is for the player.
-func (v *chunkInfoView) state(r *world.Region, p *debugViewer, x, z int32) chunkState {
+func (v *chunkInfoView) state(r *world.Region, p *Viewer, x, z int32) chunkState {
 	pos := mcdb.ChunkPos{x, z}
 	if ticked, loaded := r.ChunkTicked(pos); loaded {
 		if ticked {
@@ -291,14 +285,14 @@ func (v *chunkInfoView) state(r *world.Region, p *debugViewer, x, z int32) chunk
 	if id := v.regions.at(x, z); id != 0 && id != r.ID() {
 		return chunkOther
 	}
-	if sent, _, _ := r.ViewerChunkZone(p.viewer, pos); sent {
+	if sent, _, _ := r.ViewerChunkZone(p.Viewer, pos); sent {
 		return chunkSent
 	}
 	return chunkNone
 }
 
 // panel builds the info panel's text into v.text and reports how many lines it has.
-func (v *chunkInfoView) panel(r *world.Region, m *debugViews, feet cube.Pos) int {
+func (v *chunkInfoView) panel(r *world.Region, m *Manager, feet cube.Pos) int {
 	p := &m.who
 	cx, cz := m.chunk[0], m.chunk[1]
 	pos := mcdb.ChunkPos{cx, cz}
@@ -307,7 +301,7 @@ func (v *chunkInfoView) panel(r *world.Region, m *debugViews, feet cube.Pos) int
 	b = fmt.Appendf(b, "\n§eRegion §f#%d §e%.1f TPS §f%.2f ms", r.ID(), r.TPS(), float64(r.MSPT().Microseconds())/1000)
 	b = append(b, "\n§eState "...)
 	b = append(b, chunkStateNames[v.state(r, p, cx, cz)]...)
-	if sent, sim, ok := r.ViewerChunkZone(p.viewer, pos); ok {
+	if sent, sim, ok := r.ViewerChunkZone(p.Viewer, pos); ok {
 		switch {
 		case sim:
 			b = append(b, " §f· §asimulation zone"...)
@@ -318,7 +312,7 @@ func (v *chunkInfoView) panel(r *world.Region, m *debugViews, feet cube.Pos) int
 			b = append(b, " §f· §cnot sent"...)
 		}
 	}
-	if name, ok := p.server.BiomeName(r, feet); ok {
+	if name, ok := p.Server.BiomeName(r, feet); ok {
 		b = fmt.Appendf(b, "\n§eBiome §f%s", name)
 	}
 	if h, ok := r.Height(feet[0], feet[2]); ok {

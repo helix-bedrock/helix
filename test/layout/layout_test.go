@@ -58,8 +58,8 @@ var layers = []struct {
 	{"internal/playertest", 7},
 	// 6 actors: players and live entities (player, mob and circuit only forward to the new places)
 	{"player", 6}, {"actor/player", 6},
-	// 5 mob brains
-	{"mob", 5}, {"actor/mob", 5},
+	// 5 mob brains, debug drawing over the subjects
+	{"mob", 5}, {"actor/mob", 5}, {"debug/view", 5},
 	// 4 subjects: block families, game systems with world state, rules that left player
 	{"block/*", 4}, {"circuit", 4}, {"game/portal", 4}, {"game/ride", 4}, {"game/village", 4}, {"game/worldmap", 4},
 	{"game/weather", 4}, {"game/structure", 4}, {"actor/vehicle", 4}, {"actor/projectile", 4}, {"actor/mob/*", 4},

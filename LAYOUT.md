@@ -18,8 +18,8 @@ Folders:
   `inside` (the key that opens private state to the engine's tests), `playertest` (a world with a
   player in it for the tests in test/), `regiontest` (runs a test's code on a region), `regtest`
   (vanilla's registry for tests).
-- `debug/`: tools for finding problems: `memwatch` (memory and goroutine growth) and `sim`
-  (load tests). The mob watcher is `actor/player/debug_mob.go`.
+- `debug/`: tools for finding problems: `memwatch` (memory and goroutine growth), `sim`
+  (load tests) and `view` (the debug views of /debug). The mob watcher is `actor/player/debug_mob.go`.
 - `test/`: whole-server tests that start a real `helix.Server` through its exported API. `test/<path>/` holds the tests of package `<path>` written from outside it (`package foo_test`). `test/layout` checks the code structure rules of AGENTS.md on the files, with today's violations in `debt.txt` (entries may only shrink). `test/names` fails when a package gains a string literal for something with a name; its `debt.txt` counts those left per package (they may only go down). `test/console_blocks_test.go`: /replaceitem and /structure from the console, there and in another dimension. `test/debug/sim/restart_midway_test.go`: a restart in the middle of falling blocks, lit TNT and working machines ends as the same scene left alone.
 - `actor/`: `player`, `mob`, `vehicle` and `projectile`.
 - `player`, `mob`, `circuit`, `server/particle`, `block/frostedice` and `game/mobevent` only forward to the new
@@ -232,19 +232,21 @@ Folders:
   `Dimension.TPS` (mean of its regions); `Server.TPS` is the mean of every
   region, `Player.TPS` the client's own tick rate (its PlayerAuthInput
   arrivals), `Player.RegionTPS` the player's region's. `-testcmds` adds /tps.
-  Debug views (`actor/player/debug_view.go`): Helix's own debug system, drawn with
+  Debug views (`debug/view/view.go`): Helix's own debug system, drawn with
   the client's debug shapes (PrimitiveShapes) so any client sees it. A
   per-player manager (made on first use, one nil check a tick otherwise)
-  owns every view (`DebugViews`, `Player.SetDebugView`/`StopDebugView`/
+  (`view.Manager`; it asks a `view.Server`, which `actor/player/debug_player.go` answers from the host, and
+  is handed the views that read mobs: `hitboxes`, `paths`, `mobinfo`, `spawns`)
+  owns every view (`view.Views`, `Player.SetDebugView`/`StopDebugView`/
   `StopDebugViews`/`DebugViewRange`): each view has a range in blocks or
   chunks, a refresh interval in ticks (chunk views also at once on entering
   another chunk or sub-chunk), its own shape ID block ((i+1)<<40), sends only
   what changed and removes what left range; things go nearest first under a
   per-player cap of 1500 live shapes and 250 sent a tick (the rest wait a
   tick); a region or dimension change clears everything. Non-entity views
-  list keyed shapes each refresh in a shape set (`debug_shapes.go`). Text that
+  list keyed shapes each refresh in a shape set (`debug/view/shapes.go`). Text that
   views put on the same entity or block is one merged label
-  (`debug_labels.go`, IDs from 12<<40): each view sets its section (above a
+  (`debug/view/labels.go`, IDs from 12<<40): each view sets its section (above a
   mob: mob info, then goals; on a block: block info, redstone links, mob
   info's block entity panel, redstone "in N t", redstone ticks lock/order/
   "in N t"), a grey separator parts views, repeated text shows once; sections
@@ -269,7 +271,7 @@ Folders:
   ray crosses, `Host.lookBlock` stops at collision boxes, else at the
   registry's selection boxes (placed by their `SelectionRule`), else at a block with neither that has a block
   entity, `Player.lookAt` adds the entities before it), gets a text panel over its head (the first
-  section of its merged label, `debug_labels.go`), text scale 0.6, at most 12 lines under its
+  section of its merged label, `debug/view/labels.go`), text scale 0.6, at most 12 lines under its
   header and a "+N more"; one tab at a time, `Player.SetMobInfoTab`/
   `MobInfoTab`, `MobInfoTabs`: general (health, position and dimension,
   velocity in blocks a tick, yaw/pitch/head yaw, ground, water, lava,
@@ -296,17 +298,17 @@ Folders:
   chance, glow and facing, any other block's name, position and block
   entity ID (read from its save once per block); the panel's
   text is made a string only when it changed); `chunks`
-  (`debug_chunkview.go`, 2/8 chunks, every 10 ticks: the player's chunk's corner
+  (`debug/view/chunkview.go`, 2/8 chunks, every 10 ticks: the player's chunk's corner
   edges, sub-chunk rings 2 above and below, a 2-block wall grid through its
   sub-chunk and North/East/South/West labels laid flat on its walls facing out; corner edges of
   the chunks around; walls where neighbouring chunks belong to different
   regions, from `Dimension.RegionIDAt`/`SectionChunks`); `chunkinfo`
-  (`debug_chunkview.go`, 2/6 chunks, every 10 ticks: a text panel above the
+  (`debug/view/chunkview.go`, 2/6 chunks, every 10 ticks: a text panel above the
   chunk's middle with its position, sub-chunk, region ID/TPS/MSPT, state and
   zone (`Region.ChunkTicked`, `Region.ViewerChunkZone`), biome, height-map
   top, entity and block entity counts and light at the feet; a square per
   chunk at the feet, green ticking, yellow loaded, magenta another region,
-  aqua sent only, red nothing); `redstone` (`debug_redstone.go`, 8/24
+  aqua sent only, red nothing); `redstone` (`debug/view/redstone.go`, 8/24
   blocks, every 2 ticks: a label laid flat on each block redstone deals
   with (`circuit.Ticker.IsComponent`, through `CircuitHooks.IsComponent`),
   on the floor for wire and rails and on the slab for repeaters and
@@ -316,7 +318,7 @@ Folders:
   aqua outline and a facing "in N t" (merged label section) on blocks with
   a block tick waiting (`Region.EachTickIn`); a magenta outline on blocks a piston is moving;
   reads only the box in range with `Region.FindBlocksIn`, which skips
-  sub-chunks by palette; `debug_redstone_links.go`, pins in `debug_redstone_pins.go`: the part looked at within 8
+  sub-chunks by palette; `debug/view/redstone_links.go`, pins in `debug/view/redstone_pins.go`: the part looked at within 8
   blocks (the first non-air block along `blockRay`) and up to 8 pinned
   parts within range each get a small panel (a section of the block's
   merged label after block info; text scale 0.6, bottom half a
@@ -352,7 +354,7 @@ Folders:
   `RedstonePins`; a sneaking use with a stick toggles one,
   `RedstonePinClick`, cancelled so nothing is placed or used) are dropped
   when their block stops being a part and when the view turns off; `light`
-  (`debug_lightview.go`, 8/24 blocks, every 10 ticks and at once when a block
+  (`debug/view/lightview.go`, 8/24 blocks, every 10 ticks and at once when a block
   change in the region changed light, `Region.LightEdits`, through the
   manager's optional `debugEager`): a number laid flat, fixed yaw, on each
   surface a mob could stand on (registry collision: a full-footprint box,
@@ -376,7 +378,7 @@ Folders:
   tried) for 3 s per refusal, the newest 20; `Player.SpawnStats` (spawns
   per pool over the last minute, mobs in the 9x9 chunks around the player
   against the dimension's caps, top refusal reasons); `redstoneticks`
-  (`debug_redstone_ticks.go`, 8/24 blocks, every tick; its text is sections of
+  (`debug/view/redstone_ticks.go`, 8/24 blocks, every tick; its text is sections of
   the block's merged label): above each circuit part
   that changed in the region's last circuit evaluation its place in the
   order the evaluation changed the parts and its new strength ("3 =15"),
@@ -393,7 +395,7 @@ Folders:
   at and grey when that tick had none (circuits evaluate every other
   tick), so /tick step shows each step's changes. Circuit blocks with a
   block tick waiting get the aqua outline and "in N t" (`EachTickIn`);
-  `blockinfo` (`debug_blockinfo.go`, 8/32 blocks of reach, every 4 ticks): the
+  `blockinfo` (`debug/view/blockinfo.go`, 8/32 blocks of reach, every 4 ticks): the
   block looked at (`lookBlock`, else the first block along the look that
   is not air, so liquids count) gets a white outline and a panel (the
   first section of the block's merged label, placed by `panelAt`): name and position, every state and value by name (12 a
@@ -408,7 +410,7 @@ Folders:
   stacks, M items", other lists as "[N]": nothing inside a compound or a
   list is ever sent, so a container's contents never reach the client
   (Helix's own rule). Name, states and layers are put into text only when
-  the block looked at changes; `regions` (`debug_regionview.go`, 4/8 chunks,
+  the block looked at changes; `regions` (`debug/view/regionview.go`, 4/8 chunks,
   every 20 ticks and on entering another chunk): gold walls 32 blocks
   tall wherever a chunk of the player's region meets one that is not
   (`regionCache`), and a panel over the player's chunk, 5 blocks north of
@@ -424,7 +426,7 @@ Folders:
   no allocations) only while asked in its last 100 ticks, one nil check
   a tick otherwise; liquids run as scheduled block ticks and are not
   timed apart.
-  Flat text (`debug_flattext.go`): text shapes with their own
+  Flat text (`debug/view/flattext.go`): text shapes with their own
   rotation (degrees), no background, front only; lists stay facing text.
   The server program always registers (operators only, `registerToolCommands`) /debug <view> [radius|off], /debug off, /debug list,
   /debug texttest (flat N E S W labels for 10 s), /debug tab

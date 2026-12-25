@@ -1,4 +1,4 @@
-package player
+package view
 
 import (
 	"image/color"
@@ -10,7 +10,7 @@ import (
 	"github.com/helix-bedrock/protocol"
 )
 
-// Regions view (the "regions" debug view, debug_view.go, on a debug shape set): Helix ticks
+// Regions view (the "regions" debug view, view.go, on a debug shape set): Helix ticks
 // each region of a dimension on its own, so how a place runs is a matter of its region. The
 // view draws the border of the player's region within range, gold walls wherever a chunk of
 // the region meets one that is not, and a panel over the player's chunk, refreshed once a
@@ -23,7 +23,7 @@ import (
 // scheduled block ticks and are counted with them.
 
 const (
-	// regionsName is the regions view's name in DebugViews.
+	// regionsName is the regions view's name in Views.
 	regionsName = "regions"
 	// regionWallHeight is how tall the border walls are, in blocks: the player's sub-chunk
 	// and half of the ones above and below.
@@ -35,7 +35,7 @@ const (
 	regionPanelAbove = 1
 )
 
-// Shape tags of the regions view (debugKey.tag).
+// Shape tags of the regions view (Key.tag).
 const (
 	// regionTagPanel is the panel.
 	regionTagPanel uint8 = iota + 1
@@ -46,6 +46,12 @@ const (
 
 // regionBorderColour is the colour of the player's region's border.
 var regionBorderColour = color.RGBA{R: 255, G: 170, B: 0, A: 255}
+
+const (
+	// tpsGood and tpsPoor are where a tick rate turns from green to yellow, and to red.
+	tpsGood = 19.5
+	tpsPoor = 15
+)
 
 // regionRow is one line of the panel's tick split: its title and the parts of a region tick
 // (world.Phase constants) it adds up.
@@ -71,7 +77,7 @@ var regionRows = [...]regionRow{
 
 // regionView is the regions debug view of one player.
 type regionView struct {
-	debugShapeSet
+	ShapeSet
 	// regions are the region IDs of this refresh.
 	regions regionCache
 	// text is reused to build the panel's text.
@@ -84,9 +90,9 @@ type regionView struct {
 	panelSet   bool
 }
 
-// gather wants the border of the player's region within radius chunks and the panel.
-func (v *regionView) gather(m *debugViews, r *world.Region, at mgl32.Vec3, radius float32, dst []debugThing) []debugThing {
-	v.reset()
+// Gather wants the border of the player's region within radius chunks and the panel.
+func (v *regionView) Gather(m *Manager, r *world.Region, at mgl32.Vec3, radius float32, dst []Thing) []Thing {
+	v.Reset()
 	v.regions.reset(r.Dimension())
 	cx, cz := m.chunk[0], m.chunk[1]
 	n, own := int32(radius), r.ID()
@@ -96,28 +102,23 @@ func (v *regionView) gather(m *debugViews, r *world.Region, at mgl32.Vec3, radiu
 			x, z := cx+i, cz+j
 			in := v.regions.at(x, z) == own
 			if i < n && (v.regions.at(x+1, z) == own) != in {
-				dst = v.add(debugKey{tag: regionTagWallX, x: x, z: z}, debugShape{kind: protocol.PrimitiveShapeBox, at: mgl32.Vec3{float32(x+1) * 16, mid, float32(z)*16 + 8}, size: mgl32.Vec3{0, regionWallHeight, 16}, colour: regionBorderColour}, at, dst)
+				dst = v.Add(Key{Tag: regionTagWallX, X: x, Z: z}, Shape{Kind: protocol.PrimitiveShapeBox, At: mgl32.Vec3{float32(x+1) * 16, mid, float32(z)*16 + 8}, Size: mgl32.Vec3{0, regionWallHeight, 16}, Colour: regionBorderColour}, at, dst)
 			}
 			if j < n && (v.regions.at(x, z+1) == own) != in {
-				dst = v.add(debugKey{tag: regionTagWallZ, x: x, z: z}, debugShape{kind: protocol.PrimitiveShapeBox, at: mgl32.Vec3{float32(x)*16 + 8, mid, float32(z+1) * 16}, size: mgl32.Vec3{16, regionWallHeight, 0}, colour: regionBorderColour}, at, dst)
+				dst = v.Add(Key{Tag: regionTagWallZ, X: x, Z: z}, Shape{Kind: protocol.PrimitiveShapeBox, At: mgl32.Vec3{float32(x)*16 + 8, mid, float32(z+1) * 16}, Size: mgl32.Vec3{16, regionWallHeight, 0}, Colour: regionBorderColour}, at, dst)
 			}
 		}
 	}
 	chunks, viewers, entities := r.Size()
 	var lines int
-	v.text, lines = appendRegionPanel(v.text[:0], own, chunks, viewers, entities, m.who.server.MeanTPS(), r.TPS(), r.PhaseTimes(), m.who.server.TickTimes())
-	key := debugKey{tag: regionTagPanel}
-	text := ""
-	if s := v.shown[key]; s != nil && s.shape.text == string(v.text) {
-		text = s.shape.text
-	} else {
-		text = string(v.text)
-	}
+	v.text, lines = appendRegionPanel(v.text[:0], own, chunks, viewers, entities, m.who.Server.MeanTPS(), r.TPS(), r.PhaseTimes(), m.who.Server.TickTimes())
+	key := Key{Tag: regionTagPanel}
+	text := v.ShownText(key, v.text)
 	if !v.panelSet || v.panelChunk != m.chunk || chunkFollow(v.panelY, at[1]) {
 		v.panelChunk, v.panelY, v.panelSet = m.chunk, at[1], true
 	}
-	top := v.panelY + regionPanelAbove + float32(lines)*pathTextLine*redstonePanelScale/2
-	return v.add(key, debugShape{kind: protocol.PrimitiveShapeText, at: mgl32.Vec3{float32(cx)*16 + 8, top, float32(cz)*16 + 8 - regionPanelOff}, colour: hitboxColour, text: text, scale: redstonePanelScale}, at, dst)
+	top := v.panelY + regionPanelAbove + float32(lines)*textLineHeight*redstonePanelScale/2
+	return v.Add(key, Shape{Kind: protocol.PrimitiveShapeText, At: mgl32.Vec3{float32(cx)*16 + 8, top, float32(cz)*16 + 8 - regionPanelOff}, Colour: White, Text: text, Scale: redstonePanelScale}, at, dst)
 }
 
 // appendRegionPanel appends the panel's text and reports its line count: the region's ID and
@@ -164,18 +165,21 @@ func appendRegionPanel(b []byte, id uint64, chunks, viewers, entities int, serve
 	return b, lines + 1
 }
 
-// appendTPS appends a tick rate with one decimal, green from tpsGood, yellow from tpsPoor,
-// red below.
+// appendTPS appends a tick rate with one decimal, in its colour (TPSColour).
 func appendTPS(b []byte, tps float64) []byte {
+	return strconv.AppendFloat(append(b, TPSColour(tps)...), tps, 'f', 1, 64)
+}
+
+// TPSColour is the colour code a tick rate shows in: green from tpsGood, yellow from tpsPoor,
+// red below.
+func TPSColour(tps float64) string {
 	switch {
 	case tps >= tpsGood:
-		b = append(b, "§a"...)
+		return "§a"
 	case tps >= tpsPoor:
-		b = append(b, "§e"...)
-	default:
-		b = append(b, "§c"...)
+		return "§e"
 	}
-	return strconv.AppendFloat(b, tps, 'f', 1, 64)
+	return "§c"
 }
 
 // appendMillis appends a duration in milliseconds with two decimals.

@@ -5,6 +5,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/helix-bedrock/helix/debug/view"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
 )
@@ -48,9 +49,6 @@ func (p *Player) RegionTPS() float64 {
 const (
 	// tpsLiveEvery is how often, in the player's ticks, the live readout is sent again.
 	tpsLiveEvery = 10
-	// tpsGood and tpsPoor are where the readout turns from green to yellow, and to red.
-	tpsGood = 19.5
-	tpsPoor = 15
 )
 
 // tpsLive is a player's live tick rate readout: on while server is set.
@@ -88,17 +86,6 @@ func (p *Player) tpsLiveTick() {
 	}
 	server, region, client := t.server(), p.RegionTPS(), p.TPS()
 	msg := fmt.Sprintf("Server %s%.1f§r  Region %s%.1f§r (%.1f ms)  Client %s%.1f§r TPS",
-		tpsColour(server), server, tpsColour(region), region, float64(mspt.Microseconds())/1000, tpsColour(client), client)
+		view.TPSColour(server), server, view.TPSColour(region), region, float64(mspt.Microseconds())/1000, view.TPSColour(client), client)
 	p.send(&packet.Text{TextType: packet.TextTypeTip, Message: msg})
-}
-
-// tpsColour is the colour code a tick rate shows in.
-func tpsColour(tps float64) string {
-	switch {
-	case tps >= tpsGood:
-		return "§a"
-	case tps >= tpsPoor:
-		return "§e"
-	}
-	return "§c"
 }

@@ -1,4 +1,4 @@
-package player
+package view
 
 import (
 	"strconv"
@@ -10,14 +10,14 @@ import (
 	"github.com/helix-bedrock/world/cube"
 )
 
-// Redstone ticks view (the "redstoneticks" debug view, debug_view.go, on a debug shape set):
+// Redstone ticks view (the "redstoneticks" debug view, view.go, on a debug shape set):
 // what the circuits near the player did in their last evaluation, and what waits. Each part
 // that changed in the evaluation gets a small number above it, its place in the order the
 // evaluation changed the parts (1 first), coloured by the phase it changed in, with its new
 // strength; a repeater whose lock changed gets a second number above the first. Each circuit
 // block with a block tick waiting (repeaters, comparators, torches, observers, pistons...)
 // gets an aqua outline and "in N t", the ticks left. The numbers and "in N t" are sections of
-// the block's merged label (debug_labels.go), so they share one label with the other views'
+// the block's merged label (labels.go), so they share one label with the other views'
 // text on that block.
 //
 // While the world runs, the numbers of the last evaluation that changed something stay for
@@ -30,7 +30,7 @@ import (
 // (circuit.Ticker.Changes).
 
 const (
-	// redstoneTicksName is the redstone ticks view's name in DebugViews.
+	// redstoneTicksName is the redstone ticks view's name in Views.
 	redstoneTicksName = "redstoneticks"
 	// redstoneTicksShow is how many region ticks an evaluation's numbers stay while the world
 	// runs: one second.
@@ -42,23 +42,23 @@ const (
 	redstoneTicksScale = 0.8
 )
 
-// Shape tags of the redstone ticks view (debugKey.tag).
+// Shape tags of the redstone ticks view (Key.tag).
 const (
 	// redstoneTicksTagOutline is a waiting tick's outline. The order numbers and "in N t" are
-	// sections of the block's merged label (debug_labels.go), not shapes of their own.
+	// sections of the block's merged label (labels.go), not shapes of their own.
 	redstoneTicksTagOutline uint8 = iota + 1
 )
 
 // redstoneTicksView is the redstone ticks debug view of one player.
 type redstoneTicksView struct {
-	debugShapeSet
+	ShapeSet
 	// s and at are the refresh's host and player position, for tickAt and the shapes.
-	s  debugServer
+	s  Server
 	at mgl32.Vec3
 	// m is the view's manager, set by gather, whose labels take the view's text.
-	m *debugViews
+	m *Manager
 	// things is the gather's list being filled.
-	things []debugThing
+	things []Thing
 	// text is reused to build labels.
 	text []byte
 	// changes is the view's copy of the evaluation it shows, in order; the buffer is made
@@ -76,11 +76,11 @@ type redstoneTicksView struct {
 	ticks map[cube.Pos]int64
 }
 
-// clear takes away every shape shown and forgets the evaluation: the next region's record
+// Clear takes away every shape shown and forgets the evaluation: the next region's record
 // counts on its own.
-func (v *redstoneTicksView) clear(dst []protocol.PrimitiveShape) []protocol.PrimitiveShape {
+func (v *redstoneTicksView) Clear(dst []protocol.PrimitiveShape) []protocol.PrimitiveShape {
 	v.changes, v.known = v.changes[:0], false
-	return v.debugShapeSet.clear(dst)
+	return v.ShapeSet.Clear(dst)
 }
 
 // take reads the region's record (changes of its last evaluation, their round and tick) at
@@ -112,12 +112,12 @@ func (v *redstoneTicksView) take(changes []circuit.PartChange, round uint64, tic
 	return age <= redstoneTicksShow, false
 }
 
-// gather wants the order numbers of the shown evaluation and the waiting ticks within
+// Gather wants the order numbers of the shown evaluation and the waiting ticks within
 // radius blocks.
-func (v *redstoneTicksView) gather(m *debugViews, r *world.Region, at mgl32.Vec3, radius float32, dst []debugThing) []debugThing {
-	v.reset()
-	v.s, v.at, v.things, v.m = m.who.server, at, dst, m
-	feet := world.BlockAt(m.who.feet)
+func (v *redstoneTicksView) Gather(m *Manager, r *world.Region, at mgl32.Vec3, radius float32, dst []Thing) []Thing {
+	v.Reset()
+	v.s, v.at, v.things, v.m = m.who.Server, at, dst, m
+	feet := world.BlockAt(m.who.Feet)
 	n := int(radius)
 	lo, hi := cube.Pos{feet[0] - n, feet[1] - n, feet[2] - n}, cube.Pos{feet[0] + n, feet[1] + n, feet[2] + n}
 	if hook := v.s.Circuits().Changes; hook != nil {
@@ -186,15 +186,15 @@ func redstoneTicksOrderText(b []byte, order int, c *circuit.PartChange, dim bool
 }
 
 // order sets the order number of change c, the order-th of its evaluation, as a section of
-// the block at pos's merged label (debug_labels.go); a lock change's number has its own
+// the block at pos's merged label (labels.go); a lock change's number has its own
 // section, drawn over the part's own.
 func (v *redstoneTicksView) order(pos cube.Pos, order int, c *circuit.PartChange, dim bool) {
 	v.text = redstoneTicksOrderText(v.text[:0], order, c, dim)
-	sec := debugSecTicksOrder
+	sec := secTicksOrder
 	if c.Phase == circuit.PhaseLock {
-		sec = debugSecTicksLock
+		sec = secTicksLock
 	}
-	v.m.labels.set(debugBlockLabel(pos), sec, v.text, 1, redstoneTicksScale, mgl32.Vec3{}, v.m.tick)
+	v.m.labels.set(BlockLabel(pos), sec, v.text, 1, redstoneTicksScale, mgl32.Vec3{}, v.m.tick)
 }
 
 // waiting wants the outline of a circuit block whose tick runs in left ticks, and sets its
@@ -203,8 +203,8 @@ func (v *redstoneTicksView) waiting(pos cube.Pos, left int64) {
 	v.text = append(v.text[:0], "§bin "...)
 	v.text = strconv.AppendInt(v.text, left, 10)
 	v.text = append(v.text, " t"...)
-	v.m.labels.set(debugBlockLabel(pos), debugSecTicksWaiting, v.text, 1, 0, mgl32.Vec3{}, v.m.tick)
+	v.m.labels.set(BlockLabel(pos), secTicksWaiting, v.text, 1, 0, mgl32.Vec3{}, v.m.tick)
 	x, y, z := int32(pos[0]), int32(pos[1]), int32(pos[2]) //nolint:gosec // block coordinates fit int32
 	mid := mgl32.Vec3{float32(pos[0]) + 0.5, float32(pos[1]) + 0.5, float32(pos[2]) + 0.5}
-	v.things = v.add(debugKey{tag: redstoneTicksTagOutline, x: x, y: y, z: z}, debugShape{kind: protocol.PrimitiveShapeBox, at: mid, size: mgl32.Vec3{redstoneOutline, redstoneOutline, redstoneOutline}, colour: redstoneTickColour}, v.at, v.things)
+	v.things = v.Add(Key{Tag: redstoneTicksTagOutline, X: x, Y: y, Z: z}, Shape{Kind: protocol.PrimitiveShapeBox, At: mid, Size: mgl32.Vec3{redstoneOutline, redstoneOutline, redstoneOutline}, Colour: redstoneTickColour}, v.at, v.things)
 }

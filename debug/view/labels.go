@@ -1,10 +1,13 @@
-package player
+package view
 
 import (
 	"cmp"
 	"slices"
+	"strings"
 
 	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/entity/component"
+	"github.com/helix-bedrock/helix-data/identifier"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/world/cube"
@@ -13,7 +16,7 @@ import (
 // Debug labels: the text that debug views put on the same thing is drawn as one label, so two
 // views never draw their text at the same spot over each other. A label belongs to an anchor,
 // an entity or a block position, and is made of sections, one per kind of text a view puts
-// there (debugSection), always in the same order: above a mob the mob info panel, then the
+// there (Section), always in the same order: above a mob the mob info panel, then the
 // goals; beside a block the block info panel, the redstone links panel, the mob info view's
 // block entity panel, the redstone view's waiting tick and the redstone ticks view's order
 // numbers and waiting tick. A grey separator line parts the sections of different views, and a
@@ -26,87 +29,94 @@ import (
 // rebuilt only when a section changed, into a reused buffer, and made a string only when it
 // reads differently from what was sent.
 //
-// A label's place: above an entity, its bottom line pathTextAbove over the top of its box;
+// A label's place: above an entity, its bottom line labelAbove over the top of its box;
 // for a block with a panel section, the panel spot (panelAt: beside the block at eye height
 // when close, above it otherwise); for a block with only small labels, just above the block's
 // top (redstoneLabelAbove). The text grows upwards by its line count at the label's size, the
 // largest of its sections' sizes.
 
-// Slots of the views that put text into labels, as indices of DebugViews.
+// Slots of the views that put text into labels, as indices of Views.
 const (
-	// debugSlotPaths is the paths view's slot.
-	debugSlotPaths = 1
-	// debugSlotMobInfo is the mob info view's slot.
-	debugSlotMobInfo = 2
-	// debugSlotRedstone is the redstone view's slot (its waiting ticks and links panels).
-	debugSlotRedstone = 4
-	// debugSlotRedstoneTicks is the redstone ticks view's slot.
-	debugSlotRedstoneTicks = 8
-	// debugSlotBlockInfo is the block info view's slot.
-	debugSlotBlockInfo = 9
+	// slotPaths is the paths view's slot.
+	slotPaths = 1
+	// slotMobInfo is the mob info view's slot.
+	slotMobInfo = 2
+	// slotRedstone is the redstone view's slot (its waiting ticks and links panels).
+	slotRedstone = 4
+	// slotRedstoneTicks is the redstone ticks view's slot.
+	slotRedstoneTicks = 8
+	// slotBlockInfo is the block info view's slot.
+	slotBlockInfo = 9
 )
 
 const (
-	// debugLabelSlot places the labels' debug shape IDs, after every view's: label IDs start
-	// at debugLabelSlot<<debugShapeShift.
-	debugLabelSlot = debugViewCount + 1
-	// debugLabelSeparator is the line between the sections of two views: short and dark grey.
-	debugLabelSeparator = "§8- - - - - -"
+	// labelSlot places the labels' debug shape IDs, after every view's: label IDs start
+	// at labelSlot<<shapeShift.
+	labelSlot = viewCount + 1
+	// labelSeparator is the line between the sections of two views: short and dark grey.
+	labelSeparator = "§8- - - - - -"
+	// labelAbove is the gap between the top of an entity's box and the bottom line of its
+	// label, in blocks.
+	labelAbove = 0.3
+	// textLineHeight is the height of one line of debug text, in blocks (measured in game: the
+	// client draws a line about 0.22 high). The client centres the text on its location, so
+	// the text is raised by half its height to grow upwards, clear of what is under it.
+	textLineHeight = 0.25
 )
 
-// debugSection is one kind of text on a label; the constants' order is the order the sections
+// Section is one kind of text on a label; the constants' order is the order the sections
 // are drawn in, top first.
-type debugSection uint8
+type Section uint8
 
 const (
-	// debugSecMobInfo is the mob info panel over an entity.
-	debugSecMobInfo debugSection = iota
-	// debugSecPaths is a mob's goal text.
-	debugSecPaths
-	// debugSecBlockInfo is the block info panel.
-	debugSecBlockInfo
-	// debugSecLinks is a redstone part's links panel.
-	debugSecLinks
-	// debugSecMobInfoBlock is the mob info view's panel of a block with a block entity.
-	debugSecMobInfoBlock
-	// debugSecRedstone is the redstone view's "in N t" of a waiting tick.
-	debugSecRedstone
-	// debugSecTicksLock is the redstone ticks view's order number of a repeater's lock change.
-	debugSecTicksLock
-	// debugSecTicksOrder is the redstone ticks view's order number of a changed part.
-	debugSecTicksOrder
-	// debugSecTicksWaiting is the redstone ticks view's "in N t" of a waiting tick.
-	debugSecTicksWaiting
-	// debugSecCount is how many kinds of section there are.
-	debugSecCount
+	// SecMobInfo is the mob info panel over an entity.
+	SecMobInfo Section = iota
+	// SecPaths is a mob's goal text.
+	SecPaths
+	// secBlockInfo is the block info panel.
+	secBlockInfo
+	// secLinks is a redstone part's links panel.
+	secLinks
+	// SecMobInfoBlock is the mob info view's panel of a block with a block entity.
+	SecMobInfoBlock
+	// secRedstone is the redstone view's "in N t" of a waiting tick.
+	secRedstone
+	// secTicksLock is the redstone ticks view's order number of a repeater's lock change.
+	secTicksLock
+	// secTicksOrder is the redstone ticks view's order number of a changed part.
+	secTicksOrder
+	// secTicksWaiting is the redstone ticks view's "in N t" of a waiting tick.
+	secTicksWaiting
+	// secCount is how many kinds of section there are.
+	secCount
 )
 
-// debugSecViews is the slot of the view that sets each section, by debugSection.
-var debugSecViews = [debugSecCount]uint8{
-	debugSlotMobInfo, debugSlotPaths, debugSlotBlockInfo, debugSlotRedstone, debugSlotMobInfo,
-	debugSlotRedstone, debugSlotRedstoneTicks, debugSlotRedstoneTicks, debugSlotRedstoneTicks,
+// secViews is the slot of the view that sets each section, by Section.
+var secViews = [secCount]uint8{
+	slotMobInfo, slotPaths, slotBlockInfo, slotRedstone, slotMobInfo,
+	slotRedstone, slotRedstoneTicks, slotRedstoneTicks, slotRedstoneTicks,
 }
 
-// debugSecPanel says, by debugSection, which sections put a block's label at the panel spot
+// secPanel says, by Section, which sections put a block's label at the panel spot
 // (panelAt) instead of just above the block.
-var debugSecPanel = [debugSecCount]bool{debugSecBlockInfo: true, debugSecLinks: true, debugSecMobInfoBlock: true}
+var secPanel = [secCount]bool{secBlockInfo: true, secLinks: true, SecMobInfoBlock: true}
 
-// debugLabelKey is a label's anchor: an entity (e), or a block position (pos, with e nil).
-type debugLabelKey struct {
+// LabelKey is a label's anchor: an entity (e), or a block position (pos, with e nil).
+type LabelKey struct {
 	// e is the entity the label is over, nil for a block.
 	e *world.Entity
 	// pos is the block the label is on; zero for an entity.
 	pos cube.Pos
 }
 
-// debugEntityLabel is the anchor of the label over e.
-func debugEntityLabel(e *world.Entity) debugLabelKey { return debugLabelKey{e: e} }
+// EntityLabel is the anchor of the label over e.
+func EntityLabel(e *world.Entity) LabelKey { return LabelKey{e: e} }
 
-// debugBlockLabel is the anchor of the label on the block at pos.
-func debugBlockLabel(pos cube.Pos) debugLabelKey { return debugLabelKey{pos: pos} }
+// BlockLabel is the anchor of the label on the block at pos.
+func BlockLabel(pos cube.Pos) LabelKey { return LabelKey{pos: pos} }
 
-// debugLabelPart is one section of a label as its view last set it.
-type debugLabelPart struct {
+// labelPart is one section of a label as its view last set it.
+type labelPart struct {
 	// text is the section's text, with § colour codes and '\n' between lines.
 	text string
 	// lines is how many lines text has.
@@ -120,12 +130,12 @@ type debugLabelPart struct {
 	on bool
 }
 
-// debugLabel is one anchor's label.
-type debugLabel struct {
+// label is one anchor's label.
+type label struct {
 	// key is the label's anchor.
-	key debugLabelKey
-	// parts are its sections, by debugSection.
-	parts [debugSecCount]debugLabelPart
+	key LabelKey
+	// parts are its sections, by Section.
+	parts [secCount]labelPart
 	// base is, for an entity, the middle of the top of its box as the last view saw it;
 	// unused for a block.
 	base mgl32.Vec3
@@ -133,7 +143,7 @@ type debugLabel struct {
 	id uint64
 	// sent says the client has the label, as shape.
 	sent  bool
-	shape debugShape
+	shape Shape
 	// changed says a section changed since text was built; queued that the label is in the
 	// queue of labels to look at.
 	changed, queued bool
@@ -145,19 +155,19 @@ type debugLabel struct {
 	dist float32
 }
 
-// debugLabels is a player's labels.
-type debugLabels struct {
+// labels is a player's labels.
+type labels struct {
 	// base is the first label shape ID, next the offset of the next new label's ID.
 	base, next uint64
 	// all is every label with a section, by anchor.
-	all map[debugLabelKey]*debugLabel
+	all map[LabelKey]*label
 	// queue is the labels whose text, sections or place may have changed, to send or take
 	// away at the next flush.
-	queue []*debugLabel
+	queue []*label
 	// free are labels taken away, kept for reuse.
-	free []*debugLabel
+	free []*label
 	// parts counts the sections set by each view slot, so a view with none sweeps nothing.
-	parts [debugViewCount]int
+	parts [viewCount]int
 	// sent is how many labels the client has.
 	sent int
 }
@@ -165,8 +175,8 @@ type debugLabels struct {
 // set sets section sec of the label on key to text, of lines lines, at size scale, at the
 // manager tick tick; base is the top of an entity's box (unused for a block). Empty text
 // unsets the section. The text is made a string only when it changed.
-func (l *debugLabels) set(key debugLabelKey, sec debugSection, text []byte, lines int, scale float32, base mgl32.Vec3, tick uint64) {
-	if sec >= debugSecCount {
+func (l *labels) set(key LabelKey, sec Section, text []byte, lines int, scale float32, base mgl32.Vec3, tick uint64) {
+	if sec >= secCount {
 		return
 	}
 	lb := l.all[key]
@@ -182,7 +192,7 @@ func (l *debugLabels) set(key debugLabelKey, sec debugSection, text []byte, line
 	p := &lb.parts[sec]
 	if !p.on {
 		p.on = true
-		l.parts[debugSecViews[sec]]++
+		l.parts[secViews[sec]]++
 		lb.changed = true
 	}
 	if p.text != string(text) {
@@ -197,38 +207,38 @@ func (l *debugLabels) set(key debugLabelKey, sec debugSection, text []byte, line
 	moved := key.e != nil && lb.base != base
 	lb.base = base
 	// A block's panel spot follows the player's eyes, so it is looked at whenever set.
-	if lb.changed || moved || key.e == nil && debugSecPanel[sec] {
+	if lb.changed || moved || key.e == nil && secPanel[sec] {
 		l.enqueue(lb)
 	}
 }
 
 // label is a new, empty label on key.
-func (l *debugLabels) label(key debugLabelKey) *debugLabel {
-	var lb *debugLabel
+func (l *labels) label(key LabelKey) *label {
+	var lb *label
 	if n := len(l.free); n > 0 {
 		lb, l.free[n-1] = l.free[n-1], nil
 		l.free = l.free[:n-1]
 	} else {
-		lb = &debugLabel{}
+		lb = &label{}
 	}
 	lb.key = key
 	if l.all == nil {
-		l.all = map[debugLabelKey]*debugLabel{}
+		l.all = map[LabelKey]*label{}
 	}
 	l.all[key] = lb
 	return lb
 }
 
 // off unsets the section sec of lb.
-func (l *debugLabels) off(lb *debugLabel, sec debugSection) {
-	lb.parts[sec] = debugLabelPart{}
-	l.parts[debugSecViews[sec]]--
+func (l *labels) off(lb *label, sec Section) {
+	lb.parts[sec] = labelPart{}
+	l.parts[secViews[sec]]--
 	lb.changed = true
 	l.enqueue(lb)
 }
 
 // enqueue puts lb in the queue once.
-func (l *debugLabels) enqueue(lb *debugLabel) {
+func (l *labels) enqueue(lb *label) {
 	if !lb.queued {
 		lb.queued = true
 		l.queue = append(l.queue, lb)
@@ -236,24 +246,24 @@ func (l *debugLabels) enqueue(lb *debugLabel) {
 }
 
 // sweep unsets the sections of the view in slot that its refresh of tick did not set.
-func (l *debugLabels) sweep(slot int, tick uint64) {
+func (l *labels) sweep(slot int, tick uint64) {
 	l.unset(slot, tick, false)
 }
 
 // drop unsets every section of the view in slot, which turned off.
-func (l *debugLabels) drop(slot int) {
+func (l *labels) drop(slot int) {
 	l.unset(slot, 0, true)
 }
 
 // unset unsets the sections of the view in slot: all of them, or those not set at tick.
-func (l *debugLabels) unset(slot int, tick uint64, all bool) {
-	if slot < 0 || slot >= debugViewCount || l.parts[slot] == 0 {
+func (l *labels) unset(slot int, tick uint64, all bool) {
+	if slot < 0 || slot >= viewCount || l.parts[slot] == 0 {
 		return
 	}
 	for _, lb := range l.all {
-		for sec := range debugSecCount {
+		for sec := range secCount {
 			p := &lb.parts[sec]
-			if p.on && int(debugSecViews[sec]) == slot && (all || p.tick != tick) {
+			if p.on && int(secViews[sec]) == slot && (all || p.tick != tick) {
 				l.off(lb, sec)
 			}
 		}
@@ -263,20 +273,20 @@ func (l *debugLabels) unset(slot int, tick uint64, all bool) {
 // flush appends the shapes of the queued labels that changed, nearest to eyes first: at most
 // *sendLeft of them (counted down), and new ones only while fewer than room labels are on the
 // client. Labels with no section left are taken away. What is left over stays queued.
-func (l *debugLabels) flush(dst []protocol.PrimitiveShape, eyes mgl32.Vec3, sendLeft *int, room int) []protocol.PrimitiveShape {
+func (l *labels) flush(dst []protocol.PrimitiveShape, eyes mgl32.Vec3, sendLeft *int, room int) []protocol.PrimitiveShape {
 	for _, lb := range l.queue {
 		lb.dist = lb.at(eyes).Sub(eyes).LenSqr()
 	}
-	slices.SortFunc(l.queue, debugLabelNearer)
+	slices.SortFunc(l.queue, labelNearer)
 	left := l.queue[:0]
 	for _, lb := range l.queue {
 		if !lb.any() {
 			if lb.sent {
-				dst = append(dst, debugRemove(lb.id))
+				dst = append(dst, Remove(lb.id))
 				l.sent--
 			}
 			delete(l.all, lb.key)
-			*lb = debugLabel{text: lb.text[:0]}
+			*lb = label{text: lb.text[:0]}
 			l.free = append(l.free, lb)
 			continue
 		}
@@ -285,7 +295,7 @@ func (l *debugLabels) flush(dst []protocol.PrimitiveShape, eyes mgl32.Vec3, send
 			lb.changed = false
 		}
 		at := lb.at(eyes)
-		if lb.sent && lb.shape.at == at && lb.shape.scale == lb.scale && lb.shape.text == string(lb.text) {
+		if lb.sent && lb.shape.At == at && lb.shape.Scale == lb.scale && lb.shape.Text == string(lb.text) {
 			lb.queued = false
 			continue
 		}
@@ -293,10 +303,10 @@ func (l *debugLabels) flush(dst []protocol.PrimitiveShape, eyes mgl32.Vec3, send
 			left = append(left, lb)
 			continue
 		}
-		if lb.shape.text != string(lb.text) {
-			lb.shape.text = string(lb.text)
+		if lb.shape.Text != string(lb.text) {
+			lb.shape.Text = string(lb.text)
 		}
-		lb.shape.kind, lb.shape.at, lb.shape.colour, lb.shape.scale = protocol.PrimitiveShapeText, at, hitboxColour, lb.scale
+		lb.shape.Kind, lb.shape.At, lb.shape.Colour, lb.shape.Scale = protocol.PrimitiveShapeText, at, White, lb.scale
 		if !lb.sent {
 			lb.id, lb.sent = l.base+l.next, true
 			l.next++
@@ -312,25 +322,25 @@ func (l *debugLabels) flush(dst []protocol.PrimitiveShape, eyes mgl32.Vec3, send
 }
 
 // clear appends the removal of every label sent and forgets them all.
-func (l *debugLabels) clear(dst []protocol.PrimitiveShape) []protocol.PrimitiveShape {
+func (l *labels) clear(dst []protocol.PrimitiveShape) []protocol.PrimitiveShape {
 	for _, lb := range l.all {
 		if lb.sent {
-			dst = append(dst, debugRemove(lb.id))
+			dst = append(dst, Remove(lb.id))
 		}
 	}
 	clear(l.queue)
-	l.all, l.queue, l.free, l.parts, l.sent = nil, l.queue[:0], nil, [debugViewCount]int{}, 0
+	l.all, l.queue, l.free, l.parts, l.sent = nil, l.queue[:0], nil, [viewCount]int{}, 0
 	return dst
 }
 
 // live is how many labels the client has.
-func (l *debugLabels) live() int { return l.sent }
+func (l *labels) live() int { return l.sent }
 
-// debugLabelNearer orders labels nearest first.
-func debugLabelNearer(a, b *debugLabel) int { return cmp.Compare(a.dist, b.dist) }
+// labelNearer orders labels nearest first.
+func labelNearer(a, b *label) int { return cmp.Compare(a.dist, b.dist) }
 
 // any reports whether lb has a section set.
-func (lb *debugLabel) any() bool {
+func (lb *label) any() bool {
 	for i := range lb.parts {
 		if lb.parts[i].on {
 			return true
@@ -341,18 +351,18 @@ func (lb *debugLabel) any() bool {
 
 // build rebuilds the merged text from the sections, with their line count and the largest of
 // their sizes (the client's default counted as 1).
-func (lb *debugLabel) build() {
+func (lb *label) build() {
 	b, lines, scale, last := lb.text[:0], 0, float32(0), -1
 	for i := range lb.parts {
 		p := &lb.parts[i]
 		if !p.on || lb.repeated(i) {
 			continue
 		}
-		view := int(debugSecViews[i])
+		view := int(secViews[i])
 		if lines > 0 {
 			b = append(b, '\n')
 			if view != last {
-				b = append(b, debugLabelSeparator+"\n"...)
+				b = append(b, labelSeparator+"\n"...)
 				lines++
 			}
 		}
@@ -370,7 +380,7 @@ func (lb *debugLabel) build() {
 
 // repeated reports whether section i has the same text as a set section before it, so it is
 // shown once.
-func (lb *debugLabel) repeated(i int) bool {
+func (lb *label) repeated(i int) bool {
 	for j := range i {
 		if lb.parts[j].on && lb.parts[j].text == lb.parts[i].text {
 			return true
@@ -380,16 +390,30 @@ func (lb *debugLabel) repeated(i int) bool {
 }
 
 // at is where the label goes for a player whose eyes are at eyes, from its built text.
-func (lb *debugLabel) at(eyes mgl32.Vec3) mgl32.Vec3 {
-	lift := float32(lb.lines) * pathTextLine * lb.scale / 2
+func (lb *label) at(eyes mgl32.Vec3) mgl32.Vec3 {
+	lift := float32(lb.lines) * textLineHeight * lb.scale / 2
 	if lb.key.e != nil {
-		return mgl32.Vec3{lb.base[0], lb.base[1] + pathTextAbove + lift, lb.base[2]}
+		return mgl32.Vec3{lb.base[0], lb.base[1] + labelAbove + lift, lb.base[2]}
 	}
 	pos := lb.key.pos
 	for i := range lb.parts {
-		if lb.parts[i].on && debugSecPanel[i] {
+		if lb.parts[i].on && secPanel[i] {
 			return panelAt(pos, eyes, lb.lines, lb.scale)
 		}
 	}
 	return mgl32.Vec3{float32(pos[0]) + 0.5, float32(pos[1]) + 1 + redstoneLabelAbove + lift, float32(pos[2]) + 0.5}
+}
+
+// Title is the clean name of a goal component or another identifier: "minecraft:behavior.random_stroll" is
+// "Random Stroll".
+func Title(name string) string {
+	if i := strings.IndexByte(name, ':'); i >= 0 {
+		name = name[i+1:]
+	}
+	name = strings.TrimPrefix(name, identifier.Short(component.BehaviorPrefix))
+	words := strings.FieldsFunc(name, func(r rune) bool { return r == '_' || r == '.' })
+	for i, w := range words {
+		words[i] = strings.ToUpper(w[:1]) + w[1:]
+	}
+	return strings.Join(words, " ")
 }

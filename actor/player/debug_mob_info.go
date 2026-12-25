@@ -8,15 +8,16 @@ import (
 	"github.com/helix-bedrock/helix-data/entityname"
 	"github.com/helix-bedrock/helix-data/statename"
 	"github.com/helix-bedrock/helix/actor/mob"
+	"github.com/helix-bedrock/helix/debug/view"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/world/cube"
 	"github.com/helix-bedrock/world/nbtkey"
 )
 
-// Mob info view (the "mobinfo" debug view, debug_view.go, on a debug shape set): the mob or
+// Mob info view (the "mobinfo" debug view, debug/view/view.go, on a debug shape set): the mob or
 // entity the player looks at within range gets a text panel just above its head, the first
-// section of the entity's merged label (debug_labels.go; the goal text of the paths view goes
+// section of the entity's merged label (debug/view/labels.go; the goal text of the paths view goes
 // under it in the same label), raised by half its height so it never sits inside the mob. The look
 // (lookAt, debug_lookray.go) stops at the first block whose real collision boxes it meets, so a mob
 // behind a wall is not picked but one seen over a slab or fence is. The
@@ -53,10 +54,10 @@ const (
 	mobInfoEmpty = "empty"
 )
 
-// Shape tags of the mob info view (debugKey.tag).
+// Shape tags of the mob info view (view.Key.tag).
 const (
 	// mobInfoTagBox is the boxes tab's box. The text panel is a section of the entity's or
-	// block's merged label (debug_labels.go), not a shape of its own.
+	// block's merged label (debug/view/labels.go), not a shape of its own.
 	mobInfoTagBox uint8 = iota + 1
 	// mobInfoTagEye is the boxes tab's eye height line.
 	mobInfoTagEye
@@ -122,9 +123,7 @@ func (p *Player) SetMobInfoTab(name string) bool {
 	}
 	m := p.debugManager()
 	m.mobInfo.tab = tab
-	if s := m.slot(mobInfoName); s != nil {
-		s.due = 0
-	}
+	m.RefreshSoon(view.MobInfoName)
 	return true
 }
 
@@ -136,12 +135,9 @@ func (p *Player) MobInfoTab() string {
 	return mobInfoTabNames[p.debug.mobInfo.tab]
 }
 
-// mobInfoName is the mob info view's name in DebugViews.
-const mobInfoName = "mobinfo"
-
 // mobInfoView is the mob info debug view of one player.
 type mobInfoView struct {
-	debugShapeSet
+	view.ShapeSet
 	// p is the player who looks.
 	p *Player
 	// tab is the tab shown, mobInfoGeneral until picked.
@@ -166,19 +162,19 @@ type mobInfoView struct {
 	bePos   cube.Pos
 	beBlock uint32
 	// things is the gather's list being filled.
-	things []debugThing
+	things []view.Thing
 	// m is the view's manager, set by gather, whose labels take the panel's text.
-	m *debugViews
+	m *view.Manager
 	// titles caches clean names ("Iron Helmet") by identifier ("minecraft:iron_helmet").
 	titles map[string]string
 }
 
-// gather finds what the player looks at within radius blocks (lookAt: the first entity in
+// Gather finds what the player looks at within radius blocks (lookAt: the first entity in
 // front of the first block that blocks the look, else that block) and wants its panel and the
 // tab's shapes. An item frame or another block with a block entity gets a block panel
 // (blockPanel) whatever the tab.
-func (v *mobInfoView) gather(m *debugViews, r *world.Region, at mgl32.Vec3, radius float32, dst []debugThing) []debugThing {
-	v.reset()
+func (v *mobInfoView) Gather(m *view.Manager, r *world.Region, at mgl32.Vec3, radius float32, dst []view.Thing) []view.Thing {
+	v.Reset()
 	v.m = m
 	var hit lookHit
 	hit, v.near = v.p.lookAt(r, radius, v.near)
@@ -232,41 +228,18 @@ func (v *mobInfoView) gather(m *debugViews, r *world.Region, at mgl32.Vec3, radi
 		v.inventory(o)
 	}
 	v.text.finish()
-	v.panel(debugEntityLabel(e), debugSecMobInfo, mgl32.Vec3{centre[0], hi[1], centre[2]})
+	v.panel(view.EntityLabel(e), view.SecMobInfo, mgl32.Vec3{centre[0], hi[1], centre[2]})
 	dst, v.things, v.r = v.things, nil, nil
 	clear(v.all)
 	v.all = v.all[:0]
 	return dst
 }
 
-// rayBoxDistance reports how far along dir (a unit vector) from from the ray first meets the box
-// lo-hi, and whether it does so within reach.
-func rayBoxDistance(from, dir, lo, hi mgl32.Vec3, reach float32) (float32, bool) {
-	near, far := float32(0), reach
-	for i := range 3 {
-		if dir[i] == 0 {
-			if from[i] < lo[i] || from[i] > hi[i] {
-				return 0, false
-			}
-			continue
-		}
-		t1, t2 := (lo[i]-from[i])/dir[i], (hi[i]-from[i])/dir[i]
-		if t1 > t2 {
-			t1, t2 = t2, t1
-		}
-		near, far = max(near, t1), min(far, t2)
-		if near > far {
-			return 0, false
-		}
-	}
-	return near, true
-}
-
-// panel sets the panel's text as section sec of the merged label on key (debug_labels.go):
+// panel sets the panel's text as section sec of the merged label on key (debug/view/labels.go):
 // over an entity, whose box's top middle is base, the label's bottom line stays
-// pathTextAbove over the head, with the goal text under the panel.
-func (v *mobInfoView) panel(key debugLabelKey, sec debugSection, base mgl32.Vec3) {
-	v.m.labels.set(key, sec, v.text.b, v.text.lines, mobInfoScale, base, v.m.tick)
+// a little over the head, with the goal text under the panel.
+func (v *mobInfoView) panel(key view.LabelKey, sec view.Section, base mgl32.Vec3) {
+	v.m.SetLabel(key, sec, v.text.b, v.text.lines, mobInfoScale, base)
 }
 
 // title is the clean name of an identifier, "Iron Helmet" for "minecraft:iron_helmet",
@@ -277,7 +250,7 @@ func (v *mobInfoView) title(id string) string {
 	}
 	t, ok := v.titles[id]
 	if !ok {
-		t = goalTitle(id)
+		t = view.Title(id)
 		v.titles[id] = t
 	}
 	return t
@@ -396,16 +369,16 @@ func (v *mobInfoView) boxes(o *Mob, lo, hi mgl32.Vec3) {
 	if t.label("Max") {
 		t.vec(hi, 2)
 	}
-	v.things = v.add(debugKey{tag: mobInfoTagBox}, debugShape{kind: protocol.PrimitiveShapeBox, at: mid, size: size, colour: hitboxColour}, v.at, v.things)
+	v.things = v.Add(view.Key{Tag: mobInfoTagBox}, view.Shape{Kind: protocol.PrimitiveShapeBox, At: mid, Size: size, Colour: view.White}, v.at, v.things)
 	if o != nil {
 		// Only a mob's eye height comes from its data; other entities have none to show.
-		v.things = v.add(debugKey{tag: mobInfoTagEye}, debugShape{kind: protocol.PrimitiveShapeBox, at: mgl32.Vec3{mid[0], eye, mid[2]}, size: mgl32.Vec3{size[0], 0, size[2]}, colour: hitboxEyeColour}, v.at, v.things)
+		v.things = v.Add(view.Key{Tag: mobInfoTagEye}, view.Shape{Kind: protocol.PrimitiveShapeBox, At: mgl32.Vec3{mid[0], eye, mid[2]}, Size: mgl32.Vec3{size[0], 0, size[2]}, Colour: hitboxEyeColour}, v.at, v.things)
 	}
 }
 
 // blockGather wants the block panel over the block hit: what its block entity holds now, read
 // from the server's block entity.
-func (v *mobInfoView) blockGather(s *Host, r *world.Region, at mgl32.Vec3, hit lookHit, dst []debugThing) []debugThing {
+func (v *mobInfoView) blockGather(s *Host, r *world.Region, at mgl32.Vec3, hit lookHit, dst []view.Thing) []view.Thing {
 	be, ok := r.BlockEntity(hit.pos)
 	if !ok {
 		return dst
@@ -430,7 +403,7 @@ func (v *mobInfoView) blockGather(s *Host, r *world.Region, at mgl32.Vec3, hit l
 		t.b = append(t.b, v.blockEntityID(be, hit)...)
 	}
 	t.finish()
-	v.panel(debugBlockLabel(hit.pos), debugSecMobInfoBlock, mgl32.Vec3{})
+	v.panel(view.BlockLabel(hit.pos), view.SecMobInfoBlock, mgl32.Vec3{})
 	dst, v.things = v.things, nil
 	return dst
 }

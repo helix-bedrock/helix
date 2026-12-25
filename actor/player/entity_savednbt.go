@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strconv"
 
+	"github.com/helix-bedrock/helix/debug/view"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/nbt"
 	"github.com/helix-bedrock/world/cube"
@@ -96,7 +97,7 @@ func (p *Player) blockEntityNBT(r *world.Region, pos cube.Pos, b uint32) (map[st
 	if !ok {
 		return nil, ""
 	}
-	label := goalTitle(p.s.reg.Blocks.Name(b)) + " at " + strconv.Itoa(pos[0]) + ", " + strconv.Itoa(pos[1]) + ", " + strconv.Itoa(pos[2])
+	label := view.Title(p.s.reg.Blocks.Name(b)) + " at " + strconv.Itoa(pos[0]) + ", " + strconv.Itoa(pos[1]) + ", " + strconv.Itoa(pos[2])
 	return be.SaveData(pos), label
 }
 
@@ -108,7 +109,7 @@ func entityNBT(e *world.Entity) (map[string]any, string, error) {
 		return o.saveCopy(e.Position(), e.Rotation()), "Player " + o.name, nil
 	}
 	if id := entityTypeID(e.Owner()); id != "" {
-		label = goalTitle(id) + " #" + strconv.FormatInt(e.UniqueID(), 10)
+		label = view.Title(id) + " #" + strconv.FormatInt(e.UniqueID(), 10)
 	}
 	saved, ok := e.Saved()
 	if !ok || saved.Data == nil {

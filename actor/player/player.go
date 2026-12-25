@@ -112,7 +112,7 @@ type Player struct {
 	mobDebugState mobDebug
 	// tpsShow is the live tick rate readout of /tps live (player_tps.go).
 	tpsShow tpsLive
-	// debug is the player's debug view manager (debug_view.go), nil until a view is first
+	// debug is the player's debug view manager (debug/view/view.go), nil until a view is first
 	// turned on.
 	debug *playerDebug
 	// dim is the dimension the player is in; moving is the move to another dimension

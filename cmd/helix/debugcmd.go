@@ -13,7 +13,7 @@ import (
 	uiform "github.com/helix-bedrock/helix/server/form"
 )
 
-// debugCommand is the test command that turns the debug views (actor/player/debug_view.go) on and
+// debugCommand is the test command that turns the debug views (debug/view/view.go) on and
 // off.
 const debugCommand = "debug"
 

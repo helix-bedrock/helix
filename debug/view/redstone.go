@@ -1,4 +1,4 @@
-package player
+package view
 
 import (
 	"image/color"
@@ -15,14 +15,14 @@ import (
 	"github.com/helix-bedrock/world/cube"
 )
 
-// Redstone view (the "redstone" debug view, debug_view.go, on a debug shape set): every block
+// Redstone view (the "redstone" debug view, view.go, on a debug shape set): every block
 // redstone deals with near the player gets a label laid flat on its top (on the floor for
-// wire and rails, debug_flattext.go), always turned one fixed way (upright for a player facing
+// wire and rails, flattext.go), always turned one fixed way (upright for a player facing
 // north, redstoneTextYaw) so it never turns or is resent as the player turns, with
 // the strength of its circuit part (coloured red at 0, gold 1-7, yellow 8-14, green at 15)
 // and, for some blocks, a short detail: a repeater's delay, a comparator's mode, a piston's
 // arm. A block with a block tick waiting gets an aqua outline and a facing "in N t" label
-// above it (the ticks left, a section of the block's merged label, debug_labels.go, so it
+// above it (the ticks left, a section of the block's merged label, labels.go, so it
 // shares one label with the other views' text on that block); a block a piston is
 // moving gets a magenta outline where it is now. Only the box of blocks within range is
 // read, and sub-chunks holding no such block are skipped by their palette.
@@ -45,7 +45,7 @@ const (
 	redstoneDaylight = 6.0 / 16
 )
 
-// Shape tags of the redstone view (debugKey.tag).
+// Shape tags of the redstone view (Key.tag).
 const (
 	// redstoneTagTick is a waiting tick's outline.
 	redstoneTagTick uint8 = iota + 1
@@ -64,18 +64,18 @@ var (
 
 // redstoneView is the redstone debug view of one player.
 type redstoneView struct {
-	debugShapeSet
+	ShapeSet
 	// r, s and at are the refresh's region, server and player position, for found.
 	r  *world.Region
-	s  debugServer
+	s  Server
 	at mgl32.Vec3
 	// ticks are the ticks left of each block with a waiting tick, gathered first.
 	ticks map[cube.Pos]int64
 	// things is the gather's list being filled by found.
-	things []debugThing
+	things []Thing
 	// text is reused to build labels.
 	text []byte
-	// ins and outs are the looked-at part's links, reused (debug_redstone_links.go).
+	// ins and outs are the looked-at part's links, reused (redstone_links.go).
 	ins, outs []redstoneLink
 	// colours are the player's colours of the links panel's roles, in redstoneRoles' order:
 	// an index into redstonePaints plus one, 0 for the role's default (redstoneRoleDefaults).
@@ -88,36 +88,36 @@ type redstoneView struct {
 	// radius is the refresh's range, in blocks; pinned parts beyond it are not drawn.
 	radius float32
 	// m is the view's manager, set by gather, for clear to see whether the view is off.
-	m *debugViews
-	// pins are the pinned parts, the first npins of them (debug_redstone_links.go). They are
+	m *Manager
+	// pins are the pinned parts, the first npins of them (redstone_links.go). They are
 	// dropped when the view turns off.
 	pins  [redstonePinMax]cube.Pos
 	npins int
-	// pinClick and pinClickTick are the part and tick of the last pinning click, to tell a
+	// PinClick and pinClickTick are the part and tick of the last pinning click, to tell a
 	// held click's repeats.
 	pinClick     cube.Pos
 	pinClickTick int64
 }
 
-// clear takes away every shape shown, and drops the pins when the view has turned off (not
+// Clear takes away every shape shown, and drops the pins when the view has turned off (not
 // when it only moved to another region).
-func (v *redstoneView) clear(dst []protocol.PrimitiveShape) []protocol.PrimitiveShape {
+func (v *redstoneView) Clear(dst []protocol.PrimitiveShape) []protocol.PrimitiveShape {
 	if v.m != nil {
 		if s := v.m.slot(redstoneName); s != nil && s.radius == 0 {
 			v.npins = 0
 		}
 	}
-	return v.debugShapeSet.clear(dst)
+	return v.ShapeSet.Clear(dst)
 }
 
-// gather wants a label for each redstone block within radius blocks, and outlines for
+// Gather wants a label for each redstone block within radius blocks, and outlines for
 // waiting ticks and moving blocks.
-func (v *redstoneView) gather(m *debugViews, r *world.Region, at mgl32.Vec3, radius float32, dst []debugThing) []debugThing {
-	v.reset()
-	feet := world.BlockAt(m.who.feet)
+func (v *redstoneView) Gather(m *Manager, r *world.Region, at mgl32.Vec3, radius float32, dst []Thing) []Thing {
+	v.Reset()
+	feet := world.BlockAt(m.who.Feet)
 	n := int(radius)
 	lo, hi := cube.Pos{feet[0] - n, feet[1] - n, feet[2] - n}, cube.Pos{feet[0] + n, feet[1] + n, feet[2] + n}
-	v.r, v.s, v.at, v.things, v.radius, v.m = r, m.who.server, at, dst, radius, m
+	v.r, v.s, v.at, v.things, v.radius, v.m = r, m.who.Server, at, dst, radius, m
 	if v.ticks == nil {
 		v.ticks = map[cube.Pos]int64{}
 	}
@@ -155,7 +155,7 @@ func (v *redstoneView) wanted(block uint32) bool {
 func (v *redstoneView) found(pos cube.Pos, block uint32) {
 	if v.s.Shapes().IsMovingBlock(block) {
 		if lo, hi, ok := circuit.MovingBlockBox(v.r, pos); ok {
-			v.things = v.add(debugKey{tag: redstoneTagMoving, x: int32(pos[0]), y: int32(pos[1]), z: int32(pos[2])}, debugShape{kind: protocol.PrimitiveShapeBox, at: lo.Add(hi).Mul(0.5), size: hi.Sub(lo), colour: redstoneMovingColour}, v.at, v.things) //nolint:gosec // block coordinates fit int32
+			v.things = v.Add(Key{Tag: redstoneTagMoving, X: int32(pos[0]), Y: int32(pos[1]), Z: int32(pos[2])}, Shape{Kind: protocol.PrimitiveShapeBox, At: lo.Add(hi).Mul(0.5), Size: hi.Sub(lo), Colour: redstoneMovingColour}, v.at, v.things) //nolint:gosec // block coordinates fit int32
 		}
 		return
 	}
@@ -187,15 +187,10 @@ func (v *redstoneView) found(pos cube.Pos, block uint32) {
 // wire and rails), turned the fixed way redstoneTextYaw says, not toward the player. The
 // text is made a string only when it changed.
 func (v *redstoneView) flatLabel(pos cube.Pos, block uint32) {
-	key := debugKey{tag: redstoneTagFlat, x: int32(pos[0]), y: int32(pos[1]), z: int32(pos[2])} //nolint:gosec // block coordinates fit int32
-	text := ""
-	if s := v.shown[key]; s != nil && s.shape.text == string(v.text) {
-		text = s.shape.text
-	} else {
-		text = string(v.text)
-	}
+	key := Key{Tag: redstoneTagFlat, X: int32(pos[0]), Y: int32(pos[1]), Z: int32(pos[2])} //nolint:gosec // block coordinates fit int32
+	text := v.ShownText(key, v.text)
 	at := flatFloorAt(pos, redstoneSurface(v.s.Blocks(), block), redstoneTextYaw)
-	v.things = v.add(key, debugShape{kind: protocol.PrimitiveShapeText, at: at, colour: hitboxColour, text: text, flat: true, rot: mgl32.Vec3{90, redstoneTextYaw, 0}}, v.at, v.things)
+	v.things = v.Add(key, Shape{Kind: protocol.PrimitiveShapeText, At: at, Colour: White, Text: text, Flat: true, Rot: mgl32.Vec3{90, redstoneTextYaw, 0}}, v.at, v.things)
 }
 
 // redstoneSurface is how high the top of a redstone block is, in blocks, where its flat
@@ -249,18 +244,18 @@ func (v *redstoneView) detail(b []byte, pos cube.Pos, block uint32) []byte {
 }
 
 // label sets the text in v.text, of lines lines, as the redstone view's section of the block
-// at pos's merged label (debug_labels.go), drawn just above the block.
+// at pos's merged label (labels.go), drawn just above the block.
 func (v *redstoneView) label(pos cube.Pos, lines int) {
-	v.m.labels.set(debugBlockLabel(pos), debugSecRedstone, v.text, lines, 0, mgl32.Vec3{}, v.m.tick)
+	v.m.labels.set(BlockLabel(pos), secRedstone, v.text, lines, 0, mgl32.Vec3{}, v.m.tick)
 }
 
 // outline wants the aqua outline of a block with a tick waiting.
 func (v *redstoneView) outline(pos cube.Pos, _ int64) {
 	at := mgl32.Vec3{float32(pos[0]) + 0.5, float32(pos[1]) + 0.5, float32(pos[2]) + 0.5}
-	v.things = v.add(debugKey{tag: redstoneTagTick, x: int32(pos[0]), y: int32(pos[1]), z: int32(pos[2])}, debugShape{kind: protocol.PrimitiveShapeBox, at: at, size: mgl32.Vec3{redstoneOutline, redstoneOutline, redstoneOutline}, colour: redstoneTickColour}, v.at, v.things) //nolint:gosec // block coordinates fit int32
+	v.things = v.Add(Key{Tag: redstoneTagTick, X: int32(pos[0]), Y: int32(pos[1]), Z: int32(pos[2])}, Shape{Kind: protocol.PrimitiveShapeBox, At: at, Size: mgl32.Vec3{redstoneOutline, redstoneOutline, redstoneOutline}, Colour: redstoneTickColour}, v.at, v.things) //nolint:gosec // block coordinates fit int32
 }
 
-// redstoneColour is the § colour of a strength: red at 0, gold 1-7, yellow 8-14, green 15.
+// RedstoneColour is the § colour of a strength: red at 0, gold 1-7, yellow 8-14, green 15.
 func redstoneColour(power int32) string {
 	switch {
 	case power <= 0:

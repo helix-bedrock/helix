@@ -1,4 +1,4 @@
-package player
+package view
 
 import (
 	"strings"

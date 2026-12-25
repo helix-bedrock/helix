@@ -9,6 +9,7 @@ import (
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/entity/definition"
 	"github.com/helix-bedrock/helix/actor/mob"
+	"github.com/helix-bedrock/helix/debug/view"
 	"github.com/helix-bedrock/helix/game/direction"
 	"github.com/helix-bedrock/helix/game/effect"
 	"github.com/helix-bedrock/helix/world"
@@ -265,17 +266,17 @@ func (v *mobInfoView) links(o *Mob, centre mgl32.Vec3) {
 	m := o.m
 	v.all = v.r.AppendEntities(v.all[:0])
 	n := 0
-	n += v.link("Target", mobInfoNo, m.Target(), centre, debugKey{tag: mobInfoTagTarget}, mobInfoTargetColour)
-	n += v.link("Leash holder", mobInfoValue, m.LeashHolder(), centre, debugKey{tag: mobInfoTagLeash}, mobInfoLeashColour)
-	n += v.link("Riding", mobInfoHead, m.Vehicle(), centre, debugKey{tag: mobInfoTagRide}, mobInfoRideColour)
+	n += v.link("Target", mobInfoNo, m.Target(), centre, view.Key{Tag: mobInfoTagTarget}, mobInfoTargetColour)
+	n += v.link("Leash holder", mobInfoValue, m.LeashHolder(), centre, view.Key{Tag: mobInfoTagLeash}, mobInfoLeashColour)
+	n += v.link("Riding", mobInfoHead, m.Vehicle(), centre, view.Key{Tag: mobInfoTagRide}, mobInfoRideColour)
 	for i, id := range m.Riders() {
 		if i == mobInfoRiderMax {
 			break
 		}
-		n += v.link("Rider", mobInfoHead, id, centre, debugKey{tag: mobInfoTagRide, x: int32(i + 1)}, mobInfoRideColour) //nolint:gosec // at most mobInfoRiderMax
+		n += v.link("Rider", mobInfoHead, id, centre, view.Key{Tag: mobInfoTagRide, X: int32(i + 1)}, mobInfoRideColour) //nolint:gosec // at most mobInfoRiderMax
 	}
 	if m.Flag(protocol.EntityDataFlagTamed) || m.Owner() != behavior.NoID {
-		n += v.link("Owner", mobInfoYes, m.Owner(), centre, debugKey{}, color.RGBA{})
+		n += v.link("Owner", mobInfoYes, m.Owner(), centre, view.Key{}, color.RGBA{})
 	}
 	if p, dim, ok := m.HomeAt(); ok && t.label("Home") {
 		n++
@@ -307,7 +308,7 @@ func (v *mobInfoView) links(o *Mob, centre mgl32.Vec3) {
 // link adds one link's line, "Target Zombie #12 4.20 m", and, with a line colour (alpha
 // above 0) and the other entity in the region, a line from centre to its box's centre. It
 // reports 1 for a link, 0 for none (NoID).
-func (v *mobInfoView) link(name, colour string, id behavior.ID, centre mgl32.Vec3, key debugKey, c color.RGBA) int {
+func (v *mobInfoView) link(name, colour string, id behavior.ID, centre mgl32.Vec3, key view.Key, c color.RGBA) int {
 	if id == behavior.NoID {
 		return 0
 	}
@@ -344,7 +345,7 @@ func (v *mobInfoView) link(name, colour string, id behavior.ID, centre mgl32.Vec
 	t.num(to.Sub(centre).Len(), 2)
 	t.b = append(t.b, " m"...)
 	if c.A > 0 {
-		v.things = v.add(key, debugShape{kind: protocol.PrimitiveShapeLine, at: centre, size: to, colour: c}, v.at, v.things)
+		v.things = v.Add(key, view.Shape{Kind: protocol.PrimitiveShapeLine, At: centre, Size: to, Colour: c}, v.at, v.things)
 	}
 	return 1
 }

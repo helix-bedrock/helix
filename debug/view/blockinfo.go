@@ -1,4 +1,4 @@
-package player
+package view
 
 import (
 	"fmt"
@@ -14,9 +14,9 @@ import (
 	"github.com/helix-bedrock/world/nbtkey"
 )
 
-// Block info view (the "blockinfo" debug view, debug_view.go, on a debug shape set): the block
+// Block info view (the "blockinfo" debug view, view.go, on a debug shape set): the block
 // the player looks at within the view's range gets a white outline and a panel beside it
-// (the first section of the block's merged label, debug_labels.go, placed by panelAt, so the
+// (the first section of the block's merged label, labels.go, placed by panelAt, so the
 // redstone links panel and other text on the block join it) with what the server holds: its
 // name and position, every state with its value, the block on the second layer (the water of
 // a waterlogged block) with its states, the sky and block light in the block and in the one
@@ -33,7 +33,7 @@ import (
 // light and the waiting ticks.
 
 const (
-	// blockInfoName is the block info view's name in DebugViews.
+	// blockInfoName is the block info view's name in Views.
 	blockInfoName = "blockinfo"
 	// blockInfoEntityTicks is how many manager ticks pass between reads of the looked-at
 	// block entity's save.
@@ -50,10 +50,10 @@ const (
 	blockInfoTickMax = 4
 )
 
-// Shape tags of the block info view (debugKey.tag).
+// Shape tags of the block info view (Key.tag).
 const (
 	// blockInfoTagOutline is the looked-at block's outline. The panel is a section of the
-	// block's merged label (debug_labels.go), not a shape of its own.
+	// block's merged label (labels.go), not a shape of its own.
 	blockInfoTagOutline uint8 = iota + 1
 )
 
@@ -67,7 +67,7 @@ type blockInfoTick struct {
 
 // blockInfoView is the block info debug view of one player.
 type blockInfoView struct {
-	debugShapeSet
+	ShapeSet
 	// text is reused to build the panel.
 	text []byte
 	// has says static describes the block at pos, whose two layers are b0 and b1.
@@ -89,24 +89,24 @@ type blockInfoView struct {
 	ticks []blockInfoTick
 }
 
-// clear takes away every shape shown and forgets the block described.
-func (v *blockInfoView) clear(dst []protocol.PrimitiveShape) []protocol.PrimitiveShape {
+// Clear takes away every shape shown and forgets the block described.
+func (v *blockInfoView) Clear(dst []protocol.PrimitiveShape) []protocol.PrimitiveShape {
 	v.has = false
-	return v.debugShapeSet.clear(dst)
+	return v.ShapeSet.Clear(dst)
 }
 
 // blockInfoLook is the block the player looks at within reach blocks: the one lookBlock
 // meets (collision boxes, else selection boxes), else the first block along the look that is
 // not air, which is how a liquid is looked at.
-func blockInfoLook(p *debugViewer, r *world.Region, reach float32) (cube.Pos, bool) {
-	from, dir := p.entity.Position(), p.entity.Rotation().Direction()
-	if pos, _, _, ok := p.server.LookBlock(r, from, dir, reach); ok {
+func blockInfoLook(p *Viewer, r *world.Region, reach float32) (cube.Pos, bool) {
+	from, dir := p.Entity.Position(), p.Entity.Rotation().Direction()
+	if pos, _, _, ok := p.Server.LookBlock(r, from, dir, reach); ok {
 		return pos, true
 	}
-	ray := newBlockRay(from, dir, reach)
-	air := p.server.Blocks().Air()
+	ray := NewBlockRay(from, dir, reach)
+	air := p.Server.Blocks().Air()
 	for {
-		pos, _, ok := ray.advance()
+		pos, _, ok := ray.Advance()
 		if !ok {
 			return cube.Pos{}, false
 		}
@@ -120,16 +120,16 @@ func blockInfoLook(p *debugViewer, r *world.Region, reach float32) (cube.Pos, bo
 	}
 }
 
-// gather wants the outline and panel of the block the player looks at within radius blocks.
-func (v *blockInfoView) gather(m *debugViews, r *world.Region, at mgl32.Vec3, radius float32, dst []debugThing) []debugThing {
-	v.reset()
+// Gather wants the outline and panel of the block the player looks at within radius blocks.
+func (v *blockInfoView) Gather(m *Manager, r *world.Region, at mgl32.Vec3, radius float32, dst []Thing) []Thing {
+	v.Reset()
 	p := &m.who
 	pos, ok := blockInfoLook(p, r, radius)
 	if !ok {
 		v.has = false
 		return dst
 	}
-	blocks := p.server.Blocks()
+	blocks := p.Server.Blocks()
 	b0, _ := r.Block(pos, 0)
 	b1, ok := r.Block(pos, 1)
 	if !ok {
@@ -173,7 +173,7 @@ func (v *blockInfoView) gather(m *debugViews, r *world.Region, at mgl32.Vec3, ra
 		b = append(b, " t"...)
 		if t.block != b0 {
 			// A tick for the other layer's block, or for a block that was here before.
-			b = append(append(append(b, " §7("...), goalTitle(blocks.Name(t.block))...), ')')
+			b = append(append(append(b, " §7("...), Title(blocks.Name(t.block))...), ')')
 		}
 		lines++
 	}
@@ -183,9 +183,9 @@ func (v *blockInfoView) gather(m *debugViews, r *world.Region, at mgl32.Vec3, ra
 	}
 	b, lines = append(b, v.entity...), lines+v.entityLines
 	v.text = b
-	// The panel is the first section of the block's merged label (debug_labels.go).
-	m.labels.set(debugBlockLabel(pos), debugSecBlockInfo, b, lines, redstonePanelScale, mgl32.Vec3{}, m.tick)
-	return v.add(debugKey{tag: blockInfoTagOutline}, debugShape{kind: protocol.PrimitiveShapeBox, at: blockCentre(pos), size: mgl32.Vec3{redstoneOutline, redstoneOutline, redstoneOutline}, colour: hitboxColour}, at, dst)
+	// The panel is the first section of the block's merged label (labels.go).
+	m.labels.set(BlockLabel(pos), secBlockInfo, b, lines, redstonePanelScale, mgl32.Vec3{}, m.tick)
+	return v.Add(Key{Tag: blockInfoTagOutline}, Shape{Kind: protocol.PrimitiveShapeBox, At: blockCentre(pos), Size: mgl32.Vec3{redstoneOutline, redstoneOutline, redstoneOutline}, Colour: White}, at, dst)
 }
 
 // tickAt records a tick waiting on the looked-at block.

@@ -9,9 +9,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/helix-bedrock/entity/component"
 	"github.com/helix-bedrock/entity/jsonkey"
-	"github.com/helix-bedrock/helix-data/identifier"
+	"github.com/helix-bedrock/helix/debug/view"
 )
 
 // Goal text of the path view (debug_pathview.go): above each mob, its running goals in green with
@@ -201,7 +200,7 @@ func (v *pathView) goalLabel(o *Mob, name string) goalLabelText {
 	}
 	title, ok := v.titles[name]
 	if !ok {
-		title = goalTitle(name)
+		title = view.Title(name)
 		v.titles[name] = title
 	}
 	raw := o.m.GoalComponent(name)
@@ -212,20 +211,6 @@ func (v *pathView) goalLabel(o *Mob, name string) goalLabelText {
 		v.params[string(raw)] = params
 	}
 	return goalLabelText{title: title, params: params}
-}
-
-// goalTitle is a goal component's clean name: "minecraft:behavior.random_stroll" is
-// "Random Stroll".
-func goalTitle(name string) string {
-	if i := strings.IndexByte(name, ':'); i >= 0 {
-		name = name[i+1:]
-	}
-	name = strings.TrimPrefix(name, identifier.Short(component.BehaviorPrefix))
-	words := strings.FieldsFunc(name, func(r rune) bool { return r == '_' || r == '.' })
-	for i, w := range words {
-		words[i] = strings.ToUpper(w[:1]) + w[1:]
-	}
-	return strings.Join(words, " ")
 }
 
 // goalParams is the parameter line of a goal component's JSON: its numbers, true/false
@@ -275,7 +260,7 @@ func (v *pathView) typeTitle(typ string) string {
 	}
 	title, ok := v.titles[typ]
 	if !ok {
-		title = goalTitle(typ)
+		title = view.Title(typ)
 		v.titles[typ] = title
 	}
 	return title

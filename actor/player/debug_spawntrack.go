@@ -9,6 +9,7 @@ import (
 
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/entity/spawn"
+	"github.com/helix-bedrock/helix/debug/view"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
 )
@@ -21,7 +22,7 @@ import (
 // last minute, for the stats; it never allocates once made. It belongs to the region, so a
 // region that merges or splits starts a new one.
 //
-// Spawns view (the "spawns" debug view, debug_view.go, on a debug shape set): each mob the
+// Spawns view (the "spawns" debug view, debug/view/view.go, on a debug shape set): each mob the
 // spawner added within range gets a small green box where it spawned and its type above,
 // for spawnShowTicks; each refused attempt a small red box with the spawner's reason (and
 // the mob it tried, if it picked one), the newest spawnFailShown of them for spawnFailTicks.
@@ -47,13 +48,11 @@ const (
 	spawnTextAbove = 1.1
 	// spawnTextScale is the size of a marker's text.
 	spawnTextScale = 0.6
-	// spawnsName is the spawns view's name in DebugViews.
-	spawnsName = "spawns"
 )
 
 const (
 	// spawnTagBox, spawnTagText, spawnTagFailBox and spawnTagFailText are the spawns view's
-	// shape tags (debugKey.tag) of a spawn's box and text and a refusal's box and text.
+	// shape tags (view.Key.tag) of a spawn's box and text and a refusal's box and text.
 	spawnTagBox uint8 = iota + 1
 	spawnTagText
 	spawnTagFailBox
@@ -152,28 +151,28 @@ func spawnMobName(id string) string {
 
 // spawnView is the spawns debug view of one player.
 type spawnView struct {
-	debugShapeSet
+	view.ShapeSet
 	// s is the host whose spawner is watched.
 	s *Host
 	// at is the refresh's player position, for distances.
 	at mgl32.Vec3
 	// things is the gather's list being filled.
-	things []debugThing
+	things []view.Thing
 	// text is reused to build labels.
 	text []byte
 }
 
-// gather wants the markers of the attempts in the player's region within radius chunks of
+// Gather wants the markers of the attempts in the player's region within radius chunks of
 // the player's chunk, newest first.
-func (v *spawnView) gather(m *debugViews, r *world.Region, at mgl32.Vec3, radius float32, dst []debugThing) []debugThing {
-	v.reset()
+func (v *spawnView) Gather(m *view.Manager, r *world.Region, at mgl32.Vec3, radius float32, dst []view.Thing) []view.Thing {
+	v.Reset()
 	log := v.s.watchSpawns(r)
 	if log == nil {
 		return dst
 	}
 	v.at, v.things = at, dst
 	n := int32(radius)
-	cx, cz := m.chunk[0], m.chunk[1]
+	cx, cz := m.Chunk()
 	now := r.CurrentTick()
 	fails := 0
 	for i := range min(log.n, spawnLogSize) {
@@ -201,14 +200,14 @@ func (v *spawnView) gather(m *debugViews, r *world.Region, at mgl32.Vec3, radius
 }
 
 // spawnKey is the key of a marker shape of the attempt numbered seq.
-func spawnKey(tag uint8, seq uint64) debugKey {
-	return debugKey{tag: tag, x: int32(seq), y: int32(seq >> 32)} //nolint:gosec // the two halves of the number
+func spawnKey(tag uint8, seq uint64) view.Key {
+	return view.Key{Tag: tag, X: int32(seq), Y: int32(seq >> 32)} //nolint:gosec // the two halves of the number
 }
 
 // spawned wants a spawn's green box and its type.
 func (v *spawnView) spawned(seq uint64, rec *spawnRecord) {
 	base := mgl32.Vec3{float32(rec.x) + 0.5, float32(rec.y), float32(rec.z) + 0.5}
-	v.things = v.add(spawnKey(spawnTagBox, seq), debugShape{kind: protocol.PrimitiveShapeBox, at: base.Add(mgl32.Vec3{0, spawnBox / 2, 0}), size: mgl32.Vec3{spawnBox, spawnBox, spawnBox}, colour: spawnColour}, v.at, v.things)
+	v.things = v.Add(spawnKey(spawnTagBox, seq), view.Shape{Kind: protocol.PrimitiveShapeBox, At: base.Add(mgl32.Vec3{0, spawnBox / 2, 0}), Size: mgl32.Vec3{spawnBox, spawnBox, spawnBox}, Colour: spawnColour}, v.at, v.things)
 	v.text = append(append(v.text[:0], "§a"...), spawnMobName(rec.id)...)
 	v.label(spawnKey(spawnTagText, seq), base)
 }
@@ -216,7 +215,7 @@ func (v *spawnView) spawned(seq uint64, rec *spawnRecord) {
 // refused wants a refusal's red box and its reason, with the mob tried under it.
 func (v *spawnView) refused(seq uint64, rec *spawnRecord) {
 	base := mgl32.Vec3{float32(rec.x) + 0.5, float32(rec.y), float32(rec.z) + 0.5}
-	v.things = v.add(spawnKey(spawnTagFailBox, seq), debugShape{kind: protocol.PrimitiveShapeBox, at: base.Add(mgl32.Vec3{0, spawnFailBox / 2, 0}), size: mgl32.Vec3{spawnFailBox, spawnFailBox, spawnFailBox}, colour: spawnFailColour}, v.at, v.things)
+	v.things = v.Add(spawnKey(spawnTagFailBox, seq), view.Shape{Kind: protocol.PrimitiveShapeBox, At: base.Add(mgl32.Vec3{0, spawnFailBox / 2, 0}), Size: mgl32.Vec3{spawnFailBox, spawnFailBox, spawnFailBox}, Colour: spawnFailColour}, v.at, v.things)
 	v.text = append(append(v.text[:0], "§c"...), rec.outcome.String()...)
 	if rec.id != "" {
 		v.text = append(append(v.text, "\n§f"...), spawnMobName(rec.id)...)
@@ -226,14 +225,8 @@ func (v *spawnView) refused(seq uint64, rec *spawnRecord) {
 
 // label wants the text in v.text above base, facing the player. The text is made a string
 // only when it changed.
-func (v *spawnView) label(key debugKey, base mgl32.Vec3) {
-	text := ""
-	if s := v.shown[key]; s != nil && s.shape.text == string(v.text) {
-		text = s.shape.text
-	} else {
-		text = string(v.text)
-	}
-	v.things = v.add(key, debugShape{kind: protocol.PrimitiveShapeText, at: base.Add(mgl32.Vec3{0, spawnTextAbove, 0}), colour: hitboxColour, text: text, scale: spawnTextScale}, v.at, v.things)
+func (v *spawnView) label(key view.Key, base mgl32.Vec3) {
+	v.things = v.Add(key, view.Shape{Kind: protocol.PrimitiveShapeText, At: base.Add(mgl32.Vec3{0, spawnTextAbove, 0}), Colour: view.White, Text: v.ShownText(key, v.text), Scale: spawnTextScale}, v.at, v.things)
 }
 
 // SpawnStats says what the natural spawner did in the player's region over the last minute:

@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/helix/debug/view"
 )
 
 // TestMobInfoTextLimit checks that a tab's text keeps the header and mobInfoLines lines and
@@ -70,35 +71,35 @@ func TestMobInfoTabs(t *testing.T) {
 // TestRayBoxDistance checks the look ray's distance to a box, and misses.
 func TestRayBoxDistance(t *testing.T) {
 	lo, hi := mgl32.Vec3{4, 0, -0.5}, mgl32.Vec3{5, 2, 0.5}
-	if d, ok := rayBoxDistance(mgl32.Vec3{0, 1, 0}, mgl32.Vec3{1, 0, 0}, lo, hi, 16); !ok || d != 4 {
+	if d, ok := view.RayBox(mgl32.Vec3{0, 1, 0}, mgl32.Vec3{1, 0, 0}, lo, hi, 16); !ok || d != 4 {
 		t.Fatalf("hit: got %v, %v", d, ok)
 	}
-	if _, ok := rayBoxDistance(mgl32.Vec3{0, 1, 0}, mgl32.Vec3{1, 0, 0}, lo, hi, 3); ok {
+	if _, ok := view.RayBox(mgl32.Vec3{0, 1, 0}, mgl32.Vec3{1, 0, 0}, lo, hi, 3); ok {
 		t.Fatal("hit past reach")
 	}
-	if _, ok := rayBoxDistance(mgl32.Vec3{0, 1, 0}, mgl32.Vec3{-1, 0, 0}, lo, hi, 16); ok {
+	if _, ok := view.RayBox(mgl32.Vec3{0, 1, 0}, mgl32.Vec3{-1, 0, 0}, lo, hi, 16); ok {
 		t.Fatal("hit behind")
 	}
 }
 
 // TestBlockRay checks the walk visits every block the ray crosses, in order, up to its reach.
 func TestBlockRay(t *testing.T) {
-	r := newBlockRay(mgl32.Vec3{0.5, 0.5, 0.5}, mgl32.Vec3{1, 0, 0}, 3)
+	r := view.NewBlockRay(mgl32.Vec3{0.5, 0.5, 0.5}, mgl32.Vec3{1, 0, 0}, 3)
 	for want := 0; want <= 3; want++ {
-		pos, at, ok := r.advance()
+		pos, at, ok := r.Advance()
 		if !ok || pos[0] != want || pos[1] != 0 || pos[2] != 0 {
 			t.Fatalf("step %d: %v %v %v", want, pos, at, ok)
 		}
 	}
-	if _, _, ok := r.advance(); ok {
+	if _, _, ok := r.Advance(); ok {
 		t.Fatal("past reach")
 	}
 	// A diagonal ray steps one axis at a time, never skipping a corner block.
 	d := mgl32.Vec3{1, 1, 0}.Normalize()
-	r = newBlockRay(mgl32.Vec3{0.5, 0.2, 0.5}, d, 2)
-	prev, _, _ := r.advance()
+	r = view.NewBlockRay(mgl32.Vec3{0.5, 0.2, 0.5}, d, 2)
+	prev, _, _ := r.Advance()
 	for {
-		pos, _, ok := r.advance()
+		pos, _, ok := r.Advance()
 		if !ok {
 			break
 		}

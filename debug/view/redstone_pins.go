@@ -1,4 +1,4 @@
-package player
+package view
 
 import (
 	"errors"
@@ -61,8 +61,8 @@ var (
 	ErrRedstoneNotPinned = errors.New("nothing pinned to unpin")
 )
 
-// pinLooked pins the circuit part who looks at.
-func (m *debugViews) pinLooked(who *debugViewer) (cube.Pos, error) {
+// PinLooked pins the circuit part who looks at.
+func (m *Manager) PinLooked(who *Viewer) (cube.Pos, error) {
 	v, r := m.redstoneOn(who)
 	if v == nil {
 		return cube.Pos{}, ErrRedstoneViewOff
@@ -75,7 +75,7 @@ func (m *debugViews) pinLooked(who *debugViewer) (cube.Pos, error) {
 }
 
 // pin adds pos to the redstone view's pins.
-func (m *debugViews) pin(pos cube.Pos) error {
+func (m *Manager) pin(pos cube.Pos) error {
 	v := &m.redstone
 	if v.pinned(pos) {
 		return nil
@@ -85,21 +85,21 @@ func (m *debugViews) pin(pos cube.Pos) error {
 	}
 	v.pins[v.npins] = pos
 	v.npins++
-	m.refreshSoon(redstoneName)
+	m.RefreshSoon(redstoneName)
 	return nil
 }
 
-// unpinLooked unpins the part who looks at if it is pinned, else the nearest pin.
-func (m *debugViews) unpinLooked(who *debugViewer) (cube.Pos, error) {
+// UnpinLooked unpins the part who looks at if it is pinned, else the nearest pin.
+func (m *Manager) UnpinLooked(who *Viewer) (cube.Pos, error) {
 	v := &m.redstone
 	if v.npins == 0 {
 		return cube.Pos{}, ErrRedstoneNotPinned
 	}
-	if pos, ok := lookedAt(who, who.entity.Region()); ok && v.unpin(pos) {
-		m.refreshSoon(redstoneName)
+	if pos, ok := lookedAt(who, who.Entity.Region()); ok && v.unpin(pos) {
+		m.RefreshSoon(redstoneName)
 		return pos, nil
 	}
-	at := who.entity.Position()
+	at := who.Entity.Position()
 	best, bestDist := cube.Pos{}, float32(-1)
 	for _, pin := range v.pins[:v.npins] {
 		if d := blockCentre(pin).Sub(at).Len(); bestDist < 0 || d < bestDist {
@@ -107,32 +107,32 @@ func (m *debugViews) unpinLooked(who *debugViewer) (cube.Pos, error) {
 		}
 	}
 	v.unpin(best)
-	m.refreshSoon(redstoneName)
+	m.RefreshSoon(redstoneName)
 	return best, nil
 }
 
-// unpinAll unpins every part and returns how many there were.
-func (m *debugViews) unpinAll() int {
+// UnpinAll unpins every part and returns how many there were.
+func (m *Manager) UnpinAll() int {
 	n := m.redstone.npins
 	m.redstone.npins = 0
 	if n > 0 {
-		m.refreshSoon(redstoneName)
+		m.RefreshSoon(redstoneName)
 	}
 	return n
 }
 
-// pinned lists the pinned parts, in the order they were pinned.
-func (m *debugViews) pinned() []cube.Pos {
+// Pinned lists the pinned parts, in the order they were pinned.
+func (m *Manager) Pinned() []cube.Pos {
 	return slices.Clone(m.redstone.pins[:m.redstone.npins])
 }
 
-// pinClick toggles the pin of the block at pos for a pinning click, as RedstonePinClick says.
-func (m *debugViews) pinClick(who *debugViewer, pos cube.Pos, block uint32) (handled bool, msg string) {
+// PinClick toggles the pin of the block at pos for a pinning click, as RedstonePinClick says.
+func (m *Manager) PinClick(who *Viewer, pos cube.Pos, block uint32) (handled bool, msg string) {
 	v, r := m.redstoneOn(who)
 	if v == nil || r == nil {
 		return false, ""
 	}
-	if isPart := who.server.Circuits().IsComponent; isPart == nil || !isPart(block) {
+	if isPart := who.Server.Circuits().IsComponent; isPart == nil || !isPart(block) {
 		return false, ""
 	}
 	now := r.CurrentTick()
@@ -142,11 +142,11 @@ func (m *debugViews) pinClick(who *debugViewer, pos cube.Pos, block uint32) (han
 		return true, ""
 	}
 	if v.unpin(pos) {
-		m.refreshSoon(redstoneName)
-		return true, "Unpinned " + v.partNameIn(who.server, r, pos) + " at " + posText(pos) + "."
+		m.RefreshSoon(redstoneName)
+		return true, "Unpinned " + v.partNameIn(who.Server, r, pos) + " at " + posText(pos) + "."
 	}
 	if err := m.pin(pos); err != nil {
 		return true, "Could not pin: " + err.Error() + "."
 	}
-	return true, "Pinned " + v.partNameIn(who.server, r, pos) + " at " + posText(pos) + "; sneak and use with a stick again to unpin."
+	return true, "Pinned " + v.partNameIn(who.Server, r, pos) + " at " + posText(pos) + "; sneak and use with a stick again to unpin."
 }

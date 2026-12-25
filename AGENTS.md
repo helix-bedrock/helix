@@ -70,7 +70,8 @@ file you touch before changing it, and update its entry when behaviour changes.
   import them here; after changing a public name of a moved package run `go run ./internal/forward`.
 - `command` (system) and `command/vanilla` (built-ins, one file each);
   `cmd/helix` (server program), `cmd/sim`.
-- `debug/`: `sim` (load tests), `memwatch` (memory growth); the mob watcher is
+- `debug/`: `sim` (load tests), `memwatch` (memory growth), `view` (the debug views of /debug; those that
+  read mobs are in `actor/player/debug_*.go`); the mob watcher is
   `actor/player/debug_mob.go`.
 - `test/`: whole-server tests through the exported API; `test/<path>/` holds the tests of
   package `<path>` that are written from outside it; `test/layout` checks the structure rules,
@@ -95,7 +96,7 @@ removed, never grow or be added. Fix what you touch.
 
 - **Imports only go down.** A package imports its own layer or a lower one. Layers, top down:
   9 `cmd/*`, `debug/sim`, `test`; 8 root; 7 `command/vanilla`, `server/chat`, `game/endfight`, `world/open`; 6 `actor/player`;
-  5 `actor/mob`; 4 `block/*`, `game/{portal,ride,village,weather,worldmap,structure}`,
+  5 `actor/mob`, `debug/view`; 4 `block/*`, `game/{portal,ride,village,weather,worldmap,structure}`,
   `actor/{vehicle,projectile}`; 3 `world`, `world/generator`, `world/level`; 2 `server/registry`, `game/item`; 1 the rest of `game/*`,
   `command`, `server/*`, `debug/memwatch`, `internal/inside`, `internal/nbtnum`, `internal/alloctest` (these never import `world` or the registry). A new
   package goes into the table in `test/layout/layout_test.go` on purpose.

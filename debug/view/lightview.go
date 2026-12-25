@@ -1,4 +1,4 @@
-package player
+package view
 
 import (
 	"slices"
@@ -10,10 +10,10 @@ import (
 	"github.com/helix-bedrock/world/cube"
 )
 
-// Light view (the "light" debug view, debug_view.go, on a debug shape set): every surface a
+// Light view (the "light" debug view, view.go, on a debug shape set): every surface a
 // mob could stand on near the player (a block whose collision has a full-footprint box and
 // a top no higher than 1, under a block with no collision that is not a liquid) gets a
-// number laid flat on its top (debug_flattext.go), turned one fixed way (lightTextYaw) so it never
+// number laid flat on its top (flattext.go), turned one fixed way (lightTextYaw) so it never
 // turns or is resent as the player turns. The number is the light of the block above the
 // surface, read from the region's own light data (world.Region.Light), the numbers the game
 // uses:
@@ -52,12 +52,12 @@ var lightModeNames = [lightModeCount]string{"block", "sky", "max", "spawn"}
 var lightModeTitles = [lightModeCount]string{"Block light", "Sky light (before night)", "Brightest of both", "Hostile spawning (now)"}
 
 const (
-	// lightName is the light view's name in DebugViews.
+	// lightName is the light view's name in Views.
 	lightName = "light"
 	// lightTextYaw is the fixed yaw of the light numbers, in degrees: they read upright for
 	// a player facing north and never turn with the player.
 	lightTextYaw = yawNorth
-	// lightTagLabel is the shape tag of a surface's number (debugKey.tag).
+	// lightTagLabel is the shape tag of a surface's number (Key.tag).
 	lightTagLabel uint8 = 1
 	// lightStormDarken is the sky darkening the spawner's weather adjustment uses in a
 	// thunderstorm (rain times thunder over 0.9), instead of the night's.
@@ -162,8 +162,8 @@ func lightLabel(mode, sky, block, darken uint8) string {
 
 // lightView is the light debug view of one player.
 type lightView struct {
-	debugShapeSet
-	// mode is what the numbers show, a lightMode constant; kept for the session.
+	ShapeSet
+	// mode is what the numbers show, a LightMode constant; kept for the session.
 	mode uint8
 	// top is, per block state, the height of its surface in blocks plus one (so 0 is a
 	// state no mob stands on), and free marks the states with no collision that are not a
@@ -176,7 +176,7 @@ type lightView struct {
 	at     mgl32.Vec3
 	darken uint8
 	// things is the gather's list being filled by found.
-	things []debugThing
+	things []Thing
 	// pending is a surface found last whose block above is not known yet, pendingTop its
 	// height and hasPending whether there is one.
 	pending    cube.Pos
@@ -190,15 +190,15 @@ type lightView struct {
 // at once.
 func (v *lightView) eager(r *world.Region) bool { return r.LightEdits() != v.edits }
 
-// gather wants a number on each surface within radius blocks.
-func (v *lightView) gather(m *debugViews, r *world.Region, at mgl32.Vec3, radius float32, dst []debugThing) []debugThing {
-	v.reset()
-	s := m.who.server
+// Gather wants a number on each surface within radius blocks.
+func (v *lightView) Gather(m *Manager, r *world.Region, at mgl32.Vec3, radius float32, dst []Thing) []Thing {
+	v.Reset()
+	s := m.who.Server
 	if v.top == nil {
 		v.buildTables(s)
 	}
 	v.edits = r.LightEdits()
-	feet := world.BlockAt(m.who.feet)
+	feet := world.BlockAt(m.who.Feet)
 	n := int(radius)
 	lo, hi := cube.Pos{feet[0] - n, feet[1] - n, feet[2] - n}, cube.Pos{feet[0] + n, feet[1] + n, feet[2] + n}
 	v.r, v.at, v.things, v.hasPending = r, at, dst, false
@@ -217,7 +217,7 @@ func (v *lightView) gather(m *debugViews, r *world.Region, at mgl32.Vec3, radius
 }
 
 // buildTables fills top and free from the registry's collision data.
-func (v *lightView) buildTables(s debugServer) {
+func (v *lightView) buildTables(s Server) {
 	blocks := s.Blocks()
 	n := blocks.Count()
 	v.top, v.free = make([]float32, n), make([]bool, n)
@@ -277,9 +277,9 @@ func (v *lightView) flushPending() {
 		return
 	}
 	text := lightLabel(v.mode, sky, block, v.darken)
-	key := debugKey{tag: lightTagLabel, x: int32(pos[0]), y: int32(pos[1]), z: int32(pos[2])} //nolint:gosec // block coordinates fit int32
+	key := Key{Tag: lightTagLabel, X: int32(pos[0]), Y: int32(pos[1]), Z: int32(pos[2])} //nolint:gosec // block coordinates fit int32
 	at := flatFloorAt(pos, v.pendingTop, lightTextYaw)
-	v.things = v.add(key, debugShape{kind: protocol.PrimitiveShapeText, at: at, colour: hitboxColour, text: text, flat: true, rot: mgl32.Vec3{90, lightTextYaw, 0}}, v.at, v.things)
+	v.things = v.Add(key, Shape{Kind: protocol.PrimitiveShapeText, At: at, Colour: White, Text: text, Flat: true, Rot: mgl32.Vec3{90, lightTextYaw, 0}}, v.at, v.things)
 	// Nearest first counts height too, so a cave far below is not taken as near.
 	dy := at[1] - v.at[1]
 	v.things[len(v.things)-1].dist += dy * dy
@@ -293,19 +293,19 @@ func LightModes() []string { return lightModeNames[:] }
 // Runs: anywhere.
 func LightModeTitles() []string { return lightModeTitles[:] }
 
-// setLightMode sets what the light view's numbers show; false for an unknown mode.
-func (m *debugViews) setLightMode(mode string) bool {
+// SetLightMode sets what the light view's numbers show; false for an unknown mode.
+func (m *Manager) SetLightMode(mode string) bool {
 	i := slices.Index(lightModeNames[:], mode)
 	if i < 0 {
 		return false
 	}
 	m.light.mode = uint8(i) //nolint:gosec // a mode index
-	m.refreshSoon(lightName)
+	m.RefreshSoon(lightName)
 	return true
 }
 
-// lightMode is what the light view's numbers show; a nil manager has the default.
-func (m *debugViews) lightMode() string {
+// LightMode is what the light view's numbers show; a nil manager has the default.
+func (m *Manager) LightMode() string {
 	if m == nil {
 		return lightModeNames[lightModeBlock]
 	}
