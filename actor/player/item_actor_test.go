@@ -50,11 +50,13 @@ func TestItemFallsAndIsTouched(t *testing.T) {
 	waitZone(t, p.viewer)
 	// The entity ticks as soon as it is added; p.entity is set before the region is told of it.
 	var ready atomic.Bool
+	var ticks atomic.Int32
 	p.entity = d.NewEntity(world.EntityConfig{
 		UniqueID: 1, RuntimeID: p.s.runtimeIDs.Add(1), Pos: pos, Viewer: p.viewer,
 		Input: func(*world.Entity) {
 			if ready.Load() {
 				p.tickPickup()
+				ticks.Add(1)
 			}
 		},
 	})
@@ -62,9 +64,9 @@ func TestItemFallsAndIsTouched(t *testing.T) {
 	ready.Store(true)
 	it := p.s.spawnItem(d, ItemStack{Name: "minecraft:emerald", Count: 3}, mgl32.Vec3{8.5, feetY + 1.12, 8.5}, mgl32.Vec3{}, dropPickupDelay, dropThrowTime)
 
-	deadline := time.Now().Add(time.Minute)
-	for touched.Load() == nil {
-		if time.Now().After(deadline) {
+	// Counted in ticks: on a busy machine one can take seconds.
+	for last := ticks.Load() + 2*dropThrowTime; touched.Load() == nil; {
+		if ticks.Load() > last {
 			t.Fatalf("never touched: delay %d, throw %d, age %d", it.pickupDelay, it.throwTime, it.age)
 		}
 		time.Sleep(20 * time.Millisecond)
