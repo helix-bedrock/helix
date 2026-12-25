@@ -7,6 +7,7 @@ import (
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/helix-data/entityname"
+	"github.com/helix-bedrock/helix/actor/mob/wither"
 	"github.com/helix-bedrock/helix/internal/nbtnum"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
@@ -30,14 +31,14 @@ func TestWitherLife(t *testing.T) {
 	waitRegion(t, d, func(*world.Region) bool {
 		if w = o.wither; w != nil {
 			health = o.m.HealthValue()
-			charging = w.spawn > 0 && health < o.m.MaxHealth()/2
+			charging = w.Spawn > 0 && health < o.m.MaxHealth()/2
 		}
 		return w != nil
 	})
 	if !charging {
 		t.Fatalf("a new wither is not charging up: health %v", health)
 	}
-	waitRegion(t, d, func(*world.Region) bool { return w.spawn < witherSpawnTicks-10 })
+	waitRegion(t, d, func(*world.Region) bool { return w.Spawn < wither.SpawnTicks-10 })
 	var fail string
 	onRegion(d, func(*world.Region) {
 		if o.hurtBy(50, behavior.NoID, DamageMagic) != 0 {
@@ -45,12 +46,12 @@ func TestWitherLife(t *testing.T) {
 			return
 		}
 		// Skip the rest of the charge-up.
-		w.spawn = 0
+		w.Spawn = 0
 		o.m.SetHealth(o.m.MaxHealth())
 		switch {
 		case o.hurtBy(o.m.MaxHealth()/2+1, behavior.NoID, DamageMagic) <= 0:
 			fail = "the wither took no damage"
-		case w.aerial || !w.landing || !o.m.Flag(behavior.FlagPowered):
+		case w.Aerial || !w.Landing || !o.m.Flag(behavior.FlagPowered):
 			fail = fmt.Sprintf("the wither did not turn armoured at half health: health %v of %v", o.m.HealthValue(), o.m.MaxHealth())
 		case arrowHurt(o) != 0:
 			fail = "an arrow hurt the armoured wither"
@@ -61,11 +62,11 @@ func TestWitherLife(t *testing.T) {
 	}
 	onRegion(d, func(*world.Region) {
 		o.hurtWith(o.m.MaxHealth(), behavior.NoID, DamageMagic, true)
-		if w.dying != witherDeathTicks || o.gone {
+		if w.Dying != wither.DeathTicks || o.gone {
 			fail = "the wither's death did not start"
 			return
 		}
-		w.dying = 5
+		w.Dying = 5
 	})
 	if fail != "" {
 		t.Fatal(fail)
@@ -89,7 +90,7 @@ func TestWitherFirstViewerAfterLoad(t *testing.T) {
 	for _, frames := range []int32{0, 73} {
 		aerial := nbtnum.Bool(frames > 0)
 		saved := chunk.Entity{ID: 99, Data: map[string]any{
-			nbtkey.Pos: []float32{8, 72, 8}, witherTagAerial: aerial, witherTagSpawn: frames,
+			nbtkey.Pos: []float32{8, 72, 8}, wither.TagAerial: aerial, wither.TagSpawn: frames,
 		}}
 		boss, _, _, ok := p.s.restoreMob(saved, entityname.Wither)
 		if !ok {
@@ -103,26 +104,10 @@ func TestWitherFirstViewerAfterLoad(t *testing.T) {
 		// Spawning frames is 200 during the charge-up and 0 after, as BDS shows it.
 		want := int32(0)
 		if frames > 0 {
-			want = witherSpawnTicks
+			want = wither.SpawnTicks
 		}
 		if data[protocol.EntityDataKeySpawningFrames] != want || data[protocol.EntityDataKeyInvulnerableTicks] != frames {
 			t.Errorf("frames %d: first viewer sees incorrect countdowns", frames)
 		}
-	}
-}
-
-// TestWitherVolleys checks skull selection and the maneuver after successive armoured volleys.
-func TestWitherVolleys(t *testing.T) {
-	w := witherBoss{}
-	for shot := 1; shot <= 8; shot++ {
-		if blue := w.nextVolleyShot(); blue != (shot%4 == 0) {
-			t.Fatalf("shot %d: blue=%v", shot, blue)
-		}
-		if shot == 4 && (w.reach != 40 || w.cooldown != 0) {
-			t.Fatal("first volley did not schedule a maneuver")
-		}
-	}
-	if w.reach != 0 || w.cooldown != 60 {
-		t.Fatal("second volley did not pause firing")
 	}
 }

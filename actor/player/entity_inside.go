@@ -58,7 +58,7 @@ func InsideMob(k inside.Key, m *Mob) *MobInside {
 			if m.wither == nil {
 				return false
 			}
-			m.wither.spawn = 0
+			m.wither.Spawn = 0
 			return true
 		}, SetItem: m.setItem, Metadata: m.metadata, Save: func() (chunk.Entity, bool) { return m.saveEntity(m.entity) }, Wear: m.wearItem,
 		Touch: func(r *world.Region, lo, hi mgl32.Vec3) {

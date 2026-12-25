@@ -7,6 +7,7 @@ import (
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/entityname"
+	"github.com/helix-bedrock/helix/actor/mob/wither"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
@@ -338,7 +339,7 @@ func (t *Projectile) hitExplode(r *world.Region, at mgl32.Vec3) {
 	}
 	if t.spec.ID == entityname.WitherSkull || t.spec.ID == entityname.WitherSkullDangerous {
 		// A wither skull's blast never breaks the blocks a wither never breaks.
-		ex.Spares = witherSpares
+		ex.Spares = wither.Spares
 	}
 	if ex.Sound == "" {
 		ex.Sound = packet.SoundEventExplode

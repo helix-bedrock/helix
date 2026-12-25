@@ -53,7 +53,7 @@ const (
 // saveEntity is the mob as BDS saves it with its chunk. A dead or removed mob is not saved,
 // but for a wither in its long death.
 func (o *Mob) saveEntity(e *world.Entity) (chunk.Entity, bool) {
-	if o.gone || o.m.Dead() && (o.wither == nil || o.wither.dying <= 0) {
+	if o.gone || o.m.Dead() && (o.wither == nil || o.wither.Dying <= 0) {
 		return chunk.Entity{}, false
 	}
 	prevAttrs := o.saved[nbtkey.Attributes]
