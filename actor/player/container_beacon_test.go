@@ -46,3 +46,23 @@ func TestBeaconPaymentUsedUp(t *testing.T) {
 		}
 	})
 }
+
+// TestBeaconLeavesSpectatorsOut gives a beacon's effect to a player in every game mode but spectator.
+func TestBeaconLeavesSpectatorsOut(t *testing.T) {
+	t.Parallel()
+	p, d := apiWorldOf(t, func(*Setup) {}, true)
+	p.flush = func() {}
+	runIn(t, d, func(r *world.Region) {
+		b := &Beacon{s: p.s, primary: beaconTiers[0][0], levels: 1}
+		for mode, want := range map[int32]bool{
+			GameModeSurvival: true, GameModeCreative: true, GameModeAdventure: true, GameModeSpectator: false,
+		} {
+			p.gameMode = mode
+			p.ClearEffects()
+			b.applyEffects(r, cube.Pos{4, 0, 4})
+			if _, got := p.Effect(b.primary); got != want {
+				t.Errorf("game mode %d has the effect: %v, want %v", mode, got, want)
+			}
+		}
+	})
+}

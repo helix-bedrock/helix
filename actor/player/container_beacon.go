@@ -222,6 +222,7 @@ func (b *Beacon) setSecondary(effect int32) {
 
 // applyEffects is BDS's _applyEffects: the primary, and with four layers a secondary that is
 // regeneration or the primary again, which then gives the primary at level II instead.
+// Spectators get nothing, as measured on BDS 1.26.70.
 func (b *Beacon) applyEffects(r *world.Region, pos cube.Pos) {
 	var effects []int32
 	if b.available(b.primary) {
@@ -244,7 +245,7 @@ func (b *Beacon) applyEffects(r *world.Region, pos cube.Pos) {
 	defer clear(b.found)
 	for _, e := range b.found {
 		p, ok := e.Owner().(*Player)
-		if !ok || p.dead() || !inBeaconReach(e.Position(), at, reach) {
+		if !ok || p.dead() || p.spectating() || !inBeaconReach(e.Position(), at, reach) {
 			continue
 		}
 		for i, id := range effects {
