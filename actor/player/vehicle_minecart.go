@@ -154,6 +154,9 @@ func (m *Minecart) rider() *Player {
 	return p
 }
 
+// ridden reports whether anyone sits in it, a player or a mob.
+func (m *Minecart) ridden() bool { return m.seats != nil && len(m.seats.Riders()) != 0 }
+
 // Chest returns its slots, nil for a plain or TNT cart.
 func (m *Minecart) Chest() *Chest { return m.chest }
 
@@ -325,20 +328,17 @@ func (m *Minecart) slowDown(r *world.Region) float32 {
 	switch {
 	case m.chest != nil:
 		return vehicle.SlowFilled(m.chest.ComparatorSignal(r, cube.Pos{}))
-	case m.rider() != nil:
+	case m.ridden():
 		return vehicle.SlowRidden
 	}
 	return vehicle.SlowEmpty
 }
 
-// riderInput is what the player on the cart does to its move.
+// riderInput is what whoever is on the cart does to its move: a mob weighs it down as a player does, a
+// player steers it too.
 func (m *Minecart) riderInput() vehicle.Rider {
-	p := m.rider()
-	if p == nil {
-		return vehicle.Rider{}
-	}
-	in := vehicle.Rider{On: true}
-	if p.entity != nil {
+	in := vehicle.Rider{On: m.ridden()}
+	if p := m.rider(); p != nil && p.entity != nil {
 		in.Forward, in.Yaw = p.move.forward, p.entity.Rotation().Yaw
 	}
 	return in
