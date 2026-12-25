@@ -142,6 +142,8 @@ const mobInfoName = "mobinfo"
 // mobInfoView is the mob info debug view of one player.
 type mobInfoView struct {
 	debugShapeSet
+	// p is the player who looks.
+	p *Player
 	// tab is the tab shown, mobInfoGeneral until picked.
 	tab mobInfoTab
 	// r is the refresh's region, nil between refreshes.
@@ -179,9 +181,9 @@ func (v *mobInfoView) gather(m *debugViews, r *world.Region, at mgl32.Vec3, radi
 	v.reset()
 	v.m = m
 	var hit lookHit
-	hit, v.near = m.p.lookAt(r, radius, v.near)
+	hit, v.near = v.p.lookAt(r, radius, v.near)
 	if hit.isBlock {
-		return v.blockGather(m.p.s, r, at, hit, dst)
+		return v.blockGather(v.p.s, r, at, hit, dst)
 	}
 	e := hit.entity
 	if e == nil {

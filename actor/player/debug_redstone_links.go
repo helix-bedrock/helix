@@ -166,10 +166,9 @@ func redstonePaintNamed(name string) (uint8, bool) {
 	return 0, false
 }
 
-// SetRedstoneColour sets the colour the redstone links panel shows a role in for this
-// player, by names (RedstoneRoles, RedstoneColours), for the session; false for an unknown
-// role or colour. The view shows it on its next refresh. Runs: the player's region.
-func (p *Player) SetRedstoneColour(role, colour string) bool {
+// setRedstoneColour sets the colour the redstone links panel shows a role in; false for an
+// unknown role or colour.
+func (m *debugViews) setRedstoneColour(role, colour string) bool {
 	ro, ok := redstoneRoleNamed(role)
 	if !ok {
 		return false
@@ -178,26 +177,22 @@ func (p *Player) SetRedstoneColour(role, colour string) bool {
 	if !ok {
 		return false
 	}
-	m := p.debugManager()
 	m.redstone.colours[ro] = c + 1
-	if s := m.slot(redstoneName); s != nil {
-		s.due = 0
-	}
+	m.refreshSoon(redstoneName)
 	return true
 }
 
-// RedstoneColour is the name of the colour the redstone links panel shows the role in for
-// this player (RedstoneRoles, RedstoneColours), "" for an unknown role. Runs: the player's
-// region.
-func (p *Player) RedstoneColour(role string) string {
+// redstoneColour is the name of the colour the links panel shows the role in, "" for an
+// unknown role; a nil manager has the defaults.
+func (m *debugViews) redstoneColour(role string) string {
 	ro, ok := redstoneRoleNamed(role)
 	if !ok {
 		return ""
 	}
-	if p.debug == nil {
+	if m == nil {
 		return redstonePaints[redstoneRoleDefaults[ro]].name
 	}
-	return p.debug.redstone.paint(redstoneRoles[ro]).name
+	return m.redstone.paint(redstoneRoles[ro]).name
 }
 
 // redstoneName is the redstone view's name in DebugViews.
@@ -322,13 +317,13 @@ func linkRank(l redstoneLink) int {
 // lookedAt is the circuit part the player looks at within redstoneReach: the first block
 // along its look that is not air (wire has no collision box, so lookBlock's rule does not fit
 // here), if that is a part. It walks the look with blockRay (debug_lookray.go).
-func lookedAt(p *Player, r *world.Region) (cube.Pos, bool) {
-	isPart := p.s.circuits.IsComponent
+func lookedAt(p *debugViewer, r *world.Region) (cube.Pos, bool) {
+	isPart := p.server.Circuits().IsComponent
 	if isPart == nil || r == nil {
 		return cube.Pos{}, false
 	}
 	ray := newBlockRay(p.entity.Position(), p.entity.Rotation().Direction(), redstoneReach)
-	air := p.s.reg.Blocks.Air()
+	air := p.server.Blocks().Air()
 	for {
 		pos, _, ok := ray.advance()
 		if !ok {
@@ -346,8 +341,8 @@ func lookedAt(p *Player, r *world.Region) (cube.Pos, bool) {
 
 // links adds the panels, paths and boxes of the pinned parts within the view's range and of
 // the looked-at part, dropping the pins whose block is no longer a part.
-func (v *redstoneView) links(p *Player) {
-	if v.s.circuits.Links == nil {
+func (v *redstoneView) links(p *debugViewer) {
+	if v.s.Circuits().Links == nil {
 		return
 	}
 	v.dropPins()
@@ -368,7 +363,7 @@ func (v *redstoneView) panel(pos cube.Pos, n int, pinned bool) {
 	clear(v.ins)
 	clear(v.outs)
 	v.ins, v.outs, v.points = v.ins[:0], v.outs[:0], v.points[:0]
-	if !v.s.circuits.Links(v.r, pos, v.linkIn, v.linkOut) {
+	if !v.s.Circuits().Links(v.r, pos, v.linkIn, v.linkOut) {
 		return
 	}
 	v.ins, v.outs = mergeLinks(v.ins), mergeLinks(v.outs)
@@ -390,7 +385,7 @@ func (v *redstoneView) panel(pos cube.Pos, n int, pinned bool) {
 	b = append(b, ", "...)
 	b = strconv.AppendInt(b, int64(pos[2]), 10)
 	b = append(b, ')')
-	if sig := v.s.circuits.Signal; sig != nil {
+	if sig := v.s.Circuits().Signal; sig != nil {
 		power := sig(v.r, pos)
 		b = append(b, " §fpower "...)
 		b = append(b, redstoneColour(power)...)
@@ -431,7 +426,7 @@ func panelAt(pos cube.Pos, eyes mgl32.Vec3, lines int, scale float32) mgl32.Vec3
 func (v *redstoneView) linkEnd(pos cube.Pos) mgl32.Vec3 {
 	end := blockCentre(pos)
 	if b, ok := v.r.Block(pos, 0); ok {
-		if h := redstoneSurface(v.s.reg.Blocks, b); h < 0.5 {
+		if h := redstoneSurface(v.s.Blocks(), b); h < 0.5 {
 			end[1] = float32(pos[1]) + max(h, redstonePathHeight)
 		}
 	}
@@ -699,29 +694,22 @@ func (v *redstoneView) segment(base uint8, a, b mgl32.Vec3, c color.RGBA) {
 	v.things = v.add(key, debugShape{kind: protocol.PrimitiveShapeLine, at: a, size: b, colour: c}, v.at, v.things)
 }
 
-// redstoneOn is the player's redstone view while it is on, with the region the player is in;
-// nil when the view is off.
-func (p *Player) redstoneOn() (*redstoneView, *world.Region) {
-	if p.debug == nil || p.entity == nil {
+// redstoneOn is the redstone view while it is on, with the region who is in; nil when the
+// view is off.
+func (m *debugViews) redstoneOn(who *debugViewer) (*redstoneView, *world.Region) {
+	if who.entity == nil {
 		return nil, nil
 	}
-	if s := p.debug.slot(redstoneName); s == nil || s.radius == 0 {
+	if s := m.slot(redstoneName); s == nil || s.radius == 0 {
 		return nil, nil
 	}
-	return &p.debug.redstone, p.entity.Region()
-}
-
-// refreshRedstone asks for the redstone view's refresh on the next tick.
-func (p *Player) refreshRedstone() {
-	if s := p.debug.slot(redstoneName); s != nil {
-		s.due = 0
-	}
+	return &m.redstone, who.entity.Region()
 }
 
 // partNameIn is partName outside a refresh, reading the block in r.
-func (v *redstoneView) partNameIn(p *Player, r *world.Region, pos cube.Pos) string {
+func (v *redstoneView) partNameIn(s debugServer, r *world.Region, pos cube.Pos) string {
 	keepR, keepS := v.r, v.s
-	v.r, v.s = r, p.s
+	v.r, v.s = r, s
 	name := v.partName(pos)
 	v.r, v.s = keepR, keepS
 	return name
@@ -738,7 +726,7 @@ func (v *redstoneView) blockName(pos cube.Pos) string {
 	if !ok {
 		return ""
 	}
-	return v.s.reg.Blocks.Name(b)
+	return v.s.Blocks().Name(b)
 }
 
 // partName is the clean name of the block at pos: "minecraft:unpowered_repeater" is
@@ -748,7 +736,7 @@ func (v *redstoneView) partName(pos cube.Pos) string {
 	if !ok {
 		return "Part"
 	}
-	name := v.s.reg.Blocks.Name(b)
+	name := v.s.Blocks().Name(b)
 	if i := strings.IndexByte(name, ':'); i >= 0 {
 		name = name[i+1:]
 	}

@@ -65,9 +65,9 @@ var (
 // redstoneView is the redstone debug view of one player.
 type redstoneView struct {
 	debugShapeSet
-	// r, s and at are the refresh's region, host and player position, for found.
+	// r, s and at are the refresh's region, server and player position, for found.
 	r  *world.Region
-	s  *Host
+	s  debugServer
 	at mgl32.Vec3
 	// ticks are the ticks left of each block with a waiting tick, gathered first.
 	ticks map[cube.Pos]int64
@@ -114,15 +114,15 @@ func (v *redstoneView) clear(dst []protocol.PrimitiveShape) []protocol.Primitive
 // waiting ticks and moving blocks.
 func (v *redstoneView) gather(m *debugViews, r *world.Region, at mgl32.Vec3, radius float32, dst []debugThing) []debugThing {
 	v.reset()
-	feet := world.BlockAt(m.p.feet())
+	feet := world.BlockAt(m.who.feet)
 	n := int(radius)
 	lo, hi := cube.Pos{feet[0] - n, feet[1] - n, feet[2] - n}, cube.Pos{feet[0] + n, feet[1] + n, feet[2] + n}
-	v.r, v.s, v.at, v.things, v.radius, v.m = r, m.p.s, at, dst, radius, m
+	v.r, v.s, v.at, v.things, v.radius, v.m = r, m.who.server, at, dst, radius, m
 	if v.ticks == nil {
 		v.ticks = map[cube.Pos]int64{}
 	}
 	r.EachTickIn(lo, hi, v.tickAt)
-	if v.s.circuits.IsComponent != nil {
+	if v.s.Circuits().IsComponent != nil {
 		r.FindBlocksIn(lo, hi, v.wanted, v.found)
 	}
 	// Blocks with a tick waiting that redstone does not deal with get the tick alone.
@@ -134,7 +134,7 @@ func (v *redstoneView) gather(m *debugViews, r *world.Region, at mgl32.Vec3, rad
 		v.outline(pos, left)
 	}
 	clear(v.ticks)
-	v.links(m.p)
+	v.links(&m.who)
 	dst, v.things, v.r, v.s = v.things, nil, nil, nil
 	return dst
 }
@@ -148,19 +148,19 @@ func (v *redstoneView) tickAt(pos cube.Pos, _ uint32, left int64) {
 
 // wanted reports whether the view shows the block: a redstone block or a moving block.
 func (v *redstoneView) wanted(block uint32) bool {
-	return v.s.circuits.IsComponent(block) || v.s.shapes().IsMovingBlock(block)
+	return v.s.Circuits().IsComponent(block) || v.s.Shapes().IsMovingBlock(block)
 }
 
 // found adds the shapes of one block the scan found.
 func (v *redstoneView) found(pos cube.Pos, block uint32) {
-	if v.s.shapes().IsMovingBlock(block) {
+	if v.s.Shapes().IsMovingBlock(block) {
 		if lo, hi, ok := circuit.MovingBlockBox(v.r, pos); ok {
 			v.things = v.add(debugKey{tag: redstoneTagMoving, x: int32(pos[0]), y: int32(pos[1]), z: int32(pos[2])}, debugShape{kind: protocol.PrimitiveShapeBox, at: lo.Add(hi).Mul(0.5), size: hi.Sub(lo), colour: redstoneMovingColour}, v.at, v.things) //nolint:gosec // block coordinates fit int32
 		}
 		return
 	}
 	power := int32(-1)
-	if sig := v.s.circuits.Signal; sig != nil {
+	if sig := v.s.Circuits().Signal; sig != nil {
 		power = sig(v.r, pos)
 	}
 	b := v.text[:0]
@@ -194,7 +194,7 @@ func (v *redstoneView) flatLabel(pos cube.Pos, block uint32) {
 	} else {
 		text = string(v.text)
 	}
-	at := flatFloorAt(pos, redstoneSurface(v.s.reg.Blocks, block), redstoneTextYaw)
+	at := flatFloorAt(pos, redstoneSurface(v.s.Blocks(), block), redstoneTextYaw)
 	v.things = v.add(key, debugShape{kind: protocol.PrimitiveShapeText, at: at, colour: hitboxColour, text: text, flat: true, rot: mgl32.Vec3{90, redstoneTextYaw, 0}}, v.at, v.things)
 }
 
@@ -217,7 +217,7 @@ func redstoneSurface(blocks *registry.Blocks, block uint32) float32 {
 // detail appends a block's short detail after its power: a repeater's delay in game ticks
 // ("2t"), a comparator's mode ("cmp" or "sub"), a piston's arm ("ret", "mov" or "ext").
 func (v *redstoneView) detail(b []byte, pos cube.Pos, block uint32) []byte {
-	blocks := v.s.reg.Blocks
+	blocks := v.s.Blocks()
 	switch name := blocks.Name(block); {
 	case circuit.IsRepeater(name):
 		delay, _ := blocks.States(block)[statename.RepeaterDelay].(int32)

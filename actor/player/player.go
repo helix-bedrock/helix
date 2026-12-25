@@ -110,7 +110,7 @@ type Player struct {
 	tpsShow tpsLive
 	// debug is the player's debug view manager (debug_view.go), nil until a view is first
 	// turned on.
-	debug *debugViews
+	debug *playerDebug
 	// dim is the dimension the player is in; moving is the move to another dimension
 	// waiting for the region to take the entity out, and removed hands its last place
 	// to leave.

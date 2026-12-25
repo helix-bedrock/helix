@@ -53,7 +53,7 @@ const (
 type redstoneTicksView struct {
 	debugShapeSet
 	// s and at are the refresh's host and player position, for tickAt and the shapes.
-	s  *Host
+	s  debugServer
 	at mgl32.Vec3
 	// m is the view's manager, set by gather, whose labels take the view's text.
 	m *debugViews
@@ -116,11 +116,11 @@ func (v *redstoneTicksView) take(changes []circuit.PartChange, round uint64, tic
 // radius blocks.
 func (v *redstoneTicksView) gather(m *debugViews, r *world.Region, at mgl32.Vec3, radius float32, dst []debugThing) []debugThing {
 	v.reset()
-	v.s, v.at, v.things, v.m = m.p.s, at, dst, m
-	feet := world.BlockAt(m.p.feet())
+	v.s, v.at, v.things, v.m = m.who.server, at, dst, m
+	feet := world.BlockAt(m.who.feet)
 	n := int(radius)
 	lo, hi := cube.Pos{feet[0] - n, feet[1] - n, feet[2] - n}, cube.Pos{feet[0] + n, feet[1] + n, feet[2] + n}
-	if hook := v.s.circuits.Changes; hook != nil {
+	if hook := v.s.Circuits().Changes; hook != nil {
 		changes, round, tick := hook(r)
 		if show, dim := v.take(changes, round, tick, r.CurrentTick(), !r.Simulating()); show {
 			for i := range v.changes {
@@ -133,7 +133,7 @@ func (v *redstoneTicksView) gather(m *debugViews, r *world.Region, at mgl32.Vec3
 			}
 		}
 	}
-	if v.s.circuits.IsComponent != nil {
+	if v.s.Circuits().IsComponent != nil {
 		if v.ticks == nil {
 			v.ticks = map[cube.Pos]int64{}
 		}
@@ -149,7 +149,7 @@ func (v *redstoneTicksView) gather(m *debugViews, r *world.Region, at mgl32.Vec3
 
 // tickAt records a tick waiting on a circuit block, keeping the soonest at each block.
 func (v *redstoneTicksView) tickAt(pos cube.Pos, block uint32, left int64) {
-	if !v.s.circuits.IsComponent(block) {
+	if !v.s.Circuits().IsComponent(block) {
 		return
 	}
 	if old, ok := v.ticks[pos]; !ok || left < old {

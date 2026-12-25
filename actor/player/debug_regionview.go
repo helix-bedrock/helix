@@ -84,23 +84,6 @@ type regionView struct {
 	panelSet   bool
 }
 
-// meanTPS is the server's ticks per second: the mean over every region of every open
-// dimension, the scheduler's rate with none. Runs: anywhere.
-func (s *Host) meanTPS() float64 {
-	sum, n := 0.0, 0
-	for _, d := range [...]*world.Dimension{s.overworld, s.nether, s.end} {
-		if d == nil {
-			continue
-		}
-		ds, dn := d.SumTPS()
-		sum, n = sum+ds, n+dn
-	}
-	if n == 0 {
-		return world.MaxTPS
-	}
-	return sum / float64(n)
-}
-
 // gather wants the border of the player's region within radius chunks and the panel.
 func (v *regionView) gather(m *debugViews, r *world.Region, at mgl32.Vec3, radius float32, dst []debugThing) []debugThing {
 	v.reset()
@@ -122,7 +105,7 @@ func (v *regionView) gather(m *debugViews, r *world.Region, at mgl32.Vec3, radiu
 	}
 	chunks, viewers, entities := r.Size()
 	var lines int
-	v.text, lines = appendRegionPanel(v.text[:0], own, chunks, viewers, entities, m.p.s.meanTPS(), r.TPS(), r.PhaseTimes(), m.p.s.TickTimes())
+	v.text, lines = appendRegionPanel(v.text[:0], own, chunks, viewers, entities, m.who.server.MeanTPS(), r.TPS(), r.PhaseTimes(), m.who.server.TickTimes())
 	key := debugKey{tag: regionTagPanel}
 	text := ""
 	if s := v.shown[key]; s != nil && s.shape.text == string(v.text) {

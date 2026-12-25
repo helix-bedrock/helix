@@ -1,6 +1,7 @@
 package player
 
 import (
+	"slices"
 	"strconv"
 
 	"github.com/go-gl/mathgl/mgl32"
@@ -192,12 +193,12 @@ func (v *lightView) eager(r *world.Region) bool { return r.LightEdits() != v.edi
 // gather wants a number on each surface within radius blocks.
 func (v *lightView) gather(m *debugViews, r *world.Region, at mgl32.Vec3, radius float32, dst []debugThing) []debugThing {
 	v.reset()
-	s := m.p.s
+	s := m.who.server
 	if v.top == nil {
 		v.buildTables(s)
 	}
 	v.edits = r.LightEdits()
-	feet := world.BlockAt(m.p.feet())
+	feet := world.BlockAt(m.who.feet)
 	n := int(radius)
 	lo, hi := cube.Pos{feet[0] - n, feet[1] - n, feet[2] - n}, cube.Pos{feet[0] + n, feet[1] + n, feet[2] + n}
 	v.r, v.at, v.things, v.hasPending = r, at, dst, false
@@ -216,8 +217,8 @@ func (v *lightView) gather(m *debugViews, r *world.Region, at mgl32.Vec3, radius
 }
 
 // buildTables fills top and free from the registry's collision data.
-func (v *lightView) buildTables(s *Host) {
-	blocks := s.reg.Blocks
+func (v *lightView) buildTables(s debugServer) {
+	blocks := s.Blocks()
 	n := blocks.Count()
 	v.top, v.free = make([]float32, n), make([]bool, n)
 	for id := range n {
@@ -292,27 +293,21 @@ func LightModes() []string { return lightModeNames[:] }
 // Runs: anywhere.
 func LightModeTitles() []string { return lightModeTitles[:] }
 
-// SetLightMode sets what the light view's numbers show, one of LightModes, and refreshes
-// the view at once; false for an unknown mode. Runs: the player's region.
-func (p *Player) SetLightMode(mode string) bool {
-	for i, name := range lightModeNames {
-		if name == mode {
-			m := p.debugManager()
-			m.light.mode = uint8(i) //nolint:gosec // a mode index
-			if s := m.slot(lightName); s != nil {
-				s.due = 0
-			}
-			return true
-		}
+// setLightMode sets what the light view's numbers show; false for an unknown mode.
+func (m *debugViews) setLightMode(mode string) bool {
+	i := slices.Index(lightModeNames[:], mode)
+	if i < 0 {
+		return false
 	}
-	return false
+	m.light.mode = uint8(i) //nolint:gosec // a mode index
+	m.refreshSoon(lightName)
+	return true
 }
 
-// LightMode is what the light view's numbers show, one of LightModes; "block" until set.
-// Runs: the player's region.
-func (p *Player) LightMode() string {
-	if p.debug == nil {
+// lightMode is what the light view's numbers show; a nil manager has the default.
+func (m *debugViews) lightMode() string {
+	if m == nil {
 		return lightModeNames[lightModeBlock]
 	}
-	return lightModeNames[p.debug.light.mode]
+	return lightModeNames[m.light.mode]
 }

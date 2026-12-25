@@ -153,6 +153,8 @@ func spawnMobName(id string) string {
 // spawnView is the spawns debug view of one player.
 type spawnView struct {
 	debugShapeSet
+	// s is the host whose spawner is watched.
+	s *Host
 	// at is the refresh's player position, for distances.
 	at mgl32.Vec3
 	// things is the gather's list being filled.
@@ -165,7 +167,7 @@ type spawnView struct {
 // the player's chunk, newest first.
 func (v *spawnView) gather(m *debugViews, r *world.Region, at mgl32.Vec3, radius float32, dst []debugThing) []debugThing {
 	v.reset()
-	log := m.p.s.watchSpawns(r)
+	log := v.s.watchSpawns(r)
 	if log == nil {
 		return dst
 	}

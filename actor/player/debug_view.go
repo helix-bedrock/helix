@@ -7,7 +7,6 @@ import (
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
-	"github.com/helix-bedrock/protocol/packet"
 )
 
 // Debug views (Helix's own debug system, reached through -testcmds' /debug): world debug
@@ -177,10 +176,10 @@ type debugViews struct {
 	region *world.Region
 	// tick counts the manager's ticks while a view is on.
 	tick uint64
-	// self is the player's own entity, which no view shows; p is the player; both set each
-	// tick.
-	self *world.Entity
-	p    *Player
+	// who is the player the views draw for, set each tick; no view shows its entity.
+	who debugViewer
+	// draw sends shapes to the player at once; the slice is used again after it.
+	draw func(shapes []protocol.PrimitiveShape)
 	// chunk and sub are the chunk and sub-chunk the player stood in last tick, for the
 	// views refreshed on a chunk change; moved says they changed this tick.
 	chunk [2]int32
@@ -188,16 +187,12 @@ type debugViews struct {
 	moved bool
 	// sendLeft is how many shapes may still be sent this tick.
 	sendLeft int
-	// hitboxes, paths, mobInfo, chunks, chunkInfo, redstone, light, spawns,
-	// redstoneTicks, blockInfo and regions are the views themselves.
-	hitboxes      hitboxView
-	paths         pathView
-	mobInfo       mobInfoView
+	// chunks, chunkInfo, redstone, light, redstoneTicks, blockInfo and regions are the
+	// manager's own views; the others are handed to it (debugMobViews).
 	chunks        chunkView
 	chunkInfo     chunkInfoView
 	redstone      redstoneView
 	light         lightView
-	spawns        spawnView
 	redstoneTicks redstoneTicksView
 	blockInfo     blockInfoView
 	regions       regionView
@@ -209,29 +204,54 @@ type debugViews struct {
 	shapes []protocol.PrimitiveShape
 }
 
-// debugManager is the player's debug view manager, made on first use.
-func (p *Player) debugManager() *debugViews {
-	if p.debug == nil {
-		m := &debugViews{}
-		m.hitboxes.base = 1 << debugShapeShift
-		m.paths.base = 2 << debugShapeShift
-		m.chunks.base = 3 << debugShapeShift
-		m.chunkInfo.base = 4 << debugShapeShift
-		m.redstone.base = 5 << debugShapeShift
-		m.mobInfo.base = 6 << debugShapeShift
-		m.light.base = 7 << debugShapeShift
-		m.spawns.base = 8 << debugShapeShift
-		m.redstoneTicks.base = 9 << debugShapeShift
-		m.blockInfo.base = 10 << debugShapeShift
-		m.regions.base = 11 << debugShapeShift
-		m.labels.base = debugLabelSlot << debugShapeShift
-		views := [debugViewCount]debugView{&m.hitboxes, &m.paths, &m.mobInfo, &m.chunks, &m.redstone, &m.chunkInfo, &m.light, &m.spawns, &m.redstoneTicks, &m.blockInfo, &m.regions}
-		for i, info := range DebugViews() {
-			m.slots[i] = debugSlot{view: views[i], info: info, index: i}
-		}
-		p.debug = m
+// debugMobViews are the views that read mobs and the spawner, made outside the manager with
+// their own shape IDs (debugShapeBase).
+type debugMobViews struct {
+	// hitboxes, paths, mobInfo and spawns are the views of these names.
+	hitboxes, paths, mobInfo, spawns debugView
+}
+
+// The numbers of the views' shape IDs (debugShapeBase), which stay a view's own.
+const (
+	debugShapesHitboxes = iota + 1
+	debugShapesPaths
+	debugShapesChunks
+	debugShapesChunkInfo
+	debugShapesRedstone
+	debugShapesMobInfo
+	debugShapesLight
+	debugShapesSpawns
+	debugShapesRedstoneTicks
+	debugShapesBlockInfo
+	debugShapesRegions
+)
+
+// debugShapeBase is the first shape ID of the view with this number.
+func debugShapeBase(view uint64) uint64 { return view << debugShapeShift }
+
+// newDebugViews makes a manager with every view off, which sends through draw.
+func newDebugViews(mobs debugMobViews, draw func(shapes []protocol.PrimitiveShape)) *debugViews {
+	m := &debugViews{draw: draw}
+	m.chunks.base = debugShapeBase(debugShapesChunks)
+	m.chunkInfo.base = debugShapeBase(debugShapesChunkInfo)
+	m.redstone.base = debugShapeBase(debugShapesRedstone)
+	m.light.base = debugShapeBase(debugShapesLight)
+	m.redstoneTicks.base = debugShapeBase(debugShapesRedstoneTicks)
+	m.blockInfo.base = debugShapeBase(debugShapesBlockInfo)
+	m.regions.base = debugShapeBase(debugShapesRegions)
+	m.labels.base = debugShapeBase(debugLabelSlot)
+	views := [debugViewCount]debugView{mobs.hitboxes, mobs.paths, mobs.mobInfo, &m.chunks, &m.redstone, &m.chunkInfo, &m.light, mobs.spawns, &m.redstoneTicks, &m.blockInfo, &m.regions}
+	for i, info := range DebugViews() {
+		m.slots[i] = debugSlot{view: views[i], info: info, index: i}
 	}
-	return p.debug
+	return m
+}
+
+// refreshSoon asks for the named view's refresh on the next tick.
+func (m *debugViews) refreshSoon(name string) {
+	if s := m.slot(name); s != nil {
+		s.due = 0
+	}
 }
 
 // slot finds the view by name, nil for an unknown one.
@@ -244,11 +264,10 @@ func (m *debugViews) slot(name string) *debugSlot {
 	return nil
 }
 
-// SetDebugView turns the named debug view on within radius blocks (clamped to its
-// MaxRange; 0 or less is its DefaultRange), and reports the range set, or false for an
-// unknown view. Runs: the player's region.
-func (p *Player) SetDebugView(name string, radius float32) (float32, bool) {
-	s := p.debugManager().slot(name)
+// turnOn turns the named view on within radius blocks (clamped to its MaxRange; 0 or less is
+// its DefaultRange), and reports the range set, or false for an unknown view.
+func (m *debugViews) turnOn(name string, radius float32) (float32, bool) {
+	s := m.slot(name)
 	if s == nil {
 		return 0, false
 	}
@@ -257,49 +276,33 @@ func (p *Player) SetDebugView(name string, radius float32) (float32, bool) {
 	}
 	radius = min(radius, s.info.MaxRange)
 	if s.radius == 0 {
-		p.debug.on++
+		m.on++
 	}
 	s.radius, s.due = radius, 0
 	return radius, true
 }
 
-// StopDebugView turns the named debug view off and takes its shapes away; false for an
-// unknown view. Runs: the player's region.
-func (p *Player) StopDebugView(name string) bool {
-	if p.debug == nil {
-		for _, info := range DebugViews() {
-			if info.Name == name {
-				return true
-			}
-		}
-		return false
-	}
-	s := p.debug.slot(name)
+// turnOff turns the named view off for a player whose eyes are at eyes; false for an unknown
+// view.
+func (m *debugViews) turnOff(name string, eyes mgl32.Vec3) bool {
+	s := m.slot(name)
 	if s == nil {
 		return false
 	}
-	p.debug.stop(p, s)
+	m.stop(s, eyes)
 	return true
 }
 
-// StopDebugViews turns every debug view off and takes their shapes away. Runs: the player's
-// region.
-func (p *Player) StopDebugViews() {
-	if p.debug == nil {
-		return
-	}
-	for i := range p.debug.slots {
-		p.debug.stop(p, &p.debug.slots[i])
+// turnAllOff turns every view off.
+func (m *debugViews) turnAllOff(eyes mgl32.Vec3) {
+	for i := range m.slots {
+		m.stop(&m.slots[i], eyes)
 	}
 }
 
-// DebugViewRange is the named debug view's range in blocks, 0 when it is off or unknown.
-// Runs: the player's region.
-func (p *Player) DebugViewRange(name string) float32 {
-	if p.debug == nil {
-		return 0
-	}
-	if s := p.debug.slot(name); s != nil {
+// rangeOf is the named view's range in blocks, 0 when it is off or unknown.
+func (m *debugViews) rangeOf(name string) float32 {
+	if s := m.slot(name); s != nil {
 		return s.radius
 	}
 	return 0
@@ -307,7 +310,7 @@ func (p *Player) DebugViewRange(name string) float32 {
 
 // stop turns the view off and sends the removal of its shapes; the labels it had text in are
 // redrawn with the other views' text, or taken away.
-func (m *debugViews) stop(p *Player, s *debugSlot) {
+func (m *debugViews) stop(s *debugSlot, eyes mgl32.Vec3) {
 	if s.radius == 0 {
 		return
 	}
@@ -315,38 +318,30 @@ func (m *debugViews) stop(p *Player, s *debugSlot) {
 	m.on--
 	shapes := s.view.clear(m.shapes[:0])
 	m.labels.drop(s.index)
-	var eyes mgl32.Vec3
-	if p.entity != nil {
-		eyes = p.entity.Position()
-	}
 	// The labels left are redrawn at once, with a tick's worth of sends of their own: the
 	// player expects the view's text to go when it turns off; the rest wait for the next tick.
 	sends := debugSendPerTick
 	shapes = m.labels.flush(shapes, eyes, &sends, debugMaxLive-m.viewsLive())
-	m.flush(p, shapes)
+	m.flush(shapes)
 	if m.on == 0 {
 		m.region = nil
 	}
 }
 
 // flush sends shapes, if any, and keeps the buffer.
-func (m *debugViews) flush(p *Player, shapes []protocol.PrimitiveShape) {
+func (m *debugViews) flush(shapes []protocol.PrimitiveShape) {
 	if len(shapes) > 0 {
 		// Sent at once: the packet is encoded before the buffer is used again.
-		p.send(&packet.PrimitiveShapes{Shapes: shapes})
+		m.draw(shapes)
 	}
 	clear(shapes)
 	m.shapes = shapes[:0]
 }
 
-// debugTick refreshes the debug views that are due and sends what changed. Runs: the
-// player's region, each tick, after its mobs have thought.
-func (p *Player) debugTick() {
-	m := p.debug
-	if m == nil || m.on == 0 || p.entity == nil {
-		return
-	}
-	r := p.entity.Region()
+// step refreshes the views that are due for who and sends what changed. Runs: the player's
+// region, each tick, after its mobs have thought.
+func (m *debugViews) step(who debugViewer) {
+	r := who.entity.Region()
 	shapes := m.shapes[:0]
 	if r != m.region {
 		// A new region or dimension: what the client was sent belongs to the old one.
@@ -358,14 +353,14 @@ func (p *Player) debugTick() {
 		m.region = r
 	}
 	if r == nil {
-		m.flush(p, shapes)
+		m.flush(shapes)
 		return
 	}
 	m.tick++
 	m.sendLeft = debugSendPerTick
-	at := p.entity.Position()
-	m.self, m.p = p.entity, p
-	feet := world.BlockAt(p.feet())
+	at := who.entity.Position()
+	m.who = who
+	feet := world.BlockAt(who.feet)
 	chunk, sub := [2]int32{int32(feet[0] >> 4), int32(feet[2] >> 4)}, int32(feet[1]>>4) //nolint:gosec // block coordinates fit int32 chunks
 	m.moved = chunk != m.chunk || sub != m.sub
 	m.chunk, m.sub = chunk, sub
@@ -385,7 +380,7 @@ func (p *Player) debugTick() {
 		}
 	}
 	shapes = m.labels.flush(shapes, at, &m.sendLeft, debugMaxLive-m.viewsLive())
-	m.flush(p, shapes)
+	m.flush(shapes)
 }
 
 // refresh walks the view's things nearest first, sending what changed within the limits,
@@ -443,7 +438,7 @@ func debugNearer(a, b debugThing) int { return cmp.Compare(a.dist, b.dist) }
 func (m *debugViews) gatherEntities(r *world.Region, at mgl32.Vec3, radius float32, dst []debugThing) []debugThing {
 	m.near = r.AppendEntitiesIn(m.near[:0], at[0]-radius, at[2]-radius, at[0]+radius, at[2]+radius)
 	for _, e := range m.near {
-		if e == m.self {
+		if e == m.who.entity {
 			continue
 		}
 		d := e.Position().Sub(at)

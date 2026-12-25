@@ -98,13 +98,13 @@ func (v *blockInfoView) clear(dst []protocol.PrimitiveShape) []protocol.Primitiv
 // blockInfoLook is the block the player looks at within reach blocks: the one lookBlock
 // meets (collision boxes, else selection boxes), else the first block along the look that is
 // not air, which is how a liquid is looked at.
-func blockInfoLook(p *Player, r *world.Region, reach float32) (cube.Pos, bool) {
+func blockInfoLook(p *debugViewer, r *world.Region, reach float32) (cube.Pos, bool) {
 	from, dir := p.entity.Position(), p.entity.Rotation().Direction()
-	if pos, _, _, ok := p.s.lookBlock(r, from, dir, reach); ok {
+	if pos, _, _, ok := p.server.LookBlock(r, from, dir, reach); ok {
 		return pos, true
 	}
 	ray := newBlockRay(from, dir, reach)
-	air := p.s.reg.Blocks.Air()
+	air := p.server.Blocks().Air()
 	for {
 		pos, _, ok := ray.advance()
 		if !ok {
@@ -123,13 +123,13 @@ func blockInfoLook(p *Player, r *world.Region, reach float32) (cube.Pos, bool) {
 // gather wants the outline and panel of the block the player looks at within radius blocks.
 func (v *blockInfoView) gather(m *debugViews, r *world.Region, at mgl32.Vec3, radius float32, dst []debugThing) []debugThing {
 	v.reset()
-	p := m.p
+	p := &m.who
 	pos, ok := blockInfoLook(p, r, radius)
 	if !ok {
 		v.has = false
 		return dst
 	}
-	blocks := p.s.reg.Blocks
+	blocks := p.server.Blocks()
 	b0, _ := r.Block(pos, 0)
 	b1, ok := r.Block(pos, 1)
 	if !ok {

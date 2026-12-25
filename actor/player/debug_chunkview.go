@@ -250,17 +250,16 @@ type chunkInfoView struct {
 // gather wants the info panel and the state squares, radius in chunks.
 func (v *chunkInfoView) gather(m *debugViews, r *world.Region, at mgl32.Vec3, radius float32, dst []debugThing) []debugThing {
 	v.reset()
-	p := m.p
 	d := r.Dimension()
 	v.regions.reset(d)
 	cx, cz := m.chunk[0], m.chunk[1]
-	feet := world.BlockAt(p.feet())
+	feet := world.BlockAt(m.who.feet)
 	n := int32(radius)
 	y := float32(feet[1]) + chunkSquareLift
 	for i := -n; i <= n; i++ {
 		for j := -n; j <= n; j++ {
 			x, z := cx+i, cz+j
-			st := v.state(r, p, x, z)
+			st := v.state(r, &m.who, x, z)
 			dst = v.add(debugKey{tag: chunkTagState, x: x, z: z}, debugShape{kind: protocol.PrimitiveShapeBox, at: mgl32.Vec3{float32(x)*16 + 8, y, float32(z)*16 + 8}, size: mgl32.Vec3{16 - 2*chunkSquareInset, 0, 16 - 2*chunkSquareInset}, colour: chunkStateColours[st]}, at, dst)
 		}
 	}
@@ -281,7 +280,7 @@ func (v *chunkInfoView) gather(m *debugViews, r *world.Region, at mgl32.Vec3, ra
 }
 
 // state is what the chunk at x, z is for the player.
-func (v *chunkInfoView) state(r *world.Region, p *Player, x, z int32) chunkState {
+func (v *chunkInfoView) state(r *world.Region, p *debugViewer, x, z int32) chunkState {
 	pos := mcdb.ChunkPos{x, z}
 	if ticked, loaded := r.ChunkTicked(pos); loaded {
 		if ticked {
@@ -300,7 +299,7 @@ func (v *chunkInfoView) state(r *world.Region, p *Player, x, z int32) chunkState
 
 // panel builds the info panel's text into v.text and reports how many lines it has.
 func (v *chunkInfoView) panel(r *world.Region, m *debugViews, feet cube.Pos) int {
-	p := m.p
+	p := &m.who
 	cx, cz := m.chunk[0], m.chunk[1]
 	pos := mcdb.ChunkPos{cx, cz}
 	b := v.text[:0]
@@ -319,7 +318,7 @@ func (v *chunkInfoView) panel(r *world.Region, m *debugViews, feet cube.Pos) int
 			b = append(b, " §f· §cnot sent"...)
 		}
 	}
-	if name, ok := p.s.BiomeName(r, feet); ok {
+	if name, ok := p.server.BiomeName(r, feet); ok {
 		b = fmt.Appendf(b, "\n§eBiome §f%s", name)
 	}
 	if h, ok := r.Height(feet[0], feet[2]); ok {
