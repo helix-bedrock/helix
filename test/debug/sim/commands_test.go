@@ -19,10 +19,11 @@ type commandCase struct{ line, want string }
 // silent is the want of a line BDS answers with no command output at all.
 const silent = "silent"
 
-// unknownCommand is a line sent for its answer alone, unknownAnswer.
+// markCommand is a line sent for its answer alone, which starts with markAnswer whether the world's cheats
+// are on or off.
 const (
-	unknownCommand = "nosuchcommand"
-	unknownAnswer  = `-generic.syntax ["" "nosuchcommand" ""]`
+	markCommand = "list"
+	markAnswer  = "+players.list "
 )
 
 // until before a want sends the line again until its answer is that, for one that tells what the
@@ -67,6 +68,14 @@ func runCommandCasesIn(t *testing.T, w *sim.World, cases []commandCase) {
 	runCommandCasesWith(ctx, t, w, cases, func(*sim.World) {}, 0)
 }
 
+// makeOperator makes the player Probe an operator.
+func makeOperator(w *sim.World) {
+	p, _ := w.Host.FindName("Probe")
+	done := make(chan struct{})
+	p.Run(func(p *player.Player) { p.SetPermission(player.PermissionOperator); close(done) })
+	<-done
+}
+
 // runCommandCasesWith is runCommandCasesKeeping on the server w.
 func runCommandCasesWith(ctx context.Context, t *testing.T, w *sim.World, cases []commandCase, setUp func(w *sim.World), id uint32) []packet.Packet {
 	t.Helper()
@@ -78,10 +87,7 @@ func runCommandCasesWith(ctx context.Context, t *testing.T, w *sim.World, cases 
 	}
 	defer func() { _ = b.Close() }()
 	eventually(t, "the player online", func() bool { return len(w.Server.Players()) == 1 })
-	p, _ := w.Host.FindName("Probe")
-	done := make(chan struct{})
-	p.Run(func(p *player.Player) { p.SetPermission(player.PermissionOperator); close(done) })
-	<-done
+	makeOperator(w)
 	setUp(w)
 	answers := 0
 	next := func(line string) string { // the next answer, waited for
@@ -107,14 +113,14 @@ func runCommandCasesWith(ctx context.Context, t *testing.T, w *sim.World, cases 
 			t.Fatal(err)
 		}
 		if c.want == silent {
-			// Answers come in the order of the lines, so the next one is that of the unknown command, and
+			// Answers come in the order of the lines, so the next one is that of the marking line, and
 			// then the line before it ran.
-			if err := b.Send(&packet.CommandRequest{CommandLine: unknownCommand}); err != nil {
+			if err := b.Send(&packet.CommandRequest{CommandLine: markCommand}); err != nil {
 				t.Fatal(err)
 			}
-			if got := next(c.line); got != unknownAnswer {
+			if got := next(c.line); !strings.HasPrefix(got, markAnswer) {
 				t.Errorf("/%s was answered: %s", c.line, got)
-				next(unknownCommand)
+				next(markCommand)
 			}
 			continue
 		}
