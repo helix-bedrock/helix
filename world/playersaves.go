@@ -37,6 +37,10 @@ type PlayerSaves struct {
 	mu      sync.Mutex
 	players map[mcdb.PlayerIDs]*keptPlayer
 	chunks  map[tiedPos]*tiedChunk
+	// news are the chunks being made that the store did not have (newChunk), and committing are
+	// the saves the store is given at the moment.
+	news       map[*newChunk]struct{}
+	committing []*chunkSave
 	// retries is set while a retry is due, after retryWait.
 	retries   bool
 	retryWait time.Duration
@@ -130,7 +134,7 @@ func NewPlayerSaves(store mcdb.PlayerStore, log *slog.Logger) *PlayerSaves {
 	if log == nil {
 		log = slog.Default()
 	}
-	return &PlayerSaves{store: store, log: log, players: map[mcdb.PlayerIDs]*keptPlayer{}, chunks: map[tiedPos]*tiedChunk{}}
+	return &PlayerSaves{store: store, log: log, players: map[mcdb.PlayerIDs]*keptPlayer{}, chunks: map[tiedPos]*tiedChunk{}, news: map[*newChunk]struct{}{}}
 }
 
 // lastingIDs are the IDs a player is told apart by: the MSA ID alone where there is one, as
@@ -481,7 +485,9 @@ func (s *PlayerSaves) storeGroup(n tiedNode) error {
 		sv.c.order.mu.Lock()
 		sv.finish()
 	}
+	s.beginCommit(g.saves)
 	err := s.commit(g)
+	s.endCommit()
 	// Each waits as long before the next save as if all of it were its own: it is saved with the others.
 	cost := int64(time.Since(start))
 	for _, sv := range g.saves {
@@ -502,6 +508,70 @@ func (s *PlayerSaves) storeGroup(n tiedNode) error {
 		sv.c.d.forgetStored(sv)
 	}
 	return nil
+}
+
+// newChunk is a chunk a worker looks up in the store, and if it is not there makes and stores.
+// Only that worker loads the chunk or stores it alone, but with what it is tied to it is stored by
+// whichever worker comes first: a chunk that was made meanwhile must not go over that.
+type newChunk struct {
+	at tiedPos
+	// mu is held while the made chunk is stored.
+	mu sync.Mutex
+	// known is set once the store was, or is being, given the chunk by someone else.
+	known bool
+}
+
+// beginNew notes that the chunk at at is about to be looked up, and made if there is none. The
+// caller ends it with endNew.
+func (s *PlayerSaves) beginNew(at tiedPos) *newChunk {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	n := &newChunk{at: at, known: slices.ContainsFunc(s.committing, func(sv *chunkSave) bool { return sv.at() == at })}
+	s.news[n] = struct{}{}
+	return n
+}
+
+// endNew ends beginNew.
+func (s *PlayerSaves) endNew(n *newChunk) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	delete(s.news, n)
+}
+
+// store runs store unless the chunk is known by now, and reports whether it did.
+func (n *newChunk) store(store func() error) (stored bool, err error) {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	if n.known {
+		return false, nil
+	}
+	return true, store()
+}
+
+// beginCommit notes that the store is about to be given saves: a chunk of theirs that is being
+// made is not stored any more, or is by the time this returns. commitMu must be held.
+func (s *PlayerSaves) beginCommit(saves []*chunkSave) {
+	s.mu.Lock()
+	s.committing = saves
+	var made []*newChunk
+	for n := range s.news {
+		if slices.ContainsFunc(saves, func(sv *chunkSave) bool { return sv.at() == n.at }) {
+			made = append(made, n)
+		}
+	}
+	s.mu.Unlock()
+	for _, n := range made {
+		n.mu.Lock()
+		n.known = true
+		n.mu.Unlock()
+	}
+}
+
+// endCommit ends beginCommit.
+func (s *PlayerSaves) endCommit() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.committing = nil
 }
 
 // commit gives g to the store: in one commit if it can, else the chunks first, then the

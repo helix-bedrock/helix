@@ -544,3 +544,58 @@ func TestCloseWhileRefused(t *testing.T) {
 		t.Errorf("the store was asked %d times after Close, want only the direct one", n)
 	}
 }
+
+// heldGenerator makes chunks of air, and holds up the one asked for once next is set: began closes
+// when a worker makes it, which ends once goOn closes.
+type heldGenerator struct {
+	next atomic.Pointer[lateWrite]
+}
+
+func (g *heldGenerator) Generate(mcdb.ChunkPos, *chunk.Chunk) error {
+	if l := g.next.Swap(nil); l != nil {
+		close(l.began)
+		<-l.goOn
+	}
+	return nil
+}
+
+// TestMadeChunkNotStoredOverSave has a worker make a chunk only to show it, as the store does not have it, while a
+// region that has it loaded saves it with the chest beside it and a player: the chunk as made must not
+// go over that save.
+func TestMadeChunkNotStoredOverSave(t *testing.T) {
+	w := newGemWorld(t)
+	d, gen, l := w.dims[0], &heldGenerator{}, &lateWrite{began: make(chan struct{}), goOn: make(chan struct{})}
+	d.conf.Generator = gen
+	w.store.column.Store(gateRefuses) // the region has the chunk before the store does
+	hold := d.KeepLoaded(Radius(16, 3, 1), true)
+	defer hold.Release()
+	for _, p := range []int{0, 1} {
+		runAt(t, d, gemPlaces[p].chunk(), func(*Region) {})
+	}
+	gen.next.Store(l)
+	pos, shown := gemPlaces[0].chunk(), make(chan struct{})
+	d.pool.do(pos, prioView, func() {
+		defer close(shown)
+		d.loadView(pos)
+	})
+	<-l.began
+	w.store.column.Store(gateOpen)
+	w.trade(0, 7, 0, 1)
+	inStore := func() int {
+		col, err := w.store.DB.LoadColumn(pos, mcdb.Overworld)
+		if err != nil || len(col.BlockEntities) == 0 {
+			return 0
+		}
+		return gemsIn(col.BlockEntities[0].Data)
+	}
+	waitFor(t, "the trade in the store", func() bool { return inStore() == 7 })
+	close(l.goOn)
+	<-shown
+	if n := inStore(); n != 7 {
+		t.Errorf("the store has %d of the chest's 7 diamonds", n)
+	}
+	w.store.all(gateOpen)
+	if err := w.close(); err != nil {
+		t.Error(err)
+	}
+}

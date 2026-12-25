@@ -41,6 +41,8 @@ func (d *Dimension) loadView(pos mcdb.ChunkPos) {
 		d.publish(pos, encodeNetChunk(pos, d.conf.Dim, u.save.col.Chunk, d.netBorderOf(u.save.col.Extra[borderTag]), encodeNetEntities(u.network), d.light), true)
 		return
 	}
+	made := d.saves.beginNew(tiedPos{d.conf.Dim, pos})
+	defer d.saves.endNew(made)
 	col, err := d.loadTerrain(pos)
 	if errors.Is(err, mcdb.ErrUnsaved) {
 		time.AfterFunc(unsavedLoadRetry, func() { d.poolLoad(pos, prioView, nil) })
@@ -56,8 +58,17 @@ func (d *Dimension) loadView(pos mcdb.ChunkPos) {
 		} else if errors.Is(err, mcdb.ErrNotFound) && !d.conf.DiscardGenerated {
 			// Saved as made, as BDS saves every chunk it generates: coming back reads it
 			// instead of generating it again, and it stays as it was first seen.
-			if err := d.conf.Store.StoreColumn(pos, d.conf.Dim, col); err != nil {
+			stored, err := made.store(func() error { return d.conf.Store.StoreColumn(pos, d.conf.Dim, col) })
+			if err != nil {
 				d.log.Error("save chunk", "pos", pos, "err", err)
+			}
+			if !stored {
+				// A region had it, and what it is there is what the players must see.
+				d.GeneratedMobs(pos)
+				if !d.postAt(pos, func(o *Region) { o.produce(pos, prioView) }) {
+					d.poolLoad(pos, prioView, nil)
+				}
+				return
 			}
 		}
 		// Its structure mobs are left to the chunk's first tick, which works them out
