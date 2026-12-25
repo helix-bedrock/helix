@@ -252,6 +252,7 @@ func (c *Chest) putOne(r *world.Region, to *Chest, s ItemStack) bool {
 	if !to.whenWarm(r, nil) {
 		return false // its items are being read; the next try finds them
 	}
+	to.unpackHalves(r, nil)
 	if to.furnace != nil {
 		return to.furnaceTakeOne(r, c.holder(), s, c.cart == nil && c.pos[1] > to.pos[1])
 	}
@@ -316,6 +317,7 @@ func (c *Chest) pullOne(r *world.Region, from *Chest) bool {
 	if !from.whenWarm(r, nil) {
 		return false // its items are being read; the next try finds them
 	}
+	from.unpackHalves(r, nil)
 	if from.furnace != nil {
 		return from.furnaceGiveOne(r, c)
 	}

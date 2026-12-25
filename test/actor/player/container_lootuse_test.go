@@ -51,16 +51,23 @@ func fires(s *slotScene) bool {
 // whatever looks into it first, a player or not, also after it was saved unopened and loaded again.
 func TestGeneratedLootIsRolled(t *testing.T) {
 	pull := (*slotScene).pull
-	breaks := func(s *slotScene) bool { return broken(s, t) }
-	broken := map[string]func(*slotScene) bool{"break": breaks}
+	machines := func(more map[string]func(*slotScene) bool) map[string]func(*slotScene) bool {
+		uses := map[string]func(*slotScene) bool{
+			"hopper": pull, "comparator": comparatorReads, "break": func(s *slotScene) bool { return broken(s, t) },
+		}
+		for k, f := range more {
+			uses[k] = f
+		}
+		return uses
+	}
 	const corridor, ice = "pots/trial_chambers/corridor", "chests/ancient_city_ice_box"
 	cases := []lootCase{
-		{blockname.DecoratedPot, nbtkey.BlockEntityDecoratedPot, corridor, map[string]func(*slotScene) bool{"hopper": pull, "comparator": comparatorReads, "break": breaks}},
-		{blockname.Chest, nbtkey.BlockEntityChest, ice, broken},
-		{blockname.TrappedChest, nbtkey.BlockEntityChest, ice, broken},
-		{blockname.Barrel, nbtkey.BlockEntityBarrel, ice, broken},
-		{blockname.Dropper, nbtkey.BlockEntityDropper, ice, broken},
-		{blockname.Dispenser, nbtkey.BlockEntityDispenser, "dispensers/trial_chambers/chamber", map[string]func(*slotScene) bool{"fire": fires, "break": breaks}},
+		{blockname.DecoratedPot, nbtkey.BlockEntityDecoratedPot, corridor, machines(nil)},
+		{blockname.Chest, nbtkey.BlockEntityChest, ice, machines(nil)},
+		{blockname.TrappedChest, nbtkey.BlockEntityChest, ice, machines(nil)},
+		{blockname.Barrel, nbtkey.BlockEntityBarrel, ice, machines(nil)},
+		{blockname.Dropper, nbtkey.BlockEntityDropper, ice, machines(nil)},
+		{blockname.Dispenser, nbtkey.BlockEntityDispenser, "dispensers/trial_chambers/chamber", machines(map[string]func(*slotScene) bool{"fire": fires})},
 	}
 	machineSceneOf(t, func(m *machineScene) {
 		tables, err := loot.NewEntityTables()

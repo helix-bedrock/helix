@@ -233,12 +233,22 @@ func splitLoot(stacks []ItemStack, slots int, rnd containerLootRandom) []ItemSta
 	return single
 }
 
-// unpackHalves rolls the loot of both halves of a chest a player opens.
+// unpackHalves rolls the loot of both halves of a chest. opener is the player who opens it,
+// nil when a hopper or a comparator looks inside.
 func (c *Chest) unpackHalves(r *world.Region, opener *Player) {
 	lead, follower := c.halves(r)
 	for _, h := range [...]*Chest{lead, follower} {
-		if h != nil {
+		if h == nil || !hasLootTable(h.saved) {
+			continue
+		}
+		if h.Warm(h.pos); !h.cold {
 			h.unpackLoot(opener)
 		}
 	}
+}
+
+// hasLootTable reports whether the saved fields of a container still have a loot table to roll.
+func hasLootTable(saved map[string]any) bool {
+	table, _ := saved[nbtkey.LootTable].(string)
+	return table != ""
 }

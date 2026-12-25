@@ -501,6 +501,7 @@ func (c *Chest) ComparatorSignal(r *world.Region, _ cube.Pos) int32 {
 	if c.machine != nil && c.machine.crafter {
 		return c.crafterSignal()
 	}
+	c.unpackHalves(r, nil)
 	if lead, follower := c.halves(r); lead.cold || follower != nil && follower.cold {
 		return coldSignal(lead, follower)
 	}
