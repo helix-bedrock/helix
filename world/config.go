@@ -38,9 +38,9 @@ type Config struct {
 	// Workers is how many goroutines load, generate, encode and save
 	// chunks. 0 means one per CPU.
 	Workers int
-	// CacheBytes is the memory budget of encoded chunks kept after the last player who had
-	// them left, of chunks no region holds, so one who turns around gets them without
-	// another load.
+	// CacheBytes is the memory budget of encoded chunks kept after the players near them have
+	// all of them, so the next one who comes, or one who turns around, gets them without
+	// another encode or load.
 	CacheBytes int
 	// Scheduler ticks the dimension's regions. If nil, the dimension starts
 	// its own with one goroutine per CPU and stops it on Close.

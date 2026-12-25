@@ -64,7 +64,7 @@ func TestNetChunkOnDemand(t *testing.T) {
 func (v *Viewer) netAt(pos mcdb.ChunkPos) *NetChunk {
 	v.netMu.Lock()
 	defer v.netMu.Unlock()
-	return v.nets[pos]
+	return v.nets[pos].nc
 }
 
 // blockClient is what a client knows of one block: it asks for its sub chunk some time after it
@@ -321,5 +321,73 @@ func TestChangeBeforeSubChunkRequest(t *testing.T) {
 		v.netMu.Unlock()
 		v.Close()
 		k.Release()
+	}
+}
+
+// TestChunkGoesWhenAllAsked checks that the network form of a chunk is let go once its player has
+// asked for every sub chunk, that one who asks again gets the blocks of now, and that a chunk in
+// the player's own region and one only shown both do.
+func TestChunkGoesWhenAllAsked(t *testing.T) {
+	reg := vanillaRegistry(t)
+	gold, _ := reg.Blocks.Block(blockname.GoldBlock)
+	d, db := openDimWith(t, reg, t.TempDir(), func(c *Config) { c.SimulationDistance = 1 })
+	defer func() { _ = db.Close() }()
+	defer func() { _ = d.Close() }()
+	for _, x := range []int{3, 99} {
+		pos := cube.Pos{x, -50, 5}
+		limits, answered := make(chan int32, 1), make(chan *packet.SubChunk, 4)
+		v := d.AddViewer(func(pk packet.Packet) {
+			switch pk := pk.(type) {
+			case *packet.LevelChunk:
+				if at := chunkAt(pos); pk.Position == (protocol.ChunkPos{at[0], at[1]}) {
+					n, _ := pk.SubChunkLimit.Value()
+					limits <- n
+				}
+			case *packet.SubChunk:
+				answered <- pk
+			}
+		}, func() {})
+		v.Move(mcdb.ChunkPos{}, 8)
+		n := <-limits
+		all := make([]protocol.SubChunkOffset, 0, n)
+		for y := range n {
+			all = append(all, protocol.SubChunkOffset{0, int8(y), 0}) //nolint:gosec // few sections
+		}
+		ask := func(offs []protocol.SubChunkOffset) *packet.SubChunk {
+			bottom := int32(d.r[0] >> 4) //nolint:gosec // a height is small
+			v.SubChunks(&packet.SubChunkRequest{Position: protocol.SubChunkPos{int32(pos[0] >> 4), bottom, 0}, Offsets: offs})
+			select {
+			case pk := <-answered:
+				if len(pk.SubChunkEntries) != len(offs) {
+					t.Fatalf("x %d: %d of %d sub chunks answered", x, len(pk.SubChunkEntries), len(offs))
+				}
+				return pk
+			case <-time.After(10 * time.Second):
+				t.Fatalf("x %d: no answer", x)
+				return nil
+			}
+		}
+		ask(all[1:])
+		if v.netAt(chunkAt(pos)) == nil {
+			t.Errorf("x %d: the chunk went with a sub chunk still to ask for", x)
+		}
+		ask(all[:1])
+		if v.netAt(chunkAt(pos)) != nil {
+			t.Errorf("x %d: the player still has the chunk after asking for all of it", x)
+		}
+		if d.cache.get(chunkAt(pos)) == nil {
+			t.Errorf("x %d: the cache did not keep the chunk", x)
+		}
+		ask(all[:1])
+		d.cache.clear()
+		ask(all[:1])
+		k := d.KeepLoaded(Chunks(chunkAt(pos)), true)
+		runAt(t, d, chunkAt(pos), func(r *Region) { r.SetBlock(pos, 0, gold) })
+		data, _ := ask(all[:1]).SubChunkEntries[0].RawPayload.Value()
+		if h := payloadBlock(data, pos); h != reg.Blocks.Hash(gold) {
+			t.Errorf("x %d: the client gets block %#x, the server has %#x", x, h, reg.Blocks.Hash(gold))
+		}
+		k.Release()
+		v.Close()
 	}
 }

@@ -10,16 +10,16 @@ import (
 )
 
 // netCache finds the encoded chunks of a dimension that are still in memory, so players in the
-// same area share one. It keeps none alive itself, only the last few sent of chunks no region
-// holds (keep), least recently used out first within a memory budget: a player turning around
-// gets those without another load. Shared by every region of the dimension.
+// same area share one. It keeps alive only the last few used, of chunks no region holds and of
+// those a player has asked all of (keep), least recently used out first within a memory budget: a
+// player turning around, or one who comes after another, gets those without another load. Shared by every region of the dimension.
 type netCache struct {
 	mu           sync.Mutex
 	budget, used int
 	order        *list.List // the chunks kept alive, front is most recent; values are *NetChunk
 	kept         map[mcdb.ChunkPos]*list.Element
-	// byPos is every encoded chunk that is right for its position and that something, mostly a
-	// player's view, still has. A chunk collected takes its own entry out.
+	// byPos is every encoded chunk that is right for its position and that something, such as a
+	// player who has not asked for all of it, still has. A chunk collected takes its own entry out.
 	byPos map[mcdb.ChunkPos]weak.Pointer[NetChunk]
 }
 
@@ -50,7 +50,28 @@ func (c *netCache) put(pos mcdb.ChunkPos, nc *NetChunk, keep bool) {
 		c.byPos[pos] = weak.Make(nc)
 		runtime.AddCleanup(nc, c.collected, pos)
 	}
-	if _, ok := c.kept[pos]; ok || !keep || nc.size > c.budget {
+	if keep {
+		c.hold(pos, nc)
+	}
+}
+
+// keep holds on to nc for a while after a player has all of it, for the next one who comes here,
+// unless it is out of date.
+func (c *netCache) keep(nc *NetChunk) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.byPos[nc.pos].Value() == nc {
+		c.hold(nc.pos, nc)
+	}
+}
+
+// hold keeps nc, the encoded chunk at pos, alive within the budget. With mu held.
+func (c *netCache) hold(pos mcdb.ChunkPos, nc *NetChunk) {
+	if e, ok := c.kept[pos]; ok {
+		c.order.MoveToFront(e)
+		return
+	}
+	if nc.size > c.budget {
 		return
 	}
 	c.kept[pos] = c.order.PushFront(nc)

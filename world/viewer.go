@@ -51,7 +51,7 @@ type Viewer struct {
 	// nets are the chunks the client has been told about, for its sub
 	// chunk requests; read on the player's network goroutine.
 	netMu sync.Mutex
-	nets  map[mcdb.ChunkPos]*NetChunk
+	nets  map[mcdb.ChunkPos]toldChunk
 	// late are the sub chunk requests for chunks that changed since the client was told of them,
 	// answered once the chunk is encoded again (promise); under netMu.
 	late map[mcdb.ChunkPos][]*packet.SubChunkRequest
@@ -104,7 +104,7 @@ type Viewer struct {
 func (d *Dimension) AddViewer(send func(pk packet.Packet), flush func()) *Viewer {
 	v := &Viewer{
 		d: d, out: send, flush: flush, ready: make(chan struct{}), lastRadius: -1,
-		nets: map[mcdb.ChunkPos]*NetChunk{}, late: map[mcdb.ChunkPos][]*packet.SubChunkRequest{}, known: map[mcdb.ChunkPos]bool{},
+		nets: map[mcdb.ChunkPos]toldChunk{}, late: map[mcdb.ChunkPos][]*packet.SubChunkRequest{}, known: map[mcdb.ChunkPos]bool{},
 		waiting: map[mcdb.ChunkPos]bool{}, held: map[mcdb.ChunkPos]bool{},
 	}
 	d.mu.Lock()
@@ -188,10 +188,13 @@ func (v *Viewer) SubChunks(pk *packet.SubChunkRequest) bool {
 	resp := &packet.SubChunk{Dimension: pk.Dimension, Position: pk.Position}
 	resp.SubChunkEntries = make([]protocol.SubChunkEntry, 0, len(pk.Offsets))
 	var (
-		last  *NetChunk // the chunk of the entry before, a request has many of one chunk
-		stale bool      // last changed since the client was told of it
-		late  *packet.SubChunkRequest
-		ask   []mcdb.ChunkPos // the chunks to have encoded again
+		// last is the chunk of the entry before, for a request has many of one chunk, and at its
+		// position, if sent is set: the client was told of that chunk.
+		last toldChunk
+		at   mcdb.ChunkPos
+		sent bool
+		late *packet.SubChunkRequest // of last, when it has to be encoded again
+		ask  []mcdb.ChunkPos         // the chunks to have encoded again
 	)
 	for _, off := range pk.Offsets {
 		if pk.Dimension != int32(v.d.conf.Dim) {
@@ -199,25 +202,35 @@ func (v *Viewer) SubChunks(pk *packet.SubChunkRequest) bool {
 			continue
 		}
 		pos := mcdb.ChunkPos{pk.Position[0] + int32(off[0]), pk.Position[2] + int32(off[2])}
-		nc, ok := v.nets[pos]
-		if !ok {
-			resp.SubChunkEntries = append(resp.SubChunkEntries, protocol.SubChunkEntry{Offset: off, Result: protocol.SubChunkResultChunkNotFound})
-			continue
-		}
-		if nc != last {
-			last, stale = nc, v.d.cache.get(pos) != nc
-			if stale {
+		if !sent || pos != at {
+			if sent {
+				v.asked(at, last)
+			}
+			last, sent = v.nets[pos]
+			at, late = pos, nil
+			if now := v.d.cache.get(pos); sent && last.nc == nil && now != nil {
+				last.nc = now // a chunk the client had all of and asks for again
+			} else if sent && (last.nc == nil || now != last.nc) {
 				late = &packet.SubChunkRequest{Dimension: pk.Dimension, Position: pk.Position}
 				if v.late[pos] = append(v.late[pos], late); len(v.late[pos]) == 1 {
 					ask = append(ask, pos)
 				}
 			}
 		}
-		if stale {
+		if !sent {
+			resp.SubChunkEntries = append(resp.SubChunkEntries, protocol.SubChunkEntry{Offset: off, Result: protocol.SubChunkResultChunkNotFound})
+			continue
+		}
+		if late != nil {
 			late.Offsets = append(late.Offsets, off)
 			continue
 		}
-		resp.SubChunkEntries = append(resp.SubChunkEntries, nc.entry(off, pk.Position[1]+int32(off[1])))
+		y := pk.Position[1] + int32(off[1])
+		resp.SubChunkEntries = append(resp.SubChunkEntries, last.nc.entry(off, y))
+		last.left &^= last.nc.section(y)
+	}
+	if sent {
+		v.asked(at, last)
 	}
 	if len(resp.SubChunkEntries) > 0 || len(pk.Offsets) == 0 {
 		v.sendAnswer(resp)
@@ -229,6 +242,17 @@ func (v *Viewer) SubChunks(pk *packet.SubChunkRequest) bool {
 		v.d.postViewer(v, func(*Region) { v.askLate(ask) })
 	}
 	return true
+}
+
+// asked notes which sub chunks of the chunk at pos the client has still to ask for. Once it has
+// them all the chunk is only kept for as long as the dimension's cache does: clients rarely ask
+// twice, and what every player sees would take 30 KB a chunk. Under netMu.
+func (v *Viewer) asked(pos mcdb.ChunkPos, now toldChunk) {
+	if now.left == 0 && now.nc != nil {
+		v.d.cache.keep(now.nc)
+		now.nc = nil
+	}
+	v.nets[pos] = now
 }
 
 // askLate has the chunks at ps, which changed since the client was told of them, encoded again
@@ -628,7 +652,7 @@ func simulationSent(v *Viewer, centre mcdb.ChunkPos, sim int32) bool {
 // answered here. Runs: anywhere.
 func (v *Viewer) promise(nc *NetChunk) {
 	v.netMu.Lock()
-	v.nets[nc.pos] = nc
+	v.nets[nc.pos] = told(nc)
 	late := v.late[nc.pos]
 	if len(late) == 0 {
 		v.netMu.Unlock()
@@ -651,14 +675,14 @@ func (v *Viewer) promise(nc *NetChunk) {
 // meanwhile. It is flushed at the end of the tick.
 func (v *Viewer) arrived(pos mcdb.ChunkPos, nc *NetChunk) {
 	v.netMu.Lock()
-	has := v.nets[pos]
-	if has == nc && !v.known[pos] {
+	has, promised := v.nets[pos]
+	if (has.nc == nc || has.nc == nil) && !v.known[pos] {
 		delete(v.nets, pos)
 	}
 	v.netMu.Unlock()
 	v.unflushed = true // promise may have answered requests put off
 	// One that left the view and came back was asked for again: the promise of now counts.
-	if !v.waiting[pos] || has == nil {
+	if !v.waiting[pos] || !promised {
 		return
 	}
 	delete(v.waiting, pos)

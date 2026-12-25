@@ -12,8 +12,9 @@ import (
 
 // NetChunk is a chunk encoded for the client once and shared by every
 // player who sees it. It never changes; a changed chunk gets a new one.
-// It is made when a player first needs it, and goes with the last player who
-// has it: chunks and netCache point to it weakly.
+// It is made when a player first needs it, and goes when the last player who was
+// told of it has asked for all its sub chunks, or soon after (netCache.keep): chunks and
+// netCache point to it weakly.
 //
 // Chunks go out in BDS's sub-chunk request mode: LevelChunk carries the
 // biomes, then the client asks for each sub chunk with SubChunkRequest.
@@ -25,7 +26,20 @@ type NetChunk struct {
 	level  *packet.LevelChunk
 	subs   []netSub
 	size   int
+	// offered are the sections the client is told to ask for, a bit each from the bottom.
+	offered uint64
 }
+
+// toldChunk is a chunk a client was told about.
+type toldChunk struct {
+	// nc is the chunk as the client was told of it, nil once it has asked for every sub chunk.
+	nc *NetChunk
+	// left are the sections it was offered and has not asked for yet (NetChunk.offered).
+	left uint64
+}
+
+// told is nc as a client has it that asked for none of its sub chunks yet.
+func told(nc *NetChunk) toldChunk { return toldChunk{nc: nc, left: nc.offered} }
 
 // netSub is one sub chunk as SubChunk answers it.
 type netSub struct {
@@ -80,7 +94,7 @@ func encodeNetChunk(pos mcdb.ChunkPos, dim mcdb.Dimension, c *chunk.Chunk, borde
 		Position: protocol.ChunkPos{pos[0], pos[1]}, Dimension: nc.dim,
 		SubChunkLimit: protocol.Option(int32(count)), RawPayload: payload,
 	}
-	nc.size = len(payload)
+	nc.size, nc.offered = len(payload), 1<<count-1
 	var heights, render columnHeights
 	for col := range heights {
 		x, z := col&15, col>>4
@@ -166,6 +180,14 @@ func (nc *NetChunk) LevelChunk() *packet.LevelChunk { return nc.level }
 
 // Size is about how many bytes the encoded chunk holds.
 func (nc *NetChunk) Size() int { return nc.size }
+
+// section is the bit of absolute sub chunk Y y in offered, 0 outside the chunk.
+func (nc *NetChunk) section(y int32) uint64 {
+	if y < nc.bottom || int(y-nc.bottom) >= len(nc.subs) {
+		return 0
+	}
+	return 1 << (y - nc.bottom)
+}
 
 // entry answers a request for the sub chunk at absolute sub chunk Y y.
 func (nc *NetChunk) entry(off protocol.SubChunkOffset, y int32) protocol.SubChunkEntry {
