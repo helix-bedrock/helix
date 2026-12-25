@@ -200,3 +200,74 @@ func TestExplosionHitAndCause(t *testing.T) {
 		t.Errorf("lit TNT's explosion %+v", x)
 	}
 }
+
+// TestTNTGoesOffWhereItsMoveBegan lets lit TNT fall beside older and younger TNT. As measured on BDS
+// 1.26.70, it goes off where the tick's move began, not where it ended, and what it pushes, older or
+// younger, first moves by it a tick later.
+func TestTNTGoesOffWhereItsMoveBegan(t *testing.T) {
+	t.Parallel()
+	const (
+		fuse, longFuse = 40, 200
+		beside         = 3
+		// slack is for the rounding of float32.
+		slack = 1e-3
+	)
+	var blast *player.Explosion
+	w := playertest.Open(t, player.Start{Register: func(s *player.Setup) {
+		if err := player.OnExplosion(s, func(e *player.ExplosionEvent) { blast = e.Explosion }, player.Normal); err != nil {
+			t.Fatal(err)
+		}
+	}})
+	letBlast(t, w)
+	w.Freeze()
+	at := mgl32.Vec3{8.5, 200, 8.5}
+	older := w.Host.SpawnTNT(w.Dim, at.Add(mgl32.Vec3{beside, 0, 0}), longFuse, nil)
+	tnt := w.Host.SpawnTNT(w.Dim, at, fuse, nil)
+	younger := w.Host.SpawnTNT(w.Dim, at.Sub(mgl32.Vec3{beside, 0, 0}), longFuse, nil)
+	near := []*player.PrimedTNT{older, younger}
+	var last mgl32.Vec3
+	// x and step are where the two are and how far they moved, sideways.
+	var x, step [2]float32
+	look := func(blown int) {
+		for i, n := range near {
+			now := n.Entity().Position()[0]
+			was := step[i]
+			step[i], x[i] = now-x[i], now
+			switch pushed := mgl32.Abs(step[i]-was) > 0.1; {
+			case blown == 0 && pushed:
+				t.Errorf("TNT %d moved %v by the blast in the tick of the blast", i, step[i])
+			case blown == 1 && !pushed:
+				t.Errorf("TNT %d moved %v in the tick after the blast, %v before", i, step[i], was)
+			}
+		}
+	}
+	w.Run(func(*world.Region) {
+		last = tnt.Entity().Position()
+		for i, n := range near {
+			x[i] = n.Entity().Position()[0]
+		}
+	})
+	for range fuse + 5 {
+		w.WaitTicks(t, 1)
+		done := false
+		w.Run(func(*world.Region) {
+			if done = blast != nil; done {
+				look(0)
+				return
+			}
+			look(-1)
+			last = tnt.Entity().Position()
+		})
+		if done {
+			break
+		}
+	}
+	if blast == nil {
+		t.Fatal("it did not go off")
+	}
+	if blast.SourceAt == nil || blast.SourceAt.Sub(last).Len() > slack || mgl32.Abs(blast.Pos[1]-last[1]) > player.TNTHalfSize {
+		t.Errorf("it went off at %v (middle %v), its last move began at %v", blast.Pos, blast.SourceAt, last)
+	}
+	w.WaitTicks(t, 1)
+	w.Run(func(*world.Region) { look(1) })
+}

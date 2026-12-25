@@ -101,6 +101,9 @@ type Explosion struct {
 	// measured from it. Attacker is the player behind it: who lit the TNT, say.
 	Source   *world.Entity
 	Attacker *Player
+	// SourceAt is where Source is for those distances; nil is where it is now. BDS sets TNT off
+	// where its last move began.
+	SourceAt *mgl32.Vec3
 	// Shooter is the mob whose projectile blew up, nil for none: the blast hurts as that
 	// mob's, and a wither's never hurts a wither.
 	Shooter *Mob

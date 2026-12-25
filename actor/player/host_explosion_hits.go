@@ -44,7 +44,10 @@ func (s *Host) blastEntities(r *world.Region, e *Explosion, underwater bool) {
 	y0, y1 := blastEdge(e.Pos[1]-reach), blastEdge(e.Pos[1]+reach)
 	z0, z1 := blastEdge(e.Pos[2]-reach), blastEdge(e.Pos[2]+reach)
 	center := e.Pos
-	if e.Source != nil {
+	switch {
+	case e.SourceAt != nil:
+		center = *e.SourceAt
+	case e.Source != nil:
 		center = e.Source.Position()
 	}
 	for _, o := range r.AppendEntitiesIn(nil, x0, z0, x1, z1) {

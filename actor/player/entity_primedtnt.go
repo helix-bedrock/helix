@@ -50,6 +50,8 @@ type PrimedTNT struct {
 	gone     bool
 	// next is the move its think step worked out.
 	next thought
+	// start is where this tick's move began: it goes off there.
+	start mgl32.Vec3
 	// power is the explosion's radius; fire whether it sets fires.
 	power float32
 	fire  bool
@@ -98,7 +100,7 @@ func (s *Host) SpawnTNT(w world.Place, feet mgl32.Vec3, fuse int32, owner *Playe
 func (t *PrimedTNT) config(uniqueID int64, runtimeID uint64, pos mgl32.Vec3, rot world.Rotation) world.EntityConfig {
 	return world.EntityConfig{
 		UniqueID: uniqueID, RuntimeID: runtimeID, Pos: pos, Rot: rot,
-		Owner: t, Spawn: t.spawnPackets, Move: t.movePacket, Think: t.think, Input: t.tick, Save: t.saveEntity,
+		Owner: t, Spawn: t.spawnPackets, Move: t.movePacket, Think: t.think, Input: t.tick, Flight: t.burn, Save: t.saveEntity,
 	}
 }
 
@@ -129,8 +131,7 @@ func (t *PrimedTNT) movePacket(e *world.Entity) packet.Packet {
 	}
 }
 
-// tick is BDS's movement for primed TNT, then its fuse. They are separate systems in
-// BDS; which one runs first in a tick was not worked out.
+// tick moves it. Its fuse burns once everything has moved: see burn.
 func (t *PrimedTNT) tick(e *world.Entity) {
 	r := e.Region()
 	if r == nil || t.gone {
@@ -139,13 +140,18 @@ func (t *PrimedTNT) tick(e *world.Entity) {
 	if t.s.checkVoid(e); t.gone {
 		return
 	}
+	t.start = e.Position()
 	t.move(r, e)
 	lo, hi := cubeBox(e.Position(), TNTHalfSize)
 	t.water.look(t.s, e, t.s.bodyInWater(r, lo, hi), e.Position(), t.vel)
-	if t.s.vehiclePortal(r, e, lo, hi, &t.stay) {
-		return
-	}
-	if !t.lit {
+	t.s.vehiclePortal(r, e, lo, hi, &t.stay)
+}
+
+// burn takes a tick off its fuse, or sets it off with none left. As measured on BDS 1.26.70 this comes
+// after every entity's move, so what the blast pushes moves by it the next tick.
+func (t *PrimedTNT) burn(e *world.Entity) {
+	r := e.Region()
+	if r == nil || t.gone || !t.lit {
 		return
 	}
 	if t.fuse > 0 {
@@ -155,16 +161,15 @@ func (t *PrimedTNT) tick(e *world.Entity) {
 	}
 	t.gone = true
 	if t.s.rules().TNTExplodes {
-		t.s.Explode(r, t.explosion(e))
+		t.s.Explode(r, t.explosion(e, t.start))
 	}
 	e.Remove()
 }
 
-// explosion is what it explodes as.
-func (t *PrimedTNT) explosion(e *world.Entity) *Explosion {
-	at := e.Position()
+// explosion is what it explodes as with its middle at at.
+func (t *PrimedTNT) explosion(e *world.Entity, at mgl32.Vec3) *Explosion {
 	x := NewExplosion(mgl32.Vec3{at[0], at[1] - TNTHalfSize + tntBlastOffset, at[2]}, t.power)
-	x.Source, x.Attacker, x.Fire, x.Cause = e, t.owner, t.fire, DamageEntityExplosion
+	x.Source, x.SourceAt, x.Attacker, x.Fire, x.Cause = e, &at, t.owner, t.fire, DamageEntityExplosion
 	x.Kind, x.FromBlock, x.Block, x.BlockPos = ExplosionTNT, t.fromBlock, t.block, t.from
 	if !t.s.rules().TNTExplosionDropDecay {
 		x.DropRadius = 1

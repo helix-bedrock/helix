@@ -39,7 +39,7 @@ func TestRuleTNTDropDecay(t *testing.T) {
 	p, d := commandWorld(t)
 	onRegion(d, func(*world.Region) {
 		withRule(p, func(on bool) { p.s.ruleSet.Load().TNTExplosionDropDecay = on }, func(on bool) {
-			if all := (&PrimedTNT{s: p.s, power: 4}).explosion(p.entity).DropRadius == 1; all == on {
+			if all := (&PrimedTNT{s: p.s, power: 4}).explosion(p.entity, p.entity.Position()).DropRadius == 1; all == on {
 				t.Errorf("tntexplosiondropdecay %v: everything drops is %v", on, all)
 			}
 		})

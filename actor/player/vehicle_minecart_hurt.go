@@ -51,11 +51,12 @@ func (m *Minecart) light(fuse int32) bool {
 	return true
 }
 
-// tickFuse burns the fuse of a lit TNT cart and sets it off at the end. As measured on BDS
-// 1.26.70, it goes off at the bottom of the cart where the tick began, at start: one standing
-// on stone breaks only the block below it, one that falls goes off before it lands.
-func (m *Minecart) tickFuse(r *world.Region, e *world.Entity, start mgl32.Vec3) {
-	if !m.lit {
+// burnFuse burns the fuse of a lit TNT cart and sets it off at the end, once everything has moved, as
+// PrimedTNT.burn. As measured on BDS 1.26.70, it goes off at the bottom of the cart where the tick
+// began: one standing on stone breaks only the block below it, one that falls goes off before it lands.
+func (m *Minecart) burnFuse(e *world.Entity) {
+	r := e.Region()
+	if r == nil || m.gone || !m.lit {
 		return
 	}
 	if m.fuse > 0 {
@@ -65,9 +66,9 @@ func (m *Minecart) tickFuse(r *world.Region, e *world.Entity, start mgl32.Vec3) 
 	}
 	m.gone = true
 	if m.s.rules().TNTExplodes {
-		at := start.Sub(mgl32.Vec3{0, vehicle.CartOffset, 0})
+		at := m.start.Sub(mgl32.Vec3{0, vehicle.CartOffset, 0})
 		x := NewExplosion(at, cartTNTPower)
-		x.Source, x.Cause, x.Kind = e, DamageEntityExplosion, ExplosionTNTMinecart
+		x.Source, x.SourceAt, x.Cause, x.Kind = e, &m.start, DamageEntityExplosion, ExplosionTNTMinecart
 		if !m.s.rules().TNTExplosionDropDecay {
 			x.DropRadius = 1
 		}

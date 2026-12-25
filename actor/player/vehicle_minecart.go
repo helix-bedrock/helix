@@ -111,6 +111,8 @@ type Minecart struct {
 	// lit and fuse are a TNT cart's.
 	lit  bool
 	fuse int32
+	// start is where this tick's move began: a TNT cart goes off there.
+	start mgl32.Vec3
 
 	// saved is what a saved cart held that Helix does not read, written back unchanged.
 	saved map[string]any
@@ -189,7 +191,7 @@ func (s *Host) newCart(id string) *Minecart {
 func (m *Minecart) config(uniqueID int64, runtimeID uint64, pos mgl32.Vec3, rot world.Rotation) world.EntityConfig {
 	return world.EntityConfig{
 		UniqueID: uniqueID, RuntimeID: runtimeID, Pos: pos, Rot: rot,
-		Owner: m, Spawn: m.spawnPackets, Move: m.movePacket, Think: m.think, Input: m.tick, Save: m.saveEntity,
+		Owner: m, Spawn: m.spawnPackets, Move: m.movePacket, Think: m.think, Input: m.tick, Flight: m.burnFuse, Save: m.saveEntity,
 	}
 }
 
@@ -258,6 +260,7 @@ func (m *Minecart) tick(e *world.Entity) {
 	m.s.carryMobs(m, lo, hi, &m.awayIDs)
 	m.dropGoneViewers(r)
 	start := e.Position()
+	m.start = start
 	m.preTick(e)
 	if !m.next.ok {
 		m.think(e)
@@ -291,11 +294,8 @@ func (m *Minecart) tick(e *world.Entity) {
 		}
 	}
 	m.countFall(r, pos)
-	switch {
-	case m.spec.hopper:
+	if m.spec.hopper {
 		m.tickHopper(r, pos)
-	case m.spec.tnt:
-		m.tickFuse(r, e, start)
 	}
 }
 

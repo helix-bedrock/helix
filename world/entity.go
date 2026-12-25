@@ -182,8 +182,8 @@ type EntityConfig struct {
 	// run the newest first, as BDS's do (Region.actInOrder).
 	Input func(e *Entity)
 	// Flight runs after every entity's Input, one entity at a time on the region's
-	// goroutine, chunk by chunk and in a chunk the first to come into it first. BDS
-	// moves its projectiles so, in a pass of their own after the actors' ticks, and each
+	// goroutine, chunk by chunk and in a chunk the first to come into it first. BDS burns
+	// the fuse of TNT after the actors' ticks and moves its projectiles so, in a pass of their own after the actors' ticks, and each
 	// sees the others where they are by then: those before it in this tick's order have
 	// moved, those after it have not.
 	Flight func(e *Entity)
