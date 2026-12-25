@@ -312,10 +312,10 @@ func (i *ItemActor) BlastPush(push mgl32.Vec3) {
 
 // BlastBox is the orb's box.
 func (o *XPOrb) BlastBox() (lo, hi mgl32.Vec3, ok bool) {
-	if o.taken || o.body.entity == nil {
+	if o.taken || o.entity == nil {
 		return lo, hi, false
 	}
-	at := o.body.entity.Position()
+	at := o.entity.Position()
 	half := mgl32.Vec3{ItemHalfSize, ItemHalfSize, ItemHalfSize}
 	return at.Sub(half), at.Add(half), true
 }
@@ -329,7 +329,7 @@ func (o *XPOrb) BlastHit(damage float32, src DamageSource) {
 	o.health -= int32(damage)
 	if o.health <= 0 {
 		o.taken = true
-		o.body.entity.Remove()
+		o.entity.Remove()
 	}
 }
 
@@ -339,7 +339,7 @@ func (o *XPOrb) BlastPush(push mgl32.Vec3) {
 		return
 	}
 	o.body.vel = o.body.vel.Add(push)
-	pushed(o.body.entity, o.body.vel)
+	pushed(o.entity, o.body.vel)
 }
 
 // pushed tells those who see an entity its new speed.

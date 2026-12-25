@@ -271,3 +271,33 @@ func TestTNTGoesOffWhereItsMoveBegan(t *testing.T) {
 	w.WaitTicks(t, 1)
 	w.Run(func(*world.Region) { look(1) })
 }
+
+// TestBlastTakesOrbs sets TNT off beside an experience orb, which it destroys as on BDS.
+func TestBlastTakesOrbs(t *testing.T) {
+	t.Parallel()
+	w := blastWorld(t)
+	at := mgl32.Vec3{8.5, 200, 8.5}
+	orbs := func(r *world.Region) (n int) {
+		for _, e := range r.AppendEntitiesIn(nil, 4, 4, 12, 12) {
+			if _, ok := e.Owner().(*player.XPOrb); ok {
+				n++
+			}
+		}
+		return n
+	}
+	tnt := w.Host.SpawnTNT(w.Dim, at, 80, nil)
+	w.Run(func(r *world.Region) { w.Host.SpawnExperience(r, at.Add(mgl32.Vec3{2, 0, 0}), 1) })
+	w.Run(func(r *world.Region) {
+		if n := orbs(r); n != 1 {
+			t.Fatalf("%d orbs before the blast, want 1", n)
+		}
+		x := player.NewExplosion(at, tntPower)
+		x.Source, x.Cause = tnt.Entity(), player.DamageEntityExplosion
+		w.Host.Explode(r, x)
+	})
+	w.Run(func(r *world.Region) {
+		if n := orbs(r); n != 0 {
+			t.Errorf("%d orbs left after the blast", n)
+		}
+	})
+}
