@@ -1,7 +1,6 @@
 package vanilla
 
 import (
-	"math"
 	"strconv"
 
 	"github.com/helix-bedrock/helix-data/commandname"
@@ -57,12 +56,7 @@ func (c xpLevels) Run(src command.Source, out *command.Output) {
 		line = verdict{key: messagekey.CommandsXpSuccessNegativeLevels, ok: true, before: []string{strconv.FormatInt(-n, 10)}}
 	}
 	tally(src, out, asTargets(list), []verdict{line}, func(t command.Target) int {
-		p := t.(*player.Player) //nolint:forcetypeassert // from a list of players
-		if level := int64(p.Level()) + n; level < 0 {
-			p.SetLevel(0, 0)
-		} else {
-			p.SetLevel(int32(min(level, math.MaxInt32)), p.ExperienceProgress()) //nolint:gosec // clamped
-		}
+		t.(*player.Player).AddLevels(int32(c.Amount)) //nolint:forcetypeassert // from a list of players
 		return 0
 	})
 }

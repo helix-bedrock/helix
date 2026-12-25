@@ -495,6 +495,21 @@ func (p *Player) SetLevel(level int32, progress float32) {
 	p.setAttributes(attrLevel, float32(max(level, 0)), attrExperience, max(min(progress, 1), 0))
 }
 
+// AddLevels gives the player levels, or takes them with n below 0, keeping its progress to the next one.
+// One left with fewer than none starts at 0, and so does one given more than an int32 holds, as on BDS,
+// where the next level sound then waits for no gap. Levels given sound like levels reached. Runs: the
+// player's region.
+func (p *Player) AddLevels(n int32) {
+	level, progress := p.Level()+n, p.ExperienceProgress()
+	if level < 0 {
+		level, progress, p.lastLevelSound = 0, 0, 0
+	}
+	p.SetLevel(min(level, maxLevel), progress)
+	if n > 0 {
+		p.levelSound(p.Level())
+	}
+}
+
 // AddExperience gives the player experience as BDS does, levelling up as far as it
 // goes. Runs: the player's region.
 func (p *Player) AddExperience(amount int32) {
