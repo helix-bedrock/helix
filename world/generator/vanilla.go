@@ -51,11 +51,15 @@ var (
 	_ world.Spawner         = (*Vanilla)(nil)
 	_ world.MobGenerator    = (*Vanilla)(nil)
 	_ world.MobRestorer     = (*Vanilla)(nil)
+	_ world.PlayerCounter   = (*Vanilla)(nil)
 )
 
 // TakeMobs is world.MobGenerator's: the villagers, golems, animals, pillagers and
 // other mobs the chunk's structures placed.
 func (v *Vanilla) TakeMobs(pos mcdb.ChunkPos) []world.GeneratedMob { return v.mobs.take(pos) }
+
+// SetPlayers is world.PlayerCounter's: the terrain cache stays while players are there.
+func (v *Vanilla) SetPlayers(players int) { v.cache.setPlayers(players) }
 
 // SpawnAreas implements world.SpawnAreaGenerator with worldgen's structure spawn areas.
 func (v *Vanilla) SpawnAreas(pos mcdb.ChunkPos, dst []chunk.SpawnArea) []chunk.SpawnArea {
@@ -316,22 +320,26 @@ func located(l structure.Located) world.LocatedStructure {
 	}
 }
 
-// cacheIdle is how long no chunk may be generated before a generator drops its worldgen
-// cache. The cache is full after one walk through new land (hundreds of MiB with the
-// overworld's phase stages), and with nobody exploring it would stay so for good.
+// cacheIdle is how long no chunk may be generated in a dimension without players before its
+// generator drops its worldgen cache, which would stay full for good otherwise.
 const cacheIdle = time.Minute
 
 // idleCache holds a worldgen cache while chunks are being generated and drops it once
-// none was for between cacheIdle and twice that; the next chunk makes a new one. The
+// none was for between cacheIdle and twice that and no player is in the dimension; the next
+// chunk makes a new one. While players are there it stays, even if they stand still: it is some
+// 30 MB for one to three of them, and the first steps into new land would make the terrain
+// around their whole view again, 750 chunks for one player at 4 ms of CPU each. The
 // cache only saves repeated work, so a chunk comes out the same either way. Generations
 // already running keep the cache they got. It is safe for use by many goroutines at once.
 type idleCache[T any] struct {
 	make func() *T
 
-	mu    sync.Mutex
-	c     *T
-	used  bool
-	timer *time.Timer
+	mu   sync.Mutex
+	c    *T
+	used bool
+	// players is how many players are in the dimension.
+	players int
+	timer   *time.Timer
 }
 
 // get returns the cache, making it when there is none, and marks it used.
@@ -350,12 +358,20 @@ func (c *idleCache[T]) get() *T {
 	return c.c
 }
 
+// setPlayers sets how many players are in the dimension. When the last one leaves, the cache
+// stays for cacheIdle more at least, for one who comes back at once.
+func (c *idleCache[T]) setPlayers(n int) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.players, c.used = n, true
+}
+
 // check runs every cacheIdle while there is a cache: it drops a cache unused since the
-// last check.
+// last check, unless players are in the dimension.
 func (c *idleCache[T]) check() {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if c.used {
+	if c.used || c.players > 0 {
 		c.used = false
 		c.timer.Reset(cacheIdle)
 		return

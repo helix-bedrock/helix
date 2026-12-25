@@ -2,6 +2,8 @@ package generator
 
 import (
 	"testing"
+	"testing/synctest"
+	"time"
 
 	"github.com/helix-bedrock/world/mcdb"
 	"github.com/helix-bedrock/worldgen/structure"
@@ -57,4 +59,32 @@ func TestMobStashKnown(t *testing.T) {
 	if !s.known(empty) || s.known(full) {
 		t.Errorf("after they are taken: %v, %v, want true, false", s.known(empty), s.known(full))
 	}
+}
+
+// TestCacheStaysForPlayers checks that a generator keeps its cache while a player is in the
+// dimension, however long no chunk is made, and drops it once the last one has left.
+func TestCacheStaysForPlayers(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		made := 0
+		c := idleCache[int]{make: func() *int { made++; return new(int) }}
+		c.setPlayers(1)
+		c.get()
+		time.Sleep(10*cacheIdle + time.Second)
+		if c.get(); made != 1 {
+			t.Errorf("the cache was made %d times with a player there", made)
+		}
+		c.setPlayers(0)
+		time.Sleep(cacheIdle / 2)
+		if c.get(); made != 1 {
+			t.Error("the cache went as soon as the player left")
+		}
+		time.Sleep(3 * cacheIdle)
+		if c.c != nil {
+			t.Error("the cache is still there with nobody in the dimension")
+		}
+		if c.get(); made != 2 {
+			t.Errorf("the cache was made %d times", made)
+		}
+		time.Sleep(3 * cacheIdle)
+	})
 }

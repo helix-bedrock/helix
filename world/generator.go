@@ -133,6 +133,21 @@ func (d *Dimension) GeneratedMobs(pos mcdb.ChunkPos) []GeneratedMob {
 	return nil
 }
 
+// PlayerCounter is a Generator that keeps what it worked out for the land around players, so that
+// the next chunks beside it cost less. SetPlayers tells it how many players are in the dimension
+// each time one comes or goes: with none left nobody needs it soon. It may be called from any
+// goroutine and must be quick.
+type PlayerCounter interface {
+	SetPlayers(n int)
+}
+
+// countPlayers tells the generator how many players are in the dimension. Under d.mu.
+func (d *Dimension) countPlayers() {
+	if g, ok := d.conf.Generator.(PlayerCounter); ok {
+		g.SetPlayers(len(d.viewers))
+	}
+}
+
 // SpawnAreaGenerator is a Generator whose structures keep spawning their mobs: SpawnAreas
 // appends to dst the structure spawn areas of the chunk at pos, clipped to it (fortresses,
 // swamp huts, monuments, outposts). They follow from the seed, so they are worked out again

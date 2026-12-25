@@ -31,10 +31,14 @@ var (
 	_ world.ColumnGenerator = (*Nether)(nil)
 	_ world.MobGenerator    = (*Nether)(nil)
 	_ world.MobRestorer     = (*Nether)(nil)
+	_ world.PlayerCounter   = (*Nether)(nil)
 )
 
 // TakeMobs is world.MobGenerator's: the mobs the chunk's structures placed.
 func (n *Nether) TakeMobs(pos mcdb.ChunkPos) []world.GeneratedMob { return n.mobs.take(pos) }
+
+// SetPlayers is world.PlayerCounter's: the terrain cache stays while players are there.
+func (n *Nether) SetPlayers(players int) { n.cache.setPlayers(players) }
 
 // SpawnAreas implements world.SpawnAreaGenerator with the fortresses' spawn areas.
 func (n *Nether) SpawnAreas(pos mcdb.ChunkPos, dst []chunk.SpawnArea) []chunk.SpawnArea {
@@ -118,10 +122,14 @@ var (
 	_ world.ColumnGenerator = (*End)(nil)
 	_ world.MobGenerator    = (*End)(nil)
 	_ world.MobRestorer     = (*End)(nil)
+	_ world.PlayerCounter   = (*End)(nil)
 )
 
 // TakeMobs is world.MobGenerator's: the mobs the chunk's structures placed.
 func (e *End) TakeMobs(pos mcdb.ChunkPos) []world.GeneratedMob { return e.mobs.take(pos) }
+
+// SetPlayers is world.PlayerCounter's: the terrain cache stays while players are there.
+func (e *End) SetPlayers(players int) { e.cache.setPlayers(players) }
 
 // RestoreMobs is world.MobRestorer's: it generates the chunk again for its mobs, if it has any.
 func (e *End) RestoreMobs(pos mcdb.ChunkPos) {

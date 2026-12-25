@@ -115,6 +115,7 @@ func (d *Dimension) AddViewer(send func(pk packet.Packet), flush func()) *Viewer
 	r.viewers = append(r.viewers, v)
 	v.region = r
 	d.viewers[v] = struct{}{}
+	d.countPlayers()
 	d.schedule(r)
 	return v
 }
@@ -354,6 +355,7 @@ func (r *Region) dropViewer(v *Viewer) {
 	v.netMu.Unlock()
 	r.d.mu.Lock()
 	delete(r.d.viewers, v)
+	r.d.countPlayers()
 	r.d.mu.Unlock()
 }
 

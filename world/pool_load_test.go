@@ -2,6 +2,7 @@ package world
 
 import (
 	"slices"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -132,4 +133,33 @@ func TestLeftChunksLeaveQueue(t *testing.T) {
 	if len(gen.order) > most {
 		t.Errorf("%d chunks were made, want at most %d", len(gen.order), most)
 	}
+}
+
+// crowdGenerator notes how many players it is told of.
+type crowdGenerator struct {
+	orderGenerator
+	players atomic.Int64
+}
+
+// SetPlayers implements PlayerCounter.
+func (g *crowdGenerator) SetPlayers(n int) { g.players.Store(int64(n)) }
+
+// TestGeneratorKnowsPlayers checks that the generator hears of each player who comes and goes, so
+// that it keeps nothing for a dimension everybody left.
+func TestGeneratorKnowsPlayers(t *testing.T) {
+	gen := new(crowdGenerator)
+	d, db := openDimWith(t, vanillaRegistry(t), t.TempDir(), func(c *Config) { c.Generator = gen })
+	defer func() { _ = db.Close() }()
+	defer func() { _ = d.Close() }()
+	a := d.AddViewer(func(packet.Packet) {}, func() {})
+	b := d.AddViewer(func(packet.Packet) {}, func() {})
+	if n := gen.players.Load(); n != 2 {
+		t.Errorf("the generator counts %d players of 2", n)
+	}
+	for _, v := range []*Viewer{a, b} {
+		v.Move(mcdb.ChunkPos{}, 2)
+		<-v.Ready()
+		v.Close()
+	}
+	waitFor(t, "the generator to hear that both left", func() bool { return gen.players.Load() == 0 })
 }
