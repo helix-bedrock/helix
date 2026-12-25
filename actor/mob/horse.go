@@ -8,15 +8,12 @@ import (
 	"github.com/helix-bedrock/entity/definition"
 	"github.com/helix-bedrock/entity/state"
 	"github.com/helix-bedrock/protocol"
+
+	"github.com/helix-bedrock/helix/actor/mob/horse"
 )
 
-// The horse inventory, as BDS 1.26.60 lays it out for a mob with minecraft:inventory of
-// container_type "horse" (horses, donkeys, mules, llamas, camels): the slots of
-// minecraft:equippable come first, in its list's order (the horse window's HorseEquip
-// container puts the window's chest part after them), then the chest. The chest slots exist only while the mob is
-// chested: strength times additional_slots_per_strength with minecraft:strength (llamas),
-// otherwise inventory_size less the equip slots (a donkey's 15). Changing an equip slot
-// runs the slot's on_equip when the new stack is one of its
+// The inventory of a mob whose minecraft:inventory has container_type "horse"; actor/mob/horse says
+// how it is laid out. Changing an equip slot runs the slot's on_equip when the new stack is one of its
 // accepted_items and on_unequip otherwise, so a saddle saddles a horse.
 
 // The container actor data: type, base size and slots per strength (InventoryComponent),
@@ -29,13 +26,8 @@ const (
 	dataStrengthMax     = protocol.EntityDataKeyStrengthMax
 )
 
-// containerTypeHorse is the horse container (ContainerType 12).
-const (
-	containerTypeHorse     = 12
-	containerTypeHorseName = "horse"
-	// flagChested is the chested actor flag (minecraft:is_chested), which reads.
-	flagChested = protocol.EntityDataFlagChested
-)
+// flagChested is the chested actor flag (minecraft:is_chested).
+const flagChested = protocol.EntityDataFlagChested
 
 // readStrength reads minecraft:strength: its value and maximum go to actor data 75 and 76
 // when the component is added (or changed), as BDS sets them then. The actor data is the
@@ -64,7 +56,7 @@ func (m *Mob) readStrength(comps definition.Group) {
 
 // HorseInventory reports a horse container: minecraft:inventory with container_type horse.
 func (m *Mob) HorseInventory() bool {
-	return m.states != nil && m.states.Inventory != nil && m.states.Inventory.ContainerType == containerTypeHorseName
+	return m.states != nil && m.states.Inventory != nil && m.states.Inventory.ContainerType == horse.Container
 }
 
 // InventoryPrivate reports minecraft:inventory's private: BDS keeps a private inventory
@@ -89,19 +81,11 @@ func (m *Mob) containerSize() int {
 		return int(max(inv.Size, 0))
 	}
 	equip := len(m.EquipSlots())
-	return equip + m.chestSlots(equip)
-}
-
-// chestSlots is the chest part of a horse container.
-func (m *Mob) chestSlots(equip int) int {
 	if !m.flags.Has(flagChested) {
-		return 0
+		return equip
 	}
-	inv := m.states.Inventory
-	if st := m.intData(dataStrength); st > 0 {
-		return int(max(inv.AdditionalSlotsPerStrength*st, 0))
-	}
-	return max(int(inv.Size)-equip, 0)
+	chest := horse.Chest{Size: inv.Size, Strength: m.intData(dataStrength), PerStrength: inv.AdditionalSlotsPerStrength}
+	return equip + chest.Slots(equip)
 }
 
 // showContainer writes the container actor data. Runs: rebuild.
@@ -110,7 +94,7 @@ func (m *Mob) showContainer() {
 		return
 	}
 	inv := m.states.Inventory
-	m.setData(dataContainerType, byte(containerTypeHorse))
+	m.setData(dataContainerType, horse.Window)
 	m.setData(dataContainerSize, inv.Size)
 	m.setData(dataContainerStride, inv.AdditionalSlotsPerStrength)
 }
@@ -127,19 +111,10 @@ func (m *Mob) SetInventorySlot(k int, it behavior.Item) {
 
 // equipChanged runs an equip slot's on_equip or on_unequip for the stack now in it.
 func (m *Mob) equipChanged(k int, it behavior.Item) {
-	slots := m.EquipSlots()
-	if k >= len(slots) || m.stateEnv.Self == nil {
+	if k >= len(m.EquipSlots()) || m.stateEnv.Self == nil {
 		return
 	}
-	h := HeldItem{Name: it.Name}
-	on := false
-	for _, d := range slots[k].AcceptedItems {
-		if !it.Empty() && h.Matches(d) {
-			on = true
-			break
-		}
-	}
-	m.states.Equippable.Equipped(&m.stateEnv, k, on)
+	m.states.Equippable.Equipped(&m.stateEnv, k, !it.Empty() && m.EquipSlotTakes(k, it.Name))
 }
 
 // EquipSlotTakes reports that equip slot k takes the item, by its accepted_items.

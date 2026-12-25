@@ -6,18 +6,17 @@ import (
 	"github.com/go-gl/mathgl/mgl32"
 
 	"github.com/helix-bedrock/entity/behavior"
-	"github.com/helix-bedrock/helix/game/item"
+	"github.com/helix-bedrock/helix/actor/mob/horse"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/nbt"
 	"github.com/helix-bedrock/protocol/packet"
-	"github.com/helix-bedrock/world/nbtkey"
 
 	"github.com/helix-bedrock/helix-data/blockname"
 )
 
 // The horse window: the inventory of a mob with minecraft:inventory of container_type horse
-// (actor/mob/horse.go has its slots). BDS 1.26.60 opens it from the horse's own interaction
+// (actor/mob/horse has its slots). BDS 1.26.60 opens it from the horse's own interaction
 // (other mounts take the generic container path) when the mob has no
 // rider or the player is its rider: ContainerOpen of type 12 at the mob's floored position
 // with its unique ID, then UpdateEquip with the same window ID, which
@@ -32,18 +31,8 @@ import (
 // ContainerHorse is a horse's, donkey's, mule's, llama's or camel's inventory.
 const ContainerHorse = ContainerBeacon + 1
 
-// The UpdateEquip compound's keys and the item descriptor's.
-const (
-	equipKeySlots    = "slots"
-	equipKeySlotNum  = "slotNumber"
-	equipKeyItem     = "item"
-	equipKeyAccepted = "acceptedItems"
-	equipKeySlotItem = "slotItem"
-	itemKeyAux       = "Aux"
-	// flagContainerPrivate is the actor flag BDS checks before offering
-	// the open-container interaction.
-	flagContainerPrivate = 54
-)
+// flagContainerPrivate is the actor flag BDS checks before offering the open-container interaction.
+const flagContainerPrivate = 54
 
 // horseHolder holds a mob's window slots: who has them open, and the mob each change goes
 // back to.
@@ -78,7 +67,7 @@ func (p *Player) openHorse(o *Mob, rider bool) bool {
 	}
 	o.syncHorseInv()
 	ow := windowOpening{
-		kind: ContainerHorse, window: byte(protocol.ContainerTypeHorse), pos: world.BlockAt(o.entity.Position()),
+		kind: ContainerHorse, window: horse.Window, pos: world.BlockAt(o.entity.Position()),
 		entity: o.entity.UniqueID(), inv: o.horseInv, screenOpen: rider,
 	}
 	if !p.mayOpen(r, &ow) {
@@ -112,62 +101,22 @@ func (o *Mob) syncHorseInv() {
 // updateEquip is the UpdateEquip packet for the window: each equip slot's number, the item
 // it shows and the items it takes.
 func (o *Mob) updateEquip(window byte) *packet.UpdateEquip {
-	equip := o.m.EquipSlots()
-	slots := make([]any, 0, len(equip))
-	for _, sl := range equip {
-		accepted := make([]any, 0, len(sl.AcceptedItems))
-		for _, d := range sl.AcceptedItems {
-			accepted = append(accepted, map[string]any{equipKeySlotItem: descriptorTag(d)})
-		}
-		e := map[string]any{equipKeySlotNum: sl.Slot, equipKeyAccepted: accepted}
-		if sl.Item != "" {
-			e[equipKeyItem] = descriptorTag(sl.Item)
-		}
-		slots = append(slots, e)
-	}
-	data, err := nbt.MarshalEncoding(map[string]any{equipKeySlots: slots}, nbt.NetworkLittleEndian)
+	data, err := nbt.MarshalEncoding(horse.Equipment(o.m.EquipSlots(), itemName), nbt.NetworkLittleEndian)
 	if err != nil {
 		o.s.log.Debug("update equip", "err", err)
 	}
 	return &packet.UpdateEquip{
-		WindowID: window, WindowType: byte(protocol.ContainerTypeHorse), EntityUniqueID: o.entity.UniqueID(), SerialisedInventoryData: data,
+		WindowID: window, WindowType: horse.Window, EntityUniqueID: o.entity.UniqueID(), SerialisedInventoryData: data,
 	}
 }
 
-// descriptorTag is an item descriptor as BDS writes it.
-func descriptorTag(d string) map[string]any {
-	return map[string]any{nbtkey.Name: itemName(d), itemKeyAux: item.AnyAux}
-}
-
-// horseSlot resolves a horse window's slot to the flat slots: HorseEquip's slot is an
-// equip slot's number (UpdateEquip's slotNumber, the llama's carpet is 1), whose place in
-// the equip list is its flat slot; LevelEntity's are already flat slots, after the equip slots.
+// horseSlot resolves a slot of an open horse window to the mob's flat slots.
 func (p *Player) horseSlot(container, slot byte) (int, bool) {
 	o := p.window.horse
 	if o == nil || p.window.kind != ContainerHorse {
 		return 0, false
 	}
-	slots := o.m.EquipSlots()
-	equip := len(slots)
-	k := int(slot)
-	switch container {
-	case protocol.ContainerHorseEquip:
-		for i, sl := range slots {
-			if int(sl.Slot) == k {
-				return i, true
-			}
-		}
-		return 0, false
-	case containerLevelEntity:
-		// The chest's slots are the container's own numbers, after the equip slots: the
-		// client adds the equip count itself.
-		if k < equip {
-			return 0, false
-		}
-	default:
-		return 0, false
-	}
-	return k, true
+	return horse.Slot(o.m.EquipSlots(), container, slot)
 }
 
 // horseSlotsTake reports that every equip slot of an open horse window holds nothing or an
@@ -206,16 +155,10 @@ func (o *Mob) leaveHorse(p *Player) {
 	}
 }
 
-// The death drop of a chested mob, as BDS 1.26.60's Mob::die: after the inventory, one
-// chest a block above the mob.
-const (
-	chestDropUp = 1
-)
-
 // dropInventoryOnDeath drops the mob's minecraft:inventory where it died, once, as BDS
 // 1.26.60's death does: every stack unless the inventory is private (a panda's or a
 // villager's stays), and a chested mob (a donkey or mule with its chest) drops all of it
-// and then its chest.
+// and then its chest, above it.
 func (o *Mob) dropInventoryOnDeath(r *world.Region) {
 	if r == nil || o.inventoryDropped {
 		return
@@ -233,6 +176,6 @@ func (o *Mob) dropInventoryOnDeath(r *world.Region) {
 		}
 	}
 	if chested {
-		o.deathItem(r, o.s.blockItem(blockname.Chest), at.Add(mgl32.Vec3{0, chestDropUp, 0}))
+		o.deathItem(r, o.s.blockItem(blockname.Chest), at.Add(mgl32.Vec3{0, horse.ChestDropUp, 0}))
 	}
 }
