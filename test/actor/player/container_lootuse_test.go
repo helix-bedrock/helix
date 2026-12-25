@@ -1,6 +1,7 @@
 package player_test
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/helix-bedrock/helix-data/blockname"
@@ -37,6 +38,15 @@ func broken(s *slotScene, t *testing.T) bool {
 	return s.thrown > 0
 }
 
+// fires runs a dispenser and tells whether it had something to fire.
+func fires(s *slotScene) bool {
+	s.thrown = 0
+	id, _ := s.r.Block(s.pos, 0)
+	s.Host.Dispense(s.r, s.pos, id)
+	left := slices.ContainsFunc(s.Host.ChestAt(s.r, s.pos).Inventory(s.r).Items(), func(it player.ItemStack) bool { return !it.Empty() })
+	return s.thrown > 0 || left
+}
+
 // TestGeneratedLootIsRolled checks that a container worldgen gave a loot table holds its items for
 // whatever looks into it first, a player or not, also after it was saved unopened and loaded again.
 func TestGeneratedLootIsRolled(t *testing.T) {
@@ -50,7 +60,7 @@ func TestGeneratedLootIsRolled(t *testing.T) {
 		{blockname.TrappedChest, nbtkey.BlockEntityChest, ice, broken},
 		{blockname.Barrel, nbtkey.BlockEntityBarrel, ice, broken},
 		{blockname.Dropper, nbtkey.BlockEntityDropper, ice, broken},
-		{blockname.Dispenser, nbtkey.BlockEntityDispenser, "dispensers/trial_chambers/chamber", map[string]func(*slotScene) bool{"break": breaks}},
+		{blockname.Dispenser, nbtkey.BlockEntityDispenser, "dispensers/trial_chambers/chamber", map[string]func(*slotScene) bool{"fire": fires, "break": breaks}},
 	}
 	machineSceneOf(t, func(m *machineScene) {
 		tables, err := loot.NewEntityTables()

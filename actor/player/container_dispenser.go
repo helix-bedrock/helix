@@ -49,6 +49,9 @@ func (s *Host) Dispense(r *world.Region, pos cube.Pos, block uint32) {
 		c.craft(r, pos, block)
 		return
 	}
+	if !c.machine.dropper {
+		c.unpackLoot(nil) // BDS rolls a dispenser's loot as it fires, a dropper's not
+	}
 	slot := c.randomFullSlot()
 	center := blockCenter(pos)
 	if slot < 0 {
