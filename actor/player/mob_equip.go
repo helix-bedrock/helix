@@ -402,9 +402,13 @@ func (m *Mob) killerMob(r *world.Region) *mob.Mob {
 	return m.s.Mob(r, id)
 }
 
+// leavesLoot is whether a mob of its age leaves equipment and loot, as BDS: a baby leaves
+// none, unless it is a monster.
+func (m *Mob) leavesLoot() bool { return !m.m.Baby() || m.m.Monster() }
+
 // dropOnDeath drops the mob's equipment and loot as it dies. Runs: the mob's region.
 func (m *Mob) dropOnDeath(r *world.Region) {
-	if !m.s.mobLoot() {
+	if !m.s.mobLoot() || !m.leavesLoot() {
 		return
 	}
 	killer := m.killer()

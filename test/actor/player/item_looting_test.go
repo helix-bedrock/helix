@@ -68,7 +68,7 @@ func killDrops(t *testing.T, w *playertest.World, held player.ItemStack, n int) 
 
 // TestLooting kills 240 cows with and without Looting III. A cow drops 0 to 2 leather and
 // 1 to 3 beef (averages 1 and 2); Looting adds round(random 0..1 x level) of each, 1.5 on
-// average at level III. The mean of so many is 0.08 off as a rule, of 40 it was 0.2, which
+// average at level III, but nothing to a cow whose leather came out as 0 (a third of them). The mean of so many is 0.08 off as a rule, of 40 it was 0.2, which
 // went past the bounds of 0.45 in one run of 20.
 func TestLooting(t *testing.T) {
 	t.Parallel()
@@ -82,7 +82,7 @@ func TestLooting(t *testing.T) {
 	l0, b0 := killDrops(t, w, sword, cows)
 	l3, b3 := killDrops(t, w, sword.WithEnchant(w.EnchantID(t, enchantname.Looting), 3), cows)
 	near := func(got, want float32) bool { return got > want-0.45 && got < want+0.45 }
-	if !near(l0, 1) || !near(b0, 2) || !near(l3, 2.5) || !near(b3, 3.5) {
+	if !near(l0, 1) || !near(b0, 2) || !near(l3, 2) || !near(b3, 3.5) {
 		t.Errorf("average drops: plain leather %.2f beef %.2f, Looting III leather %.2f beef %.2f", l0, b0, l3, b3)
 	}
 }
@@ -122,6 +122,56 @@ func TestPetKillLoots(t *testing.T) {
 			}
 			if (rods > 0) != tame {
 				t.Errorf("tame %v: %d rods of %d blazes", tame, rods, blazes)
+			}
+		})
+	}
+}
+
+// TestBabyLoot checks who leaves loot by age: a baby squid leaves no ink, a baby zombie its flesh.
+func TestBabyLoot(t *testing.T) {
+	t.Parallel()
+	w := playertest.OpenFloor(t)
+	var err error
+	if *w.HostIn.EntityLoot, err = loot.NewEntityTables(); err != nil {
+		t.Fatal(err)
+	}
+	const mobs = 20
+	for _, c := range []struct {
+		typ, event, item string
+		drops            bool
+	}{
+		{entityname.Squid, "minecraft:entity_born", itemname.InkSac, false},
+		{entityname.Squid, "minecraft:ageable_grow_up", itemname.InkSac, true},
+		{entityname.Zombie, "minecraft:as_baby", itemname.RottenFlesh, true},
+	} {
+		var born []*player.Mob
+		w.Run(func(*world.Region) {
+			for i := range mobs {
+				if o, ok := w.Host.SpawnMobEvent(w.Dim, c.typ, mgl32.Vec3{12, -1, float32(i%14 + 1)}, 0, c.event); ok {
+					born = append(born, o)
+				}
+			}
+		})
+		w.WaitTicks(t, 2)
+		w.Run(func(*world.Region) {
+			for _, o := range born {
+				playertest.Mob(o).Brain.SetHealth(1)
+				w.In.AttackMob(o)
+			}
+		})
+		w.WaitTicks(t, 2)
+		w.Run(func(r *world.Region) {
+			left := 0
+			for _, e := range r.AppendEntities(nil) {
+				if i, ok := e.Owner().(*player.ItemActor); ok {
+					if i.Stack().Name == c.item {
+						left++
+					}
+					e.Remove()
+				}
+			}
+			if len(born) != mobs || (left > 0) != c.drops {
+				t.Errorf("%s after %s: %d stacks of %s from %d", c.typ, c.event, left, c.item, len(born))
 			}
 		})
 	}
