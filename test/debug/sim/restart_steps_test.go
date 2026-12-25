@@ -64,7 +64,7 @@ func startSteps(ctx context.Context, t *testing.T, dir string) *stepper {
 	}
 	w.Dim.Scheduler().Freeze()
 	s := &stepper{w: w}
-	if s.bot, err = sim.JoinAs(ctx, w.Memory, stepsPlayer, stepsPlayer.Identity, 1, &s.lat, packet.IDRespawn); err != nil {
+	if s.bot, err = sim.JoinAs(ctx, w.Memory, stepsPlayer, stepsPlayer.Identity, 1, &s.lat, packet.IDRespawn, packet.IDUpdateTrade); err != nil {
 		t.Fatal(err)
 	}
 	onPlayer(ctx, t, w, s.bot, func(p *player.Player) { p.SetPermission(player.PermissionOperator) })

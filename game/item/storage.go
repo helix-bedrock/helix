@@ -15,7 +15,7 @@ const storageFullWeight = 64
 // readStored takes a loaded item's saved contents out of its tag.
 func (s *Stack) readStored() {
 	list, hasList := s.Tag[nbtkey.StorageContent].([]any)
-	_, hasWeight := s.Tag[nbtkey.BundleWeight]
+	weight, hasWeight := s.Tag[nbtkey.BundleWeight]
 	_, hasID := s.Tag[nbtkey.BundleID]
 	if !hasList && !hasWeight && !hasID {
 		return
@@ -28,6 +28,7 @@ func (s *Stack) readStored() {
 		tag = nil
 	}
 	s.Tag = tag
+	s.HoldsWeight, _ = weight.(int32)
 	for i, e := range list {
 		m, _ := e.(map[string]any)
 		it := FromNBT(m)
