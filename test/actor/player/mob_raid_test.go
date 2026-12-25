@@ -8,6 +8,7 @@ import (
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/entityname"
+	"github.com/helix-bedrock/helix/actor/mob/villager"
 	"github.com/helix-bedrock/helix/actor/player"
 	"github.com/helix-bedrock/helix/block/blockuse"
 	"github.com/helix-bedrock/helix/game/raid"
@@ -227,7 +228,7 @@ func TestVillagersHide(t *testing.T) {
 		return raided, rung
 	}
 	w.Run(func(r *world.Region) {
-		w.Host.BellHeard(r, world.BlockAt(w.Player.Position().Add(mgl32.Vec3{0, player.BellHeight + 3, 0})))
+		w.Host.BellHeard(r, world.BlockAt(w.Player.Position().Add(mgl32.Vec3{0, villager.BellHeight + 3, 0})))
 		if _, rung := hides(r); rung {
 			t.Error("heard a bell far above")
 		}

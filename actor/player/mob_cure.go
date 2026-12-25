@@ -4,6 +4,7 @@ import (
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/entity/state"
 	"github.com/helix-bedrock/helix/actor/mob"
+	"github.com/helix-bedrock/helix/actor/mob/villager"
 
 	"github.com/helix-bedrock/helix-data/entityname"
 	"github.com/helix-bedrock/helix/game/trade"
@@ -26,10 +27,6 @@ import (
 // (only the old minecraft:villager has it), BDS's tier fix-up on the new trade table after
 // keep_level, the player found near the cure (an achievement), and the legacy formula's
 // nearby discount running out.
-
-// cureNearbyRadius is the box around a cured villager whose villagers get the nearby
-// discount.
-const cureNearbyRadius = 16
 
 // The cured discounts' saved keys (EconomyTradeableComponent).
 const (
@@ -72,7 +69,7 @@ func (m *Mob) passTrades(n *Mob, c state.TransformationConfig) {
 	}
 	keys := cureData()
 	copyIntData(m.m, n.m, keys[:])
-	if typ := m.m.Type(); typ == entityname.ZombieVillager || typ == entityname.ZombieVillagerV2 {
+	if villager.Cures(m.m.Type()) {
 		n.cured = true
 	}
 }
@@ -105,19 +102,19 @@ func (o *Mob) adoptPersisting() {
 func (o *Mob) cureDiscounts() {
 	o.cured = false
 	if cfg := o.m.TradeTable(); cfg != nil {
-		curedDiscount(o.m, cfg)
+		setDiscounts(o.m, discounts(o.m).Cured(cfg))
 	}
 	r := o.entity.Region()
 	if r == nil {
 		return
 	}
 	at := o.entity.Position()
-	for _, e := range r.AppendEntitiesIn(nil, at[0]-cureNearbyRadius, at[2]-cureNearbyRadius, at[0]+cureNearbyRadius, at[2]+cureNearbyRadius) {
+	for _, e := range r.AppendEntitiesIn(nil, at[0]-villager.CureNearby, at[2]-villager.CureNearby, at[0]+villager.CureNearby, at[2]+villager.CureNearby) {
 		v, ok := e.Owner().(*Mob)
 		if !ok || v.gone || v.m.Type() != entityname.VillagerV2 {
 			continue
 		}
-		if p := e.Position(); p[1] < at[1]-cureNearbyRadius || p[1] > at[1]+cureNearbyRadius {
+		if !villager.NearCure(at[1], e.Position()[1]) {
 			continue
 		}
 		if cfg := v.m.TradeTable(); cfg != nil {
@@ -126,52 +123,39 @@ func (o *Mob) cureDiscounts() {
 	}
 }
 
-// curedDiscount adds the table's cured discount to the villager's, each tier no lower than
-// its max_cured_discount and no higher than 0.
-func curedDiscount(m *mob.Mob, cfg *state.EconomyTradeTableConfig) {
+// discounts are the cured discounts the mob has.
+func discounts(m *mob.Mob) villager.Discounts {
 	low, _ := m.IntData(mob.DataLowCuredDiscount)
 	high, _ := m.IntData(mob.DataHighCuredDiscount)
-	m.SetIntData(mob.DataLowCuredDiscount, clampDiscount(low+cfg.CuredDiscount.Min, cfg.MaxCuredDiscount.Min))
-	m.SetIntData(mob.DataHighCuredDiscount, clampDiscount(high+cfg.CuredDiscount.Max, cfg.MaxCuredDiscount.Max))
+	return villager.Discounts{Low: low, High: high}
 }
 
-// nearbyCuredDiscount is a villager near a cure. With the current price formula BDS sets the
-// low tier discount to the table's cured plus nearby discount (not adding to what it had);
-// the legacy formula adds the nearby discount to its own and stamps when it runs out, a day
-// from now.
+// setDiscounts gives the mob the cured discounts.
+func setDiscounts(m *mob.Mob, d villager.Discounts) {
+	m.SetIntData(mob.DataLowCuredDiscount, d.Low)
+	m.SetIntData(mob.DataHighCuredDiscount, d.High)
+}
+
+// nearbyCuredDiscount gives a villager near a cure its discount: the legacy price formula has one of its
+// own, stamped with when it runs out, and the current one uses the low tiers'.
 func nearbyCuredDiscount(m *mob.Mob, cfg *state.EconomyTradeTableConfig, now int64) {
-	if cfg.UseLegacyPriceFormula {
-		cur, _ := m.IntData(mob.DataNearbyCuredDiscount)
-		m.SetIntData(mob.DataNearbyCuredDiscount, max(cur+cfg.NearbyCuredDiscount, cfg.MaxNearbyCuredDiscount))
-		m.SetIntData(mob.DataNearbyCuredStamp, int32(now+nearbyCuredTicks)) //nolint:gosec // BDS keeps it as an int
+	if !cfg.UseLegacyPriceFormula {
+		m.SetIntData(mob.DataLowCuredDiscount, discounts(m).Nearby(cfg).Low)
 		return
 	}
-	m.SetIntData(mob.DataLowCuredDiscount, clampDiscount(cfg.CuredDiscount.Min+cfg.NearbyCuredDiscount, cfg.MaxCuredDiscount.Min))
+	had, _ := m.IntData(mob.DataNearbyCuredDiscount)
+	nearby, until := villager.NearbyLegacy(had, cfg, now)
+	m.SetIntData(mob.DataNearbyCuredDiscount, nearby)
+	m.SetIntData(mob.DataNearbyCuredStamp, until)
 }
 
-// nearbyCuredTicks is how long the legacy nearby discount lasts.
-const nearbyCuredTicks = 24000
-
-// clampDiscount keeps a discount between its most (a negative number) and 0.
-func clampDiscount(v, most int32) int32 {
-	if v > 0 {
-		return 0
-	}
-	return max(v, most)
-}
-
-// curedPrice is the cured discounts' part of an offer's price: the low tier discount plus five
-// times the high tier one, each kept within the table's max_cured_discount, times the
-// offer's price multiplier.
+// curedPrice is the cured discounts' part of an offer's price.
 func (o *Mob) curedPrice(off *trade.Offer) int32 {
 	cfg := o.m.TradeTable()
 	if cfg == nil {
 		return 0
 	}
-	low, _ := o.m.IntData(mob.DataLowCuredDiscount)
-	high, _ := o.m.IntData(mob.DataHighCuredDiscount)
-	low, high = clampDiscount(low, cfg.MaxCuredDiscount.Min), clampDiscount(high, cfg.MaxCuredDiscount.Max)
-	return int32(float32(low+5*high) * off.MultA)
+	return discounts(o.m).Price(cfg, off.MultA)
 }
 
 // saveCured writes the cured discounts with the trade table, as BDS saves them.

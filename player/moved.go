@@ -233,12 +233,6 @@ type Beehive = moved.Beehive
 // BeehiveAt is player.BeehiveAt.
 func BeehiveAt(a0 *world.Region, a1 cube.Pos) (*moved.Beehive, bool) { return moved.BeehiveAt(a0, a1) }
 
-// BellHeight is player.BellHeight.
-const BellHeight = moved.BellHeight
-
-// BellReach is player.BellReach.
-const BellReach = moved.BellReach
-
 // Blastable is player.Blastable.
 type Blastable = moved.Blastable
 

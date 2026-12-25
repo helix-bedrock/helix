@@ -10,6 +10,7 @@ import (
 	"github.com/helix-bedrock/entity/path"
 	"github.com/helix-bedrock/entity/spawn"
 	"github.com/helix-bedrock/helix/actor/mob"
+	"github.com/helix-bedrock/helix/actor/mob/villager"
 	"github.com/helix-bedrock/helix/block/blockuse"
 	"github.com/helix-bedrock/helix/game/village"
 	"github.com/helix-bedrock/helix/world"
@@ -201,19 +202,11 @@ func (e villageEnv) Dweller(r *world.Region, id behavior.ID) (village.Dweller, b
 	return m, true
 }
 
-const (
-	// BellReach is how far a bell warns to the sides, in blocks past its own block.
-	BellReach = 32
-	// BellHeight is how far a bell warns up and down, in blocks past its own block.
-	BellHeight = 12
-)
-
 // BellHeard sends the mobs with minecraft:hide near the bell at pos into hiding, as a bell
 // does that anything but the village itself rang. Runs: owner of r.
 func (s *Host) BellHeard(r *world.Region, pos cube.Pos) {
-	lo := blockVec(pos).Sub(mgl32.Vec3{BellReach, BellHeight, BellReach})
-	hi := blockVec(pos).Add(mgl32.Vec3{BellReach + 1, BellHeight + 1, BellReach + 1})
-	for _, e := range r.AppendActorsTouching(nil, lo, hi, 0) {
+	warned := villager.BellBox(mobPos(pos))
+	for _, e := range r.AppendActorsTouching(nil, mglVec(warned.Min), mglVec(warned.Max), 0) {
 		if m, ok := e.Owner().(*Mob); ok && !m.gone {
 			m.m.HearBell()
 		}

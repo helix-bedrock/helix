@@ -13,6 +13,7 @@ import (
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
 
+	"github.com/helix-bedrock/helix/actor/mob/villager"
 	"github.com/helix-bedrock/helix/block/blockuse"
 	"github.com/helix-bedrock/helix/game/village"
 	"github.com/helix-bedrock/helix/world"
@@ -29,16 +30,8 @@ type Villages interface {
 	Manager(r *world.Region) *village.Manager
 }
 
-// BDS's numbers for dwellers.
-const (
-	// poiFailEvent is the level event a failed trip to a POI shows, poiFailShows times on
-	// the POI's top while the fail count is poiFailMax or less.
-	poiFailEvent = packet.LevelEventParticleGenericSpawn
-	poiFailShows = 3
-	poiFailMax   = 2
-	// nightDarken is the sky darkening from which a dweller wants shelter at night.
-	nightDarken = 4
-)
+// poiFailEvent is the level event a failed trip to a POI shows.
+const poiFailEvent = packet.LevelEventParticleGenericSpawn
 
 // dweller is the mob's DwellerComponent state.
 type dweller struct {
@@ -122,13 +115,11 @@ func (m *Mob) POIResult(kind behavior.POIKind, ok bool) {
 		return
 	}
 	m.dw.fails[kind]++
-	if m.dw.fails[kind] > poiFailMax || !m.dw.has[kind] {
+	if !m.dw.has[kind] {
 		return
 	}
-	p := m.dw.pois[kind].Pos
-	at := behavior.Vec3{X: float32(p.X) + 0.5, Y: float32(p.Y) + 1, Z: float32(p.Z) + 0.5}
-	for range poiFailShows {
-		m.do(op{kind: opLevelEvent, n: poiFailEvent, at: at})
+	for range villager.FailShows(m.dw.fails[kind]) {
+		m.do(op{kind: opLevelEvent, n: poiFailEvent, at: villager.FailSpot(m.dw.pois[kind].Pos)})
 	}
 }
 
@@ -162,11 +153,7 @@ func (m *Mob) HeadY() float32 { return m.EyeHeight() }
 
 // BodySpot is a random point over the mob, as BDS places claim particles.
 func (m *Mob) BodySpot() behavior.Vec3 {
-	w, h, p := m.body.Width, m.body.Height, m.body.Pos
-	x := p.X + m.rnd.NextFloat()*w*2 - w
-	y := p.Y + m.rnd.NextFloat()*h + 1
-	z := p.Z + m.rnd.NextFloat()*w*2 - w
-	return behavior.Vec3{X: x, Y: y, Z: z}
+	return villager.BodySpot(m.body.Pos, m.body.Width, m.body.Height, m.rnd)
 }
 
 // Baby reports a baby.
@@ -267,42 +254,14 @@ func (m *Mob) SetSleepYaw(yaw float32) { m.yaw, m.headYaw, m.bodyYaw = yaw, yaw,
 // HealOnWake heals what the mob is missing.
 func (m *Mob) HealOnWake() { m.hp.SetValue(m.hp.Max()) }
 
-// StandUpSpot is where the mob gets out of the bed at bed: the free spot next to either
-// half nearest to where it lay down from, with room for its feet and head on something
-// solid.
+// StandUpSpot is where the mob gets out of the bed at bed, having lain down from from.
 func (m *Mob) StandUpSpot(bed behavior.Pos, from behavior.Vec3) (behavior.Pos, bool) {
 	dir, ok := m.BedDirection(bed)
 	if !ok {
 		return behavior.Pos{}, false
 	}
-	foot := bed
-	switch dir & 3 {
-	case 0:
-		foot.Z--
-	case 1:
-		foot.X++
-	case 2:
-		foot.Z++
-	case 3:
-		foot.X--
-	}
 	w := goalWorld{&m.v}
-	best, bestD, found := behavior.Pos{}, float32(0), false
-	for _, half := range [2]behavior.Pos{bed, foot} {
-		for dx := int32(-1); dx <= 1; dx++ {
-			for dz := int32(-1); dz <= 1; dz++ {
-				p := behavior.Pos{X: half.X + dx, Y: half.Y, Z: half.Z + dz}
-				if p == bed || p == foot || !m.standable(w, p) {
-					continue
-				}
-				fx, fz := float32(p.X)+0.5-from.X, float32(p.Z)+0.5-from.Z
-				if d := fx*fx + fz*fz; !found || d < bestD {
-					best, bestD, found = p, d, true
-				}
-			}
-		}
-	}
-	return best, found
+	return villager.StandUpSpot(bed, dir, from, func(p behavior.Pos) bool { return m.standable(w, p) })
 }
 
 // standable reports room for feet and head at p over a solid block.
@@ -333,10 +292,7 @@ func (m *Mob) PlayWorkSound(sound string) {
 // the iron golem spawn, which is not built.
 func (m *Mob) StampWork() {}
 
-// The move_indoors facts.
 const (
-	// shelterRain is the rain level above which the level counts as raining.
-	shelterRain = 0.2
 	// dimensionOverworld and dimensionNether are BDS's dimension numbers: only the
 	// overworld is a natural dimension, only the nether has a ceiling.
 	dimensionOverworld = 0
@@ -355,13 +311,13 @@ func (m *Mob) ShelterTime() bool {
 	if m.Dimension() != dimensionOverworld || m.v.r == nil {
 		return true
 	}
-	return m.rt.Env.SkyDarken(m.v.r) >= nightDarken
+	return villager.Dark(m.rt.Env.SkyDarken(m.v.r))
 }
 
 // RainOver reports that the level rains and the biome at p has rain; cover and
 // temperature are not checked.
 func (m *Mob) RainOver(p behavior.Pos) bool {
-	if m.v.r == nil || m.rt.Env.Rain(m.v.r) <= shelterRain {
+	if m.v.r == nil || !villager.Wet(m.rt.Env.Rain(m.v.r)) {
 		return false
 	}
 	return m.rt.Env.BiomeRains(m.v.r, cube.Pos{int(p.X), int(p.Y), int(p.Z)})
