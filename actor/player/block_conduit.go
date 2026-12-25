@@ -163,19 +163,15 @@ func (c *Conduit) check(r *world.Region, pos cube.Pos) {
 	r.SendBlockEntity(pos)
 }
 
-// giveEffect gives Conduit Power to the players in the reach cube around the block's corner
-// that are under water or in the rain.
+// giveEffect gives Conduit Power to the players with their eyes in the reach cube around the block's
+// corner that are under water or in the rain. Spectators get nothing. Both measured on BDS 1.26.70.
 func (c *Conduit) giveEffect(r *world.Region, pos cube.Pos) {
 	at, reach := blockVec(pos), float32(c.reach)
 	c.found = r.AppendEntitiesIn(c.found[:0], at[0]-reach, at[2]-reach, at[0]+reach, at[2]+reach)
 	defer clear(c.found)
 	for _, e := range c.found {
 		p, ok := e.Owner().(*Player)
-		if !ok || p.dead() {
-			continue
-		}
-		feet := feetOf(e.Position())
-		if !inConduitCube(feet, at, reach) {
+		if !ok || p.dead() || p.spectating() || !inConduitCube(e.Position(), at, reach) {
 			continue
 		}
 		if !p.underWater() && !p.inRain(r) {

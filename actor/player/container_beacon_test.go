@@ -3,6 +3,7 @@ package player
 import (
 	"testing"
 
+	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/world/cube"
@@ -63,6 +64,39 @@ func TestBeaconLeavesSpectatorsOut(t *testing.T) {
 			if _, got := p.Effect(b.primary); got != want {
 				t.Errorf("game mode %d has the effect: %v, want %v", mode, got, want)
 			}
+		}
+	})
+}
+
+// TestConduitReach gives Conduit Power to a player under water whose eyes, not feet, are in reach, in every game mode but
+// spectator.
+func TestConduitReach(t *testing.T) {
+	t.Parallel()
+	p, d := apiWorldOf(t, func(*Setup) {}, true)
+	p.flush = func() {}
+	water, ok := p.s.reg.Blocks.Block(blockname.Water)
+	if !ok {
+		t.Fatal("no water")
+	}
+	runIn(t, d, func(r *world.Region) {
+		r.SetBlock(p.eyeBlock(), 0, water)
+		feet := world.BlockAt(p.feet())
+		has := func(up int) bool {
+			p.ClearEffects()
+			c := &Conduit{s: p.s, reach: conduitRangeBlock}
+			c.giveEffect(r, feet.Add(cube.Pos{0, up, 0}))
+			_, got := p.Effect(EffectConduitPower)
+			return got
+		}
+		if !has(conduitRangeBlock) {
+			t.Error("nothing with the eyes in reach and the feet at its lower end")
+		}
+		if has(1 - conduitRangeBlock) {
+			t.Error("the effect with the feet in reach and the eyes above it")
+		}
+		p.gameMode = GameModeSpectator
+		if has(0) {
+			t.Error("a spectator has the effect")
 		}
 	})
 }
