@@ -50,6 +50,9 @@ func damageCommand(t *testing.T, w *sim.World) {
 		{"damage @e[type=armor_stand] 1", `-damage.failed ["Armor Stand"]`},
 		{"damage @e[type=armor_stand] 5 block_explosion", `+damage.success ["Armor Stand"]`},
 		{"testfor @e[type=armor_stand]", `-generic.noTargetMatch`},
+		{"summon villager 3 -60 3", ""},
+		{"testfor @e[type=villager]", until + `+testfor.success ["Villager"]`},
+		{"testfor @e[type=villager_v2]", `+testfor.success ["Villager"]`},
 	})
 }
 

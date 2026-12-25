@@ -221,11 +221,9 @@ func (h *Host) matchesEntity(t EntityTarget, f *selectorFilter) bool {
 		case command.SelectorName:
 			ok = strings.EqualFold(t.Name(), a.Value)
 		case command.SelectorType:
-			want := a.Value
-			if !strings.Contains(want, ":") {
-				want = identifier.Prefix + want
-			}
-			ok = t.entityType() == want
+			// A mob goes by the name commands know too: type=villager finds the villagers of today.
+			typ, want := t.entityType(), identifier.Full(a.Value)
+			ok = typ == want || typ == presentMob(want)
 		case command.SelectorTag:
 			ok = matchesTag(t.Tags(), a.Value)
 		case command.SelectorFamily:
