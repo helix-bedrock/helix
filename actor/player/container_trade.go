@@ -446,9 +446,7 @@ func (p *Player) afterTrade(index int, times uint8) {
 			t.Riches += int32(off.BuyA.Count)
 		}
 		if off.RewardExp {
-			at := o.entity.Position()
-			at[1] += 0.5
-			p.s.SpawnExperience(r, at, orbs)
+			p.s.SpawnExperience(r, o.entity.Position(), orbs)
 		}
 		if off.Discounted() {
 			p.awardAchievement(protocol.AchievementBuyLowSellHigh)
