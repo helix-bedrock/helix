@@ -262,7 +262,7 @@ func (h *Host) FindXUID(xuid string) (*Player, bool) {
 }
 
 // NewItem is a stack of an item by name ("apple" or "minecraft:apple"), with a block
-// item's block filled in. It reports false for a name no item has, and for the
+// item's block filled in; a tool's meta is its damage. It reports false for a name no item has, and for the
 // block-only entries BDS lists without an item (double slabs, wall signs). Runs: anywhere.
 func (s *Host) NewItem(name string, count int, meta int16) (ItemStack, bool) {
 	name = identifier.Full(name)
@@ -286,6 +286,7 @@ func (s *Host) NewItem(name string, count int, meta int16) (ItemStack, bool) {
 	if it.Block == nil {
 		it.Block = item.Block(name)
 	}
+	it.WearFromAux()
 	return it, true
 }
 

@@ -46,26 +46,34 @@ var savedDurability = sync.OnceValue(func() map[string]data.Durability {
 // AnyAux is an item descriptor's aux when it names none.
 const AnyAux int16 = 0x7FFF
 
-// fixAux corrects the aux value of an item just read, as BDS does on load. Old worlds keep
-// the wear of a tool or a piece of armour in its aux value: it moves to the Damage tag,
-// unless the item has one. An aux value that stands for any becomes 0.
+// fixAux corrects the aux value of an item just read, as BDS does on load: the wear it gives is at
+// most the item's durability.
 func (s *Stack) fixAux() {
+	if s.WearFromAux() {
+		*s = s.WithDamage(min(s.Damage(), int32(savedDurability()[s.Name].MaxDamage))) //nolint:gosec // a durability is small
+	}
+}
+
+// WearFromAux corrects the aux value of an item just read or made by a command. Old worlds and
+// commands give the wear of a tool or a piece of armour as its aux value: it moves to the Damage tag,
+// unless the item has one, and true is returned. An aux value that stands for any becomes 0.
+func (s *Stack) WearFromAux() bool {
 	if s.Meta == 0 {
-		return
+		return false
 	}
 	if s.Meta == AnyAux {
 		s.Meta = 0
-		return
+		return false
 	}
-	if _, ok := s.Tag[nbtkey.Damage]; ok {
-		return
+	if _, ok := s.Tag[nbtkey.Damage]; ok || savedDurability()[s.Name].MaxDamage <= 0 {
+		return false
 	}
-	if most := int32(savedDurability()[s.Name].MaxDamage); most > 0 { //nolint:gosec // a durability is small
-		if s.Meta > 0 {
-			*s = s.WithDamage(min(int32(s.Meta), most))
-		}
-		s.Meta = 0
+	worn := s.Meta > 0
+	if worn {
+		*s = s.WithDamage(int32(s.Meta))
 	}
+	s.Meta = 0
+	return worn
 }
 
 // NBT returns the item as BDS saves it: an empty slot in a list with slot

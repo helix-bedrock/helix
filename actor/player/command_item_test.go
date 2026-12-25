@@ -3,6 +3,8 @@ package player
 import (
 	"slices"
 	"testing"
+
+	"github.com/helix-bedrock/helix/game/item"
 )
 
 // TestCommandItem holds the item a command means by a name and data value, and the name shown
@@ -59,6 +61,27 @@ func TestOldItemNames(t *testing.T) {
 	for _, name := range slices.Concat(names.Listed, names.ListedShort) {
 		if it, ok := h.CommandItem(name, 1, 0); !ok {
 			t.Errorf("%s is no item: %+v", name, it)
+		}
+	}
+}
+
+// TestCommandItemDamage checks that a tool's data value is its damage, also more than it has, and that
+// another item keeps its data value.
+func TestCommandItemDamage(t *testing.T) {
+	h := craftTestPlayer(t, nil).s
+	for _, c := range []struct {
+		name               string
+		data, meta, damage int32
+	}{
+		{"diamond_sword", 100, 0, 100},
+		{"diamond_sword", 5000, 0, 5000},
+		{"elytra", int32(item.AnyAux), 0, 0},
+		{"diamond_sword", 0, 0, 0},
+		{"potion", 5, 5, 0},
+	} {
+		it, ok := h.CommandItem(c.name, 1, int16(c.data)) //nolint:gosec // small
+		if !ok || int32(it.Meta) != c.meta || it.Damage() != c.damage || it.Data() != max(c.meta, c.damage) {
+			t.Errorf("%s %d: aux %d, damage %d", c.name, c.data, it.Meta, it.Damage())
 		}
 	}
 }

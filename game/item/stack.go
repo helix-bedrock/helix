@@ -139,6 +139,14 @@ func (s Stack) Damage() int32 {
 	return d
 }
 
+// Data returns the item's data value as commands see it: the damage of a tool, another item's aux value.
+func (s Stack) Data() int32 {
+	if d := s.Damage(); d != 0 {
+		return d
+	}
+	return int32(s.Meta)
+}
+
 // WithDamage is s with its damage set.
 func (s Stack) WithDamage(damage int32) Stack { return s.WithTag(nbtkey.Damage, damage) }
 

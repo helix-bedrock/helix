@@ -31,7 +31,7 @@ type clearOverload struct {
 
 // clearRule is what one /clear takes.
 type clearRule struct {
-	// item is the item's name, "" for any; data its aux value, -1 for any.
+	// item is the item's name, "" for any; data its data value, -1 for any.
 	item string
 	data int32
 	// max is how many to take, -1 for all, 0 to only count.
@@ -79,7 +79,7 @@ func clearPlayer(p *player.Player, rule clearRule) (string, []string) {
 	for _, inv := range [...]*player.Inventory{p.Inventory(), p.Armour(), p.Offhand(), p.UI()} {
 		for i, size := 0, inv.Size(); i < size; i++ {
 			s := inv.Item(i)
-			if s.Empty() || rule.item != "" && s.Name != rule.item || rule.data != -1 && int32(s.Meta) != rule.data {
+			if s.Empty() || rule.item != "" && s.Name != rule.item || rule.data != -1 && s.Data() != rule.data {
 				continue
 			}
 			take := int32(s.Count)

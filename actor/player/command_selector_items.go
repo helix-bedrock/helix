@@ -29,11 +29,7 @@ func seenStack(s *ItemStack) seenItem {
 	if s.Empty() {
 		return seenItem{}
 	}
-	data := s.Damage()
-	if data == 0 {
-		data = int32(s.Meta)
-	}
-	return seenItem{name: s.Name, data: data, count: int32(s.Count)}
+	return seenItem{name: s.Name, data: s.Data(), count: int32(s.Count)}
 }
 
 // seenMobItem is a mob's stack as hasitem looks at it.
