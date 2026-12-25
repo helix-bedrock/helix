@@ -1,13 +1,7 @@
 package mob
 
 import (
-	"encoding/json"
 	"math"
-
-	"github.com/helix-bedrock/entity/behavior"
-	"github.com/helix-bedrock/entity/component"
-	"github.com/helix-bedrock/entity/move"
-	"github.com/helix-bedrock/entity/state"
 
 	"github.com/helix-bedrock/helix/game/direction"
 )
@@ -20,39 +14,6 @@ const (
 	squidAirDrag  = 0.98
 	squidParticle = 3 // random floats the move particle draws after its chance
 )
-
-// SwimDir implements behavior.Squid: the swim direction the squid goals set.
-func (m *Mob) SwimDir() behavior.Vec3 { return m.swimDir }
-
-// SetSwimDir implements behavior.Squid.
-func (m *Mob) SetSwimDir(v behavior.Vec3) { m.swimDir = v }
-
-// Collided implements behavior.Squid: CollisionFlagComponent, set when the last move hit a
-// block on any axis.
-func (m *Mob) Collided() bool {
-	return m.body.HorizontalCollision[0] || m.body.HorizontalCollision[1] || m.body.VerticalCollision
-}
-
-// MoveTurn implements behavior.Slime: the move control's max_turn.
-func (m *Mob) MoveTurn() (float32, bool) { return m.ctl.MaxTurn, m.hasMove }
-
-// KeepMoving implements behavior.Slime: the move control keeps its wanted position and
-// moves again at speed.
-func (m *Mob) KeepMoving(speed float32) {
-	if m.hasMove {
-		m.ctl.HasWanted, m.ctl.Speed = true, speed
-	}
-}
-
-// HasJumpControl implements behavior.Slime.
-func (m *Mob) HasJumpControl() bool { return m.jumpCtl }
-
-// LookYaw implements behavior.Slime: the look control turns to yaw with pitch 0.
-func (m *Mob) LookYaw(yaw, speed float32) bool {
-	m.look.HasYaw, m.look.Yaw, m.look.Pitch = true, yaw, 0
-	m.look.YawSpeed, m.look.PitchSpeed = speed, speed
-	return true
-}
 
 // squidPreStep is SquidPreAiStepSystem: a squid's strafe and up input are cleared before
 // its AI runs, so only the swim direction moves it sideways.
@@ -105,114 +66,5 @@ func (m *Mob) squidMoveParticle(speed float32) {
 	}
 	for range squidParticle {
 		r.NextFloat()
-	}
-}
-
-// slimeMove runs movement.jump's slime move control with the definition's jump delay.
-func (m *Mob) slimeMove(b *move.Body) {
-	j := move.SlimeJump{Min: m.movement.JumpDelay.Min, Max: m.movement.JumpDelay.Max}
-	move.Slime(b, &m.ctl, &m.slimer, &j, m.v.rnd.NextFloat)
-}
-
-// The movement.sway defaults (BDS 1.26.60).
-const (
-	defaultSwayFrequency = 0.5
-	defaultSwayAmplitude = 0.05
-)
-
-// swayMove is minecraft:movement.sway: BDS's swim control with the mob's sway.
-func (m *Mob) swayMove(b *move.Body) {
-	sw := move.Swimmer{Sway: &m.sway, Ticks: m.ticks, ID: int64(m.id)}
-	move.Swim(b, &m.ctl, &sw)
-}
-
-// The fields of movement.sway.
-const (
-	swayFrequencyField = "sway_frequency"
-	swayAmplitudeField = "sway_amplitude"
-)
-
-// readSway reads movement.sway's members, BDS's defaults when missing.
-func (m *Mob) readSway(j component.Object) {
-	m.sway = move.Sway{Frequency: jsonFloat(j, swayFrequencyField, defaultSwayFrequency), Amplitude: jsonFloat(j, swayAmplitudeField, defaultSwayAmplitude)}
-}
-
-func jsonFloat(j component.Object, key string, def float32) float32 {
-	var v float32
-	if raw, ok := j[key]; ok && json.Unmarshal(raw, &v) == nil {
-		return v
-	}
-	return def
-}
-
-// readDynamicJump reads minecraft:jump.dynamic's jump kinds for the dynamic jump control.
-func (m *Mob) readDynamicJump() {
-	m.hasDyn = m.states != nil && m.states.JumpDynamic != nil
-	if m.hasDyn {
-		m.dyn = m.states.JumpDynamic.Dynamic()
-	}
-}
-
-// hopMove is minecraft:movement.skip: BDS's hop control, hopping along the path towards
-// the centre of the node being followed.
-func (m *Mob) hopMove(b *move.Body) {
-	if !m.hasDyn {
-		// BDS's hop control without the dynamic jump control.
-		m.dyn = state.DefaultJumpDynamic().Dynamic()
-	}
-	var next move.Vec3
-	active := false
-	if m.nv != nil {
-		if p, i := m.nv.Path(); p != nil && i < len(p.Points) {
-			n := p.Points[i].Pos
-			next = move.Vec3{X: float32(n.X) + 0.5, Y: float32(n.Y), Z: float32(n.Z) + 0.5}
-			active = true
-		}
-	}
-	move.Hop(b, &m.ctl, &m.dyn, &m.hopper, active, next)
-	m.hopSpeedToNav()
-}
-
-// hopSpeedToNav passes a speed the hop control set to navigation, as BDS: the path is then
-// followed at the hop's speed, not at the goal's (a tempted rabbit hops, it does not run).
-func (m *Mob) hopSpeedToNav() {
-	if !m.hopper.SpeedSet {
-		return
-	}
-	m.hopper.SpeedSet = false
-	if m.nv != nil {
-		m.nv.SetSpeed(m.hopper.SpeedModifier)
-	}
-}
-
-// jumpControl is BDS 1.26.60's jump control system after the move control. The plain control
-// passes the jump request to the next move unchanged; the dynamic one (jump.dynamic) turns
-// it into a take-off jump and still makes the mob jump.
-func (m *Mob) jumpControl() {
-	defer m.setJumpPower()
-	if !m.hasDyn || !m.jump.Jumping {
-		return
-	}
-	b := move.Body{Jump: &m.jump}
-	move.TickJump(&b, &m.ctl, &m.dyn, &m.hopper)
-	m.hopSpeedToNav()
-	m.jump.Jumping = true
-}
-
-// setJumpPower gives the body its jump control's jump power for the ground jump, as BDS:
-// jump.static's jump_power, or the height of the dynamic control's current jump kind.
-func (m *Mob) setJumpPower() {
-	b := &m.body
-	b.JumpControl = m.jumpCtl
-	switch {
-	case !m.jumpCtl:
-	case m.hasDyn:
-		if t := m.dyn.Type; t >= 0 && int(t) < len(m.dyn.Infos) {
-			b.JumpPower = m.dyn.Infos[t].Height
-		}
-	case m.states != nil && m.states.JumpStatic != nil:
-		b.JumpPower = m.states.JumpStatic.JumpPower
-	default:
-		b.JumpPower = state.DefaultJumpStatic().JumpPower
 	}
 }
