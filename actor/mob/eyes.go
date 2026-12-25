@@ -48,13 +48,6 @@ var (
 	enderDragonPoints = bodyPoints{eye: bodyPoint{up: 0.9}, head: bodyPoint{up: 0.25, forward: -0.4375}, breath: bodyPoint{up: 0.25}}
 )
 
-const (
-	// shulkerEyeUp and shulkerSideEyeUp are a shulker's eye height as a share of its box
-	// height: on a floor or ceiling, and on a wall.
-	shulkerEyeUp     = 0.4
-	shulkerSideEyeUp = 0.5
-)
-
 // ahead is the point up blocks above from and forward blocks ahead of it at a yaw in degrees.
 func ahead(from behavior.Vec3, up, forward, yaw float32) behavior.Vec3 {
 	from.Y += up
@@ -84,10 +77,7 @@ func (m *Mob) Eyes() behavior.Vec3 {
 // at its eyes start from. A shulker's follow the face it sits on.
 func (m *Mob) EyeHeight() float32 {
 	if m.class.shulker {
-		if m.shulker.face <= faceTop {
-			return shulkerEyeUp * m.body.Height
-		}
-		return shulkerSideEyeUp * m.body.Height
+		return m.shulker.EyeHeight(m.body.Height)
 	}
 	return m.pointHeight(m.class.points.eye)
 }

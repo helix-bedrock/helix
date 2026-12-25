@@ -133,7 +133,7 @@ func InsideMob(k inside.Key, b Bare) (*Mob, Inside) {
 		Body: &m.body, Flags: &m.flags, States: &m.states,
 		Health: &m.hp, Movement: &m.speedAttr, Knockback: &m.knockback, FollowRange: &m.followRange,
 		UnderwaterSpeed: &m.underwaterSpeed, Scale: &m.scale, Pitch: &m.pitch, HeadYaw: &m.headYaw,
-		ShulkerPeek: &m.shulker.peek, ShulkerFace: &m.shulker.face,
+		ShulkerPeek: &m.shulker.Peek, ShulkerFace: &m.shulker.Face,
 		PlayerHitTime: &m.playerHitTime, LeftVehicle: &m.ride.left,
 		Pusher: pushWorld{m}, StateActor: self, StateTester: m.stateTester,
 		SetSize: m.setSize, Rescale: m.rescale, FitShulkerBox: m.fitShulkerBox, SetHealthRange: m.setHealthRange,

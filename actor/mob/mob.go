@@ -32,6 +32,7 @@ import (
 	"github.com/helix-bedrock/helix/actor/mob/camel"
 	"github.com/helix-bedrock/helix/actor/mob/creeper"
 	"github.com/helix-bedrock/helix/actor/mob/panda"
+	"github.com/helix-bedrock/helix/actor/mob/shulker"
 	"github.com/helix-bedrock/helix/actor/mob/wolf"
 	"github.com/helix-bedrock/helix/game/effect"
 	"github.com/helix-bedrock/helix/world"
@@ -360,7 +361,7 @@ type Mob struct {
 	// aggroedByPlayer is EnderMan's mAggroedByPlayer: a player's hit made it angry.
 	aggroedByPlayer bool
 	// shulker is where a shulker sits (shulker.go).
-	shulker   shulkerState
+	shulker   shulker.State
 	moveTrack moveTrack
 	// data is the actor data the components wrote (data.go).
 	data []DataValue

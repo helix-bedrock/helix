@@ -1,13 +1,12 @@
 package mob
 
 import (
-	"math"
-
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/entity/definition"
 	"github.com/helix-bedrock/entity/state"
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/statename"
+	"github.com/helix-bedrock/helix/actor/mob/shulker"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
 )
@@ -36,65 +35,12 @@ import (
 //     other shulker after the first) leaves a new shulker of its colour where it was;
 //   - it cannot spawn in a block another shulker is in.
 const (
-	// shulkerBulletType is the projectile that makes an open shulker teleport and copy.
-
 	// dataAttachFace, dataAttached and dataAttachPos are the face, the attached flag and the
 	// block, as actor data.
 	dataAttachFace = protocol.EntityDataKeyAttachFace
 	dataAttached   = protocol.EntityDataKeyAttached
 	dataAttachPos  = protocol.EntityDataKeyAttachedPosition
-
-	// shulkerArmor is its armour while closed.
-	shulkerArmor = 20
-	// shulkerTeleportTries are the random blocks a teleport tries, shulkerTeleportReach how
-	// far it reaches on each axis.
-	shulkerTeleportTries = 5
-	shulkerTeleportReach = 8
-	// shulkerHurtTeleport is the 1 in n chance a hit under half health teleports it.
-	shulkerHurtTeleport = 4
-	// shulkerCopyBox is how many times bigger than its box the box is where the other
-	// shulkers are counted, shulkerCopyOdds how much each lowers the chance of a copy.
-	shulkerCopyBox  = 8
-	shulkerCopyOdds = 5
-
-	// gameEventTeleport is the teleport game event.
-	gameEventTeleport = "teleport"
-
-	faceDown, faceTop = 0, 1
 )
-
-// shulkerFaces are the steps from the shulker's block to the block it sticks to, by face.
-var shulkerFaces = [6]behavior.Pos{{Y: -1}, {Y: 1}, {Z: -1}, {Z: 1}, {X: -1}, {X: 1}}
-
-// shulkerState is where the shulker sits.
-type shulkerState struct {
-	// face is the face it sticks to, pos its block; attached is set once it has one.
-	face     uint8
-	pos      behavior.Pos
-	attached bool
-	// sent is set once the actor data was written.
-	sent bool
-	// waitSeat is set on a shulker loaded from disk until its first tick has passed: the
-	// vehicle it was saved in seats it again on its own tick, and until then the shulker must
-	// not fit its box to a block or stick to one, as in BDS it is riding from the moment it
-	// loads.
-	waitSeat bool
-	// peek is how far open the shell is drawn, 0 shut to 1 fully open: each tick it moves
-	// shulkerPeekStep toward the peek actor data over 100, as BDS animates it, and the box
-	// grows with it.
-	peek float32
-}
-
-// shulkerPeekStep is how far the shell's opening moves toward its target each tick.
-const shulkerPeekStep = 0.05
-
-func addPos(a, b behavior.Pos) behavior.Pos {
-	return behavior.Pos{X: a.X + b.X, Y: a.Y + b.Y, Z: a.Z + b.Z}
-}
-
-func subPos(a, b behavior.Pos) behavior.Pos {
-	return behavior.Pos{X: a.X - b.X, Y: a.Y - b.Y, Z: a.Z - b.Z}
-}
 
 // IsShulker reports a shulker.
 func (m *Mob) IsShulker() bool { return m.class.shulker }
@@ -103,37 +49,37 @@ func (m *Mob) IsShulker() bool { return m.class.shulker }
 // default size until its first tick off a vehicle (shulkerTick).
 func (m *Mob) startShulker(how definition.InitMethod) {
 	if how == definition.InitLoaded {
-		m.shulker.waitSeat = true
+		m.shulker.WaitSeat = true
 		return
 	}
-	m.setSize(1, 1)
+	m.setSize(shulker.Size, shulker.Size)
 }
 
 // shulkerSend writes the four actor data values a shulker always has.
 func (m *Mob) shulkerSend() {
 	s := &m.shulker
 	attached := int16(0)
-	if s.attached {
+	if s.Attached {
 		attached = 1
 	}
-	m.setData(dataAttachFace, s.face)
+	m.setData(dataAttachFace, s.Face)
 	m.setData(dataAttached, attached)
-	m.setData(dataAttachPos, protocol.BlockPos{s.pos.X, s.pos.Y, s.pos.Z})
+	m.setData(dataAttachPos, protocol.BlockPos{s.Pos.X, s.Pos.Y, s.Pos.Z})
 	if _, ok := m.lookupInt(state.DataPeek); !ok {
 		m.setData(state.DataPeek, int32(0))
 	}
-	s.sent = true
+	s.Sent = true
 }
 
 // setShulkerFace changes the face it sticks to.
 func (m *Mob) setShulkerFace(f uint8) {
-	m.shulker.face = f
+	m.shulker.Face = f
 	m.shulkerSend()
 }
 
 // setShulkerBlock makes p the shulker's block.
 func (m *Mob) setShulkerBlock(p behavior.Pos) {
-	m.shulker.pos, m.shulker.attached = p, true
+	m.shulker.Sit(p)
 	m.shulkerSend()
 }
 
@@ -156,10 +102,7 @@ func (m *Mob) ShulkerArmor() (armor float32, ok bool) {
 	if !m.class.shulker {
 		return 0, false
 	}
-	if m.ShulkerOpen() {
-		return 0, true
-	}
-	return shulkerArmor, true
+	return shulker.Armor(m.ShulkerOpen()), true
 }
 
 // shulkerBlockName is the name of the block at p.
@@ -180,7 +123,7 @@ func (m *Mob) shulkerCanStick(p behavior.Pos, face uint8) bool {
 	if name == blockname.MovingBlock {
 		return true
 	}
-	return m.shulkerSolid(p) && (face != faceDown || name != blockname.Piston)
+	return m.shulkerSolid(p) && (face != shulker.Down || name != blockname.Piston)
 }
 
 // shulkerAt reports another shulker standing in block p.
@@ -205,16 +148,15 @@ func (m *Mob) shulkerAt(p behavior.Pos) bool {
 // shulkerFindFace sticks the shulker in block p to the first face, down, up, north, south,
 // west then east, whose block holds it and whose other side is free of blocks and shulkers.
 func (m *Mob) shulkerFindFace(p behavior.Pos) bool {
-	for f, d := range shulkerFaces {
-		face := uint8(f) //nolint:gosec // 6 faces
-		if !m.shulkerCanStick(addPos(p, d), face) {
+	for face := range shulker.Faces {
+		if !m.shulkerCanStick(shulker.Support(p, face), face) {
 			continue
 		}
-		opp := subPos(p, d)
+		opp := shulker.Opens(p, face)
 		if m.shulkerSolid(opp) || m.shulkerAt(opp) {
 			continue
 		}
-		if m.shulker.face != face {
+		if m.shulker.Face != face {
 			m.setShulkerFace(face)
 		}
 		return true
@@ -228,33 +170,33 @@ func (m *Mob) shulkerTick() {
 		return
 	}
 	s := &m.shulker
-	if !s.sent {
+	if !s.Sent {
 		m.shulkerSend()
 	}
 	// While riding, BDS leaves the box as it is, so a shulker loaded in a minecart keeps the
 	// default mob size until it gets out. A new shulker is given its box in NewWithEvent.
 	if m.ride.vehicle != behavior.NoID {
-		if s.face != faceDown {
-			m.setShulkerFace(faceDown)
+		if s.Face != shulker.Down {
+			m.setShulkerFace(shulker.Down)
 		}
 		m.stepShulkerPeek()
 		return
 	}
 	m.stepShulkerPeek()
-	if s.waitSeat {
-		s.waitSeat = false
+	if s.WaitSeat {
+		s.WaitSeat = false
 		return
 	}
 	// A shulker's actor data carries a 1 by 1 size, not the default mob size, as in BDS.
-	if m.defW != 1 || m.defH != 1 {
-		m.setSize(1, 1)
+	if m.defW != shulker.Size || m.defH != shulker.Size {
+		m.setSize(shulker.Size, shulker.Size)
 	}
-	if !s.attached {
+	if !s.Attached {
 		m.setShulkerBlock(blockOf(behavior.Vec3{X: m.body.Pos.X, Y: m.body.Pos.Y + 0.5, Z: m.body.Pos.Z}))
 	}
-	p, d := s.pos, shulkerFaces[s.face]
-	stick := m.shulkerCanStick(addPos(p, d), s.face)
-	opp := subPos(p, d)
+	p := s.Pos
+	stick := m.shulkerCanStick(shulker.Support(p, s.Face), s.Face)
+	opp := shulker.Opens(p, s.Face)
 	var move bool
 	if m.shulkerSolid(opp) {
 		taken := m.shulkerAt(p)
@@ -267,7 +209,7 @@ func (m *Mob) shulkerTick() {
 		}
 	}
 	if move && m.shulkerTeleport() {
-		p = s.pos
+		p = s.Pos
 	}
 	m.body.Pos = behavior.Vec3{X: float32(p.X) + 0.5, Y: float32(p.Y), Z: float32(p.Z) + 0.5}
 	m.body.Vel = behavior.Vec3{}
@@ -276,60 +218,25 @@ func (m *Mob) shulkerTick() {
 
 // stepShulkerPeek moves the shell's drawn opening one step toward the peek actor data.
 func (m *Mob) stepShulkerPeek() {
-	v, _ := m.lookupInt(state.DataPeek)
-	target := float32(v) / 100
-	s := &m.shulker
-	switch {
-	case s.peek < target:
-		s.peek = min(s.peek+shulkerPeekStep, target)
-	case s.peek > target:
-		s.peek = max(s.peek-shulkerPeekStep, target)
-	}
+	peek, _ := m.lookupInt(state.DataPeek)
+	m.shulker.Step(peek)
 }
 
-// fitShulkerBox gives the shulker its box as BDS works it out: its block, 0.98 high, grown
-// out of the face it sticks to by how far the shell is open (eased, so it grows slowly at
-// first), and shrunk by shulkerBoxShrink on every side. The width is the box's wider side and
-// the height its height; the box stays put until the next fit, whatever the movement does.
+// fitShulkerBox gives the shulker its box. The width is the box's wider side and the height its
+// height; the box stays put until the next fit, whatever the movement does.
 func (m *Mob) fitShulkerBox() {
-	open := 0.5 - 0.5*float32(math.Cos(float64(m.shulker.peek)*math.Pi))
-	p := m.body.Pos
-	lo := behavior.Vec3{X: p.X - 0.5, Y: p.Y, Z: p.Z - 0.5}
-	hi := behavior.Vec3{X: p.X + 0.5, Y: p.Y + shulkerBoxHeight, Z: p.Z + 0.5}
-	switch m.shulker.face {
-	case faceDown:
-		hi.Y += open
-	case faceTop:
-		lo.Y -= open
-	case 2:
-		hi.Z += open
-	case 3:
-		lo.Z -= open
-	case 4:
-		hi.X += open
-	case 5:
-		lo.X -= open
-	}
-	lo = behavior.Vec3{X: lo.X + shulkerBoxShrink, Y: lo.Y + shulkerBoxShrink, Z: lo.Z + shulkerBoxShrink}
-	hi = behavior.Vec3{X: hi.X - shulkerBoxShrink, Y: hi.Y - shulkerBoxShrink, Z: hi.Z - shulkerBoxShrink}
-	m.body.Box = behavior.Box{Min: lo, Max: hi}
-	m.body.Width = max(hi.X-lo.X, hi.Z-lo.Z)
-	m.body.Height = hi.Y - lo.Y
+	b := m.shulker.Box(m.body.Pos)
+	m.body.Box = b
+	m.body.Width = max(b.Max.X-b.Min.X, b.Max.Z-b.Min.Z)
+	m.body.Height = b.Max.Y - b.Min.Y
 	m.customBox = true
 }
-
-const (
-	// shulkerBoxHeight is a shut shulker's box height before the shrink, in blocks.
-	shulkerBoxHeight = 0.98
-	// shulkerBoxShrink is how much each side of the shulker's box is pulled in, in blocks.
-	shulkerBoxShrink = 0.0001
-)
 
 // shulkerMoved makes the block the shulker moved into its own and closes its shell. Runs:
 // move, after the body moved.
 func (m *Mob) shulkerMoved() {
 	p := blockOf(behavior.Vec3{X: m.body.Pos.X, Y: m.body.Pos.Y + 0.5, Z: m.body.Pos.Z})
-	if m.shulker.attached && p == m.shulker.pos {
+	if m.shulker.Attached && p == m.shulker.Pos {
 		return
 	}
 	m.setShulkerBlock(p)
@@ -347,11 +254,8 @@ func (m *Mob) shulkerTeleport() bool {
 	}
 	rnd := m.stateEnv.World.Random()
 	at := blockOf(behavior.Vec3{X: m.body.Pos.X, Y: m.body.Pos.Y + 0.5, Z: m.body.Pos.Z})
-	for range shulkerTeleportTries {
-		x := rnd.NextInt(2*shulkerTeleportReach+1) - shulkerTeleportReach
-		y := rnd.NextInt(2*shulkerTeleportReach+1) - shulkerTeleportReach
-		z := rnd.NextInt(2*shulkerTeleportReach+1) - shulkerTeleportReach
-		if m.shulkerTeleportTo(behavior.Pos{X: at.X + x, Y: at.Y + y, Z: at.Z + z}) {
+	for range shulker.TeleportTries {
+		if m.shulkerTeleportTo(shulker.TeleportSpot(at, rnd)) {
 			return true
 		}
 	}
@@ -365,7 +269,7 @@ func (m *Mob) shulkerTeleportTo(p behavior.Pos) bool {
 		return false
 	}
 	m.PlaySoundAt(soundTeleport, m.body.Pos)
-	m.postGameEvent(gameEventTeleport, m.body.Pos)
+	m.postGameEvent(shulker.EventTeleport, m.body.Pos)
 	m.setShulkerBlock(p)
 	m.closeShulker()
 	m.SetTarget(behavior.NoID)
@@ -386,18 +290,18 @@ func (m *Mob) shulkerHurt(cause int, _ float32, _ behavior.Actor) (stop bool) {
 	case cause == CauseProjectile && !m.ShulkerOpen():
 		return true
 	}
-	if !m.shulker.attached {
+	if !m.shulker.Attached {
 		return false
 	}
-	id := m.v.block(m.shulker.pos, 0)
+	id := m.v.block(m.shulker.Pos, 0)
 	if name := m.rt.Blocks.reg.Name(id); name != blockname.Piston && name != blockname.PistonArmCollision {
 		return false
 	}
 	facing, _ := m.rt.Blocks.reg.States(id)[statename.FacingDirection].(int32)
-	if facing < 0 || int(facing) >= len(shulkerFaces) {
+	if facing < 0 || facing >= int32(shulker.Faces) {
 		return false
 	}
-	m.setShulkerBlock(subPos(m.shulker.pos, shulkerFaces[facing]))
+	m.setShulkerBlock(shulker.Opens(m.shulker.Pos, uint8(facing)))
 	return true
 }
 
@@ -407,8 +311,7 @@ func (m *Mob) shulkerHurtEffects(float32) {
 	if m.stateEnv.World == nil {
 		return
 	}
-	health, most := float64(int32(m.hp.Value())), float64(int32(m.hp.Max()))
-	if most*0.5 > health && m.stateEnv.World.Random().NextInt(shulkerHurtTeleport) == 0 {
+	if shulker.HurtTeleports(int32(m.hp.Value()), int32(m.hp.Max()), m.stateEnv.World.Random()) {
 		m.shulkerTeleport()
 	}
 }
@@ -424,23 +327,14 @@ func (m *Mob) ShulkerBulletHit() {
 	if !m.shulkerTeleport() {
 		return
 	}
-	c := behavior.Vec3{X: (box.Min.X + box.Max.X) / 2, Y: (box.Min.Y + box.Max.Y) / 2, Z: (box.Min.Z + box.Max.Z) / 2}
-	h := behavior.Vec3{
-		X: (box.Max.X - box.Min.X) * shulkerCopyBox / 2,
-		Y: (box.Max.Y - box.Min.Y) * shulkerCopyBox / 2,
-		Z: (box.Max.Z - box.Min.Z) * shulkerCopyBox / 2,
-	}
-	near := m.rt.Env.Entities(m.v.r, nil, m.id, behavior.Box{
-		Min: behavior.Vec3{X: c.X - h.X, Y: c.Y - h.Y, Z: c.Z - h.Z},
-		Max: behavior.Vec3{X: c.X + h.X, Y: c.Y + h.Y, Z: c.Z + h.Z},
-	})
+	near := m.rt.Env.Entities(m.v.r, nil, m.id, shulker.CopyArea(box))
 	n := 0
 	for _, e := range near {
 		if e.Type() == m.typ {
 			n++
 		}
 	}
-	if float32(n-1)/shulkerCopyOdds > m.stateEnv.World.Random().NextFloat() {
+	if !shulker.Copies(n, m.stateEnv.World.Random()) {
 		return
 	}
 	m.do(op{kind: opShulkerCopy})
@@ -464,17 +358,17 @@ func (m *Mob) ShulkerSave() (face uint8, pos behavior.Pos, attached bool, peek i
 		return 0, behavior.Pos{}, false, 0, false
 	}
 	peek, _ = m.lookupInt(state.DataPeek)
-	return m.shulker.face, m.shulker.pos, m.shulker.attached, peek, true
+	return m.shulker.Face, m.shulker.Pos, m.shulker.Attached, peek, true
 }
 
 // RestoreShulker puts back a saved shulker's face, block (when hasPos) and peek. Runs:
 // before the mob's first tick.
 func (m *Mob) RestoreShulker(face uint8, pos behavior.Pos, hasPos bool, peek int32) {
-	if int(face) < len(shulkerFaces) {
-		m.shulker.face = face
+	if face < shulker.Faces {
+		m.shulker.Face = face
 	}
 	if hasPos {
-		m.shulker.pos, m.shulker.attached = pos, true
+		m.shulker.Sit(pos)
 	}
 	m.setData(state.DataPeek, peek)
 	m.shulkerSend()
