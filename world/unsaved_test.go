@@ -295,3 +295,19 @@ func TestUnsavedCopyNotStoredLate(t *testing.T) {
 		t.Errorf("the box they left has %d diamonds on disk", n)
 	}
 }
+
+// TestUnsavedCopyKeepsWhole has items move within a chunk whose save the disk refuses before it unloads: once it
+// loads from the copy, its next save is still one commit.
+func TestUnsavedCopyKeepsWhole(t *testing.T) {
+	w := newBoxWorld(t)
+	w.store.refuses.Store(true)
+	// Unloading saves it.
+	runAt(t, w.d, w.from, func(r *Region) { r.ItemsMovedAt(w.full); r.chunks[w.from].dirty = true })
+	w.unload()
+	runAt(t, w.d, w.from, func(r *Region) {
+		if s := r.snapshot(r.chunks[w.from], false); !s.whole {
+			t.Error("the save may be stored in parts")
+		}
+		r.chunks[w.from].dirty = true
+	})
+}

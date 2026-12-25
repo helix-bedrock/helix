@@ -616,6 +616,7 @@ func (r *Region) arrive(pos mcdb.ChunkPos, col *chunk.Column, nc *NetChunk, how 
 		c.dirty = true
 		// A worker may be storing the copy right now.
 		c.order = how.unsaved.save.c.order
+		c.itemsMoved = how.unsaved.save.whole // still to be stored in one commit
 		r.d.forgetUnsaved(pos, how.unsaved)
 	} else {
 		c.order = &storeOrder{}
