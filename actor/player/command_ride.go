@@ -372,7 +372,7 @@ func isVehicle(typ string) bool {
 }
 
 // summonedVehicle makes the boat or minecart of a type, not in the world yet: conf adds it there with
-// the bottom of its box at feet, and placed is then told its entity. Of the events of a boat
+// a cart's box, or a boat's position, at feet, and placed is then told its entity. Of the events of a boat
 // only sink does anything. It has no name: only a mob takes the one /summon gives. False for any other
 // type.
 func (s *Host) summonedVehicle(typ string, feet mgl32.Vec3, yaw float32, event string) (conf world.EntityConfig, placed func(e *world.Entity), ok bool) {
@@ -387,5 +387,6 @@ func (s *Host) summonedVehicle(typ string, feet mgl32.Vec3, yaw float32, event s
 	if event == boatSinkEvent {
 		b.motion.Columns.NoFloat, b.motion.Columns.NoRide = true, true
 	}
-	return b.config(id, rid, feet.Add(mgl32.Vec3{0, vehicle.BoatOffset, 0}), rot), func(e *world.Entity) { b.entity = e }, true
+	// BDS puts a summoned boat by its middle, a cart by its feet.
+	return b.config(id, rid, feet, rot), func(e *world.Entity) { b.entity = e }, true
 }

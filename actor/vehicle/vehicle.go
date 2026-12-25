@@ -8,7 +8,10 @@ package vehicle
 
 import (
 	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/entity/path"
+	"github.com/helix-bedrock/entity/physics"
 	"github.com/helix-bedrock/helix/block/attach"
+	"github.com/helix-bedrock/helix/block/liquid"
 	"github.com/helix-bedrock/helix/block/shape"
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/helix/world"
@@ -54,6 +57,15 @@ const solidScan = 2
 func (s Solid) Near(lo, hi mgl32.Vec3) bool {
 	grow := mgl32.Vec3{solidScan, solidScan, solidScan}
 	return shape.Overlaps(lo.Sub(grow), hi.Add(grow), s.At, s.At.Add(mgl32.Vec3{s.Box[3], s.Box[4], s.Box[5]}))
+}
+
+// current is the push of the water or lava a vehicle with the box lo..hi lies in. The box looked in
+// is shrunk as a mob's is (physics.Body.LiquidBoxes): of one as low as a boat only its middle's
+// height is left.
+func (w World) current(r *world.Region, lo, hi mgl32.Vec3) mgl32.Vec3 {
+	body := physics.Body{Box: path.Box{Min: path.Vec3{X: lo[0], Y: lo[1], Z: lo[2]}, Max: path.Vec3{X: hi[0], Y: hi[1], Z: hi[2]}}}
+	lava, water := body.LiquidBoxes()
+	return liquid.Push(w.Shapes.Blocks, r, liquid.Covered(lava), liquid.Covered(water))
 }
 
 // ColumnsIn looks for bubble columns in the box lo..hi: whether there is one that pulls down

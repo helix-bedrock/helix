@@ -116,9 +116,11 @@ func CartBox(pos mgl32.Vec3) (lo, hi mgl32.Vec3) {
 // cartSolidBox is a cart's box from its lower corner, as another cart's move meets it.
 var cartSolidBox = registry.Box{0, 0, 0, 2 * CartHalfWidth, CartHeight, 2 * CartHalfWidth}
 
-// Fall is the start of the cart's tick: gravity. It reports whether the cart is on a rail,
+// Fall is the start of the cart's tick: the current it lies in and gravity. It reports whether the cart is on a rail,
 // which takes that away again and slows it: see Slow.
 func (c *Cart) Fall(w World, r *world.Region, pos mgl32.Vec3) bool {
+	lo, hi := CartBox(pos)
+	c.Vel = c.Vel.Add(w.current(r, lo, hi))
 	c.Vel[1] -= cartGravity
 	at := world.BlockAt(pos)
 	if !w.IsRail(r, at) && w.IsRail(r, at.Side(cube.FaceDown)) {
@@ -174,6 +176,9 @@ func (c *Cart) Start(w World, r *world.Region, start mgl32.Vec3, rider Rider) Ca
 func (c *Cart) Finish(w World, r *world.Region, st CartStep, solids []Solid) mgl32.Vec3 {
 	pos := c.moveBy(w, r, st.Pos, st.by, solids)
 	if !st.onRail {
+		// The current pushes it again where it ends, as measured on BDS.
+		lo, hi := CartBox(pos)
+		c.Vel = c.Vel.Add(w.current(r, lo, hi))
 		return pos
 	}
 	pos = c.afterRail(w, r, st.rail, st.from, st.dir, pos)

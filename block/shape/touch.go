@@ -1,6 +1,8 @@
 package shape
 
 import (
+	"math"
+
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/entity/physics"
 	"github.com/helix-bedrock/helix-data/blockname"
@@ -36,6 +38,31 @@ var restitution = map[string]float32{blockname.Slime: 1, blockname.Bed: 0.75, bl
 // Restitution is how bouncy the block called name (without its namespace) is: the share of its
 // falling speed what lands on it gets back upward, 0 for none, -1 for one that stops any bounce.
 func Restitution(name string) float32 { return restitution[identifier.Full(name)] }
+
+// Slime and honey slow what stands on them, by the same rule BDS runs for every actor (and entity
+// physics runs for mobs): it keeps standOnKeep plus standOnKeepPerVY of its vertical speed, unless
+// it goes up by standOnMaxVY or more.
+const (
+	standOnKeep      = 0.4
+	standOnKeepPerVY = 0.2
+	standOnMaxVY     = 0.1
+)
+
+// StandOnKeep is the share of its horizontal speed an item or boat resting at feet with the
+// vertical speed vy keeps a tick: 1 on any block but slime and honey.
+func (s Shapes) StandOnKeep(r *world.Region, feet mgl32.Vec3, vy float32) float32 {
+	if vy >= standOnMaxVY {
+		return 1
+	}
+	b, ok := r.Block(StandingOn(feet), 0)
+	if !ok {
+		return 1
+	}
+	if name := s.Blocks.Name(b); name != blockname.Slime && name != blockname.HoneyBlock {
+		return 1
+	}
+	return float32(math.Abs(float64(vy)))*standOnKeepPerVY + standOnKeep
+}
 
 // StandingOn is the block under feet, as BDS finds it for a
 // player standing on top of a block or on a lower one (a sensor, a slab): the block 0.2 under
@@ -180,9 +207,9 @@ func (s Shapes) BubblePush(r *world.Region, lo, hi mgl32.Vec3, vy float32) (floa
 	return s.BubblePushCells(r, lo, hi, vy, false)
 }
 
-// BubblePushCells is BubblePush; insideOnly skips the cells at a column's top, as BDS does
-// for a boat, whose top is its buoyancy's business.
-func (s Shapes) BubblePushCells(r *world.Region, lo, hi mgl32.Vec3, vy float32, insideOnly bool) (float32, bool) {
+// BubblePushCells is BubblePush; with deep the cells at a column's top push as the ones under
+// them do, as measured on BDS for a boat.
+func (s Shapes) BubblePushCells(r *world.Region, lo, hi mgl32.Vec3, vy float32, deep bool) (float32, bool) {
 	from, to := CellsIn(lo, hi)
 	in := false
 	air := s.Blocks.Air()
@@ -198,10 +225,7 @@ func (s Shapes) BubblePushCells(r *world.Region, lo, hi mgl32.Vec3, vy float32, 
 					continue
 				}
 				above, _ := r.Block(cube.Pos{x, y + 1, z}, 0)
-				if insideOnly && above == air {
-					continue
-				}
-				vy = physics.BubblePush(vy, down, above == air)
+				vy = physics.BubblePush(vy, down, !deep && above == air)
 				in = true
 			}
 		}

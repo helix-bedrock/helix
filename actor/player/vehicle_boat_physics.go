@@ -34,8 +34,8 @@ const BoatBuoyancyData = `{"apply_gravity":true,"base_buoyancy":1.0,"big_wave_pr
 const newline = "\n"
 
 // physics is one tick of an empty boat's movement. Region tick.
-// think works out a boat's move with nobody steering it (see thought): players pushing it,
-// floating, friction and the collision.
+// think works out a boat's move with nobody steering it (see thought): players and the current pushing
+// it, friction, the collision and floating.
 func (b *Boat) think(e *world.Entity) {
 	r := e.Region()
 	if r == nil || b.gone || b.Driver() != nil {
@@ -121,7 +121,7 @@ func (b *Boat) plan(r *world.Region, e *world.Entity) thought {
 	b.savedGround = false
 	b.pushedByPlayers(r, e, pos)
 	w := b.s.vehicles()
-	if !b.motion.Float(w, r, pos, ground) {
+	if !b.motion.Drift(w, r, pos, ground) {
 		return thought{ok: true, rest: true}
 	}
 	lo, hi := vehicle.BoatBox(pos)

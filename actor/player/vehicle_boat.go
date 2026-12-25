@@ -116,8 +116,8 @@ type Boat struct {
 	name   string
 	// next is the move its think step worked out.
 	next thought
-	// savedGround is the OnGround it was saved with, read by its first move after a load:
-	// a sunk boat resting on the ground has no up or down speed to find the ground again.
+	// savedGround is whether its first move starts on the ground: as it was saved, since a sunk boat at
+	// rest has no up or down speed to find the ground again, and true for a new boat, as BDS.
 	savedGround bool
 
 	gone               bool
@@ -191,7 +191,7 @@ func (s *Host) newBoat(wood int32, chest bool) *Boat {
 	if wood < 0 || int(wood) >= len(boatWoods) {
 		wood = 0
 	}
-	b := &Boat{s: s, wood: wood, integrity: boatIntegrity, leashHolder: behavior.NoID}
+	b := &Boat{s: s, wood: wood, integrity: boatIntegrity, leashHolder: behavior.NoID, savedGround: true}
 	b.seats = ride.New(boatRideRules(wood, chest))
 	if chest {
 		b.chest = &Chest{s: s, lead: true, machine: chestBoatSlots, boat: b}
@@ -308,6 +308,8 @@ func (b *Boat) tick(e *world.Entity) {
 	if b.leashTick(r, e); b.gone {
 		return
 	}
+	// speed is what it moved at: the water and gravity have already changed its own for the next tick.
+	var speed mgl32.Vec3
 	if b.Driver() == nil {
 		if b.driven {
 			b.driven, b.traceTicks = false, boatTraceTicks
@@ -316,6 +318,7 @@ func (b *Boat) tick(e *world.Entity) {
 		from := e.Position()
 		b.physics(r, e)
 		b.moved = e.Position().Sub(from)
+		speed = b.moved
 		if b.traceTicks > 0 {
 			b.traceTicks--
 			b.s.log.Debug("boat after", "pos", e.Position(), "vel", b.motion.Vel)
@@ -333,7 +336,7 @@ func (b *Boat) tick(e *world.Entity) {
 		return
 	}
 	lo, hi = vehicle.BoatBox(e.Position())
-	b.water.look(b.s, e, b.s.bodyInWater(r, lo, hi), lo.Add(hi).Mul(0.5), b.motion.Vel)
+	b.water.look(b.s, e, b.s.bodyInWater(r, lo, hi), lo.Add(hi).Mul(0.5), speed)
 	if len(b.seats.Riders()) == 0 && b.s.vehiclePortal(r, e, lo, hi, &b.stay) {
 		return
 	}

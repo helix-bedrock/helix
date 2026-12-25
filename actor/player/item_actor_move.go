@@ -5,9 +5,7 @@ import (
 
 	"github.com/go-gl/mathgl/mgl32"
 
-	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix/block/liquid"
-	"github.com/helix-bedrock/helix/block/shape"
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/chunk"
@@ -98,46 +96,21 @@ func (s *Host) leaveForDimension(e *world.Entity, saved *chunk.Entity, trip port
 	return mcdb.ChunkPos{int32(block[0] >> 4), int32(block[2] >> 4)} //nolint:gosec // chunk coordinates fit int32
 }
 
-// Slime and honey on items, by the same rules BDS runs for every actor (and entity physics
-// runs for mobs): an item landing on slime or a bed bounces (see shape.Bounce),
-// one resting on slime or honey keeps only 0.4 plus a fifth of its vertical speed of its
-// horizontal speed, and each honey block its box is in keeps 0.4 of its horizontal speed and
-// holds its fall at 0.12 a tick. Items never sneak, so nothing turns these off.
-const (
-	standOnKeep      = 0.4
-	standOnKeepPerVY = 0.2
-	standOnMaxVY     = 0.1
-)
-
 // itemStickyBlocks slows an item by the slime or honey it rests on, then by the honey blocks
 // its box is in, and lets the bubble columns it is in push it, after its move as BDS's
-// stand-on and entity inside systems run.
+// stand-on and entity inside systems run: honey keeps 0.4 of its horizontal speed for each block and
+// holds its fall at 0.12 a tick. Items never sneak, so nothing turns these off.
 func (i *ItemActor) itemStickyBlocks(r *world.Region, pos mgl32.Vec3, inWater bool) {
 	if i.onGround {
-		i.standOnSlow(r, pos)
+		k := i.s.shapes().StandOnKeep(r, pos.Sub(mgl32.Vec3{0, ItemHalfSize, 0}), i.vel[1])
+		i.vel[0] *= k
+		i.vel[2] *= k
 	}
 	lo, hi := smallBox(pos)
 	if !inWater {
 		i.vel = i.s.shapes().InHoney(r, lo, hi, i.vel)
 	}
 	i.vel[1], _ = i.s.shapes().BubblePush(r, lo, hi, i.vel[1])
-}
-
-// standOnSlow is slime's and honey's stand-on slowdown for an item resting on one.
-func (i *ItemActor) standOnSlow(r *world.Region, pos mgl32.Vec3) {
-	if i.vel[1] >= standOnMaxVY {
-		return
-	}
-	b, ok := r.Block(shape.StandingOn(pos.Sub(mgl32.Vec3{0, ItemHalfSize, 0})), 0)
-	if !ok {
-		return
-	}
-	if name := i.s.reg.Blocks.Name(b); name != blockname.Slime && name != blockname.HoneyBlock {
-		return
-	}
-	k := abs32(i.vel[1])*standOnKeepPerVY + standOnKeep
-	i.vel[0] *= k
-	i.vel[2] *= k
 }
 
 // BDS 1.26.70's push out of blocks, which only items and experience orbs run.

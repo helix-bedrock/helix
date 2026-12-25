@@ -20,18 +20,17 @@ const (
 	liquidLevels = 9
 )
 
-// An empty boat's own movement, as BDS 1.26.60's systems run it for a boat no client
-// steers, each tick in this order:
-//   - IncreaseBuoyancyTimer: the wave timer.
-//   - CheckAndAddBuoyancyFloatRequest: whether it floats or must come up.
-//   - BuoyancyGravity: apply_gravity pulls it down.
-//   - BuoyancyFloat: the water lifts it to its waterline, rocking on the timer.
-//   - BoatMoveFriction: water, the ground under it or nothing slows it.
+// An empty boat's own movement, as BDS 1.26.70 runs it for a boat no client steers, each tick in this
+// order, measured in streams, columns and falls:
+//   - the current of the liquid at its middle pushes it, and friction slows it: water, the
+//     ground under it or nothing;
+//   - it moves through the blocks' collision boxes;
+//   - bubble columns push it;
+//   - gravity (apply_gravity) pulls it down, and the water lifts it to its waterline, rocking on
+//     the wave timer. So a boat just put down hangs a tick.
 //
-// Then it moves through the blocks' collision boxes. The numbers of the buoyant component
-// are entities/boat.json's: base_buoyancy 1, movement_type waves, big_wave_probability 0.03,
-// big_wave_speed 10, liquid_blocks water. Which way BDS orders the friction system against
-// the move is not read yet; Helix slows it before moving, as Java's boat did.
+// The numbers of the buoyant component are entities/boat.json's: base_buoyancy 1, movement_type
+// waves, big_wave_probability 0.03, big_wave_speed 10, liquid_blocks water.
 const (
 	// BoatWidth and BoatHeight are collision_box.
 	BoatWidth  = 1.4
@@ -61,6 +60,9 @@ const (
 	boatFloatSpeed  = 0.05
 	boatWaterDrag   = 0.9
 	boatStillSpeed2 = 1e-8
+	// boatFrictions is how often the friction slows it each tick, as measured in a stream, on
+	// stone, ice, blue ice and slime.
+	boatFrictions = 2
 )
 
 // bigWave is big_wave_speed when BDS's draw falls under big_wave_probability, else 1.
@@ -84,10 +86,17 @@ func (w World) boatFloat(r *world.Region, at cube.Pos, y float32) (floats, resur
 	return w.liquidHeight(r, at) > y, false
 }
 
-// boatWater reports whether the block at pos is one of the boat's liquid_blocks: water.
+// waterLayers are a block's layers: a bubble column and a waterlogged block have their water in the second.
+const waterLayers = 2
+
+// boatWater reports whether the block at pos is or holds one of the boat's liquid_blocks: water.
 func (w World) boatWater(r *world.Region, pos cube.Pos) bool {
-	b, ok := r.Block(pos, 0)
-	return ok && w.Shapes.Blocks.Properties(b).Material == registry.MaterialWater
+	for layer := range uint8(waterLayers) {
+		if b, ok := r.Block(pos, layer); ok && w.Shapes.Blocks.Properties(b).Material == registry.MaterialWater {
+			return true
+		}
+	}
+	return false
 }
 
 // liquidHeight matches BDS of the liquid at
@@ -168,43 +177,63 @@ func BoatBox(pos mgl32.Vec3) (lo, hi mgl32.Vec3) {
 // boatSolidBox is a boat's box from its lower corner, as another vehicle's move meets it.
 var boatSolidBox = registry.Box{0, 0, 0, BoatWidth, BoatHeight, BoatWidth}
 
-// Float is the start of an empty boat's tick at pos: the waves, gravity, the lift of the
-// water and friction. It reports whether the boat then moves at all: one at rest on the
-// ground does not. The caller lists what is around its box and calls Move.
-func (b *Boat) Float(w World, r *world.Region, pos mgl32.Vec3, ground bool) (moves bool) {
-	b.timer += float64((float32(math.Sqrt(float64(b.Vel[0]*b.Vel[0]+b.Vel[2]*b.Vel[2])))*boatTimerSpeed + 1) * bigWave() * boatTimerStep)
+// Drift is the start of an empty boat's tick at pos: the current that pushes it and the friction. It
+// reports whether the boat then moves at all: a sunk one at rest on the ground does not. The
+// caller lists what is around its box and calls Move.
+func (b *Boat) Drift(w World, r *world.Region, pos mgl32.Vec3, ground bool) (moves bool) {
+	if ground {
+		// Slime and honey slow it as they slow items.
+		k := w.Shapes.StandOnKeep(r, pos.Sub(mgl32.Vec3{0, BoatOffset, 0}), b.Vel[1])
+		b.Vel[0] *= k
+		b.Vel[2] *= k
+	}
+	lo, hi := BoatBox(pos)
+	b.Vel = b.Vel.Add(w.current(r, lo, hi))
 	at := world.BlockAt(pos)
 	floats, resurface := w.boatFloat(r, at, pos[1])
-	buoyant, waving := b.Columns.Buoyant()
-	if !buoyant {
-		// Sunk: no buoyant component, so nothing floats it and, as BDS, nothing pulls it
-		// down either: its gravity is the buoyant one's. It keeps whatever up or down speed
-		// it has (the drag down kick of a live sink) until it hits something.
-		floats, resurface = false, false
-	} else {
-		b.Vel[1] = (b.Vel[1] - boatGravity) * boatGravityDrag
+	f := w.boatFriction(r, at, !b.sunk() && (floats || resurface), ground)
+	for range boatFrictions {
+		b.Vel[0] *= f
+		b.Vel[2] *= f
 	}
-	if floats || resurface {
-		sub, waves := float32(1), float32(0)
-		if floats {
-			sub = min(max((boatBuoyancy-(pos[1]-float32(math.Floor(float64(pos[1])))))*boatFloatScale+boatFloatLift, 0), 1)
-			if waving {
-				// movement_type waves; a column group's none floats it flat.
-				waves = float32(math.Sin(b.timer)+1) * boatWaveHeight
-			}
-		}
-		if sub != 0 {
-			b.Vel[1] = min((sub-waves-boatFloatLift)*boatFloatRate, b.Vel[1]*boatFloatKeep+boatFloatSpeed)
-		}
-	}
-	f := w.boatFriction(r, at, floats || resurface, ground)
-	b.Vel[0] *= f
-	b.Vel[2] *= f
-	if b.Vel.LenSqr() < boatStillSpeed2 && ground {
+	if b.Vel.LenSqr() < boatStillSpeed2 && ground && b.sunk() {
 		b.Vel = mgl32.Vec3{}
 		return false
 	}
 	return true
+}
+
+// sunk reports whether the boat has lost its buoyant component.
+func (b *Boat) sunk() bool {
+	buoyant, _ := b.Columns.Buoyant()
+	return !buoyant
+}
+
+// float is the end of an empty boat's tick, at pos after its move: gravity and the lift of the water,
+// for the next tick's move. A sunk boat has neither, as BDS: its gravity is the buoyant component's.
+// It keeps whatever up or down speed it has (the drag down kick of a live sink) until it hits something.
+func (b *Boat) float(w World, r *world.Region, pos mgl32.Vec3) {
+	b.timer += float64((float32(math.Sqrt(float64(b.Vel[0]*b.Vel[0]+b.Vel[2]*b.Vel[2])))*boatTimerSpeed + 1) * bigWave() * boatTimerStep)
+	if b.sunk() {
+		return
+	}
+	_, waving := b.Columns.Buoyant()
+	b.Vel[1] = (b.Vel[1] - boatGravity) * boatGravityDrag
+	floats, resurface := w.boatFloat(r, world.BlockAt(pos), pos[1])
+	if !floats && !resurface {
+		return
+	}
+	sub, waves := float32(1), float32(0)
+	if floats {
+		sub = min(max((boatBuoyancy-(pos[1]-float32(math.Floor(float64(pos[1])))))*boatFloatScale+boatFloatLift, 0), 1)
+		if waving {
+			// movement_type waves; a column group's none floats it flat.
+			waves = float32(math.Sin(b.timer)+1) * boatWaveHeight
+		}
+	}
+	if sub != 0 {
+		b.Vel[1] = min((sub-waves-boatFloatLift)*boatFloatRate, b.Vel[1]*boatFloatKeep+boatFloatSpeed)
+	}
 }
 
 // Move is the boat's move from pos through the blocks and solids, the other boats and carts
@@ -233,8 +262,9 @@ func (b *Boat) Move(w World, r *world.Region, pos mgl32.Vec3, ground bool, solid
 	if hitY {
 		b.Vel[1] = w.Shapes.Bounce(r, mgl32.Vec3{pos[0], lo[1], pos[2]}, b.Vel[1])
 	}
-	// The entity inside system after the move: the bubble column cells under a column's
-	// top push the boat as they push anything else.
+	// The entity inside system after the move: every bubble column cell pushes the boat, the
+	// one at the column's top no more than the ones under it.
 	b.Vel[1], _ = w.Shapes.BubblePushCells(r, lo, hi, b.Vel[1], true)
+	b.float(w, r, pos)
 	return pos, onGround
 }
