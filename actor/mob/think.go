@@ -427,6 +427,10 @@ type Snapshot struct {
 	chasing                  bool
 	inCaravan                bool
 	caravanHead, caravanTail behavior.ID
+	// leashHolder is the entity holding the mob's leash, NoID for none; named is whether it has a
+	// name tag. Both are for filter tests of other mobs.
+	leashHolder behavior.ID
+	named       bool
 	// equip is the equipment, for other mobs' has_equipment tests.
 	equip [EquipSlots]behavior.Item
 	// lovePartner, loveLeader, willing and breedFood are the make_love state (love.go).
@@ -497,6 +501,7 @@ func (m *Mob) snapshot() {
 	s.breedReady = m.states != nil && m.states.Breedable != nil && m.states.Breedable.Cooldown() <= 0
 	s.trusted, s.hasTrust = m.trusted, m.hasTrust()
 	s.chasing, s.inCaravan, s.caravanHead, s.caravanTail = m.chasing, m.InCaravan(), m.caravanHead, m.caravanTail
+	s.leashHolder, s.named = m.leashHolder, m.Named()
 	s.riders, s.vehicle = append(s.riders[:0], m.ride.riders...), m.ride.vehicle
 	s.offering, s.offerTicks = m.transport.offering, m.transport.offerTicks
 	s.rideable = m.ride.seats != nil

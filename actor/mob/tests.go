@@ -144,11 +144,18 @@ func (t tester) more(test *definition.Test, a behavior.Actor, m *Mob, s *Snapsho
 			}
 		}
 		return definition.CompareBool(op, slices.Contains(fam, test.Text()), true), true
-	case filtername.InCaravan, filtername.IsLeashedTo,
-		filtername.HasNametag, filtername.IsAvoidingMobs,
-		filtername.HasSameEquipmentInSlotAs, filtername.HasTradeSupply:
-		// Nothing a mob or player can have yet: caravans, leash targets, name tags, avoiding
-		// and trades are not hooked up.
+	case filtername.InCaravan:
+		c, ok := a.(behavior.CaravanMember)
+		return definition.CompareBool(op, ok && c.InCaravan(), test.Bool()), true
+	case filtername.IsLeashedTo:
+		// The mob the filter belongs to is on a leash the subject holds.
+		return definition.CompareBool(op, leashHolderOf(t.self) == a.ID(), test.Bool()), true
+	case filtername.HasNametag:
+		return definition.CompareBool(op, hasNameTag(a), test.Bool()), true
+	case filtername.IsAvoidingMobs:
+		return definition.CompareBool(op, a.Flag(behavior.FlagAvoidingMobs), test.Bool()), true
+	case filtername.HasSameEquipmentInSlotAs, filtername.HasTradeSupply:
+		// Not hooked up yet: comparing what two actors wear, and whether a trader has offers left.
 		return definition.CompareBool(op, false, test.Bool()), true
 	case filtername.HasMobEffect:
 		return definition.CompareBool(op, t.hasMobEffect(a, m, s, test.Text()), true), true
@@ -558,4 +565,28 @@ func (m *Mob) hasGroup(name string) bool {
 		}
 	}
 	return has
+}
+
+// leashHolderOf is the entity holding a's leash, NoID for none and for what is not a mob.
+func leashHolderOf(a behavior.Actor) behavior.ID {
+	switch o := a.(type) {
+	case *Mob:
+		return o.leashHolder
+	case stateMob:
+		return o.leashHolder
+	case *Snapshot:
+		return o.leashHolder
+	}
+	return behavior.NoID
+}
+
+// hasNameTag reports whether a has a name: a mob its name tag, a player always its own name.
+func hasNameTag(a behavior.Actor) bool {
+	switch o := a.(type) {
+	case *Mob:
+		return o.Named()
+	case *Snapshot:
+		return o.named
+	}
+	return a.IsPlayer()
 }
