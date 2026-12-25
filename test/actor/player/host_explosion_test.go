@@ -367,3 +367,31 @@ func TestCartBlastOnlyPushes(t *testing.T) {
 		}
 	})
 }
+
+// TestCreeperBlastStrength lets a creeper go off beside lit TNT. Measured on BDS 1.26.70: how strong the
+// push is depends on the way from the creeper's eyes, where it goes on the way from its feet.
+func TestCreeperBlastStrength(t *testing.T) {
+	t.Parallel()
+	const (
+		creeperPower, slack = 3, 0.001
+		dist, away          = 3.0566, 0.4987
+	)
+	w := playertest.OpenFloor(t)
+	letBlast(t, w)
+	w.Freeze()
+	feet := mgl32.Vec3{8.5, 200, 8.5}
+	var creeper *player.Mob
+	w.Run(func(r *world.Region) { creeper, _ = w.Host.SpawnMob(r, entityname.Creeper, feet, 0) })
+	w.Run(func(r *world.Region) {
+		feet = creeper.Entity().Position()
+		tnt := w.Host.SpawnTNT(r, feet.Add(mgl32.Vec3{dist, 0, 0}), 80, nil)
+		v := playertest.Loose(tnt).Velocity
+		*v = mgl32.Vec3{}
+		x := player.NewExplosion(feet, creeperPower)
+		x.Source, x.Cause = creeper.Entity(), player.DamageEntityExplosion
+		w.Host.Explode(r, x)
+		if mgl32.Abs(v[0]-away) > slack {
+			t.Errorf("the blast pushes the TNT away at %.4f, want %.4f", v[0], away)
+		}
+	})
+}

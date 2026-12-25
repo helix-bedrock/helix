@@ -57,13 +57,14 @@ func (s *Host) blastEntities(r *world.Region, e *Explosion, underwater bool) {
 	}
 }
 
-// center is where the entity that exploded was, which how far others are is measured from: Pos for a blast of none.
+// center is where how far others are is measured from: Pos for a blast of no entity, else the entity's
+// eyes. As measured on BDS 1.26.70, a creeper's blast is weaker at its feet than at its eyes.
 func (e *Explosion) center() mgl32.Vec3 {
 	switch {
 	case e.SourceAt != nil:
 		return *e.SourceAt
 	case e.Source != nil:
-		return e.Source.Position()
+		return blastAim(e.Source)
 	}
 	return e.Pos
 }
