@@ -14,6 +14,7 @@ import (
 	"github.com/helix-bedrock/helix-data/statename"
 	"github.com/helix-bedrock/helix/actor/player"
 	"github.com/helix-bedrock/helix/debug/sim"
+	"github.com/helix-bedrock/helix/internal/nbtnum"
 	"github.com/helix-bedrock/world/cube"
 )
 
@@ -166,7 +167,7 @@ func TestHealthOverRejoin(t *testing.T) {
 }
 
 // TestEggSetsTrialSpawner uses a spawn egg on trial spawners. Measured on BDS 1.26.70: it is used up, no mob appears,
-// both configs have its mob alone, and the spawner waits for players with it.
+// both configs have its mob alone, and the spawner waits for players with it, an ominous one still ominous.
 func TestEggSetsTrialSpawner(t *testing.T) {
 	t.Parallel()
 	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Minute)
@@ -178,8 +179,14 @@ func TestEggSetsTrialSpawner(t *testing.T) {
 		"gamemode survival @a", "gamerule domobspawning false",
 		fmt.Sprintf("setblock %d %d %d %s", at[0], at[1], at[2], blockname.TrialSpawner),
 	})
-	for _, c := range []struct{ mob, egg string }{{entityname.Husk, itemname.HuskSpawnEgg}, {entityname.Pig, itemname.PigSpawnEgg}} {
+	for _, c := range []struct {
+		mob, egg string
+		ominous  bool
+	}{{entityname.Husk, itemname.HuskSpawnEgg, false}, {entityname.Pig, itemname.PigSpawnEgg, false}, {entityname.Husk, itemname.HuskSpawnEgg, true}} {
 		mob := c.mob
+		if c.ominous {
+			runLines(t, s.w, []string{fmt.Sprintf("setblock %d %d %d %s [\"%s\"=true]", at[0], at[1], at[2], blockname.TrialSpawner, statename.Ominous)})
+		}
 		s.do(ctx, t, step{at: at, face: cube.FaceUp, hold: c.egg + " 2"})
 		sprint(t, s.w.Dim.Scheduler(), 2)
 		onPlayer(ctx, t, s.w, s.bot, func(p *player.Player) {
@@ -201,8 +208,12 @@ func TestEggSetsTrialSpawner(t *testing.T) {
 				t.Errorf("%s: not the next mob: %s", mob, saved)
 			}
 			b, _ := r.Block(at, 0)
-			if st := p.Host().Registry().Blocks.States(b)[statename.TrialSpawnerState]; st != int32(1) {
+			states := p.Host().Registry().Blocks.States(b)
+			if st := states[statename.TrialSpawnerState]; st != int32(1) {
 				t.Errorf("%s: state %v, want 1", mob, st)
+			}
+			if got := states[statename.Ominous]; got != nbtnum.Bool(c.ominous) {
+				t.Errorf("%s: ominous %v, want %v", mob, got, c.ominous)
 			}
 			for _, e := range r.AppendEntities(nil) {
 				if _, ok := e.Owner().(*player.Mob); ok {
@@ -211,22 +222,4 @@ func TestEggSetsTrialSpawner(t *testing.T) {
 			}
 		})
 	}
-	// Measured too: an ominous one takes no egg.
-	runLines(t, s.w, []string{fmt.Sprintf("setblock %d %d %d %s [\"%s\"=true]", at[0], at[1], at[2], blockname.TrialSpawner, statename.Ominous)})
-	s.do(ctx, t, step{at: at, face: cube.FaceUp, hold: itemname.HuskSpawnEgg + " 2"})
-	sprint(t, s.w.Dim.Scheduler(), 2)
-	onPlayer(ctx, t, s.w, s.bot, func(p *player.Player) {
-		if n := p.Held().Count; n != 2 {
-			t.Errorf("ominous: %d eggs left, want 2", n)
-		}
-		r := p.Entity().Region()
-		if be, _ := r.BlockEntity(at); strings.Contains(fmt.Sprint(be.SaveData(at)), entityname.Husk) {
-			t.Error("ominous: the egg set its mob")
-		}
-		for _, e := range r.AppendEntities(nil) {
-			if _, ok := e.Owner().(*player.Mob); ok {
-				t.Error("ominous: a mob appeared")
-			}
-		}
-	})
 }

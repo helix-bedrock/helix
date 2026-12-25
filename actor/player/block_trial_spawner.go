@@ -326,14 +326,8 @@ func (t *TrialSpawner) TickBlockEntity(r *world.Region, pos cube.Pos) {
 
 // SetEntity makes typ the only mob of both configs, which keep the rest, and starts the spawner
 // afresh, as a spawn egg does on BDS 1.26.70, also in the middle of a run or while it cools
-// down: the mobs it made stay. An ominous spawner keeps its mobs: false.
-func (t *TrialSpawner) SetEntity(r *world.Region, pos cube.Pos, typ string) bool {
-	block, known := r.Block(pos, 0)
-	if known {
-		if _, ominous := t.trialBlock(block); ominous {
-			return false
-		}
-	}
+// down: the mobs it made stay, and an ominous spawner stays ominous.
+func (t *TrialSpawner) SetEntity(r *world.Region, pos cube.Pos, typ string) {
 	for _, c := range []*spawner.Config{&t.normal, &t.ominous} {
 		// The config is the spawner's own now, no longer the one it was named by.
 		c.Name, c.Mobs = "", []spawner.Mob{{Type: typ, Weight: spawner.MobWeight}}
@@ -341,10 +335,10 @@ func (t *TrialSpawner) SetEntity(r *world.Region, pos cube.Pos, typ string) bool
 	t.clearRun()
 	t.cooldownEnd, t.selectedLoot, t.spawnData = 0, "", nil
 	r.SendBlockEntity(pos)
-	if known {
-		t.setBlock(r, pos, block, trialInactive, false)
+	if block, known := r.Block(pos, 0); known {
+		_, ominous := t.trialBlock(block)
+		t.setBlock(r, pos, block, trialInactive, ominous)
 	}
-	return true
 }
 
 // clearRun forgets the run: counters, players, tracked mobs and the next spawn time. True
