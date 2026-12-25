@@ -123,7 +123,7 @@ func InsideMob(k inside.Key, b Bare) (*Mob, Inside) {
 		hp:    newHealth(defaultHealth), speedAttr: newMovement(), knockback: newKnockback(), followRange: newFollowRange(),
 	}
 	m.ride.vehicle, m.ride.left = behavior.NoID, behavior.NoID
-	m.v = view{r: b.Region, m: m}
+	m.v = view{r: b.Region, m: m, rnd: m.rnd}
 	if b.Runtime != nil {
 		m.v.blocks = b.Runtime.Blocks
 	}

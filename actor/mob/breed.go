@@ -154,13 +154,18 @@ func (m *Mob) mate(id behavior.ID) {
 	pm.snapshot()
 }
 
-// BredExperience is experience_reward's on_bred: each expression rounded, summed.
+// BredExperience is experience_reward's on_bred; 0 without one.
 func (m *Mob) BredExperience() int32 {
 	if m.states == nil || m.states.ExperienceReward == nil {
 		return 0
 	}
-	var sum int32
-	for _, src := range m.states.ExperienceReward.OnBred {
+	return m.rewardSum(m.states.ExperienceReward.OnBred)
+}
+
+// rewardSum is what experience_reward's expressions are worth together: each rounded to the
+// nearest whole number, as on BDS. Molang that does not compile counts 0.
+func (m *Mob) rewardSum(expressions []string) (sum int32) {
+	for _, src := range expressions {
 		if e, err := ParseMolang(src); err == nil {
 			sum += int32(math.Round(float64(e.Eval(m))))
 		}

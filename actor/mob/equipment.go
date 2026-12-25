@@ -132,19 +132,12 @@ func (m *Mob) LootTable() string {
 	return m.states.Loot.Table
 }
 
-// DeathExperience is minecraft:experience_reward's on_death, its expressions summed and
-// rounded down; 0 without one. Molang that does not compile counts 0.
+// DeathExperience is experience_reward's on_death; 0 without one.
 func (m *Mob) DeathExperience() int32 {
 	if m.states == nil || m.states.ExperienceReward == nil {
 		return 0
 	}
-	var sum float32
-	for _, src := range m.states.ExperienceReward.OnDeath {
-		if e, err := ParseMolang(src); err == nil {
-			sum += e.Eval(m)
-		}
-	}
-	return int32(max(sum, 0))
+	return m.rewardSum(m.states.ExperienceReward.OnDeath)
 }
 
 // sculkHitTicks is the last-hit-by-player time a sculk catalyst sets while it works out a
