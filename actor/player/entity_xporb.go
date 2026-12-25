@@ -338,6 +338,7 @@ func (o *XPOrb) tick(e *world.Entity) {
 	}
 	drag := float32(looseDrag)
 	if onGround {
+		drag = itemGroundDrag
 		if b, ok := r.Block(world.BlockAt(pos).Side(cube.FaceDown), 0); ok && b != o.s.reg.Blocks.Air() {
 			drag = o.s.reg.Blocks.Properties(b).Friction * looseDrag
 		}
