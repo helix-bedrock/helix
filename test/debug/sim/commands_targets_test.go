@@ -60,6 +60,8 @@ func replaceItemCommand(t *testing.T, w *sim.World) {
 		{"tp @s 0 100 0", ""},
 		{"clear @s", ""},
 		{"replaceitem entity @s slot.hotbar 0 stone 5", `+replaceitem.success.entity ["slot.hotbar" "0" "Probe" "5" "Stone"]`},
+		{"replaceitem entity @s slot.hotbar 0 ender_pearl 20", `+replaceitem.success.entity ["slot.hotbar" "0" "Probe" "20" "Ender Pearl"]`},
+		{"testfor @s[hasitem={item=ender_pearl,quantity=16}]", `+testfor.success ["Probe"]`},
 		{"replaceitem entity @s slot.hotbar 0 stone 1 1", `+replaceitem.success.entity ["slot.hotbar" "0" "Probe" "1" "Granite"]`},
 		{"replaceitem entity @s slot.hotbar 0 wool 1 3", `+replaceitem.success.entity ["slot.hotbar" "0" "Probe" "1" "Light Blue Wool"]`},
 		{"give @s white_wool 2 1", `+give.success ["Orange Wool" "2" "Probe"]`},

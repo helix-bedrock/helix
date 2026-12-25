@@ -187,7 +187,8 @@ func (w replacement) item(h *player.Host, out *command.Output) (player.ItemStack
 		return it, false
 	}
 	if !it.Empty() {
-		it.Count = uint8(w.count()) //nolint:gosec // at most replaceMax
+		// More than a stack holds is cut to a full stack; the answer still names what was asked for.
+		it.Count = min(uint8(w.count()), it.MaxStack(h.Registry())) //nolint:gosec // at most replaceMax
 	}
 	return it, true
 }
