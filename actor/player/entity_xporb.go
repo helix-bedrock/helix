@@ -288,12 +288,12 @@ func (o *XPOrb) think(e *world.Entity) {
 		vel[2] = (rand.Float32() - rand.Float32()) * xpOrbLavaSide //nolint:gosec // an orb's path, not a secret
 		st.lava = true
 	}
-	// BDS gives an orb's position as it is, where it takes half the box off an item's.
+	middle := orbMiddle(e.Position())
 	o.body.thinking = true
-	o.body.pushOut(r, e, e.Position(), e.Position())
+	o.body.pushOut(r, e, e.Position(), middle)
 	o.body.thinking = false
-	*vel, st.stops = o.s.slowedMove(r, e.Position(), ItemHalfSize, *vel)
-	st.pos, st.hitY = o.body.collide(r, e.Position())
+	*vel, st.stops = o.s.slowedMove(r, middle, xpOrbHalfWidth, *vel)
+	st.pos, st.hitY = o.collide(r, e.Position())
 	o.next = st
 }
 
@@ -402,11 +402,24 @@ func (o *XPOrb) follow(r *world.Region, e *world.Entity) {
 	}
 }
 
+// orbMiddle is the middle of the box of an orb at pos, which is the middle of its bottom, unlike
+// an item's.
+func orbMiddle(pos mgl32.Vec3) mgl32.Vec3 { return pos.Add(mgl32.Vec3{0, xpOrbHeight / 2, 0}) }
+
+// orbBox is the box of an orb at pos.
+func orbBox(pos mgl32.Vec3) (lo, hi mgl32.Vec3) { return cubeBox(orbMiddle(pos), xpOrbHalfWidth) }
+
+// collide is where the orb's speed takes it from pos, stopped by the blocks as an item is.
+func (o *XPOrb) collide(r *world.Region, pos mgl32.Vec3) (out mgl32.Vec3, hitY bool) {
+	middle, hitY := o.body.collide(r, orbMiddle(pos))
+	return middle.Sub(mgl32.Vec3{0, xpOrbHeight / 2, 0}), hitY
+}
+
 // step moves the orb by d as far as the blocks let it, beside its own speed, which it keeps.
 func (o *XPOrb) step(r *world.Region, e *world.Entity, d mgl32.Vec3) {
 	vel := o.body.vel
 	o.body.vel = d
-	pos, _ := o.body.collide(r, e.Position())
+	pos, _ := o.collide(r, e.Position())
 	o.body.vel = vel
 	e.Apply(world.Movement{Pos: pos, Rot: e.Rotation(), OnGround: e.OnGround(), Tick: e.Tick()})
 }

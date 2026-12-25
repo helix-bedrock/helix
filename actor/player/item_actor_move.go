@@ -18,7 +18,7 @@ import (
 // blocks, as BDS grows the block's shape for the check of who is in it.
 const endPortalReach = 0.05
 
-// smallBox is the box of a dropped item or an experience orb at pos, which is its middle.
+// smallBox is the box of a dropped item at pos, which is its middle.
 func smallBox(pos mgl32.Vec3) (lo, hi mgl32.Vec3) {
 	return cubeBox(pos, ItemHalfSize)
 }
@@ -68,7 +68,7 @@ func (i *ItemActor) itemPortal(r *world.Region, e *world.Entity) bool {
 // orbPortal sends an experience orb that touches a portal through it, as itemPortal does a
 // dropped item. True if it went. Runs: the orb's region.
 func (o *XPOrb) orbPortal(r *world.Region, e *world.Entity) bool {
-	lo, hi := smallBox(e.Position())
+	lo, hi := orbBox(e.Position())
 	trip, ok := o.s.stepPortal(r, e, lo, hi, &o.stay)
 	if !ok {
 		return false

@@ -343,9 +343,8 @@ func (o *XPOrb) BlastBox() (lo, hi mgl32.Vec3, ok bool) {
 	if o.taken || o.entity == nil {
 		return lo, hi, false
 	}
-	at := o.entity.Position()
-	half := mgl32.Vec3{ItemHalfSize, ItemHalfSize, ItemHalfSize}
-	return at.Sub(half), at.Add(half), true
+	lo, hi = orbBox(o.entity.Position())
+	return lo, hi, true
 }
 
 // BlastHit takes from the orb's health, for what BDS's orbs take damage from: of
@@ -356,8 +355,7 @@ func (o *XPOrb) BlastHit(damage float32, src DamageSource) {
 	}
 	o.health -= int32(damage)
 	if o.health <= 0 {
-		o.taken = true
-		o.entity.Remove()
+		o.remove(o.entity)
 	}
 }
 

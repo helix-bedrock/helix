@@ -57,6 +57,51 @@ func TestOrbSeeks(t *testing.T) {
 	})
 }
 
+// TestOrbPath checks the way of orbs to a player against orbs recorded on BDS 1.26.70: one on the
+// ground, and one that slides over the edge of a block four up. Both look for the player when their
+// unique ID says, and rest with the bottom of their box on the block.
+func TestOrbPath(t *testing.T) {
+	t.Parallel()
+	p, d := meleeScene(t)
+	freeze(d)
+	feet := mgl32.Vec3{8.5, 100, 8.5}
+	runIn(t, d, func(r *world.Region) {
+		for x := range 16 {
+			for z := range 16 {
+				setNamed(t, p, r, cube.Pos{x, 99, z}, blockname.Bedrock, nil)
+			}
+		}
+		setNamed(t, p, r, cube.Pos{6, 103, 8}, blockname.Glass, nil)
+		p.entity.Apply(world.Movement{Pos: p.entity.Position().Sub(feetOf(p.entity.Position())).Add(feet), OnGround: true, Tick: p.entity.Tick()})
+		for _, c := range []struct {
+			id    int64
+			start mgl32.Vec3
+			at    map[int]mgl32.Vec3 // by the orb's tick
+			ticks int
+		}{
+			{-4294967290, mgl32.Vec3{6, 100, 4.1699}, map[int]mgl32.Vec3{24: {6, 100, 4.1699}, 35: {6.17699, 100, 4.47645}, 55: {6.71162, 100, 5.40245}, 65: {7.12533, 100, 6.11901}}, 65},
+			{-4294967241, mgl32.Vec3{6.6379, 104, 8.1225}, map[int]mgl32.Vec3{49: {6.6379, 104, 8.1225}, 52: {7.23519, 104, 8.24359}, 54: {7.58302, 103.17351, 8.3141}}, 54},
+		} {
+			// In reach of the player it may be taken at any tick, so it gets more than one try.
+			for done := false; !done; {
+				o := &XPOrb{s: p.s, value: 1, health: itemHealth}
+				o.body.s = p.s
+				o.entity = r.NewEntity(o.config(c.id, p.s.runtimeIDs.Add(1), c.start, world.Rotation{}))
+				r.Add(o.entity)
+				for n := 1; n <= c.ticks && !o.taken; n++ {
+					o.tick(o.entity)
+					if want, ok := c.at[n]; ok && !o.taken && !o.entity.Position().ApproxEqualThreshold(want, 1e-4) {
+						t.Errorf("orb %d at %v in tick %d, want %v", c.id, o.entity.Position(), n, want)
+					}
+				}
+				if done = !o.taken; done {
+					o.remove(o.entity)
+				}
+			}
+		}
+	})
+}
+
 // takeOrbs removes the orbs of r and returns what they were worth together.
 func takeOrbs(r *world.Region) (worth int32) {
 	for _, e := range r.AppendEntities(nil) {
