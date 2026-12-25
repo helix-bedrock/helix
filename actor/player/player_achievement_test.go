@@ -201,16 +201,6 @@ func TestFroglights(t *testing.T) {
 	})
 }
 
-// TestDiscountedTrade checks that only a price under the base price counts.
-func TestDiscountedTrade(t *testing.T) {
-	for count, want := range map[uint8]bool{9: true, 10: false, 11: false} {
-		off := tradeOffer{baseA: 10, buyA: ItemStack{Name: "minecraft:emerald", Count: count}}
-		if off.discounted() != want {
-			t.Errorf("paying %d of 10: %v", count, !want)
-		}
-	}
-}
-
 // TestMobUseAchievements checks the achievements of using an item on a mob: a dolphin counts the
 // first time it is fed, and a sulfur cube takes TNT from a survival player.
 func TestMobUseAchievements(t *testing.T) {

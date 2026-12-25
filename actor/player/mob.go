@@ -12,6 +12,7 @@ import (
 	"github.com/helix-bedrock/helix/actor/mob"
 	"github.com/helix-bedrock/helix/game/raid"
 	"github.com/helix-bedrock/helix/game/scoreboard"
+	"github.com/helix-bedrock/helix/game/trade"
 	"github.com/helix-bedrock/helix/game/village"
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/helix/world"
@@ -79,7 +80,7 @@ func (s *Host) setUpMobs() {
 		s.log.Error("raid waves not read", "err", err)
 	}
 	s.raidGroups = groups
-	if err := s.loadTradeTables(); err != nil {
+	if s.tradeTables, err = trade.Load(s.mobs.ParseFilter, s.log); err != nil {
 		s.log.Error("trade tables not read", "err", err)
 	}
 	if err := s.setUpSpawning(); err != nil {
@@ -179,7 +180,7 @@ type Mob struct {
 	// persisting are offers kept on the actor through a transformation into a mob without a
 	// trade table (a villager turned zombie), and cured is set on a cured villager until its
 	// trade table appears to take the cured discount (mob_cure.go).
-	persisting *villagerTrades
+	persisting *trade.Offers
 	cured      bool
 	// horseInv and horseView are the window slots of a horse container and who has them
 	// open (mob_horse.go).

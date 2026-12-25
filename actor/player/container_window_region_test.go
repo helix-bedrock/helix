@@ -7,6 +7,7 @@ import (
 
 	"github.com/helix-bedrock/entity/definition"
 	"github.com/helix-bedrock/helix-data/itemname"
+	"github.com/helix-bedrock/helix/game/trade"
 	"github.com/helix-bedrock/helix/internal/regiontest"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
@@ -33,9 +34,9 @@ func TestWindowOwnerInOtherRegion(t *testing.T) {
 	regiontest.Wait(t, d, far, func(r *world.Region) bool { return o.entity.Region() == r && m.entity.Region() == r })
 	freeze(d)
 	regiontest.Run(d, far, func(*world.Region) {
-		o.trades = &villagerTrades{player: p, offers: []tradeOffer{{
-			buyA: ItemStack{Name: itemname.Emerald, Count: 1}, sell: ItemStack{Name: itemname.Bread, Count: 1}, maxUses: 5, netID: 7,
-		}}}
+		o.trades = &villagerTrades{player: p, Offers: trade.Offers{List: []trade.Offer{{
+			BuyA: ItemStack{Name: itemname.Emerald, Count: 1}, Sell: ItemStack{Name: itemname.Bread, Count: 1}, MaxUses: 5, NetID: 7,
+		}}}}
 		m.chest.viewers = append(m.chest.viewers, p)
 	})
 	runIn(t, d, func(r *world.Region) {

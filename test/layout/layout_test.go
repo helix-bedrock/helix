@@ -63,7 +63,7 @@ var layers = []struct {
 	// 3 the world in memory
 	{"world", 3}, {"world/generator", 3}, {"world/level", 3}, {"internal/regiontest", 3},
 	// 2 tables frozen at boot
-	{"game/item", 2}, {"server/registry", 2}, {"internal/regtest", 2},
+	{"game/item", 2}, {"game/trade", 2}, {"server/registry", 2}, {"internal/regtest", 2},
 	// 1 values: never import world or the registry
 	{"game/*", 1}, {"command", 1}, {"server/*", 1}, {"debug/memwatch", 1}, {"internal/inside", 1}, {"internal/nbtnum", 1}, {"internal/alloctest", 1},
 }

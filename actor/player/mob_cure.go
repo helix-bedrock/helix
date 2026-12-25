@@ -6,6 +6,7 @@ import (
 	"github.com/helix-bedrock/helix/actor/mob"
 
 	"github.com/helix-bedrock/helix-data/entityname"
+	"github.com/helix-bedrock/helix/game/trade"
 )
 
 // What a transformation carries for trading, as BDS 1.26.60's transformation does after
@@ -65,8 +66,9 @@ func (m *Mob) passTrades(n *Mob, c state.TransformationConfig) {
 	case m.persisting != nil:
 		n.persisting = m.persisting
 	case m.trades != nil && m.persistsTrades():
-		t := &villagerTrades{offers: m.trades.offers, tierExp: m.trades.tierExp, riches: m.trades.riches, levelPlayer: behavior.NoID}
-		n.persisting = t
+		kept := m.trades.Offers
+		kept.Path = ""
+		n.persisting = &kept
 	}
 	keys := cureData()
 	copyIntData(m.m, n.m, keys[:])
@@ -95,7 +97,7 @@ func copyIntData(from, to *mob.Mob, keys []int) {
 func (o *Mob) adoptPersisting() {
 	t := o.persisting
 	o.persisting = nil
-	o.trades = &villagerTrades{offers: t.offers, tierExp: t.tierExp, riches: t.riches, levelPlayer: behavior.NoID}
+	o.trades = &villagerTrades{Offers: *t, levelPlayer: behavior.NoID}
 }
 
 // cureDiscounts runs once the cured villager's trade table is known: its cured discount, then
@@ -161,7 +163,7 @@ func clampDiscount(v, most int32) int32 {
 // curedPrice is the cured discounts' part of an offer's price: the low tier discount plus five
 // times the high tier one, each kept within the table's max_cured_discount, times the
 // offer's price multiplier.
-func (o *Mob) curedPrice(off *tradeOffer) int32 {
+func (o *Mob) curedPrice(off *trade.Offer) int32 {
 	cfg := o.m.TradeTable()
 	if cfg == nil {
 		return 0
@@ -169,7 +171,7 @@ func (o *Mob) curedPrice(off *tradeOffer) int32 {
 	low, _ := o.m.IntData(mob.DataLowCuredDiscount)
 	high, _ := o.m.IntData(mob.DataHighCuredDiscount)
 	low, high = clampDiscount(low, cfg.MaxCuredDiscount.Min), clampDiscount(high, cfg.MaxCuredDiscount.Max)
-	return int32(float32(low+5*high) * off.multA)
+	return int32(float32(low+5*high) * off.MultA)
 }
 
 // saveCured writes the cured discounts with the trade table, as BDS saves them.

@@ -13,6 +13,7 @@ import (
 	"github.com/helix-bedrock/helix/block/sculk"
 	"github.com/helix-bedrock/helix/game/item"
 	"github.com/helix-bedrock/helix/game/raid"
+	"github.com/helix-bedrock/helix/game/trade"
 	"github.com/helix-bedrock/helix/game/worldmap"
 
 	"github.com/helix-bedrock/helix/command"
@@ -334,7 +335,7 @@ type Host struct {
 	raidGroups raid.Groups
 	// tradeTables are the trade tables by path; tradeIDs numbers trade offers for the
 	// network (container_trade.go).
-	tradeTables map[string]*tradeTable
+	tradeTables map[string]*trade.Table
 	tradeIDs    atomic.Int32
 	// spawning is the natural mob spawner; nil when its data did not load.
 	spawning *spawning

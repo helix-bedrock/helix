@@ -12,6 +12,7 @@ import (
 	"github.com/helix-bedrock/entity/definition"
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/itemname"
+	"github.com/helix-bedrock/helix/game/trade"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
@@ -260,9 +261,9 @@ func TestStationsConserve(t *testing.T) {
 			for _, b := range s.stations {
 				setNamed(t, p, r, b.at, b.name, nil)
 			}
-			o.trades = &villagerTrades{tierExp: []int32{0}, offers: []tradeOffer{{
-				buyA: ItemStack{Name: itemname.Emerald, Count: 2}, baseA: 2, sell: ItemStack{Name: itemname.Emerald, Count: 2}, maxUses: 1 << 20, netID: 7,
-			}}}
+			o.trades = &villagerTrades{Offers: trade.Offers{TierExp: []int32{0}, List: []trade.Offer{{
+				BuyA: ItemStack{Name: itemname.Emerald, Count: 2}, BaseA: 2, Sell: ItemStack{Name: itemname.Emerald, Count: 2}, MaxUses: 1 << 20, NetID: 7,
+			}}}}
 			s.one.fill(r)
 			s.two.fill(r)
 			was := s.total(r)

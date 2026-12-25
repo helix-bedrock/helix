@@ -8,6 +8,7 @@ import (
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/entity/definition"
 	"github.com/helix-bedrock/entity/state"
+	"github.com/helix-bedrock/helix/game/trade"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
 )
@@ -122,9 +123,9 @@ func TestAnimalTradeAndCombustEvents(t *testing.T) {
 		}
 
 		// A trade refused, then started.
-		villager.trades = &villagerTrades{offers: []tradeOffer{{
-			buyA: ItemStack{Name: "minecraft:emerald", Count: 2}, sell: ItemStack{Name: "minecraft:bread", Count: 3}, maxUses: 5, netID: 7,
-		}}}
+		villager.trades = &villagerTrades{Offers: trade.Offers{List: []trade.Offer{{
+			BuyA: ItemStack{Name: "minecraft:emerald", Count: 2}, Sell: ItemStack{Name: "minecraft:bread", Count: 3}, MaxUses: 5, NetID: 7,
+		}}}}
 		p.window.trader = villager
 		refuse = true
 		if st := p.craftTrade(7, 2, false); st != protocol.ItemStackResponseStatusInvalidCraftRequest || p.requests.craft.active {
