@@ -37,6 +37,15 @@ const (
 	closeRetryWait = 1100 * time.Millisecond
 )
 
+// storeOrder keeps an older save of a chunk from being stored after a newer one: saves come from the
+// chunk's worker, and from any other when it is tied to something (PlayerSaves).
+type storeOrder struct {
+	// mu is held while the store gets the chunk.
+	mu sync.Mutex
+	// stored is the last save the store took (chunkSave.seq). Guarded by mu.
+	stored uint64
+}
+
 // unsavedChunk is an unloaded chunk the store did not take.
 type unsavedChunk struct {
 	// save is what is to be stored. Its column is never changed.
@@ -51,8 +60,8 @@ type unsavedChunk struct {
 // they are in live.
 func (u *unsavedChunk) column() *chunk.Column {
 	// Another chunk's worker may be storing it, with what it is tied to: a store writes in the data.
-	u.save.c.storeMu.Lock()
-	defer u.save.c.storeMu.Unlock()
+	u.save.c.order.mu.Lock()
+	defer u.save.c.order.mu.Unlock()
 	col := u.save.col
 	col.Chunk = col.Chunk.Snapshot()
 	// Tied to a player, the save may still be stored while the entities live on.
@@ -69,23 +78,23 @@ func (u *unsavedChunk) column() *chunk.Column {
 // chunk whether the store took it. Runs: the chunk's worker.
 func (d *Dimension) storeChunk(s *chunkSave) {
 	start, c := time.Now(), s.c
-	c.storeMu.Lock()
+	c.order.mu.Lock()
 	if f := c.unstored; f != nil {
 		// The block entities it would leave as stored never got there.
 		takeBlockEntities(&s.col, &f.col)
 		s.whole = s.whole || f.whole
 	}
-	c.storeMu.Unlock()
+	c.order.mu.Unlock()
 	if d.saves.join(s) {
 		_ = d.saves.storeTied(tiedNode{at: s.at()}) // noted on the chunk
 		return
 	}
 	s.finish()
-	c.storeMu.Lock()
-	if s.seq > c.storedSeq {
+	c.order.mu.Lock()
+	if s.seq > c.order.stored {
 		c.noteStored(s, d.storeColumn(s))
 	}
-	c.storeMu.Unlock()
+	c.order.mu.Unlock()
 	c.saveCost.Store(int64(time.Since(start)))
 }
 
@@ -97,7 +106,7 @@ func (d *Dimension) storeColumn(s *chunkSave) error {
 	return d.conf.Store.StoreColumn(s.c.pos, d.conf.Dim, &s.col)
 }
 
-// noteStored notes that the store took s, or refused it with err. storeMu must be held.
+// noteStored notes that the store took s, or refused it with err. c.order.mu must be held.
 func (c *Chunk) noteStored(s *chunkSave, err error) {
 	if err != nil {
 		c.unstored = s
@@ -107,7 +116,7 @@ func (c *Chunk) noteStored(s *chunkSave, err error) {
 		}
 		return
 	}
-	c.storedSeq = s.seq
+	c.order.stored = s.seq
 	c.held.Store(false)
 	if c.unstored != nil && c.unstored.seq <= s.seq {
 		c.unstored = nil
@@ -120,9 +129,9 @@ func (c *Chunk) noteStored(s *chunkSave, err error) {
 
 // noteHeld notes that s waits to be stored: until then the chunk's data on disk is older.
 func (c *Chunk) noteHeld(s *chunkSave) {
-	c.storeMu.Lock()
-	defer c.storeMu.Unlock()
-	if s.seq > c.storedSeq {
+	c.order.mu.Lock()
+	defer c.order.mu.Unlock()
+	if s.seq > c.order.stored {
 		c.unstored = s
 		c.held.Store(true)
 	}
@@ -150,8 +159,8 @@ func (d *Dimension) keepUnstored(c *Chunk) {
 		return
 	}
 	d.pool.do(c.pos, prioSave, func() {
-		c.storeMu.Lock()
-		defer c.storeMu.Unlock()
+		c.order.mu.Lock()
+		defer c.order.mu.Unlock()
 		if c.unstored == nil {
 			return
 		}
@@ -201,13 +210,30 @@ func (d *Dimension) unsavedAt(pos mcdb.ChunkPos) *unsavedChunk {
 	var err error
 	if at := (tiedPos{d.conf.Dim, pos}); d.saves.tied(at) {
 		err = d.saves.storeTied(tiedNode{at: at})
-	} else if err = d.storeColumn(u.save); err == nil {
-		d.log.Info("chunk saved after failed tries", "pos", pos)
+	} else {
+		err = d.storeUnsaved(u)
 	}
 	if err != nil {
 		return u
 	}
 	d.forgetUnsaved(pos, u)
+	return nil
+}
+
+// storeUnsaved gives the store the copy u, unless it has a newer save by now: u's chunk may have loaded
+// from the copy meanwhile, and been saved by another chunk's worker with what it is tied to.
+func (d *Dimension) storeUnsaved(u *unsavedChunk) error {
+	o := u.save.c.order
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	if u.save.seq <= o.stored {
+		return nil
+	}
+	if err := d.storeColumn(u.save); err != nil {
+		return err
+	}
+	o.stored = u.save.seq
+	d.log.Info("chunk saved after failed tries", "pos", u.save.c.pos)
 	return nil
 }
 

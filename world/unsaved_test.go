@@ -1,7 +1,10 @@
 package world
 
 import (
+	"errors"
+	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/helix-bedrock/helix/internal/regtest"
 	"github.com/helix-bedrock/world/chunk"
@@ -149,7 +152,7 @@ func TestRefusedBlockEntitiesNotSkipped(t *testing.T) {
 	store := &regtest.FailingStore{DB: db}
 	store.Fails.Store(1)
 	d.conf.Store = store
-	c := &Chunk{d: d, pos: mcdb.ChunkPos{70, 70}}
+	c := &Chunk{d: d, pos: mcdb.ChunkPos{70, 70}, order: &storeOrder{}}
 	save := func(col *chunk.Column) *chunkSave { return &chunkSave{c: c, col: *col, seq: saveSeq.Add(1)} }
 	pos := cube.Pos{70 * 16, 5, 70 * 16}
 	full := &chunk.Column{Chunk: chunk.New(d.conf.Blocks, d.r), BlockEntities: []chunk.BlockEntity{{Pos: pos, Data: (&noteBox{note: "kept"}).SaveData(pos)}}}
@@ -165,5 +168,130 @@ func TestRefusedBlockEntitiesNotSkipped(t *testing.T) {
 	m, err := ChunkHandle{c: c, d: d}.Stored(pos)
 	if err != nil || m["note"] != "kept" {
 		t.Fatalf("stored block entity %v, %v", m, err)
+	}
+}
+
+// lateStore refuses single columns, or holds one up on its way to the disk.
+type lateStore struct {
+	*mcdb.DB
+	refuses atomic.Bool
+	refused atomic.Int32
+	late    atomic.Pointer[lateWrite]
+}
+
+// lateWrite is a column that is stored once goOn closes; began closes when it gets there.
+type lateWrite struct{ began, goOn chan struct{} }
+
+// StoreColumn stores, refuses or holds up the column.
+func (s *lateStore) StoreColumn(pos mcdb.ChunkPos, dim mcdb.Dimension, col *chunk.Column) error {
+	if l := s.late.Swap(nil); l != nil {
+		close(l.began)
+		<-l.goOn
+	} else if s.refuses.Load() {
+		s.refused.Add(1)
+		return errors.New("disk full")
+	}
+	return s.DB.StoreColumn(pos, dim, col)
+}
+
+// boxWorld is a world with a box of boxGems diamonds in the chunk from and an empty one in the chunk to beside it.
+type boxWorld struct {
+	*tieWorld
+	store        *lateStore
+	from, to     mcdb.ChunkPos
+	full, empty  cube.Pos
+	hold, holdTo *Ticket
+}
+
+// boxGems is how many diamonds the box holds.
+const boxGems = 5
+
+func newBoxWorld(t *testing.T) *boxWorld {
+	t.Helper()
+	w := &boxWorld{store: &lateStore{}, from: mcdb.ChunkPos{3, 3}, to: mcdb.ChunkPos{4, 3}, full: cube.Pos{50, 10, 50}, empty: cube.Pos{66, 10, 50}}
+	d, db := openDimWith(t, vanillaRegistry(t), t.TempDir(), func(c *Config) {
+		w.store.DB = c.Store.(*mcdb.DB)
+		c.Store, c.SaveDelayTicks = w.store, -1
+	})
+	t.Cleanup(func() { _ = db.Close() })
+	t.Cleanup(func() { _ = d.Close() })
+	w.tieWorld = &tieWorld{t: t, d: d}
+	d.SetBlockEntities(tieMaker{w.tieWorld})
+	w.holdTo = d.KeepLoaded(Radius(int32(w.empty[0]), int32(w.empty[2]), 1), true)
+	w.hold = d.KeepLoaded(Radius(int32(w.full[0]), int32(w.full[2]), 1), true)
+	runAt(t, d, w.to, func(r *Region) { r.SetBlockEntity(w.empty, &tieBox{w: w.tieWorld}) })
+	w.fill()
+	waitFor(t, "both boxes on disk", func() bool { return w.inBox(w.from) == boxGems && w.inBox(w.to) == 0 })
+	return w
+}
+
+// fill puts the full box in its chunk.
+func (w *boxWorld) fill() {
+	runAt(w.t, w.d, w.from, func(r *Region) {
+		r.SetBlockEntity(w.full, &tieBox{gemBox: gemBox{n: boxGems}, w: w.tieWorld})
+	})
+}
+
+// inBox is how many diamonds the disk has in the box of the chunk at pos, -1 without a box.
+func (w *boxWorld) inBox(pos mcdb.ChunkPos) int {
+	col, err := w.store.LoadColumn(pos, mcdb.Overworld)
+	if err != nil || len(col.BlockEntities) == 0 {
+		return -1
+	}
+	return gemsIn(col.BlockEntities[0].Data)
+}
+
+// unload has the full box's chunk unload while the disk refuses it.
+func (w *boxWorld) unload() {
+	w.store.refuses.Store(true)
+	w.fill()
+	w.hold.Release()
+	waitFor(w.t, "the kept chunk", func() bool { return len(w.d.unsavedChunks()) == 1 })
+}
+
+// TestUnsavedCopyNotStoredLate has the kept copy of an unloaded chunk on its way to the disk while the chunk
+// loads from that copy and its diamonds go to a box in the next chunk: the copy must not
+// be stored over the newer chunk.
+func TestUnsavedCopyNotStoredLate(t *testing.T) {
+	w := newBoxWorld(t)
+	w.unload()
+	l := &lateWrite{began: make(chan struct{}), goOn: make(chan struct{})}
+	stored := make(chan struct{})
+	runAt(t, w.d, w.to, func(r *Region) {
+		// The chunk's load has read the copy and waits for this tick to end when its worker tries the copy again.
+		tries := w.store.refused.Load()
+		r.hold(w.from)
+		waitFor(t, "the load", func() bool {
+			w.d.pool.mu.Lock()
+			defer w.d.pool.mu.Unlock()
+			return w.store.refused.Load() > tries && w.d.pool.chains[w.from] == nil
+		})
+		w.store.late.Store(l)
+		w.d.pool.do(w.from, prioSave, func() {
+			defer close(stored)
+			w.d.unsavedAt(w.from)
+		})
+		<-l.began
+	})
+	w.store.refuses.Store(false)
+	runAt(t, w.d, w.from, func(r *Region) {
+		from, _ := r.BlockEntity(w.full)
+		to, _ := r.BlockEntity(w.empty)
+		r.source = tieSource{c: r.chunks[w.from]}
+		defer func() { r.source = tieSource{} }()
+		from.(*tieBox).n, to.(*tieBox).n = 0, boxGems
+		r.SaveBlockEntity(w.full)
+		r.SaveBlockEntity(w.empty)
+		r.save(r.chunks[w.to], true, true)
+	})
+	// Long enough for a commit that does not wait for the copy.
+	for end := time.Now().Add(300 * time.Millisecond); time.Now().Before(end) && w.inBox(w.to) != boxGems; {
+		time.Sleep(5 * time.Millisecond)
+	}
+	close(l.goOn)
+	<-stored
+	waitFor(t, "the diamonds in the other box", func() bool { return w.inBox(w.to) == boxGems })
+	if n := w.inBox(w.from); n != 0 {
+		t.Errorf("the box they left has %d diamonds on disk", n)
 	}
 }

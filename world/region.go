@@ -614,7 +614,11 @@ func (r *Region) arrive(pos mcdb.ChunkPos, col *chunk.Column, nc *NetChunk, how 
 	c := &Chunk{d: r.d, r: r, pos: pos, col: col, net: weak.Make(nc), loadedNet: how.net, discard: how.discard, tickedAt: neverTicked, plannedAt: -1, light: light, settle: settle}
 	if how.unsaved != nil {
 		c.dirty = true
+		// A worker may be storing the copy right now.
+		c.order = how.unsaved.save.c.order
 		r.d.forgetUnsaved(pos, how.unsaved)
+	} else {
+		c.order = &storeOrder{}
 	}
 	c.border = borderBits(col.Extra[borderTag])
 	c.ticks, c.randomTicks = how.ticks.pending, how.ticks.random

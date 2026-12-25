@@ -179,11 +179,9 @@ type Chunk struct {
 	unstored   *chunkSave
 	// held is set while its last save waits, in unstored, for another chunk's (passage).
 	held atomic.Bool
-	// storedSeq is the last save the store took (chunkSave.seq). storeMu guards it and unstored,
-	// and is held while the store gets the chunk: a save tied to a player may come from
-	// another chunk's worker (PlayerSaves).
-	storedSeq uint64
-	storeMu   sync.Mutex
+	// order is the turn of its saves, the same for each Chunk of a position while an earlier one's
+	// save may still be stored. Its mu guards unstored too.
+	order *storeOrder
 	// discard keeps it out of the store.
 	discard  bool
 	encoding bool

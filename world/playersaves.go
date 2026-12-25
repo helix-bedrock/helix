@@ -30,7 +30,7 @@ type PlayerSaves struct {
 	log   *slog.Logger
 
 	// commitMu is held while a group is stored, so none is stored twice at once or after a
-	// newer one. It is taken before mu and before any Chunk.storeMu.
+	// newer one. It is taken before mu and before any storeOrder.mu.
 	commitMu sync.Mutex
 
 	// mu guards what follows.
@@ -478,7 +478,7 @@ func (s *PlayerSaves) storeGroup(n tiedNode) error {
 	start := time.Now()
 	for _, sv := range g.saves {
 		// A save of the chunk from before it was tied may still be on its way, or it loads from sv.
-		sv.c.storeMu.Lock()
+		sv.c.order.mu.Lock()
 		sv.finish()
 	}
 	err := s.commit(g)
@@ -487,7 +487,7 @@ func (s *PlayerSaves) storeGroup(n tiedNode) error {
 	for _, sv := range g.saves {
 		sv.c.saveCost.Store(cost)
 		sv.c.noteStored(sv, err)
-		sv.c.storeMu.Unlock()
+		sv.c.order.mu.Unlock()
 	}
 	if err != nil {
 		s.mu.Lock()
