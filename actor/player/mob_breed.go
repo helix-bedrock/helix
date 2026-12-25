@@ -52,9 +52,9 @@ func (m *Mob) Born(_ *mob.Mob, b state.Birth) behavior.Actor {
 	return baby.m.Snapshot()
 }
 
-// Experience drops experience orbs at the mob.
+// Experience drops experience orbs at the mob. It needs the doMobLoot game rule.
 func (m *Mob) Experience(_ *mob.Mob, amount int32) {
-	if r := m.entity.Region(); r != nil {
+	if r := m.entity.Region(); r != nil && m.s.mobLoot() {
 		m.s.SpawnExperience(r, m.entity.Position(), amount)
 	}
 }

@@ -4,7 +4,11 @@ import (
 	"testing"
 
 	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix-data/entityname"
+	"github.com/helix-bedrock/helix/game/loot"
 	"github.com/helix-bedrock/helix/world"
+	"github.com/helix-bedrock/world/cube"
 )
 
 // oneOrb puts one orb of 1 at pos, standing still, and returns it.
@@ -50,5 +54,54 @@ func TestOrbSeeks(t *testing.T) {
 		if !moved.ApproxEqualThreshold(want, 1e-3) || o.body.vel != (mgl32.Vec3{}) {
 			t.Errorf("over the player the orb moved %v at speed %v, want %v and none", moved, o.body.vel, want)
 		}
+	})
+}
+
+// takeOrbs removes the orbs of r and returns what they were worth together.
+func takeOrbs(r *world.Region) (worth int32) {
+	for _, e := range r.AppendEntities(nil) {
+		if o, ok := e.Owner().(*XPOrb); ok && !o.taken {
+			worth += o.value
+			o.remove(e)
+		}
+	}
+	return worth
+}
+
+// TestRuleExperience checks that the game rules that stop drops stop their experience too: of
+// breeding and fishing with domobloot, of a broken furnace with dotiledrops.
+func TestRuleExperience(t *testing.T) {
+	t.Parallel()
+	p, d := meleeScene(t)
+	freeze(d)
+	cow := awardMob(t, p, d, entityname.Cow, mgl32.Vec3{4.5, -1, 4.5})
+	at := cube.Pos{2, 0, 2}
+	tables, err := loot.NewEntityTables()
+	if err != nil {
+		t.Fatal(err)
+	}
+	runIn(t, d, func(r *world.Region) {
+		p.s.entityLoot = tables
+		hook := &FishingHook{s: p.s, owner: p, entity: cow.entity, table: "loot_tables/gameplay/fishing.json"}
+		check := func(rule, what string, on bool) {
+			if worth := takeOrbs(r); (worth > 0) != on {
+				t.Errorf("%s %v: %s gave %d experience", rule, on, what, worth)
+			}
+		}
+		withRule(p, func(on bool) { p.s.ruleSet.Load().DoMobLoot = on }, func(on bool) {
+			cow.Experience(nil, 5)
+			check("domobloot", "breeding", on)
+			if !hook.catch(r) {
+				t.Fatal("the hook caught nothing")
+			}
+			check("domobloot", "fishing", on)
+		})
+		withRule(p, func(on bool) { p.s.ruleSet.Load().DoTileDrops = on }, func(on bool) {
+			setNamed(t, p, r, at, blockname.Furnace, nil)
+			c := p.s.chestAt(r, at)
+			c.furnace.storedXP = 5 * furnaceXPScale
+			c.furnaceBroken(r, at)
+			check("dotiledrops", "a broken furnace", on)
+		})
 	})
 }

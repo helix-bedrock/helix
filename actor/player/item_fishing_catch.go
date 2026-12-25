@@ -297,7 +297,7 @@ func (h *FishingHook) retrieve(r *world.Region) int32 {
 
 // catch rolls the hook's loot table with the angler's luck (Luck of the Sea and the luck
 // attribute) and throws each item to the angler, with 1 to hookCatchXP experience for each
-// in front of it. False if the hook has no table.
+// in front of it, which needs the doMobLoot game rule. False if the hook has no table.
 func (h *FishingHook) catch(r *world.Region) bool {
 	s, p := h.s, h.owner
 	if h.table == "" || s.entityLoot == nil || !s.entityLoot.Has(h.table) {
@@ -326,7 +326,7 @@ func (h *FishingHook) catch(r *world.Region) bool {
 		caught := s.newItem(s.freshStack(it), PullVelocity(at, to, hookPullScale), hookCatchDelay, 0)
 		caught.fished = true
 		s.placeItem(r, caught, at)
-		if i < len(ev.Experience) {
+		if i < len(ev.Experience) && s.mobLoot() {
 			s.SpawnExperience(r, orbs, ev.Experience[i])
 		}
 	}

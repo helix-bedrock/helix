@@ -685,7 +685,8 @@ func (c *Chest) hopperBelowOn(r *world.Region) bool {
 }
 
 // furnaceBroken gives the experience a broken furnace holds, as orbs at its corner: the
-// stored experience and what its result slot is worth, each rounded at random.
+// stored experience and what its result slot is worth, each rounded at random. With the
+// doTileDrops game rule off it is lost.
 func (c *Chest) furnaceBroken(r *world.Region, pos cube.Pos) {
 	f := c.furnace
 	_, _, xpFn := c.s.furnaceSystems()
@@ -696,7 +697,7 @@ func (c *Chest) furnaceBroken(r *world.Region, pos cube.Pos) {
 		xp += roundRandom(float32(out.Count) * xpFn(FurnaceInfo{Region: r, Pos: pos, Furnace: f}, one))
 	}
 	f.storedXP = 0
-	if xp > 0 {
+	if c.s.rules().DoTileDrops {
 		c.s.SpawnExperience(r, blockVec(pos), xp)
 	}
 }
