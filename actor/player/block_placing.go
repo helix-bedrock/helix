@@ -195,7 +195,7 @@ func (p *Player) mayUseBlockItem(held ItemStack) bool {
 	if attach.Operator.Of(blocks, block) && (!a.Flag(AbilityInstantBuild) || a.CommandPermission == CommandPermissionAny || !a.Flag(AbilityOperatorCommands)) {
 		return false
 	}
-	if attach.WorldBuilder.Of(blocks, block) && (!a.Flag(AbilityOperatorCommands) || !p.creative()) {
+	if attach.WorldBuilder.Of(blocks, block) && !p.worldBuilder() {
 		p.MessageTranslated(messagekey.ItemWorldbuilderBlockFailed)
 		return false
 	}

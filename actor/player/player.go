@@ -47,6 +47,8 @@ type Player struct {
 	fogs []fogEntry
 	// camera is the camera the player was given and its control scheme.
 	camera cameraState
+	// talk is the dialogue the player was shown.
+	talk dialogueState
 	// aimAssistAllowed is set while the client says that it may be given aim assist. Runs: anywhere.
 	aimAssistAllowed atomic.Bool
 	s                *Host

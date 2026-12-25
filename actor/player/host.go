@@ -349,6 +349,8 @@ type Host struct {
 	structures *structureStore
 	// queue holds the structure loads that are not finished.
 	queue structureQueue
+	// dialogues are the scenes NPCs show.
+	dialogues dialogues
 	// functions are the world's functions and what runs them.
 	functions  functionQueue
 	mapPalette *worldmap.Palette

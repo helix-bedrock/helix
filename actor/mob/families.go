@@ -5,6 +5,7 @@ import (
 	"github.com/helix-bedrock/entity/definition"
 	"github.com/helix-bedrock/entity/eventname"
 	"github.com/helix-bedrock/entity/path"
+	"github.com/helix-bedrock/helix-data/entityname"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
 
@@ -12,11 +13,13 @@ import (
 	"github.com/helix-bedrock/helix/actor/mob/blaze"
 	"github.com/helix-bedrock/helix/actor/mob/enderman"
 	"github.com/helix-bedrock/helix/actor/mob/goat"
+	"github.com/helix-bedrock/helix/actor/mob/npc"
 	"github.com/helix-bedrock/helix/actor/mob/panda"
 	"github.com/helix-bedrock/helix/actor/mob/parrot"
 	"github.com/helix-bedrock/helix/actor/mob/slime"
 	"github.com/helix-bedrock/helix/actor/mob/squid"
 	"github.com/helix-bedrock/helix/actor/mob/wither"
+	"github.com/helix-bedrock/helix/server/registry"
 )
 
 // The steps of the small mob families: what a mob asks its family's package (actor/mob/<family>)
@@ -136,6 +139,16 @@ func FlierAmbientInterval(typ string) (float32, bool) {
 	v := classOf(typ).ambientInterval
 	return v, v > 0
 }
+
+// startNPC gives an NPC being made its state and the name its type is shown by, which is no name tag.
+func (m *Mob) startNPC(definition.InitMethod) {
+	name := registry.ShownEntityName(m.typ)
+	m.setData(dataName, name)
+	m.npc = npc.New(m.rt.defs[m.typ].Components[entityname.Npc], name, m.setData)
+}
+
+// NPC is what an NPC says and looks like, nil for any other mob. Runs: anywhere.
+func (m *Mob) NPC() *npc.State { return m.npc }
 
 // startBat puts a new bat to rest.
 func (m *Mob) startBat(definition.InitMethod) {

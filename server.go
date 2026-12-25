@@ -321,6 +321,7 @@ func (s *Server) newHost() (*player.Host, error) {
 	s.players.Store(host)
 	s.world.HookCircuits(host)
 	host.LoadFunctions(s.world.Packs.Files())
+	host.LoadDialogues(s.world.Packs.Files())
 	host.HoldTickingAreas()
 	return host, nil
 }

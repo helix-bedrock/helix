@@ -120,6 +120,7 @@ var mobTypeFields = map[string][]mobField{
 		// A new bat hangs, so the flag is taken away too.
 		o.m.SetFlag(behavior.FlagResting, savedTrue(v))
 	}}},
+	entityname.Npc: npcFields,
 	entityname.Vex: {
 		{mobKeySpawnedByNight, func(o *Mob) any { return nbtnum.Bool(o.surface) }, nil},
 		{mobKeyVexItem, func(o *Mob) any {

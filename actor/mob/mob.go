@@ -31,6 +31,7 @@ import (
 	"github.com/helix-bedrock/helix/actor/mob/blaze"
 	"github.com/helix-bedrock/helix/actor/mob/camel"
 	"github.com/helix-bedrock/helix/actor/mob/creeper"
+	"github.com/helix-bedrock/helix/actor/mob/npc"
 	"github.com/helix-bedrock/helix/actor/mob/panda"
 	"github.com/helix-bedrock/helix/actor/mob/shulker"
 	"github.com/helix-bedrock/helix/actor/mob/wolf"
@@ -151,6 +152,8 @@ type Mob struct {
 	life int32
 	// bat is a bat's resting.
 	bat bat.Rest
+	// npc is what an NPC says and looks like, nil for any other mob; it is set once, as the mob is made.
+	npc *npc.State
 	// camel is how a camel was last seen sitting.
 	camel camel.Seat
 	// class is what the mob has from its type's own class.

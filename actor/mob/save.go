@@ -49,6 +49,9 @@ func (m *Mob) SetNameTag(name string) {
 	m.nameTag = name
 	m.setData(dataName, name)
 	m.SetFlag(FlagCanShowName, name != "")
+	if m.npc != nil {
+		m.npc.SetName(name)
+	}
 }
 
 // SetNameVisible sets the always show name flag (BDS's CustomNameVisible).

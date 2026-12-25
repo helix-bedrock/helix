@@ -29,7 +29,7 @@ func vanillaBlockPermission(p *Player, pos cube.Pos, face int32, destroy bool) b
 	if destroy {
 		ability = AbilityMine
 	}
-	if p.mode() == GameModeCreative && p.abilities.Flag(AbilityOperatorCommands) {
+	if p.worldBuilder() {
 		return p.abilities.Flag(ability)
 	}
 	block, loaded := r.Block(pos, 0)
@@ -133,4 +133,10 @@ func (s *Host) columnRule(r *world.Region, pos cube.Pos) columnRule {
 		}
 	}
 	return ruleNone
+}
+
+// worldBuilder reports whether the player may change what only the makers of a world change, such as what
+// an NPC says: an operator in creative mode (measured on BDS 1.26.70).
+func (p *Player) worldBuilder() bool {
+	return p.mode() == GameModeCreative && p.abilities.Flag(AbilityOperatorCommands)
 }

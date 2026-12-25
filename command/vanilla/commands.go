@@ -88,7 +88,7 @@ var all = []command.Spec{
 	rideSpec,
 	spreadPlayersSpec,
 	helpSpec,
-	functionSpec,
+	functionSpec, dialogueSpec,
 	scheduleSpec,
 }
 

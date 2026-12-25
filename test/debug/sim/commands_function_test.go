@@ -24,7 +24,7 @@ var functionPack = map[string]string{
 	"every":    "scoreboard players add ticks n 1\n",
 }
 
-// functionWorld makes the folder of a world with functionPack and returns it.
+// functionWorld makes the folder of a world with functionPack and dialogueFile, and returns it.
 func functionWorld(t *testing.T) string {
 	t.Helper()
 	const id = "11111111-2222-4333-8444-5555555555aa"
@@ -35,6 +35,7 @@ func functionWorld(t *testing.T) string {
 		pack.Folder + "/p/manifest.json": `{"format_version":2,"header":{"name":"p","uuid":"` + id +
 			`","version":[1,0,0]},"modules":[{"type":"data","uuid":"11111111-2222-4333-8444-5555555555ab","version":[1,0,0]}]}`,
 		pack.Folder + "/p/functions/tick.json": `{"values":["every"]}`,
+		pack.Folder + "/p/dialogue/d.json":     dialogueFile,
 	}
 	for name, lines := range functionPack {
 		files[pack.Folder+"/p/functions/"+name+".mcfunction"] = lines

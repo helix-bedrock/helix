@@ -144,6 +144,7 @@ func (p *Player) handleInput(*world.Entity) {
 	p.tickRespawn()
 	p.tickPickup()
 	p.tickChest()
+	p.tickDialogue()
 	p.tickStation()
 	p.tickUIReturn()
 	p.tickUILeftovers()
@@ -238,6 +239,9 @@ func vanillaHandlers(s *Setup) error {
 		return err
 	}
 	if err := Handle(s, handleEmote); err != nil {
+		return err
+	}
+	if err := Handle(s, handleNPCRequest); err != nil {
 		return err
 	}
 	if err := Handle(s, handleAimAssist); err != nil {

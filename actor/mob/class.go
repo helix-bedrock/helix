@@ -185,6 +185,7 @@ var classes = map[string]*class{
 	entityname.Mule:        {points: animalPoints, horse: true},
 	entityname.Nautilus:    {points: nautilusPoints},
 	entityname.Ocelot:      {points: animalPoints},
+	entityname.Npc:         {points: basePoints, start: (*Mob).startNPC},
 	entityname.Panda:       {points: pandaPoints, tick: (*Mob).rollTick, rolls: true},
 	entityname.Parched:     {points: basePoints, before: startVariant(parchedVariant), adultSeat: adultSeatOffset, monster: true},
 	entityname.Parrot:      {points: animalPoints, ambientInterval: bat.AmbientInterval, parrot: true, wingFlapDrag: true},

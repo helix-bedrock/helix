@@ -33,6 +33,8 @@ type ContextSource struct {
 	runOn *world.Region
 	// run is the function the command is a line of, nil for a command of its own.
 	run *functionRun
+	// initiator is the player whose dialogue the command comes from (@initiator), nil for none.
+	initiator *Player
 }
 
 // NewContextSource is the context a source runs a command in, as /execute starts from: the
@@ -125,6 +127,9 @@ func (c *ContextSource) Targets(sel command.Selector) []command.Target {
 		return nil
 	}
 	self, _ := c.executor.(*Player)
+	if sel.Kind == command.SelectInitiator && c.initiator != nil {
+		self = c.initiator
+	}
 	if (sel.Kind == command.SelectSelf || sel.Kind == command.SelectInitiator) && self == nil {
 		if sel.Kind == command.SelectInitiator {
 			return nil
