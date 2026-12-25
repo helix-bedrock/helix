@@ -4,12 +4,16 @@ import (
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix/command"
 	"github.com/helix-bedrock/helix/server/ops"
+	"github.com/helix-bedrock/helix/server/pack"
 	"github.com/helix-bedrock/helix/world"
 )
 
 // Operators is the server's operator list (permissions.json), nil when the Host was made
 // without one. Runs: anywhere.
 func (h *Host) Operators() *ops.List { return h.operators }
+
+// Packs are the behaviour packs the world runs with, the topmost first. Runs: anywhere.
+func (h *Host) Packs() pack.Stack { return h.packs }
 
 // Authenticated says Xbox Live vouched for the player's name and XUID at login. With online
 // mode off it is false, and the name and XUID are only what the client claimed. Runs: anywhere.

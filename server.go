@@ -300,6 +300,7 @@ func (s *Server) newHost() (*player.Host, error) {
 		Items:              s.itemContents(),
 		TracePackets:       s.conf.TracePackets,
 		Operators:          s.operators,
+		Packs:              s.world.Packs,
 		DefaultPermission:  s.conf.DefaultPermission,
 		Scoreboard:         s.world.Scoreboard,
 		MobEvents:          s.world.MobEvents,

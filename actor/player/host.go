@@ -43,6 +43,7 @@ import (
 	"github.com/helix-bedrock/helix/game/weather"
 	"github.com/helix-bedrock/helix/server/network"
 	"github.com/helix-bedrock/helix/server/ops"
+	"github.com/helix-bedrock/helix/server/pack"
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/conn"
@@ -165,6 +166,8 @@ type HostConfig struct {
 	// Scoreboard is the world's scoreboard, loaded from the world; nil starts an empty one
 	// that is not saved.
 	Scoreboard *scoreboard.Board
+	// Packs are the behaviour packs the world runs with, the topmost first; nil for none.
+	Packs pack.Stack
 	// MobEvents are the world's mob event switches; nil has all of them on, unsaved.
 	MobEvents *gamerule.MobEvents
 	// TickingAreas are the world's ticking areas, held from HoldTickingAreas on; nil starts with none,
@@ -254,6 +257,8 @@ type Host struct {
 	circuits CircuitHooks
 	// operators is HostConfig.Operators: the operator list; nil for none.
 	operators *ops.List
+	// packs is HostConfig.Packs. Never changed.
+	packs pack.Stack
 	// board is the world's scoreboard; its changes are sent to the players (host_scoreboard.go).
 	board *scoreboard.Board
 	// boards are the scoreboards watched for the players who see them.
@@ -431,6 +436,7 @@ func NewHost(conf HostConfig, setup *Setup) (*Host, error) {
 		entityLoot:         t.entityLoot,
 		foods:              item.Foods(conf.Registry.Items),
 		operators:          conf.Operators,
+		packs:              conf.Packs,
 	}
 	h.mobFoods = mobFoodTable(h.foods)
 	if h.mapPalette, err = worldmap.LoadPalette(conf.Registry); err != nil {
