@@ -340,8 +340,11 @@ type Mob struct {
 	hopper      move.Hopper
 	hasDyn      bool
 	wasOnGround bool
-	prefPath    *path.PreferredPath
-	breakable   func(path.Block) bool
+	// entered is whether the body was readied for its first move (physics.Body.Enter); a loaded
+	// mob's is as it was saved.
+	entered   bool
+	prefPath  *path.PreferredPath
+	breakable func(path.Block) bool
 	// bushHurts is sensorHurt for the pathfinder, nil without a damage sensor.
 	bushHurts func(path.Block, path.Pos) (hurts, ok bool)
 	// outlineBuf is the outline of the block breakBlocksTick looks at.
@@ -437,13 +440,13 @@ func (rt *Runtime) NewWithEvent(typ string, uniqueID int64, runtimeID uint64, po
 	m.flags.Set(FlagHasGravity, true)
 	m.flags.Set(FlagCollision, true)
 	m.flags.Set(FlagBreathing, true)
-	m.flags.Set(FlagCanClimb, true)
 	if own := m.class.before; own != nil {
 		own(m)
 	}
 	m.inst = definition.New(def, m, method, initEvent)
 	m.presetHealth(def)
 	m.geneEvents = method != definition.InitLoaded
+	m.entered = method == definition.InitLoaded
 	m.ride.addRiders = method != definition.InitLoaded
 	m.setSize(0.6, 1.8)
 	if own := m.class.start; own != nil {

@@ -4,6 +4,8 @@ import (
 	"math"
 
 	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/entity/behavior"
+	"github.com/helix-bedrock/entity/path"
 	"github.com/helix-bedrock/helix-data/statename"
 	"github.com/helix-bedrock/helix/game/direction"
 	"github.com/helix-bedrock/helix/server/registry"
@@ -59,6 +61,12 @@ func (rd *reader) block(pos cube.Pos, layer uint8) (uint32, bool) {
 
 // Area is the blocks from Min to Max, both included.
 type Area struct{ Min, Max cube.Pos }
+
+// Covered is the blocks a box reaches into.
+func Covered(b path.Box) Area {
+	at := func(v behavior.Vec3) cube.Pos { return world.BlockAt(mgl32.Vec3{v.X, v.Y, v.Z}) }
+	return Area{Min: at(b.Min), Max: at(b.Max)}
+}
 
 // depthOf returns the depth of a liquid of the given material at pos, as saved, and false if
 // there is none. The second layer is read first, as BDS's liquid block lookup does.

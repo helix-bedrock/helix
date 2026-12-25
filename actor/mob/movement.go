@@ -220,6 +220,10 @@ func (m *Mob) physicsTick() {
 	m.blockClimb()
 	m.beforeMove()
 	m.applyBody()
+	if !m.entered {
+		m.entered = true
+		m.body.Enter(physWorld{&m.v}, m.ridingBoat())
+	}
 	m.liquidPush()
 	if own := m.class.preTravel; own != nil {
 		own(m)
@@ -255,27 +259,19 @@ func (m *Mob) movedTick() {
 // current is not looked for there, and the water around it does not push it either.
 func (m *Mob) liquidPush() {
 	lava, water := m.body.LiquidBoxes()
-	area := blockArea(water)
+	area := liquid.Covered(water)
 	for _, box := range m.body.SubBoxes {
 		if (physWorld{&m.v}).ContainsMaterial(box, path.MaterialLava) {
 			area = liquid.Area{Min: cube.Pos{1, 1, 1}} // no blocks
 			break
 		}
 	}
-	push := liquid.Push(m.v.blocks.reg, m.v.r, blockArea(lava), area)
+	push := liquid.Push(m.v.blocks.reg, m.v.r, liquid.Covered(lava), area)
 	m.body.Vel.X += push[0]
 	m.body.Vel.Y += push[1]
 	m.body.Vel.Z += push[2]
 	if push != [3]float32{} {
 		m.traceVel("liquid current", behavior.Vec3{X: push[0], Y: push[1], Z: push[2]})
-	}
-}
-
-// blockArea is the blocks a box covers.
-func blockArea(b path.Box) liquid.Area {
-	return liquid.Area{
-		Min: cube.Pos{int(floor32(b.Min.X)), int(floor32(b.Min.Y)), int(floor32(b.Min.Z))},
-		Max: cube.Pos{int(floor32(b.Max.X)), int(floor32(b.Max.Y)), int(floor32(b.Max.Z))},
 	}
 }
 

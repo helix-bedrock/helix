@@ -6,7 +6,6 @@ import (
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/entity/definition"
 	"github.com/helix-bedrock/entity/path"
-	"github.com/helix-bedrock/entity/physics"
 )
 
 // The mob as the goals see it: behavior.Actor, Mob, Targeter, Attacker and Creeper. Parts the
@@ -230,8 +229,9 @@ func (m *Mob) Event(name string, other behavior.ID) {
 // Dwelling is the village dwelling the mob is bound to and whether the mob is inside its restriction, when it has one.
 func (m *Mob) Dwelling() (behavior.Pos, bool, bool) { return behavior.Pos{}, false, false }
 
-// InLava reports that the mob moves through lava, which stops stroll from snapping to the ground.
-func (m *Mob) InLava() bool { return m.body.Travel() == physics.TravelLava }
+// InLava reports that the mob touches lava where its last move ended: it floats up in it, and stroll
+// does not snap to the ground.
+func (m *Mob) InLava() bool { return m.body.WasInLava }
 
 // InWater reports that the mob was in water in its last move.
 func (m *Mob) InWater() bool { return m.body.WasInWater }

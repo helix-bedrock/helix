@@ -11,7 +11,6 @@ import (
 	"github.com/helix-bedrock/entity/definition"
 	"github.com/helix-bedrock/entity/family"
 	"github.com/helix-bedrock/entity/nav"
-	"github.com/helix-bedrock/entity/physics"
 )
 
 // refresh rebuilds the mob from its definition's components, as BDS's reload: goals,
@@ -230,7 +229,7 @@ func (m *Mob) navMob() nav.Mob {
 	nm := nav.Mob{
 		Pos: m.body.Pos, Vel: m.body.Vel, Box: m.body.Box, Width: m.body.Width, Height: m.body.Height,
 		CanFly: m.flags.Has(nav.ActorCanFly), CanSwim: m.flags.Has(nav.ActorCanSwim), CanWalk: m.flags.Has(nav.ActorCanWalk),
-		OnGround: m.body.OnGround, WasInWater: m.body.WasInWater, InLava: m.body.Travel() == physics.TravelLava,
+		OnGround: m.body.OnGround, WasInWater: m.body.WasInWater, InLava: m.body.WasInLava,
 		HorizontalCollision: m.body.HorizontalCollision[0] || m.body.HorizontalCollision[1],
 		Actor:               flagActor{m}, Difficulty: m.rt.Env.Difficulty(), MobGriefing: m.rt.Env.MobGriefing(), Trace: m.trace,
 		FireImmune: m.flags.Has(behavior.FlagFireImmune), OpensDoors: m.flags.Has(behavior.FlagDoorOpener),
