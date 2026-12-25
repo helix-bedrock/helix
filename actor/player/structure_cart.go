@@ -88,12 +88,10 @@ func (s *Host) cartSpotFree(r *world.Region, pos cube.Pos) bool {
 // unpackLoot rolls the cart's loot table into its slots, if it still has one.
 // opener is the player who opens it, nil for none. Runs: owner of the cart's entity.
 func (m *Minecart) unpackLoot(opener *Player) {
-	table, _ := m.saved[nbtkey.LootTable].(string)
-	if table == "" || m.chest == nil {
+	if m.chest == nil {
 		return
 	}
-	seed, _ := m.saved[nbtkey.LootTableSeed].(int32)
-	delete(m.saved, nbtkey.LootTable)
-	delete(m.saved, nbtkey.LootTableSeed)
-	m.chest.rollLoot(table, seed, opener)
+	if table, seed := takeLootTable(m.saved); table != "" {
+		m.chest.rollLoot(table, seed, opener)
+	}
 }

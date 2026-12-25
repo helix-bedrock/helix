@@ -33,6 +33,13 @@ func slotBlockAt(r *world.Region, pos cube.Pos) slotBlock {
 	return b
 }
 
+// unpackSlots rolls the loot of a generated block a hopper is about to fill or empty.
+func unpackSlots(b slotBlock) {
+	if l, ok := b.(interface{ unpackLoot(opener *Player) }); ok {
+		l.unpackLoot(nil)
+	}
+}
+
 // slotHolder is a block with slots of its own as one end of a transfer.
 func slotHolder(b slotBlock, pos cube.Pos) itemHolder { return itemHolder{slots: b, pos: pos} }
 
@@ -68,6 +75,7 @@ func (s *Host) putInSlots(r *world.Region, pos cube.Pos, b slotBlock, from itemH
 // pushIntoSlots moves one item into the block with slots at at, from the first filled slot it
 // takes an item of.
 func (c *Chest) pushIntoSlots(r *world.Region, at cube.Pos, b slotBlock) bool {
+	unpackSlots(b)
 	for i := range c.halfSize() {
 		it := c.items[i]
 		if !c.s.putInSlots(r, at, b, c.holder(), it) {
@@ -83,6 +91,7 @@ func (c *Chest) pushIntoSlots(r *world.Region, at cube.Pos, b slotBlock) bool {
 // pullFromSlots takes one item from the block with slots at at, from its first slot it gives
 // one of that this container has room for.
 func (c *Chest) pullFromSlots(r *world.Region, at cube.Pos, b slotBlock) bool {
+	unpackSlots(b)
 	for i := range b.slotCount() {
 		rest := b.slotItem(i)
 		if rest.Empty() || !b.mayPull(i) {

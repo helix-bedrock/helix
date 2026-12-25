@@ -10,12 +10,12 @@ import (
 )
 
 // Generated containers (village house chests, dungeon chests, temple barrels...) keep the
-// loot table worldgen gave them until they are first opened or broken. Then the table is
+// loot table worldgen gave them until they are first opened or broken, or a hopper, a comparator or their own dispenser looks into them. Then the table is
 // rolled into their own slots as BDS fills a container: a Mersenne Twister seeded with the
 // saved LootTableSeed (a random seed when it is 0) rolls the table, the empty slots are
 // shuffled, stacks are split while there are more empty slots than stacks, the stacks are
 // shuffled and each goes into the next slot from the end of the shuffled list. Stacks with
-// no slot left are put onto the stacks already there (packLoot). The table is then forgotten.
+// no slot left are put onto the stacks already there (pack). The table is then forgotten.
 
 // containerLootRandom is the seeded random a container's loot is rolled and laid out with.
 type containerLootRandom struct{ mt *wgrand.MT }
@@ -35,21 +35,36 @@ func (l containerLootRandom) coin() bool { return l.mt.Uint32()&(1<<27) != 0 }
 // the player who opens the container, nil when something else unpacks it.
 // Runs: the region that owns the chest, with its items loaded.
 func (c *Chest) unpackLoot(opener *Player) {
-	table, _ := c.saved[nbtkey.LootTable].(string)
+	table, seed := takeLootTable(c.saved)
 	if table == "" {
 		return
 	}
-	seed, _ := c.saved[nbtkey.LootTableSeed].(int32)
-	delete(c.saved, nbtkey.LootTable)
-	delete(c.saved, nbtkey.LootTableSeed)
 	c.chunk.Changed()
 	c.rollLoot(table, seed, opener)
+}
+
+// takeLootTable takes the loot table and its seed out of the saved fields of a generated
+// container, which rolls it only once. The table is empty when it has none left.
+func takeLootTable(saved map[string]any) (table string, seed int32) {
+	if table, _ = saved[nbtkey.LootTable].(string); table == "" {
+		return "", 0
+	}
+	seed, _ = saved[nbtkey.LootTableSeed].(int32)
+	delete(saved, nbtkey.LootTable)
+	delete(saved, nbtkey.LootTableSeed)
+	return table, seed
 }
 
 // rollLoot rolls a loot table into these slots; a seed of 0 draws a random one. opener is
 // the player who opened the container, nil for none.
 func (c *Chest) rollLoot(table string, seed int32, opener *Player) {
-	s := c.s
+	c.s.rollLoot(c.items[:c.halfSize()], table, seed, opener)
+}
+
+// rollLoot rolls a loot table into the slots of any container, as BDS fills chests, carts, pots
+// and suspicious blocks alike; a seed of 0 draws a random one. opener is the player who opened the
+// container, nil for none.
+func (s *Host) rollLoot(slots []ItemStack, table string, seed int32, opener *Player) {
 	if s.entityLoot == nil || !s.entityLoot.Has(table) {
 		return
 	}
@@ -68,18 +83,27 @@ func (c *Chest) rollLoot(table string, seed int32, opener *Player) {
 	for _, d := range s.entityLoot.Roll(table, ctx, nil) {
 		stacks = append(stacks, s.lootStacks(d)...)
 	}
-	c.fillLoot(stacks, rnd)
+	lootFill{s: s, items: slots, rnd: rnd}.fill(stacks)
 }
 
-// fillLoot lays rolled stacks out in this half's empty slots as BDS does.
-func (c *Chest) fillLoot(stacks []ItemStack, rnd containerLootRandom) {
+// lootFill lays rolled loot out in the slots of a container.
+type lootFill struct {
+	s *Host
+	// items are the container's slots, written in place.
+	items []ItemStack
+	rnd   containerLootRandom
+}
+
+// fill lays rolled stacks out in the empty slots as BDS does.
+func (c lootFill) fill(stacks []ItemStack) {
+	rnd := c.rnd
 	slots := c.freeSlots()
 	shuffleLoot(slots, rnd)
 	stacks = splitLoot(stacks, len(slots), rnd)
 	shuffleLoot(stacks, rnd)
 	for i, st := range stacks {
 		if len(slots) == 0 {
-			c.packLoot(stacks[i:], rnd)
+			c.pack(stacks[i:])
 			return
 		}
 		last := len(slots) - 1
@@ -88,47 +112,47 @@ func (c *Chest) fillLoot(stacks []ItemStack, rnd containerLootRandom) {
 	}
 }
 
-// packLoot finds room for the stacks that are left once every slot is taken, in the order BDS
+// pack finds room for the stacks that are left once every slot is taken, in the order BDS
 // does: each goes onto the stacks of the same item, in a random order, and what is left of it
 // into a slot that merging two other stacks frees. What finds no room is lost.
-func (c *Chest) packLoot(left []ItemStack, rnd containerLootRandom) {
-	open := make([]int, 0, c.halfSize())
-	for slot := range c.items[:c.halfSize()] {
+func (c lootFill) pack(left []ItemStack) {
+	open := make([]int, 0, len(c.items))
+	for slot := range c.items {
 		open = append(open, slot)
 	}
 	for _, st := range left {
 		open = slices.DeleteFunc(open, c.slotFull)
 		onto := slices.DeleteFunc(slices.Clone(open), func(slot int) bool { return !c.items[slot].StacksWith(st) })
-		shuffleLoot(onto, rnd)
+		shuffleLoot(onto, c.rnd)
 		for _, slot := range onto {
-			c.pourLoot(&st, slot)
+			c.pour(&st, slot)
 		}
 		if st.Count == 0 {
 			continue
 		}
 		open = slices.DeleteFunc(open, c.slotFull)
-		if slot, ok := c.mergeForLoot(open, rnd); ok {
+		if slot, ok := c.merge(open); ok {
 			c.items[slot] = c.s.freshStack(st)
 		}
 	}
 }
 
-// mergeForLoot frees one of the slots open by putting its stack onto another there, both picked at
+// merge frees one of the slots open by putting its stack onto another there, both picked at
 // random as BDS picks them, and returns it; false when no two stacks fit in one slot.
-func (c *Chest) mergeForLoot(open []int, rnd containerLootRandom) (int, bool) {
+func (c lootFill) merge(open []int) (int, bool) {
 	into := slices.Clone(open)
-	shuffleLoot(into, rnd)
+	shuffleLoot(into, c.rnd)
 	for _, to := range into {
 		if len(open) < 2 || c.slotFull(to) {
 			continue
 		}
 		from := slices.Clone(open)
-		shuffleLoot(from, rnd)
+		shuffleLoot(from, c.rnd)
 		i := slices.IndexFunc(from, func(slot int) bool { return slot != to && c.items[slot].StacksWith(c.items[to]) })
 		if i < 0 {
 			continue
 		}
-		if c.pourLoot(&c.items[from[i]], to); c.items[from[i]].Count == 0 {
+		if c.pour(&c.items[from[i]], to); c.items[from[i]].Count == 0 {
 			return from[i], true
 		}
 	}
@@ -136,21 +160,21 @@ func (c *Chest) mergeForLoot(open []int, rnd containerLootRandom) (int, bool) {
 }
 
 // slotFull reports whether the stack in a slot has no room for more of its item.
-func (c *Chest) slotFull(slot int) bool {
+func (c lootFill) slotFull(slot int) bool {
 	return c.items[slot].Count >= c.items[slot].MaxStack(c.s.reg)
 }
 
-// pourLoot moves as much of st as fits onto the stack of the same item in slot to.
-func (c *Chest) pourLoot(st *ItemStack, to int) {
+// pour moves as much of st as fits onto the stack of the same item in slot to.
+func (c lootFill) pour(st *ItemStack, to int) {
 	n := min(c.items[to].MaxStack(c.s.reg)-c.items[to].Count, st.Count)
 	c.items[to].Count += n
 	st.Count -= n
 }
 
-// freeSlots lists this half's empty slots in order.
-func (c *Chest) freeSlots() []int {
+// freeSlots lists the empty slots in order.
+func (c lootFill) freeSlots() []int {
 	var out []int
-	for i, it := range c.items[:c.halfSize()] {
+	for i, it := range c.items {
 		if it.Empty() {
 			out = append(out, i)
 		}

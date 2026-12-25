@@ -193,8 +193,9 @@ func (dp *DecoratedPot) NetworkData(pos cube.Pos) map[string]any {
 	return m
 }
 
-// BlockEntityRemoved is BDS's onRemove: what the pot held drops.
+// BlockEntityRemoved is BDS's onRemove: what the pot held drops, its loot too if nobody took it.
 func (dp *DecoratedPot) BlockEntityRemoved(r *world.Region, pos cube.Pos) {
+	dp.unpackLoot(nil)
 	if dp.item.Empty() {
 		return
 	}
@@ -234,6 +235,7 @@ func decoratedPotDrops(r *world.Region, pos cube.Pos, items []ItemStack) []ItemS
 
 // ComparatorSignal is getComparatorSignal: how full its one slot is.
 func (dp *DecoratedPot) ComparatorSignal(_ *world.Region, _ cube.Pos) int32 {
+	dp.unpackLoot(nil)
 	var sum circuit.ContainerSum
 	if !dp.item.Empty() {
 		sum.Add(int(dp.item.Count), int(dp.item.MaxStack(dp.s.reg)))
@@ -241,27 +243,17 @@ func (dp *DecoratedPot) ComparatorSignal(_ *world.Region, _ cube.Pos) int32 {
 	return sum.Signal(1)
 }
 
-// unpack rolls a generated pot's loot table into its slot, as RandomizableBlockActorContainer's
-// unpackLootTable: the table is used once and forgotten. A one-slot pot keeps the first stack.
-func (dp *DecoratedPot) unpack(r *world.Region, pos cube.Pos) {
-	table, _ := dp.saved[nbtkey.LootTable].(string)
+// unpackLoot rolls a generated pot's loot table into its slot, if it still has one, as BDS does
+// for every container. opener is the player who uses the pot, nil when something else empties it.
+func (dp *DecoratedPot) unpackLoot(opener *Player) {
+	table, seed := takeLootTable(dp.saved)
 	if table == "" {
 		return
 	}
-	delete(dp.saved, nbtkey.LootTable)
-	delete(dp.saved, nbtkey.LootTableSeed)
 	dp.chunk.Changed()
-	s := dp.s
-	if s.entityLoot == nil || !s.entityLoot.Has(table) {
-		return
-	}
-	c := s.lootContext(lootRandom{})
-	for _, d := range s.entityLoot.Roll(table, c, nil) {
-		if stacks := s.lootStacks(d); len(stacks) > 0 {
-			dp.SetItem(r, pos, s.freshStack(stacks[0]))
-			return
-		}
-	}
+	slots := [1]ItemStack{dp.item}
+	dp.s.rollLoot(slots[:], table, seed, opener)
+	dp.item = slots[0]
 }
 
 // shards puts its four sherds in place of the pot item: a side whose item does not exist
@@ -290,7 +282,7 @@ func (p *Player) useDecoratedPot(r *world.Region, u *BlockUse) bool {
 	if !ok {
 		return true
 	}
-	dp.unpack(r, u.Pos)
+	dp.unpackLoot(p)
 	held := p.inventory.Held()
 	next, ok := p.potAdd(dp, held)
 	if ok {

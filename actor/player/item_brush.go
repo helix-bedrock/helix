@@ -75,8 +75,6 @@ type Brushable struct {
 	item  ItemStack
 	count int32
 	dir   uint8
-	// unpacked is whether the loot table was rolled this load.
-	unpacked bool
 	// nextStroke is the tick the next stroke may come after; stroked whether one came.
 	nextStroke int64
 	stroked    bool
@@ -144,28 +142,21 @@ func (b *Brushable) changed(r *world.Region, pos cube.Pos) {
 	r.SendBlockEntity(pos)
 }
 
-// unpack rolls the loot table into its slot, as RandomizableBlockActorContainer's unpack: the
-// table is used once and forgotten.
-func (b *Brushable) unpack(r *world.Region, pos cube.Pos) {
-	table, _ := b.saved[nbtkey.LootTable].(string)
-	delete(b.saved, nbtkey.LootTable)
-	delete(b.saved, nbtkey.LootTableSeed)
-	s := b.s
-	if table == "" || s.entityLoot == nil || !s.entityLoot.Has(table) {
+// unpackLoot rolls the loot table into its slot, if it still has one, as BDS does for every
+// container. brusher is the player who brushes.
+func (b *Brushable) unpackLoot(r *world.Region, pos cube.Pos, brusher *Player) {
+	table, seed := takeLootTable(b.saved)
+	if table == "" {
 		return
 	}
-	c := s.lootContext(lootRandom{})
-	for _, d := range s.entityLoot.Roll(table, c, nil) {
-		if stacks := s.lootStacks(d); len(stacks) > 0 {
-			b.item = s.freshStack(stacks[0])
-			break
-		}
-	}
+	slots := [1]ItemStack{b.item}
+	b.s.rollLoot(slots[:], table, seed, brusher)
+	b.item = slots[0]
 	b.changed(r, pos)
 }
 
-// brush is one stroke on face; true when it finished the block.
-func (b *Brushable) brush(r *world.Region, pos cube.Pos, face uint8) bool {
+// brush is one stroke of brusher on face; true when it finished the block.
+func (b *Brushable) brush(r *world.Region, pos cube.Pos, face uint8, brusher *Player) bool {
 	now := r.CurrentTick()
 	if b.stroked && now <= b.nextStroke {
 		return false
@@ -177,10 +168,7 @@ func (b *Brushable) brush(r *world.Region, pos cube.Pos, face uint8) bool {
 		b.stroked, b.nextStroke = true, now
 	}
 	b.nextStroke += brushStrokeTicks
-	if !b.unpacked {
-		b.unpack(r, pos)
-		b.unpacked = true
-	}
+	b.unpackLoot(r, pos, brusher)
 	b.count++
 	if b.count >= brushStrokesToFinish {
 		b.complete(r, pos)
@@ -304,7 +292,7 @@ func (p *Player) useBrushOn(r *world.Region, clicked cube.Pos, face int32) bool 
 		return false
 	}
 	if e, ok := r.BlockEntity(clicked); ok && face >= 0 && face < int32(brushNoDirection) {
-		if b, ok := e.(*Brushable); ok && b.brush(r, clicked, uint8(face)) { //nolint:gosec // checked above
+		if b, ok := e.(*Brushable); ok && b.brush(r, clicked, uint8(face), p) { //nolint:gosec // checked above
 			if !p.creative() {
 				p.hurtHeld(brushWear)
 			}
