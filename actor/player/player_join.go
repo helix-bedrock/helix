@@ -292,6 +292,7 @@ func (p *Player) leaveEntity(e *world.Entity) {
 	defer p.guard()
 	p.StopSleeping()
 	p.leaveChest(nil, false)
+	p.leaveAimAssist()
 	p.dropLeashes(e.Region())
 	p.dropShoulderRiders()
 	p.dropDeathXP(e.Region())

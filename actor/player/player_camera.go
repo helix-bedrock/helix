@@ -4,7 +4,6 @@ import (
 	"slices"
 	"sync"
 
-	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix-data/data"
 	"github.com/helix-bedrock/helix/command"
 	"github.com/helix-bedrock/protocol"
@@ -174,61 +173,3 @@ func TargetUniqueID(t command.Target) (int64, bool) {
 
 // instructCamera sends one step to the player's client.
 func (p *Player) instructCamera(step *packet.CameraInstruction) { p.sendNow(step) }
-
-// Aim assist as /aimassist gives it. The client does the aiming; it tells the server whether its
-// device and settings allow it, and only then is it given one.
-
-// AimAssist is how a player's aim is helped.
-type AimAssist struct {
-	// Preset is the full name of the preset that says what is aimed at.
-	Preset string
-	// Angle is how far to the sides and up or down of the view targets are looked for, in degrees.
-	Angle mgl32.Vec2
-	// Distance is how far away a target may be, in blocks.
-	Distance float32
-	// Mode is protocol.AimAssistTargetModeAngle or protocol.AimAssistTargetModeDistance.
-	Mode byte
-}
-
-// DefaultAimAssist is the help BDS gives when nothing more is said.
-func DefaultAimAssist() AimAssist {
-	return AimAssist{Preset: data.DefaultAimAssistPreset, Angle: mgl32.Vec2{50, 50}, Distance: 8.5, Mode: protocol.AimAssistTargetModeAngle}
-}
-
-// noAimAssist is what BDS sends beside the word that the help ends.
-func noAimAssist() AimAssist {
-	return AimAssist{Angle: mgl32.Vec2{30, 45}, Distance: 5.7, Mode: protocol.AimAssistTargetModeAngle}
-}
-
-// HasAimAssistPreset reports whether there is an aim assist preset of that full name. Runs: anywhere.
-func (s *Host) HasAimAssistPreset(name string) bool {
-	return slices.ContainsFunc(s.reg.CameraAimAssist.Presets, func(p protocol.CameraAimAssistPreset) bool { return p.Identifier == name })
-}
-
-// SetAimAssist helps the player's aim until ClearAimAssist; false if the client does not allow it.
-// Runs: anywhere.
-func (p *Player) SetAimAssist(a AimAssist) bool {
-	if !p.aimAssistAllowed.Load() {
-		return false
-	}
-	p.sendAimAssist(a, packet.CameraAimAssistActionSet)
-	return true
-}
-
-// ClearAimAssist ends the help SetAimAssist gave. Runs: anywhere.
-func (p *Player) ClearAimAssist() {
-	p.sendAimAssist(noAimAssist(), packet.CameraAimAssistActionClear)
-}
-
-// sendAimAssist tells the client of a change of its aim assist.
-func (p *Player) sendAimAssist(a AimAssist, action byte) {
-	p.sendNow(&packet.CameraAimAssist{Preset: a.Preset, Angle: a.Angle, Distance: a.Distance, TargetMode: a.Mode, Action: action})
-}
-
-// handleAimAssist keeps whether the client allows aim assist, and ends it when the client asks.
-func handleAimAssist(p *Player, pk *packet.ClientCameraAimAssist) {
-	p.aimAssistAllowed.Store(pk.AllowAimAssist)
-	if pk.Action == packet.ClientCameraAimAssistActionClear {
-		p.ClearAimAssist()
-	}
-}

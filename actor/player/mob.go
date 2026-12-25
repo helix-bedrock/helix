@@ -10,6 +10,7 @@ import (
 	files "github.com/helix-bedrock/helix-data/data/files"
 	"github.com/helix-bedrock/helix-data/entityname"
 	"github.com/helix-bedrock/helix/actor/mob"
+	"github.com/helix-bedrock/helix/game/aimassist"
 	"github.com/helix-bedrock/helix/game/raid"
 	"github.com/helix-bedrock/helix/game/scoreboard"
 	"github.com/helix-bedrock/helix/game/trade"
@@ -130,6 +131,8 @@ type Mob struct {
 	// sentData is the actor data viewers were last sent, so FlagsChanged sends only the keys
 	// that changed, as BDS does.
 	sentData protocol.EntityMetadata
+	// aimTarget is the mob's kind as a target of aim assist, none until one is used.
+	aimTarget aimassist.Index
 	// mdScratch is FlagsChanged's reused map for the mob's whole actor data.
 	mdScratch protocol.EntityMetadata
 	// died is set once the death event went out.
@@ -463,6 +466,7 @@ func (m *Mob) apply(e *world.Entity) {
 		m.tickArmorStand(e.Region())
 	}
 	m.tickTrades(e.Region())
+	m.tickAimTarget(e.Region())
 	if m.m.Kinetic() != nil {
 		m.tickKinetic(e.Region())
 	}

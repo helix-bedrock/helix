@@ -49,10 +49,10 @@ type Player struct {
 	camera cameraState
 	// talk is the dialogue the player was shown.
 	talk dialogueState
-	// aimAssistAllowed is set while the client says that it may be given aim assist. Runs: anywhere.
-	aimAssistAllowed atomic.Bool
-	s                *Host
-	conn             *network.Conn
+	// aimAssist is the aim assist the player has.
+	aimAssist aimAssistState
+	s         *Host
+	conn      *network.Conn
 
 	// recipeMu keeps recipe rule edits and sends in order. recipeRules and
 	// recipeCache are this player's recipes. Runs: anywhere.

@@ -48,6 +48,9 @@ func (m *Mob) fillMetadata(md protocol.EntityMetadata) {
 	for _, d := range m.m.ActorData() {
 		md[uint32(d.Key)] = dataWireValue(uint32(d.Key), d.Value) //nolint:gosec // actor data keys are small
 	}
+	if m.aimTarget != 0 {
+		md[protocol.EntityDataKeyAimAssistPriorityActorID] = m.aimTarget.Data()
+	}
 	if m.stand != nil {
 		md[protocol.EntityDataKeyPoseIndex] = m.stand.pose
 	}

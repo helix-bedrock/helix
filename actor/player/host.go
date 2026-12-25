@@ -11,6 +11,7 @@ import (
 	"sync/atomic"
 
 	"github.com/helix-bedrock/helix/block/sculk"
+	"github.com/helix-bedrock/helix/game/aimassist"
 	"github.com/helix-bedrock/helix/game/item"
 	"github.com/helix-bedrock/helix/game/raid"
 	"github.com/helix-bedrock/helix/game/trade"
@@ -349,6 +350,8 @@ type Host struct {
 	structures *structureStore
 	// queue holds the structure loads that are not finished.
 	queue structureQueue
+	// aimAssist is what aim assist aims at.
+	aimAssist *aimassist.Table
 	// dialogues are the scenes NPCs show.
 	dialogues dialogues
 	// functions are the world's functions and what runs them.
@@ -389,6 +392,7 @@ func NewHost(conf HostConfig, setup *Setup) (*Host, error) {
 
 		onPlayerPanic:      conf.OnPlayerPanic,
 		reg:                conf.Registry,
+		aimAssist:          aimassist.NewTable(conf.Registry.CameraAimAssist),
 		overworld:          conf.Overworld,
 		nether:             conf.Nether,
 		end:                conf.End,

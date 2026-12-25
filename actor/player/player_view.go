@@ -42,6 +42,9 @@ func (p *Player) spawnPackets(e *world.Entity) []packet.Packet {
 	if p.scoreTag != "" {
 		meta[protocol.EntityDataKeyScore] = p.scoreTag
 	}
+	if p.aimAssist.target != 0 {
+		p.aimAssist.data(meta)
+	}
 	if p.armor.hidden {
 		meta[actorDataKeyFlags3] = p.actorFlagsThree()
 	}
@@ -102,7 +105,7 @@ const (
 func (p *Player) ownMetadata() protocol.EntityMetadata {
 	b := p.Breathable()
 	death := p.deathMetadata()
-	return protocol.EntityMetadata{
+	md := protocol.EntityMetadata{
 		protocol.EntityDataKeyFlags:                            int64(ownFlags),
 		protocol.EntityDataKeyStructuralIntegrity:              int32(1),
 		protocol.EntityDataKeyVariant:                          int32(0),
@@ -171,10 +174,9 @@ func (p *Player) ownMetadata() protocol.EntityMetadata {
 		protocol.EntityDataKeyEnterBedPosition:                 mgl32.Vec3{},
 		protocol.EntityDataKeySeatThirdPersonCameraRadius:      float32(0),
 		protocol.EntityDataKeySeatCameraRelaxDistanceSmoothing: float32(0),
-		protocol.EntityDataKeyAimAssistPriorityPresetID:        int32(-1),
-		protocol.EntityDataKeyAimAssistPriorityCategoryID:      int32(-1),
-		protocol.EntityDataKeyAimAssistPriorityActorID:         int32(-1),
 		protocol.EntityDataKeyFireworkDirection:                float32(64),
 		protocol.EntityDataKeyFireworkShooterID:                uint8(0),
 	}
+	p.aimAssist.data(md)
+	return md
 }

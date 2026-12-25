@@ -103,6 +103,7 @@ func (p *Player) handleInput(*world.Entity) {
 	p.reseat()
 	if r := p.entity.Region(); r != nil {
 		p.keepRideTicking(r)
+		p.tickAimAssist(r)
 	}
 	p.brk.credits = min(p.brk.credits+1, breakCreditMax)
 	p.attackCredits = min(p.attackCredits+1, attackCreditMax)
