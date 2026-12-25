@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/helix-bedrock/helix-data/entityname"
+	"github.com/helix-bedrock/helix/game/dialogue"
 	"github.com/helix-bedrock/world/chunk"
 	"github.com/helix-bedrock/world/nbtkey"
 )
@@ -22,6 +23,16 @@ var typeSaves = map[string]map[string]any{
 	entityname.Guardian:      {"Elder": uint8(0)},
 	entityname.ElderGuardian: {"Elder": uint8(1)},
 	entityname.Cow:           {"OwnerNew": int64(12), "Fire": int16(40), "Variant": int32(2), "Color": uint8(5), "IsBaby": uint8(1)},
+	entityname.Npc: {
+		"RawtextName":    "Guide",
+		"InterativeText": "Where to?",
+		"Actions": dialogue.Actions{{
+			ButtonName: "Home", Kind: dialogue.KindCommand, Text: "/tp 0 70 0\n",
+			Commands: []dialogue.Command{{Line: "/tp 0 70 0", Version: 45}},
+		}}.Data(),
+		"SceneName":          "start",
+		"PlayerSceneMapping": []any{map[string]any{"PlayerID": int64(-7), "SceneName": "second"}},
+	},
 }
 
 // changed is a value of v's kind that no new mob has.
