@@ -211,4 +211,22 @@ func TestEggSetsTrialSpawner(t *testing.T) {
 			}
 		})
 	}
+	// Measured too: an ominous one takes no egg.
+	runLines(t, s.w, []string{fmt.Sprintf("setblock %d %d %d %s [\"%s\"=true]", at[0], at[1], at[2], blockname.TrialSpawner, statename.Ominous)})
+	s.do(ctx, t, step{at: at, face: cube.FaceUp, hold: itemname.HuskSpawnEgg + " 2"})
+	sprint(t, s.w.Dim.Scheduler(), 2)
+	onPlayer(ctx, t, s.w, s.bot, func(p *player.Player) {
+		if n := p.Held().Count; n != 2 {
+			t.Errorf("ominous: %d eggs left, want 2", n)
+		}
+		r := p.Entity().Region()
+		if be, _ := r.BlockEntity(at); strings.Contains(fmt.Sprint(be.SaveData(at)), entityname.Husk) {
+			t.Error("ominous: the egg set its mob")
+		}
+		for _, e := range r.AppendEntities(nil) {
+			if _, ok := e.Owner().(*player.Mob); ok {
+				t.Error("ominous: a mob appeared")
+			}
+		}
+	})
 }

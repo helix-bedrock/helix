@@ -146,10 +146,11 @@ func (s *Host) loadSpawner(saved map[string]any) *MobSpawner {
 func (m *MobSpawner) Entity() string { return m.entity }
 
 // SetEntity sets the type the spawner makes and shows it to the players who have its chunk,
-// as BDS. Runs: owner of its chunk.
-func (m *MobSpawner) SetEntity(r *world.Region, pos cube.Pos, typ string) {
+// as BDS. It takes every type. Runs: owner of its chunk.
+func (m *MobSpawner) SetEntity(r *world.Region, pos cube.Pos, typ string) bool {
 	m.entity = typ
 	r.SendBlockEntity(pos)
+	return true
 }
 
 // BindBlockEntity keeps the chunk handle for saves.
@@ -350,8 +351,8 @@ func spawnEggMob(item string) string {
 
 // eggSettable is a block entity whose mob a spawn egg sets: a spawner or a trial spawner.
 type eggSettable interface {
-	// SetEntity makes typ the mob it spawns. Runs: owner of its chunk.
-	SetEntity(r *world.Region, pos cube.Pos, typ string)
+	// SetEntity makes typ the mob it spawns; false when it keeps the one it has. Runs: owner of its chunk.
+	SetEntity(r *world.Region, pos cube.Pos, typ string) bool
 }
 
 // useSpawnEgg is a spawn egg used on a block: it sets a spawner's mob, else spawns its mob on
@@ -363,7 +364,9 @@ func (p *Player) useSpawnEgg(r *world.Region, clicked cube.Pos, face int32, held
 	}
 	if be, ok := r.BlockEntity(clicked); ok {
 		if sp, ok := be.(eggSettable); ok {
-			sp.SetEntity(r, clicked, typ)
+			if !sp.SetEntity(r, clicked, typ) {
+				return false
+			}
 			p.useUpHeld()
 			return true
 		}
