@@ -32,9 +32,12 @@ const (
 	fileMax       = 800    // most lines in one file, tests too
 	fileMin       = 80     // fewest lines in a file that is not exempt
 	pkgMax        = 20_000 // most lines of code (tests not counted) in one package
-	pkgMin        = 150    // fewest lines of code in one package
+	pkgMin        = 150    // fewest lines of code in one package (not of a mob family)
 	unprefixedMax = 40     // most files without an area prefix in one package
 )
+
+// mobFamilies is where every mob family has its own package, however small.
+const mobFamilies = "actor/mob/"
 
 // printDebt prints every violation in debt.txt form instead of failing, for review by a person.
 var printDebt = flag.Bool("debt.print", false, "print today's violations in debt.txt form")
@@ -284,7 +287,7 @@ func check(t *testing.T, files []file) []violation {
 		if n > pkgMax {
 			add("pkg-max", dir, n)
 		}
-		if n < pkgMin && !pkgFiles[dir][0].forwards() && layerOf(dir) != 9 && !strings.HasPrefix(dir, "internal/") && !strings.Contains(dir, "/internal/") {
+		if n < pkgMin && !strings.HasPrefix(dir, mobFamilies) && !pkgFiles[dir][0].forwards() && layerOf(dir) != 9 && !strings.HasPrefix(dir, "internal/") && !strings.Contains(dir, "/internal/") {
 			add("pkg-min", dir, n)
 		}
 		if !pkgDoc[dir] && layerOf(dir) != 9 {

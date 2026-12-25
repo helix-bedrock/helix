@@ -103,7 +103,8 @@ removed, never grow or be added. Fix what you touch.
   into `player`: it goes into (or becomes) a small package below and `player` holds its state as
   a field and calls it directly (no interface on hot paths). New subsystems never start in
   `player`.
-- **Sizes.** Files 80 to 800 lines (tests: at most 800); packages 150 to 20,000 lines of code.
+- **Sizes.** Files 80 to 800 lines (tests: at most 800); packages 150 to 20,000 lines of code
+  (a mob family has its own package in `actor/mob/<family>`, however small).
   Exempt from the 80: `doc.go`, `inside.go`, generated files, build-tag files, `package main`, a package's
   only file, `command/vanilla` (one file per command).
 - **Names.** `area_topic.go`, lower case, at most three words. Never `x2.go`, `misc`, `util`,

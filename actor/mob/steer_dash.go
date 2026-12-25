@@ -5,12 +5,13 @@ import (
 
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/entity/state"
-	"github.com/helix-bedrock/helix/game/direction"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
+
+	"github.com/helix-bedrock/helix/game/direction"
 )
 
-// Steering a mob the server moves for its rider (the camel), matching BDS 1.26.60. A mob
+// Steering a mob the server moves for its rider (such as the camel), matching BDS 1.26.60. A mob
 // with minecraft:input_ground_controlled (flag 44) that BDS does not let the rider's client
 // predict (only the horse class is) is moved by the server from its controlling rider's
 // input each tick:
@@ -26,9 +27,6 @@ import (
 //     scale × speed and up by vertical_momentum × scale (× 0.6 on a low-jump block such as
 //     honey, + 10% per Jump Boost level). Flag 108 then blocks charging and sprinting until
 //     the cooldown ends, when the dash_ready sound plays at the head.
-//
-// The camel also fires minecraft:start_sitting / minecraft:stop_sitting when its sitting
-// or baby state changes (its normal tick), and posts a game event at its body.
 
 // Flags of the dash.
 const (
@@ -65,8 +63,6 @@ type steering struct {
 	pending float32
 	// cooldown counts down the dash cooldown, 0 when none runs.
 	cooldown int32
-	// sitState is sitting + 2 × baby as last seen, -1 before the first tick.
-	sitState int8
 }
 
 // Steer gives the mob its controlling rider's input for its next move: the rider's pitch

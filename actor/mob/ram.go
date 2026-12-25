@@ -5,12 +5,14 @@ import (
 
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/protocol/packet"
+
+	"github.com/helix-bedrock/helix/actor/mob/goat"
 )
 
 // The hooks of ram_attack (behavior.Rammer, the goat) and stalk_and_pounce_on_target
 // (behavior.Pouncer, the fox). As in BDS 1.26.60 the rammed
 // mob is hurt with damage cause 30. At the start of the charge the goat notes whether the
-// block past the target breaks horns (goat.go); reaching it drops one, hitting someone
+// block past the target breaks horns (the package goat); reaching it drops one, hitting someone
 // forgets it. BDS turns the mob itself, not its look control; the pounce posts LevelEvent
 // 9810 with the honey
 // block's runtime ID at the mob's x and z and its box bottom.
@@ -39,7 +41,7 @@ func (m *Mob) RamHit(a behavior.Actor) {
 // RamBlockAhead implements behavior.Rammer (checkForHornDropOnCollision).
 func (m *Mob) RamBlockAhead(p behavior.Vec3) {
 	_, ok := m.hooks.(HornHooks)
-	m.ramHorn = ok && m.class.horns && hornBlocks[m.rt.Blocks.reg.Name(m.v.block(blockOf(p), 0))]
+	m.ramHorn = ok && m.class.horns && goat.BreaksHorn(m.rt.Blocks.reg.Name(m.v.block(blockOf(p), 0)))
 }
 
 // RamImpact implements behavior.Rammer (tryDropHorn): the horn drops at Apply.

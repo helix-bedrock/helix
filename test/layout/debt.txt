@@ -7,7 +7,6 @@ api-line command/vanilla 0
 file-min block/circuit/bulb.go 49
 file-min block/circuit/record.go 66
 file-min command/message.go 37
-file-min actor/mob/blaze.go 49
 file-min actor/mob/data.go 75
 file-min actor/mob/mingle.go 62
 file-min actor/mob/projectile.go 59

@@ -6,6 +6,9 @@ import (
 	"github.com/helix-bedrock/entity/definition"
 	"github.com/helix-bedrock/entity/state"
 	"github.com/helix-bedrock/helix-data/entityname"
+
+	"github.com/helix-bedrock/helix/actor/mob/bat"
+	"github.com/helix-bedrock/helix/actor/mob/slime"
 )
 
 // class is what a mob type has from its own class in vanilla's code, which its entity file
@@ -57,7 +60,7 @@ type class struct {
 	monster bool
 	// peace is what the peaceful difficulty does with it.
 	peace peace
-	// parrot: it follows the parrot's rules (parrot.go).
+	// parrot: it follows the parrot's rules (families.go).
 	parrot bool
 	// rolls: it keeps a roll counter, as the panda does.
 	rolls bool
@@ -126,10 +129,10 @@ var classes = map[string]*class{
 	entityname.Armadillo: {points: armadilloPoints},
 	entityname.Axolotl:   {points: animalPoints},
 	entityname.Bat: {
-		points: basePoints, ambientInterval: flierInterval,
+		points: basePoints, ambientInterval: bat.AmbientInterval,
 		start: (*Mob).startBat, lateTick: (*Mob).batTick, think: (*Mob).batThink, hurt: (*Mob).batHurt,
 	},
-	entityname.Bee:        {points: animalPoints, ambientInterval: flierInterval, startsAnywhere: true},
+	entityname.Bee:        {points: animalPoints, ambientInterval: bat.AmbientInterval, startsAnywhere: true},
 	entityname.Blaze:      {points: basePoints, preTravel: (*Mob).blazePreTravel, monster: true},
 	entityname.Bogged:     {points: basePoints, before: startVariant(boggedVariant), adultSeat: adultSeatOffset, monster: true},
 	entityname.Breeze:     {points: breezePoints, monster: true},
@@ -184,7 +187,7 @@ var classes = map[string]*class{
 	entityname.Ocelot:      {points: animalPoints},
 	entityname.Panda:       {points: pandaPoints, tick: (*Mob).rollTick, rolls: true},
 	entityname.Parched:     {points: basePoints, before: startVariant(parchedVariant), adultSeat: adultSeatOffset, monster: true},
-	entityname.Parrot:      {points: animalPoints, ambientInterval: flierInterval, parrot: true, wingFlapDrag: true},
+	entityname.Parrot:      {points: animalPoints, ambientInterval: bat.AmbientInterval, parrot: true, wingFlapDrag: true},
 	entityname.Phantom:     {points: basePoints, monster: true},
 	entityname.Pig:         {points: animalPoints},
 	entityname.Piglin:      {points: basePoints, adultSeat: adultSeatOffset},
@@ -203,7 +206,7 @@ var classes = map[string]*class{
 	entityname.Silverfish:    {points: basePoints, monster: true},
 	entityname.Skeleton:      {points: basePoints, before: startVariant(skeletonVariant), adultSeat: adultSeatOffset, monster: true},
 	entityname.SkeletonHorse: {points: animalPoints, horse: true},
-	entityname.Slime:         {points: basePoints, landSize: slimeLandSize, monster: true, slime: true},
+	entityname.Slime:         {points: basePoints, landSize: slime.LandSize, monster: true, slime: true},
 	entityname.Sniffer:       {points: animalPoints},
 	entityname.Spider:        {points: basePoints, monster: true},
 	entityname.Squid:         {points: basePoints, squid: true},

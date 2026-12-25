@@ -27,6 +27,12 @@ import (
 	"github.com/helix-bedrock/entity/trace"
 	"github.com/helix-bedrock/protocol"
 
+	"github.com/helix-bedrock/helix/actor/mob/bat"
+	"github.com/helix-bedrock/helix/actor/mob/blaze"
+	"github.com/helix-bedrock/helix/actor/mob/camel"
+	"github.com/helix-bedrock/helix/actor/mob/creeper"
+	"github.com/helix-bedrock/helix/actor/mob/panda"
+	"github.com/helix-bedrock/helix/actor/mob/wolf"
 	"github.com/helix-bedrock/helix/game/effect"
 	"github.com/helix-bedrock/helix/world"
 )
@@ -106,7 +112,7 @@ type Mob struct {
 	// slimer is movement.jump's slime move control state.
 	slimer move.Slimer
 	// swimDir is a squid's swim direction and squidPitch its body pitch;
-	// see squid.go.
+	// see the package squid.
 	swimDir    behavior.Vec3
 	squidPitch float32
 	lookSet    bool
@@ -140,10 +146,12 @@ type Mob struct {
 	// within 15 degrees of lastHeadYaw (control.go).
 	stillTicks  int32
 	lastHeadYaw float32
-	// wasResting is a bat's resting flag of the tick before.
 	// life is the ticks left of a limited lifetime, 0 without one (summon.go).
-	life       int32
-	wasResting bool
+	life int32
+	// bat is a bat's resting.
+	bat bat.Rest
+	// camel is how a camel was last seen sitting.
+	camel camel.Seat
 	// class is what the mob has from its type's own class.
 	class *class
 	// defW and defH are the definition's collision size in blocks before the scale, as the
@@ -225,7 +233,7 @@ type Mob struct {
 	standBoxes []path.Box
 	lastCause  int
 	deathTime  int32
-	// wither is the state of the wither's goals (wither.go).
+	// wither is the state of the wither's goals (families.go).
 	wither witherState
 	// drag is an ender dragon's own state, nil for every other mob.
 	drag *dragonState
@@ -246,14 +254,13 @@ type Mob struct {
 	chasing                                bool
 	targetLeader, caravanHead, caravanTail behavior.ID
 	// hurtThisTick and wasHurt are BDS 1.26.60's hurt flags (wasHurt is copied from
-	// hurtThisTick each tick); pushedBy is who last pushed the mob; rollCount is the panda's
-	// roll counter (projectile.go, host.go, panda.go).
+	// hurtThisTick each tick); pushedBy is who last pushed the mob
+	// (projectile.go, host.go).
 	hurtThisTick, wasHurt bool
 	pushedBy              behavior.ID
 	hasPushedBy           bool
-	rollCount             int32
-	// sitSettled is set the tick the panda's sitting transition ends (panda.go).
-	sitSettled bool
+	// panda is a panda's sitting transition and roll.
+	panda panda.Pose
 	// customBox is set while a goal's own box stands in for the mob's size;
 	// hurtAt is the tick of the last hurt that landed;
 	// fallImmune is the mob's fall damage immunity; ramHorn is the ram's horn dropper
@@ -276,8 +283,8 @@ type Mob struct {
 	// savedInts are a loaded or newborn mob's colour, variant and mark variant, each used
 	// once when its component is first applied (RestoreIntData).
 	savedInts []DataValue
-	// wolf is a wolf's wet and shake state (wolf.go).
-	wolf wolfShake
+	// wolf is a wolf's wet and shake state.
+	wolf wolf.Shake
 	// strengthDef is the minecraft:strength last read, nil without one (horse.go).
 	strengthDef json.RawMessage
 	// saved is the age and breeding state a save holds, put back once the components are
@@ -310,12 +317,11 @@ type Mob struct {
 	sensors     *sensor.Set
 	sensorEnv   sensor.Env
 	sensorComps definition.Group
-	swellDir    int32
-	// swell is the creeper's swell, 0 to 30 (creeper.go); blast the explosion its
-	// minecraft:explode queued for Apply.
-	swell int32
+	// swell is the creeper's swell.
+	swell creeper.Swell
 	// transforming is set while a due transformation waits for Apply.
 	transforming bool
+	// blast is the explosion its minecraft:explode queued for Apply.
 	blast        state.Explosion
 	noActionTime int32
 	// ticks is the mob's age in ticks since it was loaded, which sets where in its sway a
@@ -387,14 +393,12 @@ type Mob struct {
 	// tickAI is set by TickPhysics when Publish and Tick should run this tick; noAITick and
 	// stillTick are what TickPhysics found for Tick (no_ai set, and not moving by itself).
 	tickAI, noAITick, stillTick bool
-	// blazeOffset is the height over its target's head a blaze hovers at, blazeTicks the
-	// ticks left until it picks another (blaze.go).
 	// healFed is set by a Feed that healed the mob, until the engine takes it.
 	healFed bool
 	// transport is the transport_items and flower offer state.
-	transport   transporting
-	blazeOffset float32
-	blazeTicks  int32
+	transport transporting
+	// blaze is a blaze's hovering.
+	blaze blaze.Hover
 	// serial is set while the goals run one mob at a time (Goals): ops that change another
 	// mob's AI state then run at once instead of waiting for Apply.
 	serial bool
@@ -654,7 +658,7 @@ func (m *Mob) think() {
 	}
 	m.jumpControl()
 	if m.steer.driving {
-		// The rider's steering owns the facing (camel.go).
+		// The rider's steering owns the facing (steer_dash.go).
 		return
 	}
 	m.lookControl()

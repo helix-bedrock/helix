@@ -433,10 +433,10 @@ func (m *Mob) StandingOn() behavior.Pos {
 // --- Creeper ---
 
 // SwellDir is which way the mob swells.
-func (m *Mob) SwellDir() int32 { return m.swellDir }
+func (m *Mob) SwellDir() int32 { return m.swell.Dir }
 
 // SetSwellDir sets which way the mob swells.
-func (m *Mob) SetSwellDir(d int32) { m.swellDir = d }
+func (m *Mob) SetSwellDir(d int32) { m.swell.Dir = d }
 
 // The parts of a mob the goals ask for at runtime; a missing method would silently drop
 // every goal that needs it.

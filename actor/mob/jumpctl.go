@@ -9,6 +9,9 @@ import (
 	"github.com/helix-bedrock/entity/state"
 )
 
+// What the squid and slime goals read and set, and the move and jump controls of slimes, swimmers and
+// hoppers.
+
 // SwimDir implements behavior.Squid: the swim direction the squid goals set.
 func (m *Mob) SwimDir() behavior.Vec3 { return m.swimDir }
 

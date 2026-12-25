@@ -3,8 +3,12 @@ package mob
 import (
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/entity/nav"
+
 	"github.com/helix-bedrock/helix/world"
 )
+
+// The panda's roll (behavior.Roller), sneeze (behavior.Sneezer) and the item parts of
+// snacking (behavior.Snacker).
 
 // floatData is a float actor data value, 0 while unset.
 func (m *Mob) floatData(key int) float32 {
@@ -18,7 +22,7 @@ func (m *Mob) floatData(key int) float32 {
 }
 
 // RollCounter implements behavior.Roller.
-func (m *Mob) RollCounter() (int32, bool) { return m.rollCount, m.class.rolls }
+func (m *Mob) RollCounter() (int32, bool) { return m.panda.Rolled, m.class.rolls }
 
 // WalkDirectly implements behavior.Roller: the walker's straight line test with the loose
 // block checks.
@@ -84,3 +88,5 @@ func (m *Mob) DropInventory() {
 		m.inv.slots[i] = behavior.Item{}
 	}
 }
+
+var _ behavior.Snacker = (*Mob)(nil)
