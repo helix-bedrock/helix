@@ -93,8 +93,7 @@ func (p *Player) announce() {
 }
 
 // sendJoin sends the join packets in the order BDS 1.26.60 sends them
-// (SyncActorProperty, PlayerFog and the camera packets between
-// them are not sent yet). False if the connection failed.
+// (SyncActorProperty and PlayerFog between them are not sent yet). False if the connection failed.
 func (p *Player) sendJoin(spawn mgl32.Vec3, worldSpawn protocol.BlockPos, rot world.Rotation) bool {
 	s := p.s
 	p.sendShared(s.reg.JigsawStructures, s.reg.VoxelShapes)
@@ -166,6 +165,7 @@ func (p *Player) sendSessionData() {
 	p.broadcast(adventure, abilities)
 	p.send(adventure, abilities, &packet.GameRulesChanged{GameRules: s.rules().Packet()}, s.global.listPacket(), abilities)
 	p.sendShared(s.reg.Biomes.DefinitionPacket(), s.reg.EntityTypes.IdentifiersPacket())
+	p.sendShared(s.reg.CameraPresets, s.reg.CameraAimAssist, s.reg.CameraSplines)
 	p.send(&packet.UpdateAttributes{EntityRuntimeID: p.runtimeID, Attributes: p.attributes.list()})
 	p.sendShared(s.reg.Creative.Packet(), s.reg.Trims.Packet())
 }

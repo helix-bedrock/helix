@@ -289,6 +289,20 @@ func TargetEyeHeight(t command.Target) float32 {
 	return 0
 }
 
+// TargetMiddle is the middle of a selected player's or entity's box: a player's in its pose at the
+// end of its last tick. Runs: a player anywhere, an entity on its region or from another.
+func (h *Host) TargetMiddle(t command.Target) (mgl32.Vec3, bool) {
+	switch e := t.(type) {
+	case *Player:
+		st := e.State()
+		return st.Position.Add(mgl32.Vec3{0, st.height / 2, 0}), true
+	case EntityTarget:
+		lo, hi := e.body(h)
+		return lo.Add(hi).Mul(0.5), true
+	}
+	return mgl32.Vec3{}, false
+}
+
 // TargetPosition is a selected entity's feet and rotation, and its dimension. Runs: a
 // player anywhere, an entity on its region.
 func TargetPosition(t command.Target) (feet mgl32.Vec3, rot world.Rotation, dim *world.Dimension, ok bool) {

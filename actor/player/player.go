@@ -45,8 +45,10 @@ type Player struct {
 	breakScratch BreakInfo
 	// fogs is the player's /fog stack, oldest first.
 	fogs []fogEntry
-	s    *Host
-	conn *network.Conn
+	// camera is the camera the player was given and its control scheme.
+	camera cameraState
+	s      *Host
+	conn   *network.Conn
 
 	// recipeMu keeps recipe rule edits and sends in order. recipeRules and
 	// recipeCache are this player's recipes. Runs: anywhere.

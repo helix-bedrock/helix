@@ -212,16 +212,16 @@ func facingPoint(at mgl32.Vec3) facingRule {
 
 // lookTarget is the eyes of the one entity a facing overload looks at.
 func lookTarget(out *command.Output, t command.Targets) (mgl32.Vec3, bool) {
-	if len(t.List) != 1 {
-		out.Fail(messagekey.CommandsGenericTooManyTargets)
+	target, ok := oneTarget(out, t.List)
+	if !ok {
 		return mgl32.Vec3{}, false
 	}
-	feet, _, _, ok := player.TargetPosition(t.List[0])
+	feet, _, _, ok := player.TargetPosition(target)
 	if !ok {
 		out.Fail(command.KeyNoTarget)
 		return mgl32.Vec3{}, false
 	}
-	return feet.Add(mgl32.Vec3{0, player.TargetEyeHeight(t.List[0]), 0}), true
+	return feet.Add(mgl32.Vec3{0, player.TargetEyeHeight(target), 0}), true
 }
 
 // victimsOf are the players and entities to move: those named, or the one running the command.
@@ -286,11 +286,10 @@ func tpLoaded(src command.Source, pos cube.Pos) bool {
 
 // tpEntity moves the victims to one entity, into its dimension if it is in another.
 func tpEntity(src command.Source, out *command.Output, list []command.Target, dest command.Targets) {
-	if len(dest.List) != 1 {
-		out.Fail(messagekey.CommandsGenericTooManyTargets)
+	to, ok := oneTarget(out, dest.List)
+	if !ok {
 		return
 	}
-	to := dest.List[0]
 	feet, _, dim, ok := player.TargetPosition(to)
 	if !ok {
 		out.Fail(command.KeyNoTarget)

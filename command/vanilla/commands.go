@@ -28,6 +28,8 @@ var all = []command.Spec{
 	weatherSpec,
 	toggleDownfall,
 	fog,
+	cameraSpec,
+	controlSchemeSpec,
 	summon,
 	effectSpec,
 	kill,
@@ -168,6 +170,19 @@ func onlyPlayers(out *command.Output, targets []command.Target) ([]*player.Playe
 		return nil, false
 	}
 	return list, true
+}
+
+// oneTarget is the only target of a list, or false after answering that it has none or several.
+func oneTarget(out *command.Output, list []command.Target) (command.Target, bool) {
+	switch len(list) {
+	case 0:
+		out.Fail(command.KeyNoTarget)
+		return nil, false
+	case 1:
+		return list[0], true
+	}
+	out.Fail(messagekey.CommandsGenericTooManyTargets)
+	return nil, false
 }
 
 // floatInRange checks a number with decimals against BDS's limits, failing with its message.

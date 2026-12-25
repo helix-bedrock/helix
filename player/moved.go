@@ -1281,6 +1281,9 @@ type FoundCrystal = moved.FoundCrystal
 // FrameAt is player.FrameAt.
 func FrameAt(a0 *world.Region, a1 cube.Pos) (*moved.ItemFrame, bool) { return moved.FrameAt(a0, a1) }
 
+// FreeCamera is player.FreeCamera.
+const FreeCamera = moved.FreeCamera
+
 // Furnace is player.Furnace.
 type Furnace = moved.Furnace
 
@@ -3302,6 +3305,9 @@ func TargetSeats(a0 command.Target) (seats int, taken int, ok bool) { return mov
 
 // TargetSlot is player.TargetSlot.
 type TargetSlot = moved.TargetSlot
+
+// TargetUniqueID is player.TargetUniqueID.
+func TargetUniqueID(a0 command.Target) (int64, bool) { return moved.TargetUniqueID(a0) }
 
 // TargetVehicle is player.TargetVehicle.
 func TargetVehicle(a0 command.Target) (int64, bool) { return moved.TargetVehicle(a0) }

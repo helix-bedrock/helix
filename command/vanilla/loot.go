@@ -206,17 +206,12 @@ func (c lootKill) roll(run *lootRun) ([]player.ItemStack, bool) {
 	if !ok {
 		return nil, false
 	}
-	switch len(c.Entity.List) {
-	case 0:
-		run.out.Fail(command.KeyNoTarget)
-		return nil, false
-	case 1:
-	default:
-		run.out.Fail(messagekey.CommandsGenericTooManyTargets)
+	target, ok := oneTarget(run.out, c.Entity.List)
+	if !ok {
 		return nil, false
 	}
 	killer, _ := player.SourcePlayer(run.src)
-	items, ok := run.h.KillLoot(c.Entity.List[0], tool, killer)
+	items, ok := run.h.KillLoot(target, tool, killer)
 	if !ok {
 		run.out.Fail(keyLootNoTable, "item")
 	}

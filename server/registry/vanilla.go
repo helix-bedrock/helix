@@ -128,6 +128,15 @@ func vanillaLive(s *Setup) error {
 	if s.s.jigsaw, err = data.JigsawStructureData(); err != nil {
 		return fmt.Errorf("registry: vanilla: %w", err)
 	}
+	if s.s.cameras, err = data.CameraPresets(); err != nil {
+		return fmt.Errorf("registry: vanilla: %w", err)
+	}
+	if s.s.aimAssist, err = data.CameraAimAssistPresets(); err != nil {
+		return fmt.Errorf("registry: vanilla: %w", err)
+	}
+	if s.s.splines, err = data.CameraSplines(); err != nil {
+		return fmt.Errorf("registry: vanilla: %w", err)
+	}
 	return nil
 }
 

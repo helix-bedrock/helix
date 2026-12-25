@@ -159,7 +159,7 @@ it is not yet compared with BDS side by side, so timing, big circuits and edge c
 - 🧪 `/gamerule` and `/daylock`: every rule changes the running server, is sent to players and saved. `recipesunlock`, `dolimitedcrafting`, `doinsomnia` and `functioncommandlimit` are only stored: Helix has no recipe unlocking, phantom spawning or functions yet.
 - 🧪 `/summon` (every BDS 1.26.70 form: rotation, facing, spawn event, name tag)
 - 🧪 `/tag` and the selector argument `tag=`: tags on players and entities, saved with them
-- 🧪 `/title`, `/say`, `/me`, `/list`, `/kick`, `/playsound`, `/stopsound`, `/hud`, `/camerashake`, `/playanimation`, `/xp`
+- 🧪 `/title`, `/say`, `/me`, `/list`, `/kick`, `/playsound`, `/stopsound`, `/hud`, `/camera`, `/controlscheme`, `/camerashake`, `/playanimation`, `/xp`
 - 🧪 `/stop`, `/setmaxplayers`, `/changesetting` and `/save hold|query|resume`. `allow-cheats` (server.properties) and `/changesetting allow-cheats` leave players the commands BDS leaves them. `/save hold` copies a snapshot of the world into `worlds/.save-hold/` and `/save query` lists that copy, as Helix's world files cannot be held still in place
 - 🧪 `/loot` (spawn, give, insert, replace; from a loot table, a mob's death or a block's drops; tested with bots against BDS 1.26.70's answers, not in game yet)
 - 🧪 `/music` and `/mobevent`. The ender dragon's event holds back the End's first dragon; the pillager patrol and wandering trader events are only stored: Helix has neither yet

@@ -197,13 +197,8 @@ func rides(rider, on command.Target) bool {
 	if !ok {
 		return false
 	}
-	switch t := on.(type) {
-	case *player.Player:
-		return t.RideID() == id
-	case player.EntityTarget:
-		return t.UniqueID() == id
-	}
-	return false
+	ride, ok := player.TargetUniqueID(on)
+	return ok && ride == id
 }
 
 // eachDone runs fn on every target and names those it reports true for. One on another

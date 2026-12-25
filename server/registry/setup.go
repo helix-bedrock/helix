@@ -246,6 +246,10 @@ type setupState struct {
 
 	voxelShapes *packet.VoxelShapes
 	jigsaw      *packet.JigsawStructureData
+	// cameras, aimAssist and splines are the camera packets, all three set or none.
+	cameras   *packet.CameraPresets
+	aimAssist *packet.CameraAimAssistPresets
+	splines   *packet.CameraSpline
 
 	// vanillaOwner is the owner of the Setup NewSetup returned: changes by
 	// anyone else make the registry differ from BDS's packets.
