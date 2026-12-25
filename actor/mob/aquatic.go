@@ -8,6 +8,8 @@ import (
 	"github.com/helix-bedrock/entity/path"
 	"github.com/helix-bedrock/helix-data/entityname"
 	"github.com/helix-bedrock/protocol/packet"
+
+	"github.com/helix-bedrock/helix/actor/mob/fish"
 )
 
 // The mob's side of aquatic_charge_attack (behavior.AquaticCharger).
@@ -96,14 +98,6 @@ func (m *Mob) EntityEvent(id int) { m.do(op{kind: opActorEvent, n: int32(id)}) }
 // the beam the client draws follows the target, which the goal clears.
 func (m *Mob) ResetAttack() {}
 
-// A guardian out of water, as BDS's guardian step before its AI.
-const (
-	// guardianFlopUp is the share of its jump a guardian on dry ground throws itself up by,
-	// guardianFlopSide how far sideways at most.
-	guardianFlopUp   = 0.5
-	guardianFlopSide = 0.4
-)
-
 // IsGuardian reports whether the entity type is a guardian or an elder guardian.
 func IsGuardian(typ string) bool { return classOf(typ).guardian }
 
@@ -122,34 +116,15 @@ func (m *Mob) guardianPreStep() {
 		return
 	}
 	b := &m.body
-	if !b.OnGround || b.WasInWater {
-		return
+	if fish.Ashore(b.OnGround, b.WasInWater) {
+		m.flopAbout()
 	}
-	m.flopAbout()
 }
-
-// The numbers of a water animal out of water.
-const (
-	surfacePull  = 0.1 // the fall speed gained a tick with no water a block above the feet
-	flopTurn     = 360
-	flopUp       = 0.5
-	flopSide     = 0.2
-	tadpoleUp    = 0.8
-	tadpoleSide  = 0.1
-	surfaceCheck = 1 // how far above the feet that water is looked for
-)
-
-// flop is how a mob throws itself about on dry land: up is its share of the mob's jump, side how
-// far it goes sideways at most, in blocks a tick.
-type flop struct{ up, side float32 }
 
 // flopAbout throws the mob up and to a random side, facing a random way.
 func (m *Mob) flopAbout() {
-	b, r, f := &m.body, m.v.rnd, m.class.flop
-	b.Vel.Y += b.JumpMultiplier(physWorld{&m.v}) * f.up
-	b.Vel.X += (r.NextFloat()*2 - 1) * f.side
-	b.Vel.Z += (r.NextFloat()*2 - 1) * f.side
-	m.yaw = r.NextFloat() * flopTurn
+	b := &m.body
+	b.Vel, m.yaw = m.class.flop.Throw(b.Vel, b.JumpMultiplier(physWorld{&m.v}), m.v.rnd)
 	m.PlaySoundAt(flopSound, m.Pos())
 	b.OnGround = false
 }
@@ -162,15 +137,13 @@ func (m *Mob) fishPreStep() {
 		return
 	}
 	b := &m.body
-	if !b.OnGround || b.WasInWater {
-		above := path.Pos{X: floor32(b.Pos.X), Y: floor32(b.Pos.Y + surfaceCheck), Z: floor32(b.Pos.Z)}
-		w := pathWorld{&m.v}
-		if w.Info(w.Liquid(above)).Material != path.MaterialWater && !m.HasEffect(behavior.EffectLevitation) {
-			b.Vel.Y -= surfacePull
-		}
+	if fish.Ashore(b.OnGround, b.WasInWater) {
+		m.flopAbout()
 		return
 	}
-	m.flopAbout()
+	w := pathWorld{&m.v}
+	water := w.Info(w.Liquid(fish.Surface(b.Pos))).Material == path.MaterialWater
+	b.Vel.Y = fish.Sink(b.Vel.Y, water, m.HasEffect(behavior.EffectLevitation))
 }
 
 // The level sound events played here, by number.

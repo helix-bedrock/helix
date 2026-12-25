@@ -8,6 +8,8 @@ import (
 	"github.com/helix-bedrock/helix-data/entityname"
 
 	"github.com/helix-bedrock/helix/actor/mob/bat"
+	"github.com/helix-bedrock/helix/actor/mob/fish"
+	"github.com/helix-bedrock/helix/actor/mob/guardian"
 	"github.com/helix-bedrock/helix/actor/mob/slime"
 )
 
@@ -40,7 +42,7 @@ type class struct {
 	// adultSeat is how far an adult sits above the seat it rides on, in blocks.
 	adultSeat float32
 	// flop is how it throws itself about on dry land.
-	flop flop
+	flop fish.Flop
 	// moveControl is the movement component it has when its file names none, "" for none.
 	moveControl string
 	// goals are the goals it has that its file does not name, each with its priority.
@@ -141,17 +143,17 @@ var classes = map[string]*class{
 	entityname.Cat:        {points: animalPoints},
 	entityname.CaveSpider: {points: basePoints, monster: true},
 	entityname.Chicken:    {points: animalPoints, wingFlapDrag: true},
-	entityname.Cod:        {points: basePoints, preStep: (*Mob).fishPreStep, flop: flop{up: flopUp, side: flopSide}},
+	entityname.Cod:        {points: basePoints, preStep: (*Mob).fishPreStep, flop: fish.Usual()},
 	entityname.Cow:        {points: animalPoints},
 	entityname.Creaking:   {points: creakingPoints, monster: true},
 	entityname.Creeper:    {points: basePoints, tick: (*Mob).creeperTick, monster: true},
-	entityname.Dolphin:    {points: basePoints, preStep: (*Mob).fishPreStep, flop: flop{up: flopUp, side: flopSide}, moveControl: componentname.MovementDolphin},
+	entityname.Dolphin:    {points: basePoints, preStep: (*Mob).fishPreStep, flop: fish.Usual(), moveControl: componentname.MovementDolphin},
 	entityname.Donkey:     {points: animalPoints, horse: true},
 	entityname.Drowned: {
 		points: basePoints, adultSeat: adultSeatOffset, zombieAux: drownedAux, chasesThroughFire: true, monster: true, spawnBonus: true, zombie: true,
 	},
 	entityname.ElderGuardian: {
-		points: guardianPoints, flop: flop{up: guardianFlopUp, side: guardianFlopSide}, guardian: true, monster: true,
+		points: guardianPoints, flop: fish.Flop{Up: guardian.FlopUp, Side: guardian.FlopSide}, guardian: true, monster: true,
 		start: (*Mob).markElder, preStep: (*Mob).guardianPreStep,
 	},
 	entityname.EnderDragon: {points: enderDragonPoints, before: (*Mob).dragonInit, monster: true, peace: peaceStays},
@@ -170,7 +172,7 @@ var classes = map[string]*class{
 	entityname.GlowSquid: {points: basePoints, squid: true},
 	entityname.Goat:      {points: animalPoints, horns: true},
 	entityname.Guardian: {
-		points: guardianPoints, flop: flop{up: guardianFlopUp, side: guardianFlopSide}, guardian: true, monster: true,
+		points: guardianPoints, flop: fish.Flop{Up: guardian.FlopUp, Side: guardian.FlopSide}, guardian: true, monster: true,
 		preStep: (*Mob).guardianPreStep,
 	},
 	entityname.HappyGhast: {points: happyGhastPoints},
@@ -195,10 +197,10 @@ var classes = map[string]*class{
 	entityname.PiglinBrute: {points: basePoints, adultSeat: adultSeatOffset, peace: peaceGoes},
 	entityname.Pillager:    {points: basePoints, adultSeat: adultSeatOffset, monster: true},
 	entityname.PolarBear:   {points: animalPoints},
-	entityname.Pufferfish:  {points: pufferfishPoints, preStep: (*Mob).fishPreStep, flop: flop{up: flopUp, side: flopSide}},
+	entityname.Pufferfish:  {points: pufferfishPoints, preStep: (*Mob).fishPreStep, flop: fish.Usual()},
 	entityname.Rabbit:      {points: animalPoints},
 	entityname.Ravager:     {points: basePoints, monster: true},
-	entityname.Salmon:      {points: basePoints, preStep: (*Mob).fishPreStep, flop: flop{up: flopUp, side: flopSide}},
+	entityname.Salmon:      {points: basePoints, preStep: (*Mob).fishPreStep, flop: fish.Usual()},
 	entityname.Sheep:       {points: animalPoints},
 	entityname.Shulker: {
 		points: basePoints, monster: true, peace: peaceStays, shulker: true,
@@ -213,9 +215,9 @@ var classes = map[string]*class{
 	entityname.Squid:         {points: basePoints, squid: true},
 	entityname.Stray:         {points: basePoints, before: startVariant(strayVariant), adultSeat: adultSeatOffset, monster: true},
 	entityname.Strider:       {points: animalPoints},
-	entityname.Tadpole:       {points: basePoints, preStep: (*Mob).fishPreStep, flop: flop{up: tadpoleUp, side: tadpoleSide}},
+	entityname.Tadpole:       {points: basePoints, preStep: (*Mob).fishPreStep, flop: fish.Tadpole()},
 	entityname.TraderLlama:   {points: animalPoints, llama: true},
-	entityname.Tropicalfish:  {points: basePoints, preStep: (*Mob).fishPreStep, flop: flop{up: flopUp, side: flopSide}},
+	entityname.Tropicalfish:  {points: basePoints, preStep: (*Mob).fishPreStep, flop: fish.Usual()},
 	entityname.Turtle:        {points: animalPoints},
 	entityname.Vex: {
 		points: basePoints, monster: true, vex: true,

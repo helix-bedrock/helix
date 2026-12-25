@@ -10,6 +10,10 @@ const (
 	SpikeDamage = 2
 	// FlagMoving is the moving flag: a guardian's spikes are in while it swims.
 	FlagMoving = 34
+	// FlopUp is the share of its jump a guardian on dry ground throws itself up by.
+	FlopUp = 0.5
+	// FlopSide is how far to a side it throws itself at most, in blocks a tick.
+	FlopSide = 0.4
 
 	// CurseEvery is how many ticks pass between an elder's looks for players.
 	CurseEvery = 100
