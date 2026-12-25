@@ -124,24 +124,28 @@ func (p *Player) bucketMob(r *world.Region, o *Mob) bool {
 	r.Broadcast(p.eyeBlock(), &packet.Animate{
 		ActionType: packet.AnimateActionSwingArm, EntityRuntimeID: p.runtimeID, SwingSource: packet.AnimateSwingSourceInteract,
 	}, p.viewer)
-	p.takeFilled(full)
+	// The mob is in the bucket: in creative too the held one is taken for it.
+	p.replaceHeld(full)
 	if fishBucket(b.item) {
 		p.awardAchievement(protocol.AchievementImAMarineBiologist)
 	}
 	return true
 }
 
-// takeFilled is the held bucket becoming full: replaced when it is the only one, else one
-// is used and the full one given (thrown when there is no room). In creative the full one
-// is only added, if the inventory has none.
+// takeFilled is the held item becoming what a mob turns it into: replaced (replaceHeld), but in
+// creative the held one stays and the full one is added, thrown when there is no room.
 func (p *Player) takeFilled(full ItemStack) {
-	if p.creative() {
-		if !p.inventory.has(full.Name) {
-			p.Give(full)
-		}
-		p.flush()
+	if !p.creative() {
+		p.replaceHeld(full)
 		return
 	}
+	p.giveOrDrop(full)
+	p.flush()
+}
+
+// replaceHeld uses one of the held stack up for full, whatever the game mode: full takes the
+// place of the last one, else it is given, or thrown when there is no room.
+func (p *Player) replaceHeld(full ItemStack) {
 	inv := &p.inventory
 	if inv.main[inv.held].Count <= 1 {
 		inv.main[inv.held] = full
@@ -325,14 +329,4 @@ func (p *Player) drinkMilk() {
 		p.giveOrDrop(left)
 	}
 	p.flush()
-}
-
-// has reports whether any inventory slot holds the item.
-func (inv *playerItems) has(name string) bool {
-	for _, s := range inv.main {
-		if !s.Empty() && s.Name == name {
-			return true
-		}
-	}
-	return false
 }

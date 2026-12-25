@@ -21,7 +21,7 @@ import (
 // the item work the interaction's JSON asks for, which is the engine's. Shearing sheep, snow
 // golems, bogged and mooshrooms, and milking cows, goats and mooshrooms, all go through
 // here; a mob a bucket takes is taken first (mob_bucket.go). transform_to_item gives its item
-// as a bucket fills (takeFilled); how BDS's interaction hands it over was not read.
+// in place of the held one (takeFilled).
 //
 // Done of the item work: hurt_item, use_item, transform_to_item, spawn_items, add_items,
 // play_sounds, swing, health_amount, admire, barter, equip_item_slot and drop_item_slot (an inventory slot number or an equipment
