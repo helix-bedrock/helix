@@ -527,5 +527,5 @@ func (p *Player) levelSound(level int32) {
 	if level < levelSoundLoudest {
 		data = int32(float32(level) * levelSoundScale)
 	}
-	playSound(r, p.eyeBlock(), soundEvent{name: packet.SoundEventLevelUp, pos: p.entity.Position(), extra: data}, nil)
+	playSound(r, p.eyeBlock(), soundEvent{name: packet.SoundEventLevelUp, pos: p.bodyCenter(), extra: data}, nil)
 }
