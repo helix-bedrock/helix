@@ -5,6 +5,8 @@ import (
 	"math/rand/v2"
 
 	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/entity/path"
+	"github.com/helix-bedrock/entity/physics"
 	"github.com/helix-bedrock/helix-data/statename"
 	"github.com/helix-bedrock/helix/block/shape"
 	"github.com/helix-bedrock/helix/server/registry"
@@ -267,4 +269,62 @@ func (b *Boat) Move(w World, r *world.Region, pos mgl32.Vec3, ground bool, solid
 	b.Vel[1], _ = w.Shapes.BubblePushCells(r, lo, hi, b.Vel[1], true)
 	b.float(w, r, pos)
 	return pos, onGround
+}
+
+// Enter readies a boat that is new in the world for its first tick: as measured on BDS 1.26.70, one put into blocks,
+// as /summon puts it halfway into the floor, is pushed out of them as a new mob is. It returns where the boat is then.
+func (b *Boat) Enter(w World, r *world.Region, pos mgl32.Vec3) mgl32.Vec3 {
+	lo, hi := BoatBox(pos)
+	body := physics.Body{Box: bodyBox(lo, hi)}
+	body.Enter(enterWorld{w, r}, false)
+	at := body.Box.Min
+	return pos.Add(mgl32.Vec3{at.X, at.Y, at.Z}.Sub(lo))
+}
+
+// bodyBox is the box lo..hi as a body has it.
+func bodyBox(lo, hi mgl32.Vec3) path.Box {
+	return path.Box{Min: path.Vec3{X: lo[0], Y: lo[1], Z: lo[2]}, Max: path.Vec3{X: hi[0], Y: hi[1], Z: hi[2]}}
+}
+
+// enterWorld is the world a new boat is pushed out of: its blocks' boxes and nothing else.
+type enterWorld struct {
+	World
+	r *world.Region
+}
+
+// Block is a block that does nothing to a body: only its boxes count.
+func (enterWorld) Block(path.Pos) physics.Block { return physics.Block{} }
+
+// MaterialAt is always air, as Block.
+func (enterWorld) MaterialAt(path.Pos) path.Material { return path.MaterialAir }
+
+// ContainsMaterial is always false: a boat floats by a rule of its own.
+func (enterWorld) ContainsMaterial(physics.Box, path.Material) bool { return false }
+
+// ContainsLiquid is always false, as ContainsMaterial.
+func (enterWorld) ContainsLiquid(physics.Box) bool { return false }
+
+// CollisionBoxes adds the boxes of the blocks that touch b.
+func (w enterWorld) CollisionBoxes(dst []physics.Box, b physics.Box) []physics.Box {
+	lo, hi := mgl32.Vec3{b.Min.X, b.Min.Y, b.Min.Z}, mgl32.Vec3{b.Max.X, b.Max.Y, b.Max.Z}
+	// One block lower too, for the 1.5 high boxes of fences and walls.
+	from, to := world.BlockAt(lo.Sub(mgl32.Vec3{0, 1, 0})), world.BlockAt(hi)
+	for x := from[0]; x <= to[0]; x++ {
+		for y := from[1]; y <= to[1]; y++ {
+			for z := from[2]; z <= to[2]; z++ {
+				at := cube.Pos{x, y, z}
+				block, ok := w.r.Block(at, 0)
+				if !ok {
+					continue
+				}
+				corner := mgl32.Vec3{float32(x), float32(y), float32(z)}
+				for _, box := range w.Shapes.ForBox(w.r, at, block, lo, hi) {
+					if from, to := corner.Add(mgl32.Vec3{box[0], box[1], box[2]}), corner.Add(mgl32.Vec3{box[3], box[4], box[5]}); shape.Overlaps(lo, hi, from, to) {
+						dst = append(dst, bodyBox(from, to))
+					}
+				}
+			}
+		}
+	}
+	return dst
 }

@@ -119,6 +119,9 @@ type Boat struct {
 	// savedGround is whether its first move starts on the ground: as it was saved, since a sunk boat at
 	// rest has no up or down speed to find the ground again, and true for a new boat, as BDS.
 	savedGround bool
+	// enters is set for a boat put where there may be blocks, by /summon or a spawner: its first tick
+	// pushes it out of them.
+	enters bool
 
 	gone               bool
 	seats              *ride.Vehicle

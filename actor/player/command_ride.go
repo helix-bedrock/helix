@@ -392,6 +392,7 @@ func (s *Host) summonedVehicle(typ string, feet mgl32.Vec3, yaw float32, event s
 	if event == boatSinkEvent {
 		b.motion.Columns.NoFloat, b.motion.Columns.NoRide = true, true
 	}
+	b.enters = true
 	// BDS puts a summoned boat by its middle, a cart by its feet.
 	return b.config(id, rid, feet, rot), func(e *world.Entity) { b.entity = e }, true
 }

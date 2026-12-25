@@ -117,6 +117,12 @@ func (b *Boat) pushedByPlayers(r *world.Region, e *world.Entity, pos mgl32.Vec3)
 // stackable entities (boats and minecarts) it lands on or runs into.
 func (b *Boat) plan(r *world.Region, e *world.Entity) thought {
 	pos := e.Position()
+	if b.enters {
+		b.enters = false
+		if at := b.motion.Enter(b.s.vehicles(), r, pos); at != pos {
+			return thought{pos: at, hitY: true, ok: true}
+		}
+	}
 	ground := e.OnGround() || b.savedGround
 	b.savedGround = false
 	b.pushedByPlayers(r, e, pos)
