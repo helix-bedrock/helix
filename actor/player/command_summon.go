@@ -14,6 +14,8 @@ const (
 	// eventFromExplosion is the event of the TNT definition that gives it the short fuse of TNT set off
 	// by another explosion.
 	eventFromExplosion = "from_explosion"
+	// eventPrime is the event of the TNT minecart definition that lights it.
+	eventPrime = "minecraft:on_prime"
 	// summonedExperience is what an experience orb made by /summon is worth, measured on BDS 1.26.70.
 	summonedExperience = 1
 	// summonedRocketLife is how many ticks a firework rocket nobody launched flies: one of /summon or a

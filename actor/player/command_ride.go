@@ -381,7 +381,12 @@ func (s *Host) summonedVehicle(typ string, feet mgl32.Vec3, yaw float32, event s
 	}
 	id, rid, rot := s.newUniqueID(), s.runtimeIDs.Add(1), world.Rotation{Yaw: yaw, HeadYaw: yaw}
 	if m := s.newCart(typ); m != nil {
-		return m.config(id, rid, feet.Add(mgl32.Vec3{0, vehicle.CartOffset, 0}), rot), func(e *world.Entity) { m.entity = e }, true
+		return m.config(id, rid, feet.Add(mgl32.Vec3{0, vehicle.CartOffset, 0}), rot), func(e *world.Entity) {
+			m.entity = e
+			if event == eventPrime {
+				m.light(CartTNTFuse)
+			}
+		}, true
 	}
 	b := s.newBoat(0, typ == entityname.ChestBoat)
 	if event == boatSinkEvent {
