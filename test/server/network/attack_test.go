@@ -16,13 +16,15 @@ func TestSilentClients(t *testing.T) {
 	conf := network.DefaultConfig()
 	conf.MaxLogins = 4
 	conf.Guard.Pending = 32
+	// The silent ones go once it is over, and a client on a slow machine still answers within it.
+	conf.ReadTimeout = 10 * time.Second
 	l, tr := listen(t, conf)
 	for range 64 {
 		if _, err := tr.Dial(); err != nil {
 			t.Fatal(err)
 		}
 	}
-	deadline := time.Now().Add(30 * time.Second)
+	deadline := time.Now().Add(3 * conf.ReadTimeout)
 	for time.Now().Before(deadline) {
 		n := l.PendingLogins()
 		if n > conf.Guard.Pending {

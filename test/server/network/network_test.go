@@ -32,9 +32,9 @@ func dialMemory(t *testing.T, tr *network.Memory) *conn.Conn {
 	return conn.New(c, conn.Config{Pool: version.Latest.Packets(false)})
 }
 
+// listen serves conf to a memory transport until the test ends.
 func listen(t *testing.T, conf network.Config) (*network.Listener, *network.Memory) {
 	t.Helper()
-	conf.ReadTimeout = 2 * time.Second
 	l, err := network.New(conf)
 	if err != nil {
 		t.Fatal(err)
