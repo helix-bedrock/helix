@@ -19,6 +19,7 @@ import (
 	"github.com/helix-bedrock/world/mcdb"
 
 	"github.com/helix-bedrock/helix/world"
+	"github.com/helix-bedrock/helix/world/generator"
 )
 
 // Natural mob spawning: the entity library's spawn package is BDS's BedrockSpawner, and this
@@ -56,6 +57,7 @@ func (s *Host) setUpSpawning() error {
 	if err != nil {
 		return fmt.Errorf("player: spawn rules: %w", err)
 	}
+	rules.RenameBlocks(func(name string) []string { return mob.CurrentBlocks(s.reg.Blocks, name) })
 	vanilla, err := spawn.LoadBiomes(files.Files(), "vanilla/biomes")
 	if err != nil {
 		return fmt.Errorf("player: spawn biomes: %w", err)
@@ -189,6 +191,7 @@ func (s *Host) fillSpawnLevel(r *world.Region, lv *spawn.Level) {
 		SkyDarken:   uint8(min(max(s.SkyDarken(r), 0), 15)), //nolint:gosec // clamped
 		Rain:        s.Rain(r), Thunder: s.Thunder(r),
 		TickRange: r.Dimension().SimulationDistance(),
+		Flat:      s.level.Generator == generator.LevelFlat,
 	}
 	if s.clock != nil {
 		lv.DayTime = int64(s.clock.Time())

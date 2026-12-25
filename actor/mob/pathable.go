@@ -10,6 +10,7 @@ import (
 	"github.com/helix-bedrock/entity/path"
 	"github.com/helix-bedrock/entity/sensor"
 	"github.com/helix-bedrock/helix-data/statename"
+	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/world/chunk"
 	"github.com/helix-bedrock/world/nbtkey"
 )
@@ -324,10 +325,10 @@ var oldBlocks = sync.OnceValue(func() *chunk.Upgrader {
 // oldBlockVariants is how many kinds of itself a block could have while its kind was a number of four bits.
 const oldBlockVariants = 16
 
-// flattened returns the blocks that an old name the definitions still use, such as minecraft:leaves,
-// is split into now: name itself for a block of today.
-func (b *Blocks) flattened(name string) []string {
-	if _, today := b.reg.Block(name); today {
+// CurrentBlocks returns the blocks that an old name the definitions and spawn rules still use, such
+// as minecraft:leaves, is split into now: name itself for a block of today.
+func CurrentBlocks(reg *registry.Blocks, name string) []string {
+	if _, today := reg.Block(name); today {
 		return []string{name}
 	}
 	u := oldBlocks()
@@ -352,7 +353,7 @@ func (b *Blocks) flattened(name string) []string {
 func (b *Blocks) nameMatcher(names []string) func(path.Block) bool {
 	set := make(map[string]bool, len(names))
 	for _, n := range names {
-		for _, now := range b.flattened(ns(n)) {
+		for _, now := range CurrentBlocks(b.reg, ns(n)) {
 			set[now] = true
 		}
 	}

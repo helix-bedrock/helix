@@ -176,6 +176,9 @@ type CropEnv = moved.CropEnv
 // Crystal is mob.Crystal.
 type Crystal = moved.Crystal
 
+// CurrentBlocks is mob.CurrentBlocks.
+func CurrentBlocks(a0 *registry.Blocks, a1 string) []string { return moved.CurrentBlocks(a0, a1) }
+
 // DamageCauseNamed is mob.DamageCauseNamed.
 func DamageCauseNamed(a0 string) (int, bool) { return moved.DamageCauseNamed(a0) }
 
