@@ -86,10 +86,13 @@ func textsOf(b *sim.Bot, key string) []packet.Text {
 }
 
 // readyAt are the places the bot was told it can respawn at, eye positions.
-func readyAt(b *sim.Bot) []mgl32.Vec3 {
+func readyAt(b *sim.Bot) []mgl32.Vec3 { return respawnsAt(b, packet.RespawnStateReadyToSpawn) }
+
+// respawnsAt are the places of the Respawn packets with a state the bot got.
+func respawnsAt(b *sim.Bot, state byte) []mgl32.Vec3 {
 	var out []mgl32.Vec3
 	for _, pk := range b.Received(packet.IDRespawn) {
-		if r, ok := pk.(*packet.Respawn); ok && r.State == packet.RespawnStateReadyToSpawn {
+		if r, ok := pk.(*packet.Respawn); ok && r.State == state {
 			out = append(out, r.Position)
 		}
 	}

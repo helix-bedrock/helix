@@ -157,9 +157,11 @@ func runAndKill(ctx context.Context, t *testing.T, server, dir string, after tim
 		t.Fatal(err)
 	}
 	ready := false
+	var said strings.Builder
 	for lines := bufio.NewScanner(out); !ready && lines.Scan(); {
 		if ready = lines.Text() == crashReady; !ready {
 			found = lines.Text()
+			said.WriteString(found + "\n")
 		}
 	}
 	if ready {
@@ -170,7 +172,7 @@ func runAndKill(ctx context.Context, t *testing.T, server, dir string, after tim
 	}
 	_ = cmd.Wait() // it was killed
 	if !ready {
-		t.Fatal("the server did not start")
+		t.Fatalf("the server did not start:\n%s", said.String())
 	}
 	return found
 }

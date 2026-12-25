@@ -15,12 +15,14 @@ import (
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix/actor/player"
 	"github.com/helix-bedrock/helix/debug/sim"
+	"github.com/helix-bedrock/helix/game/item"
 	"github.com/helix-bedrock/helix/internal/inside"
 	"github.com/helix-bedrock/helix/internal/playertest"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
+	"github.com/helix-bedrock/world/mcdb"
 	"github.com/helix-bedrock/world/nbtkey"
 )
 
@@ -186,6 +188,11 @@ func (h *handler) act(ctx context.Context, t *testing.T) {
 		})
 	default:
 		dieAndRespawn(ctx, t, h.s.w, h.s.bot)
+		// One that is still dead cannot die again.
+		eventually(t, "the player alive", func() (alive bool) {
+			onPlayer(ctx, t, h.s.w, h.s.bot, func(p *player.Player) { alive = p.Health() > 0 })
+			return alive
+		})
 	}
 }
 
@@ -207,14 +214,35 @@ func TestCrashPlayerServer(t *testing.T) {
 		t.Skip("run by TestKilledPlayer")
 	}
 	s := startSteps(t.Context(), t, dir)
+	onPlayer(t.Context(), t, s.w, s.bot, func(p *player.Player) { p.SetGameMode(player.GameModeSurvival) }) // else it never dies
 	clock := s.w.Dim.Scheduler()
 	clock.SetTickLength(crashPlayerTick)
 	clock.Unfreeze()
 	h := &handler{s: s, rng: rand.New(rand.NewPCG(uint64(time.Now().UnixNano()), 0)), at: crashChests[0]} //nolint:gosec // a test
+	for !h.carries(t) {
+		h.act(t.Context(), t)
+	}
 	fmt.Println(crashReady)
 	for {
 		h.act(t.Context(), t)
 	}
+}
+
+// carries reports whether the player is on disk with something it took.
+func (h *handler) carries(t *testing.T) bool {
+	t.Helper()
+	store, ok := h.s.w.Dim.Store().(mcdb.PlayerStore)
+	if !ok {
+		t.Fatal("the store keeps no players")
+	}
+	data, _, err := store.LoadPlayer(mcdb.PlayerIDs{SelfSignedID: stepsPlayer.Identity})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return slices.ContainsFunc(item.Compounds(data[nbtkey.PlayerInventory]), func(m map[string]any) bool {
+		n, _ := m[nbtkey.Count].(byte)
+		return n > 0
+	})
 }
 
 // savedItems adds up every item a stopped server's save holds: in blocks, on the ground, on players.
@@ -258,11 +286,9 @@ func TestKilledPlayer(t *testing.T) {
 		}
 	}
 	run(func(w *sim.World) { runLines(t, w, lines) })
-	carried := false
 	check := func(when string) {
 		got, where := savedItems(t, filepath.Join(dir, "sim"))
 		for name, n := range want {
-			carried = carried || slices.ContainsFunc(where[name], func(at string) bool { return strings.Contains(at, "player_server_") })
 			if got[name] != n {
 				t.Errorf("%s: %d %s, want %d: %v", when, got[name], name, n, where[name])
 			}
@@ -273,8 +299,5 @@ func TestKilledPlayer(t *testing.T) {
 		runAndKill(ctx, t, "TestCrashPlayerServer", dir, time.Duration(1500+570*(i%5))*time.Millisecond)
 		run(func(*sim.World) {})
 		check(fmt.Sprint("after kill ", i))
-	}
-	if !carried {
-		t.Error("nothing the player took reached the disk")
 	}
 }

@@ -44,9 +44,18 @@ func spawnPointCommands(t *testing.T, w *sim.World) {
 // dieAndRespawn kills the bot's player and plays the client's part of the respawn.
 func dieAndRespawn(ctx context.Context, t *testing.T, w *sim.World, b *sim.Bot) {
 	t.Helper()
-	before := len(readyAt(b))
-	onPlayer(ctx, t, w, b, func(p *player.Player) {
-		p.TakeDamage(1000, player.DamageSource{Cause: player.DamageFall, IgnoreHurtTime: true})
+	before, searches := len(readyAt(b)), len(respawnsAt(b, packet.RespawnStateSearchingForSpawn))
+	// On its way to another dimension nothing hurts it.
+	eventually(t, "the player dead", func() (dead bool) {
+		onPlayer(ctx, t, w, b, func(p *player.Player) {
+			p.TakeDamage(1000, player.DamageSource{Cause: player.DamageFall, IgnoreHurtTime: true})
+			dead = p.Dead()
+		})
+		return dead
+	})
+	// A client is ready once it was told of the search, sent on the player's next tick: before, nobody listens.
+	eventually(t, "the search for a respawn place", func() bool {
+		return len(respawnsAt(b, packet.RespawnStateSearchingForSpawn)) > searches
 	})
 	if err := b.Send(&packet.Respawn{State: packet.RespawnStateClientReadyToSpawn, EntityRuntimeID: b.RuntimeID}); err != nil {
 		t.Fatal(err)
