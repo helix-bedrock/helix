@@ -366,9 +366,6 @@ func InsideMob(a0 inside.Key, a1 moved.Bare) (*moved.Mob, moved.Inside) {
 	return moved.InsideMob(a0, a1)
 }
 
-// InsideSpawnBonus is mob.InsideSpawnBonus.
-func InsideSpawnBonus(a0 inside.Key) attribute.UUID { return moved.InsideSpawnBonus(a0) }
-
 // InsideTester is mob.InsideTester.
 func InsideTester(a0 inside.Key, a1 definition.Tester) (self behavior.Actor, other behavior.Actor, ok bool) {
 	return moved.InsideTester(a0, a1)
@@ -554,15 +551,6 @@ func SoundName(a0 int) string { return moved.SoundName(a0) }
 
 // SpawnBlocks is mob.SpawnBlocks.
 type SpawnBlocks = moved.SpawnBlocks
-
-// SpawnBonusKnockback is mob.SpawnBonusKnockback.
-const SpawnBonusKnockback = moved.SpawnBonusKnockback
-
-// SpawnBonusName is mob.SpawnBonusName.
-const SpawnBonusName = moved.SpawnBonusName
-
-// SpawnBonusRange is mob.SpawnBonusRange.
-const SpawnBonusRange = moved.SpawnBonusRange
 
 // SpawnBorn is mob.SpawnBorn.
 const SpawnBorn = moved.SpawnBorn

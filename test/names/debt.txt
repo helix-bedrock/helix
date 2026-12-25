@@ -1,7 +1,8 @@
 # String literals that look like names and have none yet, by package: "folder count". The counts may
 # only go down (test/names). A line with a reason is fine as it is; the others are still to be done.
 . 3 # defaults of the config, each set once
-actor/mob 70 # the table of molang functions and queries is the one source of their names; IDs of attribute modifiers; what the trace calls a step, used once
+actor/mob 69 # the table of molang functions and queries is the one source of their names; IDs of attribute modifiers; what the trace calls a step, used once
+actor/mob/zombie 1 # the ID of the spawn bonus's attribute modifiers
 actor/player 85 # the table of saved mob flags; what a log or the plugin report calls a thing
 cmd/helix 83 # names of arguments, each written once where the argument is declared; titles of menus; the tags of the chest bomb's books
 cmd/sim 1 # the word for every scenario, used once

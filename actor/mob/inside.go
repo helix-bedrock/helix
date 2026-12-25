@@ -152,12 +152,3 @@ func InsideTester(k inside.Key, t definition.Tester) (self, other behavior.Actor
 	}
 	return s.self, s.other, true
 }
-
-// InsideSpawnBonus gives the engine's own tests the ID of the random spawn bonus's modifiers, the
-// zero ID for a Key that is not valid.
-func InsideSpawnBonus(k inside.Key) attribute.UUID {
-	if !k.Valid() {
-		return attribute.UUID{}
-	}
-	return spawnBonusID
-}

@@ -4,8 +4,9 @@ import (
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/helix/world"
 
-	"github.com/helix-bedrock/helix-data/entityname"
 	"github.com/helix-bedrock/helix-data/itemname"
+
+	"github.com/helix-bedrock/helix/actor/mob/zombie"
 )
 
 // Mob items: the item components (minecraft:shareables, minecraft:inventory,
@@ -294,19 +295,11 @@ func (m *Mob) CanPickUpItem(it behavior.Item) bool {
 		return true
 	}
 	v := m.rt.Env.Actor(m.v.r, m.ride.vehicle)
-	return v == nil || v.Type() != entityname.Chicken
+	return v == nil || !zombie.Leaves(it.Name, v.Type())
 }
 
-// The aux values of the zombie class's kinds (class.zombieAux); the others have 0.
-const (
-	huskAux      = 2
-	drownedAux   = 4
-	frostbiteAux = 5
-)
-
 // ZombieAux is the aux value actor data (36) of the zombie class, as BDS's zombie class sets
-// it when the mob is made: 2 for a husk, 4 for a drowned, 5 for a frostbite, 0 for the
-// others built on it. False for a type outside the class, which has none.
+// it when the mob is made. False for a type outside the class, which has none.
 func ZombieAux(typ string) (int16, bool) {
 	c := classOf(typ)
 	return c.zombieAux, c.zombie

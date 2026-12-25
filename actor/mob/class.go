@@ -11,6 +11,7 @@ import (
 	"github.com/helix-bedrock/helix/actor/mob/fish"
 	"github.com/helix-bedrock/helix/actor/mob/guardian"
 	"github.com/helix-bedrock/helix/actor/mob/slime"
+	"github.com/helix-bedrock/helix/actor/mob/zombie"
 )
 
 // class is what a mob type has from its own class in vanilla's code, which its entity file
@@ -150,7 +151,7 @@ var classes = map[string]*class{
 	entityname.Dolphin:    {points: basePoints, preStep: (*Mob).fishPreStep, flop: fish.Usual(), moveControl: componentname.MovementDolphin},
 	entityname.Donkey:     {points: animalPoints, horse: true},
 	entityname.Drowned: {
-		points: basePoints, adultSeat: adultSeatOffset, zombieAux: drownedAux, chasesThroughFire: true, monster: true, spawnBonus: true, zombie: true,
+		points: basePoints, adultSeat: adultSeatOffset, zombieAux: zombie.Drowned, chasesThroughFire: true, monster: true, spawnBonus: true, zombie: true,
 	},
 	entityname.ElderGuardian: {
 		points: guardianPoints, flop: fish.Flop{Up: guardian.FlopUp, Side: guardian.FlopSide}, guardian: true, monster: true,
@@ -166,7 +167,7 @@ var classes = map[string]*class{
 	entityname.Fox:              {points: animalPoints},
 	entityname.Frog:             {points: animalPoints},
 	entityname.Frostbite: {
-		points: basePoints, adultSeat: adultSeatOffset, zombieAux: frostbiteAux, chasesThroughFire: true, monster: true, zombie: true,
+		points: basePoints, adultSeat: adultSeatOffset, zombieAux: zombie.Frostbite, chasesThroughFire: true, monster: true, zombie: true,
 	},
 	entityname.Ghast:     {points: ghastPoints, monster: true},
 	entityname.GlowSquid: {points: basePoints, squid: true},
@@ -178,7 +179,7 @@ var classes = map[string]*class{
 	entityname.HappyGhast: {points: happyGhastPoints},
 	entityname.Horse:      {points: animalPoints, horse: true},
 	entityname.Husk: {
-		points: basePoints, adultSeat: adultSeatOffset, zombieAux: huskAux, chasesThroughFire: true, monster: true, spawnBonus: true, zombie: true,
+		points: basePoints, adultSeat: adultSeatOffset, zombieAux: zombie.Husk, chasesThroughFire: true, monster: true, spawnBonus: true, zombie: true,
 	},
 	entityname.IronGolem:   {points: basePoints, chasesThroughFire: true},
 	entityname.Llama:       {points: animalPoints, llama: true},
