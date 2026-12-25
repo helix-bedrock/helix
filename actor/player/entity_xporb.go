@@ -44,13 +44,19 @@ const (
 	// xpOrbSpreadUp the most its upward speed can be, in blocks per tick.
 	xpOrbSpreadSide = 0.2
 	xpOrbSpreadUp   = 0.4
-	// xpOrbSeek2 is the squared distance within which an orb follows a player, and
-	// xpOrbSeekRetry how often, in ticks, it may look for a closer one.
-	xpOrbSeek2     = 64
-	xpOrbSeekRetry = 100
-	xpOrbSeekGrace = 20
-	// An orb's pull: the distance to the player scaled by xpOrbSeekScale, touching
-	// at xpOrbTouch, pulled at xpOrbPull times (1-distance) squared.
+	// xpOrbSeek is the distance within which an orb finds a player to follow, and xpOrbSeek2
+	// that squared.
+	xpOrbSeek  = 8
+	xpOrbSeek2 = xpOrbSeek * xpOrbSeek
+	// An orb looks for a player when its clock, xpOrbClockStep a tick, is more than
+	// xpOrbSeekGrace past its last look, and up to xpOrbSeekSpread more by its unique ID, so
+	// that the orbs of one drop look at different times.
+	xpOrbClockStep  = 2
+	xpOrbSeekGrace  = 20
+	xpOrbSeekSpread = 100
+	// An orb's pull: the way to the middle of the player's box scaled by xpOrbSeekScale. Only
+	// how far it is sideways counts: touching at xpOrbTouch, pulled at xpOrbPull times
+	// (1-distance) squared.
 	xpOrbSeekScale = 0.125
 	xpOrbTouch     = 0.225
 	xpOrbPull      = 0.1
@@ -98,7 +104,9 @@ type XPOrb struct {
 	// youngest orb it took in; it leaves at xpOrbLifetime.
 	value, age int32
 	// ticks counts the orb's own ticks since it spawned or loaded, which time its merging.
-	ticks    int32
+	ticks int32
+	// target is the player it follows, and lastSeek its clock (see seekDue) when it last looked
+	// for one.
 	target   *Player
 	lastSeek int32
 	taken    bool
@@ -357,24 +365,32 @@ func (o *XPOrb) merge(r *world.Region, pos mgl32.Vec3) {
 	}
 }
 
+// seekDue reports whether it is time for the orb to look for a player, and what its clock says.
+func (o *XPOrb) seekDue(uniqueID int64) (now int32, due bool) {
+	now = xpOrbClockStep*o.ticks - 1
+	spread := int32(uint64(uniqueID) % xpOrbSeekSpread) //nolint:gosec // below xpOrbSeekSpread; BDS takes the ID as unsigned
+	return now, now-o.lastSeek > xpOrbSeekGrace+spread
+}
+
 // follow finds the player to go to and moves toward it, touching it when close.
 func (o *XPOrb) follow(r *world.Region, e *world.Entity) {
-	pos := e.Position()
 	if o.target != nil && (o.target.entity == nil || o.target.entity.Region() != r) {
 		o.target = nil
 	}
-	retry := o.age - o.age%xpOrbSeekRetry - xpOrbSeekGrace
-	if o.target == nil || o.lastSeek < retry || o.target.entity.Position().Sub(pos).LenSqr() > xpOrbSeek2 {
-		o.target = o.nearestPlayer(r, pos)
-		o.lastSeek = o.age
+	pos := e.Position()
+	if now, due := o.seekDue(e.UniqueID()); due {
+		if o.target == nil || o.target.entity.Position().Sub(pos).LenSqr() > xpOrbSeek2 {
+			o.target = o.nearestPlayer(r, pos)
+		}
+		o.lastSeek = now
 	}
 	if o.target == nil {
 		return
 	}
-	d := o.target.entity.Position().Sub(pos).Mul(xpOrbSeekScale)
-	dist := d.Len()
+	d := o.target.bodyCenter().Sub(pos).Mul(xpOrbSeekScale)
+	dist := mgl32.Vec2{d[0], d[2]}.Len()
 	if dist <= xpOrbTouch {
-		o.body.vel = d
+		o.step(r, e, d)
 		if !o.target.dead() {
 			o.touch(r, e, o.target)
 		}
@@ -385,21 +401,30 @@ func (o *XPOrb) follow(r *world.Region, e *world.Entity) {
 	}
 }
 
-// nearestPlayer returns the closest player within reach of the orb, nil if none.
+// step moves the orb by d as far as the blocks let it, beside its own speed, which it keeps.
+func (o *XPOrb) step(r *world.Region, e *world.Entity, d mgl32.Vec3) {
+	vel := o.body.vel
+	o.body.vel = d
+	pos, _ := o.body.collide(r, e.Position())
+	o.body.vel = vel
+	e.Apply(world.Movement{Pos: pos, Rot: e.Rotation(), OnGround: e.OnGround(), Tick: e.Tick()})
+}
+
+// nearestPlayer returns the closest player within reach of the orb, nil if none. Spectators
+// do not count.
 func (o *XPOrb) nearestPlayer(r *world.Region, pos mgl32.Vec3) *Player {
 	var best *Player
 	bestD := float32(xpOrbSeek2)
-	const reach = 8
-	// Orbs with no player near ask every tick: the scan reuses a pooled buffer.
+	// The scan reuses a pooled buffer: many orbs may look at once.
 	sc := o.s.scratch()
 	defer sc.done()
-	sc.list = r.AppendEntitiesIn(sc.list, pos[0]-reach, pos[2]-reach, pos[0]+reach, pos[2]+reach)
+	sc.list = r.AppendEntitiesIn(sc.list, pos[0]-xpOrbSeek, pos[2]-xpOrbSeek, pos[0]+xpOrbSeek, pos[2]+xpOrbSeek)
 	for _, e := range sc.list {
 		p, ok := e.Owner().(*Player)
-		if !ok {
+		if !ok || p.spectating() {
 			continue
 		}
-		if d := e.Position().Sub(pos).LenSqr(); d <= bestD {
+		if d := e.Position().Sub(pos).LenSqr(); d < bestD {
 			best, bestD = p, d
 		}
 	}
