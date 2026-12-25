@@ -3,6 +3,7 @@ package mob
 import (
 	"slices"
 	"strings"
+	"sync"
 
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/entity/definition"
@@ -221,12 +222,27 @@ var damageCauses = [...]string{
 	CauseAll:             commandword.All,
 }
 
-func (r resolver) Tester(self, other behavior.Actor, pos *behavior.Pos) definition.Tester {
-	t := tester{m: r.m, self: self, other: other}
+// testers are the testers the goals' filters run with. A goal that looks for a target filters
+// every entity in reach, so they are used again; one lent out is not shared, so a test may run
+// another filter.
+var testers = sync.Pool{New: func() any { return new(tester) }}
+
+// Eval runs a goal's filter. The tester is emptied before it goes back, so it keeps no entity.
+func (r resolver) Eval(f *definition.Filter, self, other behavior.Actor, pos *behavior.Pos) bool {
+	t := testers.Get().(*tester) //nolint:forcetypeassert,errcheck // the pool holds nothing else
+	*t = tester{m: r.m, self: self, other: other}
 	if pos != nil {
 		t.pos, t.hasPos = *pos, true
 	}
-	return t
+	ok := f.Eval(t)
+	*t = tester{}
+	testers.Put(t)
+	return ok
+}
+
+// blockTester is the filter context of the mob alone, with the block at p as the block subject.
+func (m *Mob) blockTester(p behavior.Pos) tester {
+	return tester{m: m, self: m, pos: p, hasPos: true}
 }
 
 // HoldsItem reports a player holding one of the items in its main hand or offhand, for tempt

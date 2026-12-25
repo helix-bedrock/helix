@@ -129,7 +129,7 @@ type BlockEventEnv interface {
 // RunGoalTrigger implements behavior.TriggerRunner: a goal's trigger runs as BDS's goals run
 // one, its filters tested with the block at p as the block subject, then sent to its target.
 func (m *Mob) RunGoalTrigger(t *definition.Trigger, p behavior.Pos) {
-	ctx := resolver{m}.Tester(m, nil, &p)
+	ctx := m.blockTester(p)
 	if t.Filters != nil && !t.Filters.Eval(ctx) {
 		return
 	}
