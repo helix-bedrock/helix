@@ -230,9 +230,6 @@ type DoorBreakHooks = moved.DoorBreakHooks
 // DragonHooks is mob.DragonHooks.
 type DragonHooks = moved.DragonHooks
 
-// DragonInside is mob.DragonInside.
-type DragonInside = moved.DragonInside
-
 // DragonParts is mob.DragonParts.
 const DragonParts = moved.DragonParts
 
@@ -363,11 +360,6 @@ type HurtingHooks = moved.HurtingHooks
 
 // Inside is mob.Inside.
 type Inside = moved.Inside
-
-// InsideDragon is mob.InsideDragon.
-func InsideDragon(a0 inside.Key, a1 *moved.Mob, a2 int32) moved.DragonInside {
-	return moved.InsideDragon(a0, a1, a2)
-}
 
 // InsideMob is mob.InsideMob.
 func InsideMob(a0 inside.Key, a1 moved.Bare) (*moved.Mob, moved.Inside) {

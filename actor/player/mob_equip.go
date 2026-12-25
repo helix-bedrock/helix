@@ -18,6 +18,7 @@ import (
 	"github.com/helix-bedrock/helix-data/identifier"
 	"github.com/helix-bedrock/helix-data/itemname"
 	"github.com/helix-bedrock/helix/actor/mob"
+	"github.com/helix-bedrock/helix/actor/mob/dragon"
 	"github.com/helix-bedrock/helix/game/loot"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
@@ -494,7 +495,7 @@ func (m *Mob) dropExperience(r *world.Region) {
 		if m.s.mobLoot() {
 			// The last fifth comes as it leaves; the rest came while it died (dragonDeathTick).
 			if m.s.dragonXP != nil {
-				xp = dragonLast(xp)
+				xp = dragon.LastBurst(xp)
 			}
 			m.s.SpawnExperience(r, m.entity.Position(), xp)
 		}

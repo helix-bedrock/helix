@@ -1,6 +1,7 @@
 // Package dragon is what an ender dragon is made of, below the mob that flies it: the graph of
-// nodes its goals fly by with the search over it, the boxes of its parts, and the blocks it breaks,
-// all as BDS 1.26.70 has them. The dragon's flight, hits and damage are in actor/mob's dragon.go.
+// nodes its goals fly by with the search over it, its flight and sounds, the boxes of its parts, what
+// they hit, the crystals that heal it, its experience and the blocks it breaks,
+// all as BDS 1.26.70 has them. What the dragon does with them is in actor/mob's dragon.go.
 //
 // API: internal (one mob's own numbers; actor/mob is the way to a dragon).
 package dragon

@@ -13,6 +13,7 @@ import (
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/world/cube"
 
+	"github.com/helix-bedrock/helix/actor/mob/dragon"
 	"github.com/helix-bedrock/helix/block/liquid"
 )
 
@@ -40,14 +41,14 @@ func (m *Mob) move() (remove bool) {
 		ends := max(DeathTicks, m.wither.deathTicks)
 		if m.isDragon() {
 			// The dragon stays where it is as it dies, for longer than other mobs, and roars
-			// once on the tick BDS's death tick sees dragonDeathSoundAt. The rise players
+			// once on the tick BDS's death tick sees dragon.DeathSoundAt. The rise players
 			// see after a fight is their client's own.
-			if m.deathTime-1 == dragonDeathSoundAt {
+			if m.deathTime-1 == dragon.DeathSoundAt {
 				m.PlaySoundAt(soundDeath, m.AttachPos(attachBody))
 			}
 			m.body.Vel = behavior.Vec3{}
 			m.body.PrevPos = m.body.Pos
-			ends = dragonDeathTicks
+			ends = dragon.DeathTicks
 		}
 		if m.deathTime >= ends {
 			m.queueSlimeSplit()

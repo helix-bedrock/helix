@@ -7,7 +7,6 @@ import (
 	"github.com/helix-bedrock/entity/path"
 	"github.com/helix-bedrock/entity/physics"
 	"github.com/helix-bedrock/entity/state"
-	"github.com/helix-bedrock/helix/actor/mob/dragon"
 
 	"github.com/helix-bedrock/helix/internal/inside"
 	"github.com/helix-bedrock/helix/world"
@@ -161,44 +160,4 @@ func InsideSpawnBonus(k inside.Key) attribute.UUID {
 		return attribute.UUID{}
 	}
 	return spawnBonusID
-}
-
-// DragonInside is the private state and flight of an ender dragon.
-type DragonInside struct {
-	// View is the dragon as its goals see it.
-	View behavior.Dragon
-	// Nodes is its node graph. MiddleRing is the first node of the middle ring: those before it are
-	// the outer ring's. Links reports that node a links to node b.
-	Nodes      []behavior.Pos
-	MiddleRing int
-	Links      func(a, b int) bool
-	// Growl is the ticks to its next growl.
-	Growl *int32
-	// Path appends the nodes from one to another to dst, then final when hasFinal; ClosestNode is the
-	// node nearest a point.
-	Path        func(dst []behavior.Pos, from, to int, final behavior.Pos, hasFinal bool) []behavior.Pos
-	ClosestNode func(x, y, z int32) int
-	// Fly and Sounds are its flight and its sounds of one tick.
-	Fly, Sounds func()
-	// Head, Neck and Body are the boxes of those parts, and Wing the one of the wing on a side, 1 or -1.
-	Head, Neck, Body func() behavior.Box
-	Wing             func(side float32) behavior.Box
-}
-
-// InsideDragon makes m, from InsideMob, an ender dragon with so many end crystals left and a node
-// graph that is built, all its nodes at the origin. A Key that is not valid gets an empty DragonInside.
-func InsideDragon(k inside.Key, m *Mob, crystals int32) DragonInside {
-	if !k.Valid() {
-		return DragonInside{}
-	}
-	m.drag = &dragonState{turnSpeed: dragonTurnSpeed, heal: behavior.NoID, crystals: crystals, graph: dragon.Graph{Built: true, Loaded: true}}
-	return DragonInside{
-		View: dragonView{m}, Nodes: m.drag.graph.Nodes[:], MiddleRing: dragon.MiddleRing,
-		Links: dragon.Linked,
-		Growl: &m.drag.growl, Path: m.dragonPath, ClosestNode: m.closestNode, Fly: m.dragonFly, Sounds: m.dragonSounds,
-		Head: func() behavior.Box { p := m.dragonPose(); return p.Head() },
-		Neck: func() behavior.Box { p := m.dragonPose(); return p.Neck() },
-		Body: func() behavior.Box { p := m.dragonPose(); return p.Body() },
-		Wing: func(side float32) behavior.Box { p := m.dragonPose(); return p.Wing(side) },
-	}
 }
