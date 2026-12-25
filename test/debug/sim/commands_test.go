@@ -19,6 +19,12 @@ type commandCase struct{ line, want string }
 // silent is the want of a line BDS answers with no command output at all.
 const silent = "silent"
 
+// unknownCommand is a line sent for its answer alone, unknownAnswer.
+const (
+	unknownCommand = "nosuchcommand"
+	unknownAnswer  = `-generic.syntax ["" "nosuchcommand" ""]`
+)
+
 // until before a want sends the line again until its answer is that, for one that tells what the
 // world does in its own time.
 const until = "until "
@@ -78,6 +84,20 @@ func runCommandCasesWith(ctx context.Context, t *testing.T, w *sim.World, cases 
 	<-done
 	setUp(w)
 	answers := 0
+	next := func(line string) string { // the next answer, waited for
+		t.Helper()
+		var o *packet.CommandOutput
+		eventually(t, "the answer to "+line, func() bool {
+			got := b.Received(packet.IDCommandOutput)
+			if len(got) <= answers {
+				return false
+			}
+			o, _ = got[answers].(*packet.CommandOutput)
+			return o != nil
+		})
+		answers++
+		return sentAnswer(o)
+	}
 	giveUp := time.Now().Add(time.Minute) // for a line sent until its answer comes
 	for i := 0; i < len(cases); i++ {
 		c := cases[i]
@@ -87,27 +107,18 @@ func runCommandCasesWith(ctx context.Context, t *testing.T, w *sim.World, cases 
 			t.Fatal(err)
 		}
 		if c.want == silent {
-			time.Sleep(250 * time.Millisecond)
-			got := b.Received(packet.IDCommandOutput)
-			for _, pk := range got[answers:] {
-				if o, ok := pk.(*packet.CommandOutput); ok {
-					t.Errorf("/%s was answered: %s", c.line, sentAnswer(o))
-				}
+			// Answers come in the order of the lines, so the next one is that of the unknown command, and
+			// then the line before it ran.
+			if err := b.Send(&packet.CommandRequest{CommandLine: unknownCommand}); err != nil {
+				t.Fatal(err)
 			}
-			answers = len(got)
+			if got := next(c.line); got != unknownAnswer {
+				t.Errorf("/%s was answered: %s", c.line, got)
+				next(unknownCommand)
+			}
 			continue
 		}
-		var o *packet.CommandOutput
-		eventually(t, "the answer to "+c.line, func() bool {
-			got := b.Received(packet.IDCommandOutput)
-			if len(got) <= answers {
-				return false
-			}
-			o, _ = got[answers].(*packet.CommandOutput)
-			return o != nil
-		})
-		answers++
-		got := sentAnswer(o)
+		got := next(c.line)
 		if again && got != want && time.Now().Before(giveUp) {
 			i--
 			continue
