@@ -95,12 +95,15 @@ func testConfig(t testing.TB, plugins ...helix.AnyPlugin) helix.Config {
 
 // runServer starts a server and returns it once its plugins were enabled, and what stops it. However long the start
 // takes on a busy machine it is waited for: one that hangs runs into go test's own timeout, which prints where.
+// No block gets a random tick unless the test turns them on: copper that ages or a plant that grows while a test
+// looks at it would fail it now and then.
 func runServer(t testing.TB, conf helix.Config) (s *helix.Server, stop func()) {
 	t.Helper()
 	s, err := helix.New(conf)
 	if err != nil {
 		t.Fatal(err)
 	}
+	s.SetRandomTickSpeed(0)
 	ctx, cancel := context.WithCancel(context.Background())
 	var ended error // Run's error, once done is closed
 	done := make(chan struct{})
