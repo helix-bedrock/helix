@@ -58,8 +58,9 @@ var (
 // other mobs the chunk's structures placed.
 func (v *Vanilla) TakeMobs(pos mcdb.ChunkPos) []world.GeneratedMob { return v.mobs.take(pos) }
 
-// SetPlayers is world.PlayerCounter's: the terrain cache stays while players are there.
-func (v *Vanilla) SetPlayers(players int) { v.cache.setPlayers(players) }
+// SetPlayers is world.PlayerCounter's: the terrain cache stays while players are there, as large
+// as they need.
+func (v *Vanilla) SetPlayers(players, across int) { v.cache.setPlayers(players, across) }
 
 // SpawnAreas implements world.SpawnAreaGenerator with worldgen's structure spawn areas.
 func (v *Vanilla) SpawnAreas(pos mcdb.ChunkPos, dst []chunk.SpawnArea) []chunk.SpawnArea {
@@ -114,6 +115,7 @@ func NewVanilla(reg *registry.Registry, seed int64, conf *overworld.Config) (*Va
 		return nil, fmt.Errorf("generator: vanilla: minecraft:water is not registered")
 	}
 	v := &Vanilla{gen: gen, water: water, air: reg.Blocks.Air()}
+	v.cache.shrink = (*overworld.TerrainCache).Shrink
 	v.cache.make = func() *overworld.TerrainCache { return overworld.NewTerrainCache(gen, cacheChunks) }
 	v.pool.New = func() any { return new(overworld.Chunk) }
 	return v, nil
@@ -320,26 +322,30 @@ func located(l structure.Located) world.LocatedStructure {
 	}
 }
 
-// cacheIdle is how long no chunk may be generated in a dimension without players before its
-// generator drops its worldgen cache, which would stay full for good otherwise.
+// cacheIdle is how long no chunk may be generated in a dimension before its generator takes its
+// worldgen cache back to what the players there need to walk on, or drops it when there are none:
+// it would stay full for good otherwise.
 const cacheIdle = time.Minute
 
 // idleCache holds a worldgen cache while chunks are being generated and drops it once
 // none was for between cacheIdle and twice that and no player is in the dimension; the next
-// chunk makes a new one. While players are there it stays, even if they stand still: it is some
-// 30 MB for one to three of them, and the first steps into new land would make the terrain
-// around their whole view again, 750 chunks for one player at 4 ms of CPU each. The
+// chunk makes a new one. While players are there it shrinks instead, to what those who stand still
+// need: some 30 MB for one to three of them. Without it the first steps into new land would make
+// the terrain around their whole view again, 750 chunks for one player at 4 ms of CPU each. The
 // cache only saves repeated work, so a chunk comes out the same either way. Generations
 // already running keep the cache they got. It is safe for use by many goroutines at once.
 type idleCache[T any] struct {
 	make func() *T
+	// shrink drops what players do not need whose views are across chunks wide together.
+	shrink func(c *T, across int)
 
 	mu   sync.Mutex
 	c    *T
 	used bool
-	// players is how many players are in the dimension.
-	players int
-	timer   *time.Timer
+	// players is how many players are in the dimension, and across how many chunks wide their
+	// views are together.
+	players, across int
+	timer           *time.Timer
 }
 
 // get returns the cache, making it when there is none, and marks it used.
@@ -358,23 +364,27 @@ func (c *idleCache[T]) get() *T {
 	return c.c
 }
 
-// setPlayers sets how many players are in the dimension. When the last one leaves, the cache
-// stays for cacheIdle more at least, for one who comes back at once.
-func (c *idleCache[T]) setPlayers(n int) {
+// setPlayers sets how many players are in the dimension and how wide their views are together.
+// When the last one leaves, the cache stays for cacheIdle more at least, for one who comes back
+// at once.
+func (c *idleCache[T]) setPlayers(n, across int) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	c.players, c.used = n, true
+	c.players, c.across, c.used = n, across, true
 }
 
 // check runs every cacheIdle while there is a cache: it drops a cache unused since the
-// last check, unless players are in the dimension.
+// last check, or shrinks it if players are in the dimension.
 func (c *idleCache[T]) check() {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if c.used || c.players > 0 {
-		c.used = false
-		c.timer.Reset(cacheIdle)
+	if !c.used && c.players == 0 {
+		c.c = nil
 		return
 	}
-	c.c = nil
+	if !c.used {
+		c.shrink(c.c, c.across)
+	}
+	c.used = false
+	c.timer.Reset(cacheIdle)
 }

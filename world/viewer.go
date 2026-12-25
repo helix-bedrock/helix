@@ -64,8 +64,11 @@ type Viewer struct {
 	// was seen.
 	lastCentre mcdb.ChunkPos
 	lastRadius int32
-	known      map[mcdb.ChunkPos]bool // sent, or asked for (waiting)
-	waiting    map[mcdb.ChunkPos]bool
+	// across is how many chunks wide the view is, 0 before the first Move; set by the viewer's
+	// region under d.mu.
+	across  int
+	known   map[mcdb.ChunkPos]bool // sent, or asked for (waiting)
+	waiting map[mcdb.ChunkPos]bool
 	// turn is its place among the players whose chunks are made, and turnLeft how many more
 	// chunks it may ask for in it (nextTurn).
 	turn, turnLeft int64
@@ -119,6 +122,9 @@ func (d *Dimension) AddViewer(send func(pk packet.Packet), flush func()) *Viewer
 	d.schedule(r)
 	return v
 }
+
+// viewSide is how many chunks wide a view of radius chunks is.
+func viewSide(radius int32) int { return 2*int(radius) + 1 }
 
 // Move sets the centre of the zones, a chunk position, and the view
 // radius in chunks. Runs: anywhere.
@@ -392,6 +398,12 @@ func (r *Region) rezone(v *Viewer, centre mcdb.ChunkPos, radius, sim int32) {
 	if v.lastRadius >= 0 && dist2(centre, v.lastCentre) <= int64(radius)*int64(radius) {
 		v.heading = mcdb.ChunkPos{centre[0] - v.lastCentre[0], centre[1] - v.lastCentre[1]}
 	}
+	if side := viewSide(radius); side != v.across {
+		r.d.mu.Lock()
+		v.across = side
+		r.d.countPlayers()
+		r.d.mu.Unlock()
+	}
 	v.lastCentre, v.lastRadius = centre, radius
 	v.netMu.Lock()
 	for pos := range v.known {
@@ -543,7 +555,7 @@ func (r *Region) encodeAhead(v *Viewer) {
 // The zones that tick come before every view (prioZone). Runs: owner of v's region.
 func (v *Viewer) nextTurn() int64 {
 	if v.turnLeft <= 0 {
-		side := 2*int64(v.lastRadius) + 1
+		side := int64(viewSide(v.lastRadius))
 		v.turn, v.turnLeft = v.d.viewTurns.Add(1), min(2*side*side, longestTurn)
 	}
 	v.turnLeft--

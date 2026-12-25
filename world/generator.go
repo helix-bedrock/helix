@@ -135,16 +135,22 @@ func (d *Dimension) GeneratedMobs(pos mcdb.ChunkPos) []GeneratedMob {
 
 // PlayerCounter is a Generator that keeps what it worked out for the land around players, so that
 // the next chunks beside it cost less. SetPlayers tells it how many players are in the dimension
-// each time one comes or goes: with none left nobody needs it soon. It may be called from any
-// goroutine and must be quick.
+// and how many chunks wide their views are together, each time one comes, goes or sees farther
+// or less far: with none left nobody needs it soon. It may be called from any goroutine and must
+// be quick.
 type PlayerCounter interface {
-	SetPlayers(n int)
+	SetPlayers(n, across int)
 }
 
-// countPlayers tells the generator how many players are in the dimension. Under d.mu.
+// countPlayers tells the generator how many players are in the dimension and how much they see.
+// Under d.mu.
 func (d *Dimension) countPlayers() {
 	if g, ok := d.conf.Generator.(PlayerCounter); ok {
-		g.SetPlayers(len(d.viewers))
+		across := 0
+		for v := range d.viewers {
+			across += v.across
+		}
+		g.SetPlayers(len(d.viewers), across)
 	}
 }
 

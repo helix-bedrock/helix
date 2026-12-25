@@ -135,17 +135,20 @@ func TestLeftChunksLeaveQueue(t *testing.T) {
 	}
 }
 
-// crowdGenerator notes how many players it is told of.
+// crowdGenerator notes how many players it is told of and how wide their views are together.
 type crowdGenerator struct {
 	orderGenerator
-	players atomic.Int64
+	players, across atomic.Int64
 }
 
 // SetPlayers implements PlayerCounter.
-func (g *crowdGenerator) SetPlayers(n int) { g.players.Store(int64(n)) }
+func (g *crowdGenerator) SetPlayers(n, across int) {
+	g.players.Store(int64(n))
+	g.across.Store(int64(across))
+}
 
-// TestGeneratorKnowsPlayers checks that the generator hears of each player who comes and goes, so
-// that it keeps nothing for a dimension everybody left.
+// TestGeneratorKnowsPlayers checks that the generator hears of each player who comes and goes and
+// of how far they see, so that it keeps nothing for a dimension everybody left.
 func TestGeneratorKnowsPlayers(t *testing.T) {
 	gen := new(crowdGenerator)
 	d, db := openDimWith(t, vanillaRegistry(t), t.TempDir(), func(c *Config) { c.Generator = gen })
@@ -156,10 +159,14 @@ func TestGeneratorKnowsPlayers(t *testing.T) {
 	if n := gen.players.Load(); n != 2 {
 		t.Errorf("the generator counts %d players of 2", n)
 	}
-	for _, v := range []*Viewer{a, b} {
-		v.Move(mcdb.ChunkPos{}, 2)
+	for i, v := range []*Viewer{a, b} {
+		v.Move(mcdb.ChunkPos{}, int32(2+i)) //nolint:gosec // two players
 		<-v.Ready()
-		v.Close()
 	}
-	waitFor(t, "the generator to hear that both left", func() bool { return gen.players.Load() == 0 })
+	if n := gen.across.Load(); n != 5+7 {
+		t.Errorf("the generator hears of views %d chunks wide, want 5 and 7", n)
+	}
+	a.Close()
+	b.Close()
+	waitFor(t, "the generator to hear that both left", func() bool { return gen.players.Load() == 0 && gen.across.Load() == 0 })
 }

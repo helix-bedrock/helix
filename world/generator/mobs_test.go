@@ -1,6 +1,7 @@
 package generator
 
 import (
+	"sync/atomic"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -62,18 +63,28 @@ func TestMobStashKnown(t *testing.T) {
 }
 
 // TestCacheStaysForPlayers checks that a generator keeps its cache while a player is in the
-// dimension, however long no chunk is made, and drops it once the last one has left.
+// dimension, however long no chunk is made, shrinks it to what they need, and drops it once the
+// last one has left.
 func TestCacheStaysForPlayers(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
+		const across = 17
 		made := 0
-		c := idleCache[int]{make: func() *int { made++; return new(int) }}
-		c.setPlayers(1)
+		var shrunk atomic.Int64 // across, as the cache was told last
+		c := idleCache[int]{make: func() *int { made++; return new(int) }, shrink: func(_ *int, n int) { shrunk.Store(int64(n)) }}
+		c.setPlayers(1, across)
 		c.get()
+		time.Sleep(cacheIdle + time.Second)
+		if c.get(); shrunk.Load() != 0 {
+			t.Error("the cache shrank in use")
+		}
 		time.Sleep(10*cacheIdle + time.Second)
 		if c.get(); made != 1 {
 			t.Errorf("the cache was made %d times with a player there", made)
 		}
-		c.setPlayers(0)
+		if n := shrunk.Load(); n != across {
+			t.Errorf("the cache shrank to views %d chunks wide, want %d", n, across)
+		}
+		c.setPlayers(0, 0)
 		time.Sleep(cacheIdle / 2)
 		if c.get(); made != 1 {
 			t.Error("the cache went as soon as the player left")

@@ -37,8 +37,9 @@ var (
 // TakeMobs is world.MobGenerator's: the mobs the chunk's structures placed.
 func (n *Nether) TakeMobs(pos mcdb.ChunkPos) []world.GeneratedMob { return n.mobs.take(pos) }
 
-// SetPlayers is world.PlayerCounter's: the terrain cache stays while players are there.
-func (n *Nether) SetPlayers(players int) { n.cache.setPlayers(players) }
+// SetPlayers is world.PlayerCounter's: the terrain cache stays while players are there, as large
+// as they need.
+func (n *Nether) SetPlayers(players, across int) { n.cache.setPlayers(players, across) }
 
 // SpawnAreas implements world.SpawnAreaGenerator with the fortresses' spawn areas.
 func (n *Nether) SpawnAreas(pos mcdb.ChunkPos, dst []chunk.SpawnArea) []chunk.SpawnArea {
@@ -71,6 +72,7 @@ func NewNether(reg *registry.Registry, seed int64) (*Nether, error) {
 		return nil, fmt.Errorf("generator: nether: %w", err)
 	}
 	n := &Nether{gen: gen}
+	n.cache.shrink = (*nether.Cache).Shrink
 	n.cache.make = func() *nether.Cache { return nether.NewCache(gen, cacheChunks) }
 	n.pool.New = func() any { return new(nether.Chunk) }
 	return n, nil
@@ -128,8 +130,9 @@ var (
 // TakeMobs is world.MobGenerator's: the mobs the chunk's structures placed.
 func (e *End) TakeMobs(pos mcdb.ChunkPos) []world.GeneratedMob { return e.mobs.take(pos) }
 
-// SetPlayers is world.PlayerCounter's: the terrain cache stays while players are there.
-func (e *End) SetPlayers(players int) { e.cache.setPlayers(players) }
+// SetPlayers is world.PlayerCounter's: the terrain cache stays while players are there, as large
+// as they need.
+func (e *End) SetPlayers(players, across int) { e.cache.setPlayers(players, across) }
 
 // RestoreMobs is world.MobRestorer's: it generates the chunk again for its mobs, if it has any.
 func (e *End) RestoreMobs(pos mcdb.ChunkPos) {
@@ -165,6 +168,7 @@ func NewEnd(reg *registry.Registry, seed int64) (*End, error) {
 		return nil, fmt.Errorf("generator: end: %w", err)
 	}
 	e := &End{gen: gen}
+	e.cache.shrink = (*end.Cache).Shrink
 	e.cache.make = func() *end.Cache { return end.NewCache(gen, cacheChunks) }
 	e.pool.New = func() any { return new(end.Chunk) }
 	return e, nil
