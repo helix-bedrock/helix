@@ -23,7 +23,7 @@ type killOverload struct {
 	Target command.Optional[command.Targets]
 }
 
-// Run kills the targets and names them.
+// Run kills the targets and names them, each a success of its own (measured on BDS 1.26.70).
 func (c killOverload) Run(src command.Source, out *command.Output) {
 	targets := targetsOr(src, c.Target)
 	var names []string
@@ -46,4 +46,7 @@ func (c killOverload) Run(src command.Source, out *command.Output) {
 		return
 	}
 	out.Success(messagekey.CommandsKillSuccessful, strings.Join(names, ", "))
+	for range len(names) - 1 {
+		out.Succeed()
+	}
 }
