@@ -359,7 +359,7 @@ func (s *Host) lootingOn(it ItemStack) int32 {
 func (s *Host) mobLoot() bool { return s.rules().DoMobLoot }
 
 // killer is the player who gets credit for the mob's death: the last player to hurt it,
-// while that still counts (100 ticks).
+// while that still counts (LastHitByPlayer).
 func (m *Mob) killer() *Player {
 	if m.lastPlayer == nil || m.lastPlayer.entity == nil || !m.m.LastHitByPlayer() {
 		return nil

@@ -22,9 +22,9 @@ import (
 // A query about something the engine does not have yet answers as BDS does for a mob without
 // it: is_using_item 0 (mobs use no items yet), player_level 0.
 
-// playerHitTicks is how long after a player hurt a mob query.last_hit_by_player holds: BDS's
-// lastHurtByPlayerTime of 100 ticks.
-const playerHitTicks = 100
+// playerHitTicks is how long after a player hurt a mob query.last_hit_by_player holds, as
+// measured on BDS: a mob a player hit gives experience if its body goes within this time.
+const playerHitTicks = 400
 
 // molangKind is a node of a parsed expression.
 type molangKind uint8
