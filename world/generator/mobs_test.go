@@ -79,7 +79,10 @@ func TestCacheStaysForPlayers(t *testing.T) {
 			t.Error("the cache went as soon as the player left")
 		}
 		time.Sleep(3 * cacheIdle)
-		if c.c != nil {
+		c.mu.Lock()
+		dropped := c.c == nil
+		c.mu.Unlock()
+		if !dropped {
 			t.Error("the cache is still there with nobody in the dimension")
 		}
 		if c.get(); made != 2 {
