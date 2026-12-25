@@ -342,7 +342,7 @@ func (s *Host) SummonAt(t command.Target, typ, event, name string) (command.Targ
 	if summonActors[typ] != nil || !s.CanSpawnMob(typ) {
 		return EntityTarget{}, s.Summon(r, typ, pos, yaw, event, name)
 	}
-	o, ok := s.newMob(typ, pos, yaw, summonMethod(event), event)
+	o, ok := s.newMob(presentMob(typ), pos, yaw, summonMethod(event), event)
 	if !ok {
 		return nil, false
 	}

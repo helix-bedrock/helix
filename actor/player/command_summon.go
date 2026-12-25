@@ -47,7 +47,7 @@ func (s *Host) Summon(w world.Place, typ string, pos mgl32.Vec3, yaw float32, ev
 	if _, ok := s.placeActor(w, typ, pos, yaw, event); ok {
 		return true
 	}
-	o, ok := s.newMob(typ, pos, yaw, summonMethod(event), event)
+	o, ok := s.newMob(presentMob(typ), pos, yaw, summonMethod(event), event)
 	if !ok {
 		return false
 	}

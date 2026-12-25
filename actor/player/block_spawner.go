@@ -341,12 +341,20 @@ func spawnEggMob(item string) string {
 		return entityname.EvocationIllager
 	case itemname.TropicalFish:
 		return entityname.Tropicalfish
+	}
+	return presentMob(name)
+}
+
+// presentMob is the type a mob's name stands for in spawn eggs and commands: the villager and the zombie
+// villager that trade and work, whose own names no command knows, and any other type as it is.
+func presentMob(typ string) string {
+	switch typ {
 	case entityname.Villager:
 		return entityname.VillagerV2
 	case entityname.ZombieVillager:
 		return entityname.ZombieVillagerV2
 	}
-	return name
+	return typ
 }
 
 // eggSettable is a block entity whose mob a spawn egg sets: a spawner or a trial spawner.

@@ -71,6 +71,13 @@ func TestSummonAtKinds(t *testing.T) {
 				t.Errorf("%s was summoned as a mob", typ)
 			}
 		}
+		// The old names make the villager that trades and its zombie, as on BDS.
+		for old, want := range map[string]string{entityname.Villager: entityname.VillagerV2, entityname.ZombieVillager: entityname.ZombieVillagerV2} {
+			made, ok := w.Host.SummonAt(target, old, "", "")
+			if e, is := made.(player.EntityTarget); !ok || !is || w.HostIn.EntityType(e) != want {
+				t.Errorf("/ride summons %v for %s, want %s", made, old, want)
+			}
+		}
 		made, ok := w.Host.SummonAt(target, entityname.Boat, "", "Bob")
 		if !ok {
 			t.Error("no boat")
