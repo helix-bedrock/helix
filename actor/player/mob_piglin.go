@@ -9,6 +9,7 @@ import (
 	"github.com/helix-bedrock/helix-data/entityname"
 	"github.com/helix-bedrock/helix-data/statename"
 	"github.com/helix-bedrock/helix/actor/mob"
+	"github.com/helix-bedrock/helix/actor/mob/piglin"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
@@ -18,9 +19,6 @@ import (
 // Bartering (piglins), matching BDS 1.26.60's barter goal: the loot of the barter table is
 // thrown at the item's speed the goal picked, and the player who handed the item over gets
 // the PiglinBarter event, as BDS's barter goal sends it.
-
-// barterThrowTime is the throw time of a barter item; it has no pick-up delay.
-const barterThrowTime = 5
 
 // SpawnBarterLoot implements mob.BarterHooks. Like every mob loot roll, nothing drops
 // without doMobLoot.
@@ -33,7 +31,7 @@ func (m *Mob) SpawnBarterLoot(_ *mob.Mob, table string, at, vel behavior.Vec3) {
 	pos, v := mglVec(at), mglVec(vel)
 	for _, d := range m.s.entityLoot.Roll(table, c, nil) {
 		for _, it := range m.s.lootStacks(d) {
-			m.s.spawnItemFor(r, m.s.freshStack(it), pos, v, 0, barterThrowTime)
+			m.s.spawnItemFor(r, m.s.freshStack(it), pos, v, 0, piglin.ThrowTime)
 		}
 	}
 }
@@ -83,16 +81,6 @@ func (p *Player) handOver(o *Mob, it interaction) {
 
 var _ mob.BarterHooks = (*Mob)(nil)
 
-// portalPiglinOdds is the size of the roll a nether portal block's random tick makes: a
-// zombified piglin spawns when the roll is below the difficulty (1 easy, 2 normal, 3
-// hard), as BDS rolls it. Each portal block rolls on its own, so a bigger portal spawns
-// more often.
-const portalPiglinOdds = 2000
-
-// portalPiglinUp is how far above the block it stands on BDS puts a zombified piglin a
-// portal spawns.
-const portalPiglinUp = 1.1
-
 // TickPortal is a nether portal block's random tick, as BDS's: in the overworld, with the
 // world's doMobSpawning rule on and not on peaceful, a roll against the difficulty spawns a
 // zombified piglin on the first block below the portal block that holds something on top,
@@ -102,7 +90,7 @@ func (s *Host) TickPortal(r *world.Region, pos cube.Pos, block uint32) {
 		return
 	}
 	diff := s.Difficulty()
-	if diff <= 0 || rand.Int32N(portalPiglinOdds) >= diff { //nolint:gosec // gameplay randomness
+	if diff <= 0 || !piglin.PortalSpawns(rand.Int32N(piglin.PortalOdds), diff) { //nolint:gosec // gameplay randomness
 		return
 	}
 	at := pos
@@ -122,29 +110,16 @@ func (s *Host) TickPortal(r *world.Region, pos cube.Pos, block uint32) {
 	if above, ok := r.Block(at.Side(cube.FaceUp), 0); !ok || s.reg.Blocks.Properties(above).SolidMaterial {
 		return
 	}
-	// The piglin stands one and a half blocks out from the portal's corner, across the
-	// portal's plane.
-	spot := mgl32.Vec3{float32(at[0]) + 0.5, float32(at[1]) + portalPiglinUp, float32(at[2]) + 0.5}
-	if axis, _ := s.reg.Blocks.States(block)[statename.PortalAxis].(string); axis == "z" {
-		spot[0]++
-	} else {
-		spot[2]++
-	}
+	axis, _ := s.reg.Blocks.States(block)[statename.PortalAxis].(string)
+	spot := piglin.PortalSpot(blockVec(at), axis == "z")
 	s.SpawnMob(r, entityname.ZombiePigman, spot, rand.Float32()*360) //nolint:gosec // a look direction
 }
-
-const (
-	// eventImportantBlockDestroyed makes a piglin go for a player near it.
-	eventImportantBlockDestroyed = "important_block_destroyed_event"
-	// importantBlockReach is how far from the destroyed vehicle, on each axis, piglins notice.
-	importantBlockReach = 16
-)
 
 // importantBlockDestroyed matches BDS when a chest minecart or a boat with a chest is destroyed
 // at pos: the grown piglins around run their important-block event, whoever destroyed it. BDS
 // does it for no block, and not for brutes. Runs: owner of r.
 func (s *Host) importantBlockDestroyed(r *world.Region, pos mgl32.Vec3) {
-	const n = importantBlockReach
+	const n = piglin.ImportantBlockReach
 	sc := s.scratch()
 	defer sc.done()
 	// Look a little wider than the box: entity positions are their feet, not their box.
@@ -154,6 +129,6 @@ func (s *Host) importantBlockDestroyed(r *world.Region, pos mgl32.Vec3) {
 		if !ok || o.gone || o.m.Type() != entityname.Piglin || o.m.Flag(behavior.FlagBaby) {
 			continue
 		}
-		o.m.RunEvent(eventImportantBlockDestroyed)
+		o.m.RunEvent(piglin.EventImportantBlock)
 	}
 }
