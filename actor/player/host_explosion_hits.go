@@ -43,13 +43,7 @@ func (s *Host) blastEntities(r *world.Region, e *Explosion, underwater bool) {
 	x0, x1 := blastEdge(e.Pos[0]-reach), blastEdge(e.Pos[0]+reach)
 	y0, y1 := blastEdge(e.Pos[1]-reach), blastEdge(e.Pos[1]+reach)
 	z0, z1 := blastEdge(e.Pos[2]-reach), blastEdge(e.Pos[2]+reach)
-	center := e.Pos
-	switch {
-	case e.SourceAt != nil:
-		center = *e.SourceAt
-	case e.Source != nil:
-		center = e.Source.Position()
-	}
+	center := e.center()
 	for _, o := range r.AppendEntitiesIn(nil, x0, z0, x1, z1) {
 		target, ok := o.Owner().(Blastable)
 		if !ok || o == e.Source {
@@ -61,6 +55,17 @@ func (s *Host) blastEntities(r *world.Region, e *Explosion, underwater bool) {
 		}
 		s.blastEntity(r, e, o, target, center, lo, hi, underwater)
 	}
+}
+
+// center is where the entity that exploded was, which how far others are is measured from: Pos for a blast of none.
+func (e *Explosion) center() mgl32.Vec3 {
+	switch {
+	case e.SourceAt != nil:
+		return *e.SourceAt
+	case e.Source != nil:
+		return e.Source.Position()
+	}
+	return e.Pos
 }
 
 func blastEdge(f float32) float32 { return float32(math.Floor(float64(f))) }
@@ -80,7 +85,7 @@ func (s *Host) blastEntity(r *world.Region, e *Explosion, o *world.Entity, targe
 	impact := (1 - dist/reach) * s.exposure(r, e.Pos, lo, hi) * e.KnockbackScale
 	hurts, damage := e.damageAt(impact, reach, underwater)
 	var push mgl32.Vec3
-	dir := pos.Sub(e.Pos)
+	dir := blastAim(o).Sub(e.Pos)
 	if l := dir.Len(); l >= minSpeed && impact != 0 {
 		push = dir.Mul(impact / l)
 	}
@@ -111,6 +116,10 @@ func (s *Host) blastEntity(r *world.Region, e *Explosion, o *world.Entity, targe
 			// A projectile tells the two apart (Projectile.BlastHit).
 			src = DamageSource{Cause: DamageBlockExplosion}
 		}
+		// As measured on BDS 1.26.70, a TNT cart's blast only pushes.
+		if e.Source != nil && e.Attacker == nil && e.Kind != ExplosionTNTMinecart {
+			src.Blast = e
+		}
 		if m, ok := o.Owner().(*Mob); !ok || e.Shooter == nil || !m.isWither() || !e.Shooter.isWither() {
 			target.BlastHit(damage, src)
 		}
@@ -124,6 +133,19 @@ func (s *Host) blastEntity(r *world.Region, e *Explosion, o *world.Entity, targe
 			p.move.wind.launch(o.Position()[1])
 		}
 	}
+}
+
+// blastAim is the point of an entity a blast's push goes through: the eye height of a player or mob
+// above its feet, not ahead of them where an animal's eyes are, as measured on BDS 1.26.70, and the
+// position of anything else.
+func blastAim(o *world.Entity) mgl32.Vec3 {
+	switch t := o.Owner().(type) {
+	case *Player:
+		return t.EyePosition()
+	case *Mob:
+		return o.Position().Add(mgl32.Vec3{0, t.m.EyeHeight(), 0})
+	}
+	return o.Position()
 }
 
 // damageAt is the explosion's damage to an entity it reaches with impact, reach being twice
@@ -264,15 +286,20 @@ func (p *Player) BlastBox() (lo, hi mgl32.Vec3, ok bool) {
 	return lo, hi, true
 }
 
-// BlastHit hurts the player.
-func (p *Player) BlastHit(damage float32, src DamageSource) { p.s.game.sys.Hurt(p, damage, src) }
+// BlastHit hurts the player and knocks it back from the entity that exploded, as a hit does.
+func (p *Player) BlastHit(damage float32, src DamageSource) {
+	if p.s.game.sys.Hurt(p, damage, src) && src.Blast != nil && p.entity != nil && !p.dead() {
+		p.projectileKnockback(p.entity.Position().Sub(src.Blast.center()), mgl32.Vec3{}, tunedPush(p), 0)
+	}
+}
 
-// BlastPush adds to the player's speed: nothing at full knockback resistance.
+// BlastPush adds to the player's speed, less what its knockback resistance takes.
 func (p *Player) BlastPush(push mgl32.Vec3) {
-	if p.attributes.get(attrKnockbackResistance) >= 1 {
+	left := 1 - p.attributes.get(attrKnockbackResistance)
+	if left <= 0 {
 		return
 	}
-	p.move.velocity = p.move.velocity.Add(push)
+	p.move.velocity = p.move.velocity.Add(push.Mul(left))
 	p.send(&packet.SetActorMotion{EntityRuntimeID: p.runtimeID, Velocity: p.move.velocity, Tick: p.entity.Tick()})
 	p.flush()
 }

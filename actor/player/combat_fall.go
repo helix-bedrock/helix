@@ -36,6 +36,9 @@ type DamageSource struct {
 	Extra     float32
 	// NoPush keeps a mob where it is, which a hit by an Attacker otherwise pushes: a fireball's hit does not push.
 	NoPush bool
+	// Blast is the entity's explosion that knocks a player or mob back from where that entity was; nil for
+	// anything else, a blast of no entity and one with an Attacker.
+	Blast *Explosion
 	// Block is the name of the block that hurt, for contact damage.
 	Block string
 	// IgnoreHurtTime turns the hit's hurt time part off, as BDS's hurt cooldown bypass

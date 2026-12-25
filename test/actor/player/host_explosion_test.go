@@ -5,8 +5,10 @@ import (
 
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix-data/entityname"
 	"github.com/helix-bedrock/helix-data/itemname"
 	"github.com/helix-bedrock/helix/actor/player"
+	"github.com/helix-bedrock/helix/actor/vehicle"
 	"github.com/helix-bedrock/helix/block/circuit"
 	"github.com/helix-bedrock/helix/internal/playertest"
 	"github.com/helix-bedrock/helix/internal/regiontest"
@@ -298,6 +300,70 @@ func TestBlastTakesOrbs(t *testing.T) {
 	w.Run(func(r *world.Region) {
 		if n := orbs(r); n != 0 {
 			t.Errorf("%d orbs left after the blast", n)
+		}
+	})
+}
+
+// TestBlastKnocksMobsBack sets TNT off beside a polar bear and a horse. Measured on BDS 1.26.70: the
+// blast's push goes through their eyes, on top of the knockback of a hit (0.4 away and 0.4 up).
+func TestBlastKnocksMobsBack(t *testing.T) {
+	t.Parallel()
+	const slack = 0.002
+	// growUp makes the mob an adult, which its spawn otherwise leaves to chance.
+	const growUp = "minecraft:ageable_grow_up"
+	// blastUp is where TNT goes off above the floor it stands on.
+	const blastUp = 0.06125
+	for _, c := range []struct {
+		mob            string
+		dist, away, up float32
+	}{{entityname.PolarBear, 3.8279, 0.9775, 0.5808}, {entityname.Horse, 5.1091, 0.8305, 0.5162}} {
+		w := playertest.OpenFloor(t)
+		letBlast(t, w)
+		w.Freeze()
+		feet := mgl32.Vec3{8.5, 200, 8.5}
+		var mob *player.Mob
+		w.Run(func(r *world.Region) {
+			mob, _ = w.Host.SpawnMobEvent(r, c.mob, feet.Add(mgl32.Vec3{c.dist, 0, 0}), 0, growUp)
+		})
+		w.Run(func(r *world.Region) {
+			// In the tick of the blast, before the TNT hops, and from where the mob is by now.
+			feet = mob.Entity().Position().Sub(mgl32.Vec3{c.dist, 0, 0})
+			tnt := w.Host.SpawnTNT(r, feet, 80, nil)
+			x := player.NewExplosion(feet.Add(mgl32.Vec3{0, blastUp, 0}), tntPower)
+			x.Source, x.Cause = tnt.Entity(), player.DamageEntityExplosion
+			w.Host.Explode(r, x)
+			v := playertest.Mob(mob).Brain.Velocity()
+			if mgl32.Abs(v.X-c.away) > slack || mgl32.Abs(v.Y-c.up) > slack {
+				t.Errorf("%s: the blast gives it a speed of %.4f away and %.4f up, want %.4f and %.4f", c.mob, v.X, v.Y, c.away, c.up)
+			}
+		})
+	}
+}
+
+// TestCartBlastOnlyPushes sets a TNT cart off 5 blocks from a cow. Measured on BDS 1.26.70: the cow gets
+// the blast's push alone, without the knockback of a hit.
+func TestCartBlastOnlyPushes(t *testing.T) {
+	t.Parallel()
+	const (
+		cartPower, slack = 3, 0.002
+		dist, away, up   = 5, 0.2333, 0.0546
+	)
+	w := playertest.OpenFloor(t)
+	letBlast(t, w)
+	w.Freeze()
+	var cow *player.Mob
+	w.Run(func(r *world.Region) {
+		cow, _ = w.Host.SpawnMobEvent(r, entityname.Cow, mgl32.Vec3{8.5 + dist, 200, 8.5}, 0, "minecraft:ageable_grow_up")
+	})
+	w.Run(func(r *world.Region) {
+		feet := cow.Entity().Position().Sub(mgl32.Vec3{dist, 0, 0})
+		middle := feet.Add(mgl32.Vec3{0, vehicle.CartOffset, 0})
+		cart := w.Host.SpawnMinecart(r, entityname.TntMinecart, middle)
+		x := player.NewExplosion(feet, cartPower)
+		x.Source, x.SourceAt, x.Cause, x.Kind = cart.Entity(), &middle, player.DamageEntityExplosion, player.ExplosionTNTMinecart
+		w.Host.Explode(r, x)
+		if v := playertest.Mob(cow).Brain.Velocity(); mgl32.Abs(v.X-away) > slack || mgl32.Abs(v.Y-up) > slack {
+			t.Errorf("the blast gives the cow a speed of %.4f away and %.4f up, want %.4f and %.4f", v.X, v.Y, away, up)
 		}
 	})
 }
