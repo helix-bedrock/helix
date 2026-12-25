@@ -209,7 +209,7 @@ func (p *Player) afterCraft(a craftAfter) {
 		}
 	}
 	if a.newSeed {
-		p.enchant.seed, p.enchant.seeded = newMT(rand.Uint32()).positive(), true //nolint:gosec // a table's draw, not a secret
+		p.drawEnchantSeed()
 	}
 	if a.anvilWear && p.entity != nil {
 		if r := p.entity.Region(); r != nil {
@@ -319,9 +319,6 @@ func (p *Player) refreshEnchantOptions() {
 	p.enchant.input = item.NetID
 	var opts []EnchantOption
 	if r := p.entity.Region(); r != nil && !item.Empty() {
-		if !p.enchant.seeded {
-			p.enchant.seed, p.enchant.seeded = int32(rand.Uint32()>>1), true //nolint:gosec // a table's draw, not a secret
-		}
 		opts = p.s.game.sys.EnchantOptions(p, item, p.s.game.sys.Bookshelves(p, r, p.window.pos))
 	}
 	if g := p.s.game; g.enchantOptionsEv.Has() {
@@ -403,7 +400,7 @@ func vanillaEnchantOptions(p *Player, item ItemStack, shelves int32) []EnchantOp
 	if item.Empty() || item.Tag[nbtkey.Ench] != nil || g.rules().items[item.Name].Value <= 0 {
 		return nil
 	}
-	m := newMT(uint32(p.enchant.seed)) //nolint:gosec // BDS seeds with the same bits
+	m := newMT(uint32(p.EnchantSeed())) //nolint:gosec // BDS seeds with the same bits
 	costs := optionCosts(m, shelves, int32(p.Tuning(TuneEnchantMaxShelves)))
 	opts := make([]EnchantOption, 0, enchantOptionCount)
 	var name strings.Builder
@@ -649,9 +646,19 @@ func (p *Player) expectLapis(lapis ItemStack, taken, place int32) {
 	}
 }
 
-// EnchantSeed returns the seed the player's table options come from. Runs: the player's
-// region.
-func (p *Player) EnchantSeed() int32 { return p.enchant.seed }
+// EnchantSeed returns the seed the player's table options come from, and gives a player who has
+// none yet its first. Runs: the player's region.
+func (p *Player) EnchantSeed() int32 {
+	if !p.enchant.seeded {
+		p.drawEnchantSeed()
+	}
+	return p.enchant.seed
+}
+
+// drawEnchantSeed gives the player a new random seed for its table options.
+func (p *Player) drawEnchantSeed() {
+	p.enchant.seed, p.enchant.seeded = newMT(rand.Uint32()).positive(), true //nolint:gosec // a table's draw, not a secret
+}
 
 // SetEnchantSeed sets the seed and works out a table's options again if one is open.
 // Runs: the player's region.
