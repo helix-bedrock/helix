@@ -191,7 +191,7 @@ func (t EntityTarget) items() entityItems {
 		inv := c.ownInventory()
 		v.chest = make([]seenItem, inv.Size())
 		for i := range v.chest {
-			if s := inv.at(i); s != nil {
+			if s := inv.At(i); s != nil {
 				v.chest[i] = seenStack(s)
 			}
 		}
@@ -228,7 +228,7 @@ func (t EntityTarget) sameItems(v *entityItems) bool {
 	}
 	for i := range v.chest {
 		now := seenItem{}
-		if s := inv.at(i); s != nil {
+		if s := inv.At(i); s != nil {
 			now = seenStack(s)
 		}
 		if now != v.chest[i] {

@@ -9,9 +9,9 @@ import (
 // doubleHolder holds both halves of a double chest's slots.
 type doubleHolder struct{ lead, follower *Chest }
 
-func (h doubleHolder) inventoryViewers() []*Player { return h.lead.viewers }
+func (h doubleHolder) Viewers() []*Player { return h.lead.viewers }
 
-func (h doubleHolder) inventoryChanged(slot int) {
+func (h doubleHolder) Changed(slot int) {
 	if slot < chestSize {
 		h.lead.chunk.Changed()
 		return

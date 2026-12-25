@@ -285,8 +285,7 @@ func (p *Player) loadChestWork() []ItemStack {
 		return nil
 	}
 	inv := p.window.inv
-	st.chest = append(st.chest, inv.parts[0]...)
-	st.chest = append(st.chest, inv.parts[1]...)
+	st.chest = inv.AppendItems(st.chest)
 	return st.chest
 }
 
@@ -303,7 +302,7 @@ func (p *Player) commitChestWork() {
 	}
 	inv := p.window.inv
 	for i, s := range work {
-		cur := inv.at(i)
+		cur := inv.At(i)
 		if cur == nil {
 			break
 		}
@@ -314,10 +313,10 @@ func (p *Player) commitChestWork() {
 			c.resultTaken(r, p, *cur, int(cur.Count)-int(s.Count))
 		}
 		*cur = s
-		inv.holder.inventoryChanged(i)
+		inv.Save(i)
 		for _, v := range inv.Viewers() {
 			if v != p {
-				inv.sendSlot(v, i, true)
+				inv.SendSlot(v, i, true)
 			}
 		}
 	}

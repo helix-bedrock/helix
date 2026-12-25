@@ -155,7 +155,7 @@ func (p *Player) dropOrGiveBack(s ItemStack, randomly bool) {
 // returnToSlot returns a stack to the slot of inv it was taken from. False, with nothing
 // changed, if the slot does not have the room any more.
 func (p *Player) returnToSlot(inv *Inventory, slot int, s ItemStack) bool {
-	cur := inv.at(slot)
+	cur := inv.At(slot)
 	switch {
 	case cur == nil:
 		return false
@@ -413,7 +413,7 @@ func (p *Player) Give(s ItemStack) ItemStack {
 func (p *Player) sendSlot(i int) {
 	// A storage item put in gets its ID before the slot is sent.
 	p.syncStorageIDs()
-	p.Inventory().sendSlot(p, i, false)
+	p.Inventory().SendSlot(p, i, false)
 }
 
 // sendEquipment shows the players who see this one what it holds, if that

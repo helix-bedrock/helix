@@ -9,6 +9,7 @@ import (
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/statename"
 	"github.com/helix-bedrock/helix/block/circuit"
+	"github.com/helix-bedrock/helix/game/container"
 	"github.com/helix-bedrock/helix/game/item"
 	"github.com/helix-bedrock/helix/internal/nbtnum"
 	"github.com/helix-bedrock/helix/server/registry"
@@ -141,11 +142,14 @@ type Chest struct {
 // BindBlockEntity keeps the chunk the chest is in.
 func (c *Chest) BindBlockEntity(h world.ChunkHandle) { c.chunk = h }
 
-// inventoryViewers are the players with the chest open; the lead keeps them.
-func (c *Chest) inventoryViewers() []*Player { return c.viewers }
+// chestHolder holds one chest's own slots.
+type chestHolder struct{ *Chest }
 
-// inventoryChanged saves the chest. A cart's or boat's slots are saved with it.
-func (c *Chest) inventoryChanged(int) {
+// Viewers are the players with the chest open; the lead keeps them.
+func (c chestHolder) Viewers() []*Player { return c.viewers }
+
+// Changed saves the chest. A cart's or boat's slots are saved with it.
+func (c chestHolder) Changed(int) {
 	switch {
 	case c.cart != nil && c.cart.entity != nil:
 		c.cart.entity.ItemsMoved()
@@ -170,10 +174,10 @@ func (c *Chest) Inventory(r *world.Region) *Inventory {
 	}
 	follower.used()
 	if lead.whole == nil || lead.wholeOf != follower {
-		lead.whole = &Inventory{
-			s: c.s, kind: ContainerChest, parts: [2][]ItemStack{lead.items[:], follower.items[:]},
-			holder: doubleHolder{lead: lead, follower: follower},
-		}
+		lead.whole = container.New(inventoryConfig{
+			Server: slotServer{c.s}, Kind: ContainerChest, Slots: [2][]ItemStack{lead.items[:], follower.items[:]},
+			Holder: doubleHolder{lead: lead, follower: follower},
+		})
 		lead.wholeOf = follower
 	}
 	return lead.whole
@@ -182,7 +186,7 @@ func (c *Chest) Inventory(r *world.Region) *Inventory {
 // ownInventory is this half's slots alone.
 func (c *Chest) ownInventory() *Inventory {
 	if c.inv == nil {
-		c.inv = &Inventory{s: c.s, kind: c.Kind(), parts: [2][]ItemStack{c.items[:c.halfSize()]}, holder: c}
+		c.inv = container.New(inventoryConfig{Server: slotServer{c.s}, Kind: c.Kind(), Slots: [2][]ItemStack{c.items[:c.halfSize()]}, Holder: chestHolder{c}})
 	}
 	return c.inv
 }
@@ -503,7 +507,7 @@ func (c *Chest) ComparatorSignal(r *world.Region, _ cube.Pos) int32 {
 	var sum circuit.ContainerSum
 	inv := c.Inventory(r)
 	for slot := range inv.Size() {
-		it := inv.at(slot)
+		it := inv.At(slot)
 		maxStack := 0
 		if t, ok := c.s.reg.Items.ByName(it.Name); ok {
 			maxStack = int(t.MaxStack)

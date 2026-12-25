@@ -165,7 +165,7 @@ func (p *Player) showWindowThen(r *world.Region, o *windowOpening, after func())
 		after()
 	}
 	if o.inv != nil {
-		o.inv.sendAll(p, false)
+		o.inv.SendAll(p, false)
 	}
 	p.flush()
 }
@@ -436,7 +436,7 @@ func (p *Player) fireChestItems() bool {
 			continue
 		}
 		e := ContainerItemEvent{
-			Player: p, Region: r, Kind: inv.kind, Inventory: inv, Slot: i, Change: chestChange(old, work[i]),
+			Player: p, Region: r, Kind: inv.Kind(), Inventory: inv, Slot: i, Change: chestChange(old, work[i]),
 			Old: old, New: work[i], Cursor: st.work.ui[cursorSlot], InventorySlots: changed,
 		}
 		if menu != nil {
@@ -504,6 +504,6 @@ func (p *Player) refreshItems() {
 		return
 	}
 	if r := p.entity.Region(); r != nil && (p.window.menu != nil || p.windowChest(r) != nil) {
-		p.window.inv.sendAll(p, false)
+		p.window.inv.SendAll(p, false)
 	}
 }

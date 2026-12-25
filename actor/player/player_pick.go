@@ -117,7 +117,7 @@ func handleActorPick(p *Player, pk *packet.ActorPickRequest) {
 	if !inv.pick(stack, p.creative()) {
 		return
 	}
-	p.Inventory().sendAll(p, false)
+	p.Inventory().SendAll(p, false)
 	p.sendHotBar()
 	p.sendEquipment()
 }
@@ -292,7 +292,7 @@ func handleBlockPick(p *Player, pk *packet.BlockPickRequest) {
 	// BDS sends GuiDataPickItem with the item's localised name before the inventory. Helix
 	// has no localised names, so it sends none and leaves the name to the client, which shows
 	// it when the held item changes (as PowerNukkitX does).
-	p.Inventory().sendAll(p, false)
+	p.Inventory().SendAll(p, false)
 	p.sendHotBar()
 	p.sendEquipment()
 }

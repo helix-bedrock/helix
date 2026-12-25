@@ -166,7 +166,7 @@ func (p *Player) kineticLanded(t kineticTarget, speed, damage float32) {
 }
 
 // sendInventory sends the player's inventory, as BDS does after a charge tick with hits.
-func (p *Player) sendInventory() { p.inventories().main.sendAll(p, false) }
+func (p *Player) sendInventory() { p.inventories().main.SendAll(p, false) }
 
 // jab is the client's use-as-attack: a spear's piercing attack, when its cooldown is not
 // running.

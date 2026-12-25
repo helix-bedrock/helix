@@ -169,17 +169,6 @@ func (s *Host) numberStorage(st *ItemStack) bool {
 	return true
 }
 
-// numberStorage numbers the storage item in a slot about to be sent, and reports whether
-// there is one.
-func (inv *Inventory) numberStorage(slot int) bool {
-	s := inv.at(slot)
-	if s == nil || !inv.s.storageItem(*s) {
-		return false
-	}
-	inv.s.numberStorage(s)
-	return true
-}
-
 // syncStorage gives storage items in the player's own slots and its open window their dynamic container IDs
 // and sends the client what they hold, as BDS's per-player DynamicContainerTracker: all
 // slots once (InventoryContent in window 125), then each slot that changes
@@ -190,7 +179,7 @@ func (p *Player) syncStorage() {
 	var seen []int32
 	for _, inv := range []*Inventory{invs.main, invs.armour, invs.offhand, invs.ui, p.window.inv} {
 		for i := range inv.Size() {
-			s := inv.at(i)
+			s := inv.At(i)
 			if s == nil || s.Empty() {
 				continue
 			}
@@ -200,7 +189,7 @@ func (p *Player) syncStorage() {
 			}
 			if p.s.numberStorage(s) {
 				for _, v := range inv.Viewers() {
-					inv.sendSlot(v, i, v != p)
+					inv.SendSlot(v, i, v != p)
 				}
 			}
 			id := s.StorageID - 1

@@ -7,6 +7,7 @@ import (
 
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/helix/actor/mob/horse"
+	"github.com/helix-bedrock/helix/game/container"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/nbt"
@@ -28,9 +29,6 @@ import (
 // inventory, whose client opens the screen itself: a packet capture of BDS 1.26.60 shows
 // a rider's Interact OpenInventory answered with UpdateEquip and InventoryContent only.
 
-// ContainerHorse is a horse's, donkey's, mule's, llama's or camel's inventory.
-const ContainerHorse = ContainerBeacon + 1
-
 // flagContainerPrivate is the actor flag BDS checks before offering the open-container interaction.
 const flagContainerPrivate = 54
 
@@ -41,15 +39,16 @@ type horseHolder struct {
 	viewers []*Player
 }
 
-func (h *horseHolder) inventoryViewers() []*Player { return h.viewers }
+// Viewers are the players with the window open.
+func (h *horseHolder) Viewers() []*Player { return h.viewers }
 
-// inventoryChanged puts the slot back on the mob, which runs its equip events.
-func (h *horseHolder) inventoryChanged(slot int) {
+// Changed puts the slot back on the mob, which runs its equip events.
+func (h *horseHolder) Changed(slot int) {
 	inv := h.o.horseInv
 	if inv == nil {
 		return
 	}
-	if st := inv.at(slot); st != nil {
+	if st := inv.At(slot); st != nil {
 		h.o.setInventorySlot(slot, mobItem(*st))
 	}
 }
@@ -90,11 +89,11 @@ func (o *Mob) syncHorseInv() {
 	if o.horseView == nil {
 		o.horseView = &horseHolder{o: o}
 	}
-	if o.horseInv == nil || len(o.horseInv.parts[0]) != len(slots) {
-		o.horseInv = &Inventory{s: o.s, kind: ContainerHorse, parts: [2][]ItemStack{make([]ItemStack, len(slots))}, holder: o.horseView}
+	if o.horseInv == nil || o.horseInv.Size() != len(slots) {
+		o.horseInv = container.New(inventoryConfig{Server: slotServer{o.s}, Kind: ContainerHorse, Slots: [2][]ItemStack{make([]ItemStack, len(slots))}, Holder: o.horseView})
 	}
 	for i, it := range slots {
-		o.horseInv.parts[0][i] = realStack(it)
+		*o.horseInv.At(i) = realStack(it)
 	}
 }
 

@@ -25,9 +25,6 @@ const (
 	StructureModeExport
 )
 
-// ContainerStructureEditor is a structure block's editor screen, with no slots.
-const ContainerStructureEditor = ContainerHorse + 1
-
 // structureTypes are the structure_block_type values by mode.
 var structureTypes = [...]string{statename.ValueData, statename.ValueSave, statename.ValueLoad, statename.ValueCorner, statename.ValueInvalid, statename.ValueExport}
 

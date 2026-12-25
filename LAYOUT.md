@@ -647,9 +647,10 @@ Folders:
   is refused, by request or hopper, so every holder of items holds at most its slots times that
   (Helix's own rule; BDS takes any amount). A refused request resends
   all the player's slots (Helix's own rule, beyond BDS) so a client out of step recovers.
-  `container_inventory.go`: the `Inventory` wrapper every set of slots is reached through, and the only code
+  `game/container/inventory.go`: the `Inventory` every set of slots is reached through, the kinds of container, and the only code
   that writes InventorySlot and InventoryContent, through the per-player view (`OnInventoryView`,
-  `Inventory.SetView`). Packets written in many places have one wrapper each so a protocol change is
+  `Inventory.SetView`). It knows no player: `container_inventory.go` tells it who looks (`slotServer`, the holders).
+  Tests: `test/game/container`. Packets written in many places have one wrapper each so a protocol change is
   made once: `sound.go` (`playSound`, `soundEvent`, `blockSound`), `entity_data.go` (`actorData`,
   `actorEvent`), `player_send.go` (`blockPos`, own-slot sends). Add to these rather than writing those
   packets by hand.

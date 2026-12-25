@@ -128,7 +128,7 @@ func handleItemStackRequest(p *Player, pk *packet.ItemStackRequest) {
 		p.refreshItems()
 	} else {
 		for _, v := range st.viewed {
-			v.inv.sendSlot(p, v.slot, false)
+			v.inv.SendSlot(p, v.slot, false)
 		}
 	}
 	st.viewed = st.viewed[:0]
@@ -238,7 +238,7 @@ func (p *Player) stackResponse(id int32, touched []slotRef) protocol.ItemStackRe
 		slots[[2]byte{r.container, r.slot}] = s.NetID
 		// A book that came from a window the client got without pages is sent again whole
 		// once it is in the player's own slots, so it can be read.
-		if inv, slot := p.inventoryOf(r); inv.viewed() || inv != nil && inv.kind.own() && item.HasPages(s.Tag) {
+		if inv, slot := p.inventoryOf(r); inv.Viewed() || inv.Own() && item.HasPages(s.Tag) {
 			st.viewed = append(st.viewed, viewedSlot{inv: inv, slot: slot})
 		}
 		addSlotInfo(&resp, r, s)

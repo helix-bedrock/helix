@@ -112,7 +112,7 @@ func (c *Chest) mayPickUp(r *world.Region, i *ItemActor) bool {
 	if c.s.game == nil || !c.s.game.containerPickupEv.Has() {
 		return true
 	}
-	if !c.Inventory(r).hasRoomForOne(i.stack) {
+	if !c.Inventory(r).RoomForOne(i.stack) {
 		return false
 	}
 	e := ContainerPickupEvent{Region: r, Container: c, Pos: c.block(), Item: i}

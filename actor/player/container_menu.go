@@ -3,6 +3,7 @@ package player
 import (
 	"sync/atomic"
 
+	"github.com/helix-bedrock/helix/game/container"
 	"github.com/helix-bedrock/helix/internal/nbtnum"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
@@ -125,7 +126,7 @@ func (s *Host) NewMenu(kind MenuKind, title string) *Menu {
 	if kind == MenuDoubleChest {
 		parts = [2][]ItemStack{slots[:chestSize], slots[chestSize:]}
 	}
-	m.inv = &Inventory{s: s, kind: kind.container(), parts: parts, holder: menuHolder{m}}
+	m.inv = container.New(inventoryConfig{Server: slotServer{s}, Kind: kind.container(), Slots: parts, Holder: menuHolder{m}})
 	return m
 }
 
@@ -144,14 +145,14 @@ func (m *Menu) Viewer() *Player { return m.viewer.Load() }
 // menuHolder shows a menu's slots to the player who has it open.
 type menuHolder struct{ m *Menu }
 
-func (h menuHolder) inventoryViewers() []*Player {
+func (h menuHolder) Viewers() []*Player {
 	if p := h.m.viewer.Load(); p != nil {
 		return []*Player{p}
 	}
 	return nil
 }
 
-func (menuHolder) inventoryChanged(int) {}
+func (menuHolder) Changed(int) {}
 
 // OpenMenu opens m for the player, firing no ContainerOpenEvent: false if the player is not in
 // the world or has a window open, or someone else has m open. Close it with CloseWindow.
@@ -166,7 +167,7 @@ func (p *Player) OpenMenu(m *Menu) bool {
 	}
 	m.at = p.menuSpot(r)
 	p.showStandIns(m)
-	o := windowOpening{kind: m.inv.kind, window: m.kind.window(), pos: m.at[0], entity: -1, inv: m.inv}
+	o := windowOpening{kind: m.inv.Kind(), window: m.kind.window(), pos: m.at[0], entity: -1, inv: m.inv}
 	if m.kind == MenuDoubleChest {
 		// The client pairs the stand-ins on its own ticks: the window opens on the player's
 		// tick once they have had the time (tickMenu).
@@ -227,7 +228,7 @@ func (p *Player) tickMenu() {
 		return
 	}
 	p.send(&packet.ContainerOpen{WindowID: w.id, ContainerType: w.window, ContainerPosition: blockPos(w.pos), ContainerEntityUniqueID: -1})
-	w.inv.sendAll(p, false)
+	w.inv.SendAll(p, false)
 	p.flush()
 }
 

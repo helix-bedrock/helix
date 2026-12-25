@@ -121,13 +121,13 @@ func (p *Player) sendBlock(r *world.Region, pos cube.Pos) {
 }
 
 // sendHeld sends the held slot as the server has it.
-func (p *Player) sendHeld() { p.Inventory().sendSlot(p, int(p.inventory.held), false) }
+func (p *Player) sendHeld() { p.Inventory().SendSlot(p, int(p.inventory.held), false) }
 
 // sendOffhand sends the offhand as the server has it.
-func (p *Player) sendOffhand() { p.Offhand().sendSlot(p, 0, false) }
+func (p *Player) sendOffhand() { p.Offhand().SendSlot(p, 0, false) }
 
 // sendArmour sends the worn armour as the server has it.
-func (p *Player) sendArmour() { p.Armour().sendAll(p, false) }
+func (p *Player) sendArmour() { p.Armour().SendAll(p, false) }
 
 // sendOwnItems sends the player's own slots, in BDS 1.26.60's join order: inventory,
 // armour, UI, offhand, then the selected hotbar slot.
@@ -135,10 +135,10 @@ func (p *Player) sendOwnItems() {
 	invs := p.inventories()
 	// Storage items get their IDs before their slots are sent.
 	p.syncStorageIDs()
-	invs.main.sendAll(p, false)
-	invs.armour.sendAll(p, false)
-	invs.ui.sendAll(p, false)
-	invs.offhand.sendAll(p, false)
+	invs.main.SendAll(p, false)
+	invs.armour.SendAll(p, false)
+	invs.ui.SendAll(p, false)
+	invs.offhand.SendAll(p, false)
 	p.sendHotBar()
 	p.storageSent = nil
 	p.syncStorage()

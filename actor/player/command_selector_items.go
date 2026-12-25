@@ -228,7 +228,7 @@ func (c *Chest) countItems(f *command.ItemFilter, n *int32) {
 	}
 	inv := c.ownInventory()
 	for i := range inv.Size() {
-		if s := inv.at(i); s != nil {
+		if s := inv.At(i); s != nil {
 			seenStack(s).add(f, i, n)
 		}
 	}
