@@ -497,13 +497,17 @@ func (p *Player) deathExperience() int32 {
 // oweDeathXP starts the wait for the dying player's experience to drop. With keep it keeps it.
 func (p *Player) oweDeathXP(keep bool) { p.deathXP = deathXP{owed: !keep} }
 
-// tickDeathXP drops the dead player's experience once it has been dead as long as a mob is
-// before it drops its own. Runs: the player's region, once a tick.
+// playerDeathXPTicks is how long after its death a player's experience drops, as measured on
+// BDS: a tick sooner than a mob's (mob.DeathTicks).
+const playerDeathXPTicks = 20
+
+// tickDeathXP drops the dead player's experience once it has been dead for playerDeathXPTicks.
+// Runs: the player's region, once a tick.
 func (p *Player) tickDeathXP() {
 	if !p.deathXP.owed {
 		return
 	}
-	if p.deathXP.ticks++; p.deathXP.ticks >= mob.DeathTicks {
+	if p.deathXP.ticks++; p.deathXP.ticks >= playerDeathXPTicks {
 		p.dropDeathXP(p.entity.Region())
 	}
 }

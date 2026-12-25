@@ -61,9 +61,8 @@ const (
 	defaultHealth      = 10
 	// hurtTicks is how long a mob only takes damage above its last hurt.
 	hurtTicks = 10
-	// DeathTicks is how long a dead mob stays before it is removed and drops its experience,
-	// which a dead player drops as late.
-	DeathTicks = 20
+	// DeathTicks is how long a dead mob stays before it is removed and drops its experience.
+	DeathTicks = 21
 )
 
 // Mob is one mob: its definition state, goals, navigation and body. It is used only from its
