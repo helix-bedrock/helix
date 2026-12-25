@@ -66,3 +66,29 @@ func TestExplorationMap(t *testing.T) {
 		t.Error("no explorer map in 200 rolls of a camp's chest")
 	}
 }
+
+// TestLootingKeepsNone checks that Looting adds nothing to a drop whose own count came out as 0.
+// In a recording of 624 spiders each, 29 % left no string without Looting and 33 % with Looting III.
+func TestLootingKeepsNone(t *testing.T) {
+	tb, err := loot.NewEntityTables()
+	if err != nil {
+		t.Fatal(err)
+	}
+	const rolls = 3000
+	for _, level := range []int32{0, 3} {
+		c := &loot.EntityContext{Random: testRandom{rand.New(rand.NewPCG(3, 4))}, KillerPlayer: true, Looting: level}
+		with, most := 0, int32(0)
+		for range rolls {
+			for _, d := range tb.Roll(loot.TablePath("entities/spider"), c, nil) {
+				if d.Name == itemname.String && d.Count > 0 {
+					with++
+					most = max(most, d.Count)
+				}
+			}
+		}
+		// 0 to 2 of them, evenly.
+		if share := float32(with) / rolls; share < 0.62 || share > 0.71 || most != 2+level {
+			t.Errorf("Looting %d: string from %.2f of the spiders, at most %d", level, share, most)
+		}
+	}
+}

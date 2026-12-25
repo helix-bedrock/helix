@@ -594,8 +594,9 @@ func (f *function) apply(t *EntityTables, d *Drop, c *EntityContext) {
 			d.Count = r.randomInt(c.Random)
 		}
 	case FunctionLootingEnchant:
-		// BDS: with Looting, count + round((min + draw * (max - min)) * looting).
-		if c.Looting <= 0 {
+		// BDS: with Looting, count + round((min + draw * (max - min)) * looting). A drop whose
+		// count came out as 0 is gone by then: Looting does not bring it back.
+		if c.Looting <= 0 || d.Count <= 0 {
 			return
 		}
 		var r floatRange
