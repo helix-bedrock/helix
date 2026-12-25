@@ -6,6 +6,7 @@ import (
 	"github.com/go-gl/mathgl/mgl32"
 
 	"github.com/helix-bedrock/helix-data/entityname"
+	"github.com/helix-bedrock/helix/actor/mob/guardian"
 	"github.com/helix-bedrock/helix/world"
 )
 
@@ -28,7 +29,7 @@ func TestGuardianSpikes(t *testing.T) {
 	onRegion(d, func(*world.Region) {
 		id := by.m.ID()
 		// It has ticked by now, and may have started to swim.
-		o.m.SetFlag(flagMobMoving, false)
+		o.m.SetFlag(guardian.FlagMoving, false)
 		before = by.Health()
 		o.hurtBy(1, id, causeProjectile)
 		shot = by.Health()
@@ -38,7 +39,7 @@ func TestGuardianSpikes(t *testing.T) {
 	if shot != before {
 		t.Fatalf("a projectile's hit cost %v", before-shot)
 	}
-	if after != before-spikeDamage {
+	if after != before-guardian.SpikeDamage {
 		t.Fatalf("health %v after hitting a guardian, was %v", after, before)
 	}
 }
