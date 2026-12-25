@@ -501,14 +501,16 @@ func (c *Chest) ComparatorSignal(r *world.Region, _ cube.Pos) int32 {
 		return coldSignal(lead, follower)
 	}
 	var sum circuit.ContainerSum
-	for _, it := range c.Inventory(r).Items() {
+	inv := c.Inventory(r)
+	for slot := range inv.Size() {
+		it := inv.at(slot)
 		maxStack := 0
 		if t, ok := c.s.reg.Items.ByName(it.Name); ok {
 			maxStack = int(t.MaxStack)
 		}
 		sum.Add(int(it.Count), maxStack)
 	}
-	return sum.Signal(c.Inventory(r).Size())
+	return sum.Signal(inv.Size())
 }
 
 // Barrels: a 27 slot container with no lid to block, saved as "Barrel" with its Items like a
