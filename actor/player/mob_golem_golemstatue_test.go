@@ -39,7 +39,7 @@ func TestGolemStatue(t *testing.T) {
 			return
 		}
 		p.s.serializeGolem(r, at, o.m)
-		if g := p.s.golemStatueAt(r, at); g.actor == nil {
+		if g := p.s.golemStatueAt(r, at); g.state.Actor == nil {
 			fail = "the statue did not take the golem"
 		}
 	})

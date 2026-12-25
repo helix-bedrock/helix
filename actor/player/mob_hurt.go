@@ -8,6 +8,7 @@ import (
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/entityname"
 	"github.com/helix-bedrock/helix/actor/mob"
+	"github.com/helix-bedrock/helix/actor/mob/golem"
 	"github.com/helix-bedrock/helix/block/shape"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
@@ -196,7 +197,7 @@ func (m *Mob) Attack(_ *mob.Mob, target behavior.ID) (hit, killed bool) {
 		return false, false
 	}
 	if m.isGolem() {
-		defer m.golemSound(soundGolemThrow)
+		defer m.golemSound(golem.SoundThrow)
 	}
 	if o, ok := m.s.entityByID(r, target).(*Mob); ok {
 		hit, killed = m.attackMob(o)

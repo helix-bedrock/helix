@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/helix-bedrock/helix-data/itemname"
+	"github.com/helix-bedrock/helix/actor/mob/golem"
 	"github.com/helix-bedrock/world/cube"
 )
 
@@ -26,8 +27,8 @@ func TestShelfSignal(t *testing.T) {
 // TestStatueSignal checks a copper golem statue gives one more than its pose.
 func TestStatueSignal(t *testing.T) {
 	t.Parallel()
-	for pose, want := range map[int32]int32{-1: 1, 0: 1, golemStatuePoses - 1: golemStatuePoses, 100: comparatorTop + 1} {
-		if got := (&GolemStatue{pose: pose}).ComparatorSignal(nil, cube.Pos{}); got != want {
+	for pose, want := range map[int32]int32{-1: 1, 0: 1, golem.Poses - 1: golem.Poses, 100: comparatorTop + 1} {
+		if got := (&GolemStatue{state: golem.Statue{Pose: pose}}).ComparatorSignal(nil, cube.Pos{}); got != want {
 			t.Errorf("pose %d gives %d, want %d", pose, got, want)
 		}
 	}

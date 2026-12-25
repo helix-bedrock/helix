@@ -13,6 +13,7 @@ import (
 	"github.com/helix-bedrock/helix-data/entityname"
 	"github.com/helix-bedrock/helix-data/statename"
 	"github.com/helix-bedrock/helix/actor/mob"
+	"github.com/helix-bedrock/helix/actor/mob/golem"
 	"github.com/helix-bedrock/helix/game/gameevent"
 	"github.com/helix-bedrock/helix/internal/nbtnum"
 	"github.com/helix-bedrock/helix/world"
@@ -388,7 +389,7 @@ func (s *Host) BlockEvent(r *world.Region, p behavior.Pos, event string, by *mob
 	case eventCreakingCrumbling, eventCreakingDamaged:
 		s.creakingEvent(r, pos, event, by)
 		return
-	case eventSerializeEntity:
+	case golem.EventSerialize:
 		s.serializeGolem(r, pos, by)
 		return
 	default:
