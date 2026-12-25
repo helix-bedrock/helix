@@ -52,7 +52,10 @@ func (d *Dimension) loadView(pos mcdb.ChunkPos) {
 		if !errors.Is(err, mcdb.ErrNotFound) {
 			d.log.Error("load chunk", "pos", pos, "err", err)
 		}
-		col = &chunk.Column{Chunk: chunk.New(d.conf.Blocks, d.r), Finalisation: chunk.FinalisationNeedsPopulation}
+		// Stores write the ticks down before they return: the list goes back with this worker.
+		lent := lendTickList()
+		col = &chunk.Column{Chunk: chunk.New(d.conf.Blocks, d.r), ScheduledBlocks: lent, Finalisation: chunk.FinalisationNeedsPopulation}
+		defer func() { returnTickList(lent, col.ScheduledBlocks) }()
 		if genErr := d.generate(pos, col); genErr != nil {
 			d.log.Error("generate chunk", "pos", pos, "err", genErr)
 		} else if errors.Is(err, mcdb.ErrNotFound) && !d.conf.DiscardGenerated {

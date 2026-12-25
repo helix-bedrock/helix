@@ -577,6 +577,7 @@ func (d *Dimension) load(pos mcdb.ChunkPos, l *chunkLoad) {
 		return
 	}
 	discard := false
+	var lent []chunk.ScheduledBlockUpdate
 	if err != nil {
 		if !errors.Is(err, mcdb.ErrNotFound) {
 			// Never save over data that failed to load: it may be readable
@@ -586,7 +587,8 @@ func (d *Dimension) load(pos mcdb.ChunkPos, l *chunkLoad) {
 		discard = !errors.Is(err, mcdb.ErrNotFound) || d.conf.DiscardGenerated
 		// A generated chunk still needs its population (BDS's finalisation 1): its first tick
 		// gives it its first mobs, then marks it done.
-		col = &chunk.Column{Chunk: chunk.New(d.conf.Blocks, d.r), Finalisation: chunk.FinalisationNeedsPopulation}
+		lent = lendTickList()
+		col = &chunk.Column{Chunk: chunk.New(d.conf.Blocks, d.r), ScheduledBlocks: lent, Finalisation: chunk.FinalisationNeedsPopulation}
 		if err := d.generate(pos, col); err != nil {
 			// What the generator made before it failed is never saved: the chunk is
 			// generated again on its next load instead of keeping the hole for good.
@@ -622,6 +624,9 @@ func (d *Dimension) load(pos mcdb.ChunkPos, l *chunkLoad) {
 	}
 	light := d.lightColumn(col.Chunk)
 	ticks := d.buildTicks(pos, col)
+	if err != nil {
+		returnTickList(lent, col.ScheduledBlocks)
+	}
 	col.ScheduledBlocks, col.RandomTicks = nil, nil
 	arrived := d.postArrival(pos, func(o *Region) {
 		o.arrive(pos, col, nc, chunkArrival{load: l, discard: discard, generated: err != nil, unsaved: unsaved, ticks: ticks, net: netEnts}, light, settle, live)

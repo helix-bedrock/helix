@@ -285,13 +285,60 @@ func (q *tickQueue) offset(time int64) uint32 {
 	return uint32(min(max(time-base, 0), math.MaxUint32)) //nolint:gosec // clamped
 }
 
+// tickLists holds the lists generated chunks' ticks were in, as *[]chunk.ScheduledBlockUpdate,
+// empty.
+var tickLists sync.Pool
+
+// lendTickList returns an empty list for a generator to put a new chunk's ticks in.
+func lendTickList() []chunk.ScheduledBlockUpdate {
+	if l, ok := tickLists.Get().(*[]chunk.ScheduledBlockUpdate); ok {
+		return *l
+	}
+	return nil
+}
+
+// returnTickList keeps a list from lendTickList for the next chunk, once nothing reads it any more.
+// got is the list the chunk had in the end. If that is another one, longer or the generator's own,
+// it is left alone, and the next chunk gets a new one as long.
+func returnTickList(lent, got []chunk.ScheduledBlockUpdate) {
+	if n := cap(got); n < pooledTicks || n > maxPooledTicks {
+		got = lent
+	} else if cap(lent) == 0 || &lent[:1][0] != &got[:1][0] {
+		got = make([]chunk.ScheduledBlockUpdate, 0, n)
+	}
+	if cap(got) == 0 {
+		return
+	}
+	clear(got)
+	got = got[:0]
+	tickLists.Put(&got)
+}
+
+// tickCopies holds the memory of snapshots whose ticks were listed, as *tickQueue with no ticks.
+var tickCopies sync.Pool
+
+// releaseCopy gives the memory of a queue from snapshot to the next one. The queue must not be used
+// after.
+func (q *tickQueue) releaseCopy() {
+	if n := cap(q.ticks); n >= pooledTicks && n <= maxPooledTicks {
+		tickCopies.Put(&tickQueue{ticks: q.ticks[:0], data: q.data[:0]})
+	}
+	*q = tickQueue{}
+}
+
 // snapshot returns a copy of the queue that only save may be called on, by a worker while the
-// queue goes on.
+// queue goes on, and then releaseCopy.
 func (q *tickQueue) snapshot() tickQueue {
 	if q.size() == 0 {
 		return tickQueue{}
 	}
-	s := tickQueue{clock: q.clock, base: q.base, origin: q.origin, ticks: slices.Clone(q.ticks), data: slices.Clone(q.data)}
+	s := tickQueue{clock: q.clock, base: q.base, origin: q.origin}
+	if len(q.ticks) >= pooledTicks {
+		if p, ok := tickCopies.Get().(*tickQueue); ok {
+			s.ticks, s.data = p.ticks, p.data
+		}
+	}
+	s.ticks, s.data = append(s.ticks, q.ticks...), append(s.data, q.data...)
 	if b := q.backlog; b != nil {
 		// Pages never change.
 		s.backlog = &tickBacklog{open: slices.Clone(b.open), pages: slices.Clone(b.pages), shift: b.shift, paged: b.paged}

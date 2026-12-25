@@ -115,7 +115,8 @@ func (s *chunkSave) finish() {
 	if s.randomTicks.size() > 0 {
 		s.col.RandomTicks = s.randomTicks.save()
 	}
-	s.ticks, s.randomTicks = tickQueue{}, tickQueue{}
+	s.ticks.releaseCopy()
+	s.randomTicks.releaseCopy()
 }
 
 // at is where the save's chunk is.
