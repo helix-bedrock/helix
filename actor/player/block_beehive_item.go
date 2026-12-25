@@ -98,12 +98,7 @@ func (s *Host) bottleHive(d dispense) bool {
 	if d.c.items[d.slot].Name != itemname.GlassBottle || !s.fullHive(d.r, d.front) {
 		return false
 	}
-	d.takeOne()
-	if honey, ok := s.NewItem(itemname.HoneyBottle, 1, 0); ok {
-		if rest := d.c.Inventory(d.r).AddItem(honey); !rest.Empty() {
-			s.eject(d.r, rest, d.pos, d.dir, d.at)
-		}
-	}
+	d.swapOne(ItemStack{Name: itemname.HoneyBottle, Count: 1})
 	s.setHoneyLevel(d.r, d.front, 0)
 	s.postBlockGameEvent(d.r, gameevent.FluidPickup, d.front, nil, 0, false)
 	return true

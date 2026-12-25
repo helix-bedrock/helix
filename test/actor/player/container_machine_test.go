@@ -346,3 +346,42 @@ func TestItemPushedOffStairStep(t *testing.T) {
 		})
 	}
 }
+
+// TestDispenserBottles checks what a dispenser does with bottles: a glass bottle fills from still
+// water, a water bottle turns dirt into mud, the changed bottle stays inside, and any other
+// potion is thrown out.
+func TestDispenserBottles(t *testing.T) {
+	t.Parallel()
+	w := playertest.Open(t, player.Start{Machines: true})
+	at := cube.Pos{1, 69, 1}
+	front := cube.Pos{1, 70, 1}
+	for _, c := range []struct {
+		name, front, after string
+		fire               player.ItemStack
+		want               [2]player.ItemStack
+	}{
+		{"one glass bottle", blockname.Water, blockname.Water, player.ItemStack{Name: itemname.GlassBottle, Count: 1}, [2]player.ItemStack{{Name: itemname.Potion, Count: 1}}},
+		{"three glass bottles", blockname.Water, blockname.Water, player.ItemStack{Name: itemname.GlassBottle, Count: 3}, [2]player.ItemStack{{Name: itemname.GlassBottle, Count: 2}, {Name: itemname.Potion, Count: 1}}},
+		{"water on dirt", blockname.Dirt, blockname.Mud, player.ItemStack{Name: itemname.Potion, Count: 1}, [2]player.ItemStack{{Name: itemname.GlassBottle, Count: 1}}},
+		{"water on grass", blockname.GrassBlock, blockname.GrassBlock, player.ItemStack{Name: itemname.Potion, Count: 1}, [2]player.ItemStack{}},
+		{"potion on dirt", blockname.Dirt, blockname.Dirt, player.ItemStack{Name: itemname.Potion, Meta: 5, Count: 1}, [2]player.ItemStack{}},
+	} {
+		w.Run(func(r *world.Region) {
+			w.Set(t, r, at, blockname.Dispenser, map[string]any{statename.FacingDirection: int32(1)})
+			w.Set(t, r, front, c.front, nil)
+			inv := w.Host.ChestAt(r, at).Inventory(r)
+			inv.SetItem(0, c.fire)
+			inv.SetItem(1, player.ItemStack{})
+			block, _ := r.Block(at, 0)
+			w.Host.Dispense(r, at, block)
+			for i, want := range c.want {
+				if got := inv.Item(i); got.Name != want.Name || got.Count != want.Count {
+					t.Errorf("%s: slot %d holds %dx %s, want %dx %s", c.name, i, got.Count, got.Name, want.Count, want.Name)
+				}
+			}
+			if b, _ := r.Block(front, 0); w.Host.Registry().Blocks.Name(b) != c.after {
+				t.Errorf("%s: in front is %s", c.name, w.Host.Registry().Blocks.Name(b))
+			}
+		})
+	}
+}

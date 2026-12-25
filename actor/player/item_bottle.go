@@ -82,8 +82,61 @@ func (p *Player) breathCloudAt(r *world.Region, at mgl32.Vec3) *AreaEffectCloud 
 	return nil
 }
 
+// muddyBlocks are the blocks a water bottle turns into mud.
+var muddyBlocks = map[string]bool{blockname.Dirt: true, blockname.CoarseDirt: true, blockname.DirtWithRoots: true}
+
+// makeMud turns the block at pos into mud if water does so, as BDS. False if it does not.
+func (s *Host) makeMud(r *world.Region, pos cube.Pos) bool {
+	b, ok := r.Block(pos, 0)
+	if !ok || !muddyBlocks[s.reg.Blocks.Name(b)] {
+		return false
+	}
+	mud, ok := s.reg.Blocks.Block(blockname.Mud)
+	if !ok || !r.SetBlock(pos, 0, mud) {
+		return false
+	}
+	r.UpdateNeighbours(pos)
+	return true
+}
+
+// pourBottle is BDS's water bottle, also a splash or lingering one, used on any side of a block
+// that turns into mud: the bottle is left empty. False if nothing was poured.
+func (p *Player) pourBottle(u *itemUseOn) bool {
+	if u.held.Meta != potionWater || !p.inReach(u.clicked) || !p.s.makeMud(u.r, u.clicked) {
+		return false
+	}
+	p.giveFilledBottle(ItemStack{Name: itemname.GlassBottle, Count: 1})
+	p.s.postBlockGameEvent(u.r, gameevent.FluidPlace, u.clicked, p, 0, false)
+	playSound(u.r, u.clicked, soundEvent{name: packet.SoundEventBottleEmpty, pos: blockVec(u.clicked), extra: -1}, nil)
+	return true
+}
+
+// dispenseBottle is BDS's dispenser with a glass bottle facing still water, which fills it, or
+// with a water bottle facing a block that turns into mud, which empties it. The changed bottle
+// goes into the dispenser, or out of it when there is no room. False for anything else, so the
+// item is dispensed as usual.
+func (s *Host) dispenseBottle(d dispense) bool {
+	changed := ""
+	switch it := d.c.items[d.slot]; {
+	case it.Name == itemname.GlassBottle:
+		if b, ok := d.r.Block(d.front, 0); !ok || s.reg.Blocks.Name(b) != blockname.Water {
+			return false
+		}
+		changed = itemname.Potion
+		s.postBlockGameEvent(d.r, gameevent.FluidPickup, d.front, nil, 0, false)
+	case it.Name == itemname.Potion && it.Meta == potionWater && s.makeMud(d.r, d.front):
+		changed = itemname.GlassBottle
+		s.postBlockGameEvent(d.r, gameevent.FluidPlace, d.front, nil, 0, false)
+	default:
+		return false
+	}
+	d.swapOne(ItemStack{Name: changed, Count: 1})
+	playSound(d.r, d.pos, soundEvent{name: packet.SoundEventBlockClick, pos: d.mouth(), extra: -1}, nil)
+	return true
+}
+
 // giveFilledBottle uses one held bottle, unless the player builds instantly, and gives
-// filled: in the bottle's place when that was the last one, else into the inventory or,
+// filled, the bottle it became: in the bottle's place when that was the last one, else into the inventory or,
 // when full, dropped.
 func (p *Player) giveFilledBottle(filled ItemStack) {
 	filled = p.s.freshStack(filled)

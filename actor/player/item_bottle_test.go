@@ -61,3 +61,51 @@ func TestGlassBottleFills(t *testing.T) {
 		}
 	})
 }
+
+// TestWaterBottleMakesMud checks that a water bottle of any kind turns dirt, coarse dirt and
+// rooted dirt into mud and is left empty, that another potion or block changes nothing, and that
+// a creative player keeps the full bottle and gets the empty one.
+func TestWaterBottleMakesMud(t *testing.T) {
+	t.Parallel()
+	p, d := machineWorld(t)
+	p.flush = func() {} // no client to flush to
+	p.reachScale = 1
+	at := cube.Pos{4, -1, 6}
+	pour := func(r *world.Region, block string, held ItemStack) bool {
+		id, ok := p.s.reg.Blocks.Block(block)
+		if !ok {
+			t.Fatalf("no block %s", block)
+		}
+		r.SetBlock(at, 0, id)
+		p.inventory.main = [len(p.inventory.main)]ItemStack{}
+		p.inventory.main[p.inventory.held] = held
+		poured := p.pourBottle(&itemUseOn{r: r, clicked: at, held: held})
+		b, _ := r.Block(at, 0)
+		if mud := p.s.reg.Blocks.Name(b) == blockname.Mud; mud != poured {
+			t.Errorf("%s on %s: poured %v, mud %v", held.Name, block, poured, mud)
+		}
+		return poured
+	}
+	onRegion(d, func(r *world.Region) {
+		water := ItemStack{Name: itemname.Potion, Count: 1}
+		for _, block := range []string{blockname.Dirt, blockname.CoarseDirt, blockname.DirtWithRoots} {
+			for _, name := range potionItemsByType {
+				if !pour(r, block, ItemStack{Name: name, Count: 1}) || p.inventory.Held().Name != itemname.GlassBottle {
+					t.Errorf("%s on %s: holds %+v", name, block, p.inventory.Held())
+				}
+			}
+		}
+		for _, block := range []string{blockname.GrassBlock, blockname.Podzol, blockname.Farmland} {
+			if pour(r, block, water) {
+				t.Errorf("poured on %s", block)
+			}
+		}
+		if pour(r, blockname.Dirt, ItemStack{Name: itemname.Potion, Meta: 5, Count: 1}) {
+			t.Error("poured another potion")
+		}
+		p.abilities.SetGameMode(GameModeCreative, GameModeCreative)
+		if !pour(r, blockname.Dirt, water) || p.inventory.Held().Name != itemname.Potion || p.inventory.main[1].Name != itemname.GlassBottle {
+			t.Errorf("creative: %+v, %+v", p.inventory.Held(), p.inventory.main[1])
+		}
+	})
+}

@@ -120,6 +120,16 @@ func (d dispense) takeOne() {
 	d.c.Inventory(d.r).SetItem(d.slot, it)
 }
 
+// swapOne takes one item from the slot fired and puts into in the dispenser for it; what does
+// not fit is thrown out.
+func (d dispense) swapOne(into ItemStack) {
+	s := d.c.s
+	d.takeOne()
+	if rest := d.c.Inventory(d.r).AddItem(s.freshStack(into)); !rest.Empty() {
+		s.eject(d.r, rest, d.pos, d.dir, d.at)
+	}
+}
+
 // mouth is where BDS dispenses from: at, but ejectLow above the bottom of the block when the
 // dispenser faces a side.
 func (d dispense) mouth() mgl32.Vec3 {
@@ -155,6 +165,7 @@ func (s *Host) dispenseSpecial(d dispense) bool {
 		s.dispenseBoneMeal(r, c, d.slot, d.front, d.at)
 	case s.dispenseShears(d):
 	case s.bottleHive(d):
+	case s.dispenseBottle(d):
 	case s.dispenseArmour(d):
 	case s.dispenseFirework(r, d.pos, d.face, d.at, it):
 		d.takeOne()

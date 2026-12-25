@@ -92,7 +92,9 @@ func vanillaItemUses() map[string]itemUse {
 		itemname.Crossbow:      {drawn: true, inAir: (*Player).useCrossbow},
 		itemname.Trident:       {inAir: starts((*Player).startTrident)},
 		itemname.MilkBucket:    {inAir: starts((*Player).startMilk)},
-		itemname.Potion:        {inAir: starts((*Player).startPotion)},
+		itemname.Potion:        {onBlock: (*Player).pourBottle, inAir: starts((*Player).startPotion)},
+		nameSplashPotion:       {onBlock: (*Player).pourBottle},
+		nameLingeringPotion:    {onBlock: (*Player).pourBottle},
 		itemname.OminousBottle: {inAir: starts((*Player).startOminousBottle)},
 	}
 	for name := range bucketLiquids {
