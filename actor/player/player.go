@@ -47,8 +47,10 @@ type Player struct {
 	fogs []fogEntry
 	// camera is the camera the player was given and its control scheme.
 	camera cameraState
-	s      *Host
-	conn   *network.Conn
+	// aimAssistAllowed is set while the client says that it may be given aim assist. Runs: anywhere.
+	aimAssistAllowed atomic.Bool
+	s                *Host
+	conn             *network.Conn
 
 	// recipeMu keeps recipe rule edits and sends in order. recipeRules and
 	// recipeCache are this player's recipes. Runs: anywhere.

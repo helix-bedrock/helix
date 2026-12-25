@@ -105,6 +105,9 @@ const AbilityWorldBuilder = moved.AbilityWorldBuilder
 // ActiveEffect is player.ActiveEffect.
 type ActiveEffect = moved.ActiveEffect
 
+// AimAssist is player.AimAssist.
+type AimAssist = moved.AimAssist
+
 // AnvilEvent is player.AnvilEvent.
 type AnvilEvent = moved.AnvilEvent
 
@@ -801,6 +804,9 @@ func DecoratedPotAt(a0 *world.Region, a1 cube.Pos) (*moved.DecoratedPot, bool) {
 
 // DefaultAbilities is player.DefaultAbilities.
 func DefaultAbilities() moved.Abilities { return moved.DefaultAbilities() }
+
+// DefaultAimAssist is player.DefaultAimAssist.
+func DefaultAimAssist() moved.AimAssist { return moved.DefaultAimAssist() }
 
 // DefaultAttributes is player.DefaultAttributes.
 func DefaultAttributes() moved.Attributes { return moved.DefaultAttributes() }

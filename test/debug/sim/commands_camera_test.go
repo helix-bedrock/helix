@@ -43,8 +43,8 @@ func TestCameraCommand(t *testing.T) {
 	})
 }
 
-// TestControlSchemeCommand runs /controlscheme against the answers a running BDS gave:
-// which cameras take which schemes.
+// TestControlSchemeCommand runs /controlscheme and /aimassist against the answers a running BDS gave:
+// which cameras take which schemes, and the aim assist's limits for a client that allows none.
 func TestControlSchemeCommand(t *testing.T) {
 	t.Parallel()
 	runCommandCases(t, []commandCase{
@@ -58,5 +58,12 @@ func TestControlSchemeCommand(t *testing.T) {
 		{"controlscheme @s clear", `+controlscheme.success ["Probe"]`},
 		{"controlscheme @s set nosuch", `-generic.syntax ["me @s set " "nosuch" ""]`},
 		{"controlscheme nosuch clear", `-generic.noTargetMatch`},
+		{"aimassist @s set 10 20 5 distance minecraft:aim_assist_default", `+aimassist.unsupportedCameraType`},
+		{"aimassist @s set 10 20 5 distance nosuch", `-aimassist.error.unknownPreset ["minecraft:nosuch"]`},
+		{"aimassist @s set 10 20 5 distance a:b:c", `-aimassist.error.invalidNamespace ["a:b:c"]`},
+		{"aimassist @s set 9 9 5", `-aimassist.invalidxangle`},
+		{"aimassist @s set 10 91 5", `-aimassist.invalidyangle`},
+		{"aimassist @s set 10 20 17", `-aimassist.invaliddistance`},
+		{"aimassist @s clear", `+aimassist.success ["Probe"]`},
 	})
 }

@@ -29,7 +29,7 @@ var all = []command.Spec{
 	toggleDownfall,
 	fog,
 	cameraSpec,
-	controlSchemeSpec,
+	aimAssistSpec, controlSchemeSpec,
 	summon,
 	effectSpec,
 	kill,
