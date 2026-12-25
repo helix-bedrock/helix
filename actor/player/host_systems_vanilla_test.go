@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/helix-bedrock/helix-data/entityname"
+	"github.com/helix-bedrock/helix/actor/mob/evoker"
 	"github.com/helix-bedrock/helix/server/plugin"
 )
 
@@ -25,7 +26,7 @@ func TestDifficultyScaledFangs(t *testing.T) {
 		}
 	}
 	for d, want := range []float32{0, 4, 6, 9} {
-		if got := difficultyDamage(int32(d), fangDamage); got != want {
+		if got := difficultyDamage(int32(d), evoker.Damage); got != want {
 			t.Errorf("fang at difficulty %d: %v, want %v", d, got, want)
 		}
 	}

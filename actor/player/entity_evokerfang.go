@@ -6,6 +6,7 @@ import (
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/helix/actor/mob"
+	"github.com/helix-bedrock/helix/actor/mob/evoker"
 	"github.com/helix-bedrock/helix/game/gameevent"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
@@ -17,24 +18,11 @@ import (
 	"github.com/helix-bedrock/helix-data/entityname"
 )
 
-// The evoker's summons: its fangs and vexes, matching BDS 1.26.60.
+// The evoker's summons, its fangs and vexes, matching BDS 1.26.60. The numbers of a fang and who an
+// evoker spares are in actor/mob/evoker.
 
-const (
-	nameEvokerFang = "minecraft:evocation_fang"
-	familyIllager  = "illager"
-
-	fangWidth  = 1
-	fangHeight = 0.8
-	// fangLife is the lifetime of a fang made without one; it bites when fangBiteAt ticks
-	// are left.
-	fangLife   = 22
-	fangBiteAt = 20
-	fangDamage = 6
-	// fangReach is how far past its box's sides a bite reaches.
-	fangReach = 0.2
-	// fangScan is how far past that the search for wider entities goes.
-	fangScan = 2
-)
+// nameEvokerFang is a fang's entity type.
+const nameEvokerFang = "minecraft:evocation_fang"
 
 // EvokerFang is an evoker's fang: it comes up, bites once what stands on it and goes.
 // It lasts about a second and is saved with its chunk. Runs: owner of its entity.
@@ -42,7 +30,7 @@ type EvokerFang struct {
 	s      *Host
 	entity *world.Entity
 	owner  behavior.ID
-	life   int32
+	fang   evoker.Fang
 	saved  map[string]any
 }
 
@@ -55,10 +43,7 @@ func (f *EvokerFang) Owner() behavior.ID { return f.owner }
 // SpawnEvokerFang adds a fang to w at pos owned by owner (behavior.NoID for none), lasting life
 // ticks (22 when 0 or less). Runs: as w's Add does.
 func (s *Host) SpawnEvokerFang(w world.Place, pos mgl32.Vec3, owner behavior.ID, life int32) *EvokerFang {
-	if life <= 0 {
-		life = fangLife
-	}
-	f := &EvokerFang{s: s, owner: owner, life: life}
+	f := &EvokerFang{s: s, owner: owner, fang: evoker.NewFang(life)}
 	uid := s.newUniqueID()
 	// Set before the entity goes live: its region may tick it before Add returns.
 	f.entity = w.NewEntity(f.config(uid, pos))
@@ -86,7 +71,7 @@ func (f *EvokerFang) saveEntity(e *world.Entity) (chunk.Entity, bool) {
 	data[nbtkey.Rotation] = []float32{0, 0}
 	data[nbtkey.Motion] = []float32{0, 0, 0}
 	data[mobKeyOwner] = int64(f.owner)
-	saveLimitedLife(data, f.life)
+	saveLimitedLife(data, f.fang.Left)
 	return chunk.Entity{ID: e.UniqueID(), Data: data}, true
 }
 
@@ -96,12 +81,9 @@ func (s *Host) loadFang(r *world.Region, at mcdb.ChunkPos, saved chunk.Entity) b
 	if !ok || len(pos) != 3 {
 		return false
 	}
-	f := &EvokerFang{s: s, owner: behavior.NoID, life: loadLimitedLife(saved.Data), saved: saved.Data}
+	f := &EvokerFang{s: s, owner: behavior.NoID, fang: evoker.NewFang(loadLimitedLife(saved.Data)), saved: saved.Data}
 	if id, has := saved.Data[mobKeyOwner].(int64); has {
 		f.owner = behavior.ID(id)
-	}
-	if f.life <= 0 {
-		f.life = fangLife
 	}
 	f.entity = r.AddLoadedEntity(at, f.config(saved.ID, mgl32.Vec3{pos[0], pos[1], pos[2]}))
 	return f.entity != nil
@@ -110,10 +92,10 @@ func (s *Host) loadFang(r *world.Region, at mcdb.ChunkPos, saved chunk.Entity) b
 func (f *EvokerFang) spawnPackets(e *world.Entity) []packet.Packet {
 	m := actorDefaults()
 	m[protocol.EntityDataKeyFlags] = int64(1 << protocol.EntityDataFlagHasCollision)
-	m[protocol.EntityDataKeyWidth] = float32(fangWidth)
-	m[protocol.EntityDataKeyHeight] = float32(fangHeight)
+	m[protocol.EntityDataKeyWidth] = float32(evoker.Width)
+	m[protocol.EntityDataKeyHeight] = float32(evoker.Height)
 	m[protocol.EntityDataKeyOwner] = int64(f.owner)
-	m[protocol.EntityDataKeyDataLifetimeTicks] = f.life
+	m[protocol.EntityDataKeyDataLifetimeTicks] = f.fang.Left
 	return []packet.Packet{&packet.AddActor{
 		EntityUniqueID: e.UniqueID(), EntityRuntimeID: e.RuntimeID(), EntityType: nameEvokerFang,
 		Position: e.Position(), EntityMetadata: m,
@@ -131,30 +113,29 @@ func (f *EvokerFang) tick(e *world.Entity) {
 	if r == nil {
 		return
 	}
-	if f.life == fangBiteAt {
+	if f.fang.Bites() {
 		f.bite(r, e)
 	}
-	if f.life <= 1 {
+	if !f.fang.Tick() {
 		e.Remove()
 		return
 	}
-	f.life--
-	e.Send(actorData(e.RuntimeID(), protocol.EntityMetadata{protocol.EntityDataKeyDataLifetimeTicks: f.life}))
+	e.Send(actorData(e.RuntimeID(), protocol.EntityMetadata{protocol.EntityDataKeyDataLifetimeTicks: f.fang.Left}))
 }
 
 // bite hurts every living thing in reach but the owner and its allies, then shows it.
 func (f *EvokerFang) bite(r *world.Region, e *world.Entity) {
 	at := e.Position()
-	lo := at.Sub(mgl32.Vec3{fangWidth/2.0 + fangReach, 0, fangWidth/2.0 + fangReach})
-	hi := at.Add(mgl32.Vec3{fangWidth/2.0 + fangReach, fangHeight, fangWidth/2.0 + fangReach})
+	bite := evoker.Bite(vec(at))
+	scan := evoker.Scan(bite)
 	owner, _ := f.s.entityByID(r, f.owner).(*Mob)
-	for _, o := range r.AppendEntitiesIn(nil, lo[0]-fangScan, lo[2]-fangScan, hi[0]+fangScan, hi[2]+fangScan) {
+	for _, o := range r.AppendEntitiesIn(nil, scan.Min.X, scan.Min.Z, scan.Max.X, scan.Max.Z) {
 		l, ok := o.Owner().(Living)
 		if !ok || l.Dead() || behavior.ID(o.UniqueID()) == f.owner {
 			continue
 		}
 		blo, bhi, _, ok := f.s.EntityBox(o)
-		if !ok || bhi[0] <= lo[0] || blo[0] >= hi[0] || bhi[1] <= lo[1] || blo[1] >= hi[1] || bhi[2] <= lo[2] || blo[2] >= hi[2] {
+		if !ok || !evoker.Bitten(bite, vec(blo), vec(bhi)) {
 			continue
 		}
 		f.hit(r, at, owner, l)
@@ -162,7 +143,7 @@ func (f *EvokerFang) bite(r *world.Region, e *world.Entity) {
 	e.Send(actorEvent(e.RuntimeID(), packet.ActorEventStartAttacking))
 	pos := world.BlockAt(at)
 	if owner != nil {
-		playSound(r, pos, soundEvent{name: packet.SoundEventThrow, pos: at.Add(mgl32.Vec3{0, fangHeight / 2.0, 0}), extra: -1}, nil)
+		playSound(r, pos, soundEvent{name: packet.SoundEventThrow, pos: at.Add(mgl32.Vec3{0, evoker.Height / 2.0, 0}), extra: -1}, nil)
 	}
 	playSound(r, pos, soundEvent{name: packet.SoundEventFang, pos: at, extra: -1}, nil)
 }
@@ -175,10 +156,10 @@ func (f *EvokerFang) hit(r *world.Region, at mgl32.Vec3, owner *Mob, l Living) {
 	}
 	switch o := l.(type) {
 	case *Player:
-		owner.hitPlayerCause(r, o, fangDamage, DamageMagic, true)
+		owner.hitPlayerCause(r, o, evoker.Damage, DamageMagic, true)
 	case *Mob:
 		if o.stand == nil && !owner.alliedTo(r, o) {
-			owner.hitMobCause(r, o, fangDamage, DamageMagic, true)
+			owner.hitMobCause(r, o, evoker.Damage, DamageMagic, true)
 		}
 	}
 }
@@ -190,7 +171,7 @@ func (f *EvokerFang) hitAlone(at mgl32.Vec3, l Living) {
 	switch o := l.(type) {
 	case *Player:
 		src := DamageSource{Cause: DamageMagic, Name: actorLocName(nameEvokerFang)}
-		if !s.game.sys.TakeHit(NewHit(o, fangDamage, src)) || o.dead() {
+		if !s.game.sys.TakeHit(NewHit(o, evoker.Damage, src)) || o.dead() {
 			return
 		}
 		away := o.feet().Sub(at)
@@ -205,7 +186,7 @@ func (f *EvokerFang) hitAlone(at mgl32.Vec3, l Living) {
 		o.send(&packet.SetActorMotion{EntityRuntimeID: o.runtimeID, Velocity: vel, Tick: o.entity.Tick()})
 		o.flush()
 	case *Mob:
-		if o.stand != nil || o.hurtBy(fangDamage, behavior.NoID, DamageMagic) <= 0 || o.Dead() {
+		if o.stand != nil || o.hurtBy(evoker.Damage, behavior.NoID, DamageMagic) <= 0 || o.Dead() {
 			return
 		}
 		o.knockAway(at, tunedPush(s), s.Tuning(TuneKnockbackLiftScale))
@@ -225,12 +206,7 @@ func (m *Mob) alliedTo(r *world.Region, o *Mob) bool {
 		v, _ := m.s.entityByID(r, o.m.Owner()).(*Mob)
 		return v != nil && v.m.Type() != entityname.Vex && m.alliedTo(r, v)
 	}
-	for _, f := range o.m.Families() {
-		if f == familyIllager {
-			return true
-		}
-	}
-	return false
+	return evoker.Spares(o.m.Families())
 }
 
 // Summon implements mob.SummonHooks: a fang or a mob, its owner the summoner, at BDS's spot;
