@@ -36,7 +36,7 @@ func damageCommand(t *testing.T, w *sim.World) {
 		{"gamemode creative", ""},
 		{"damage @s 0", `+damage.success ["Probe"]`},
 		{"damage @s 100 void", `-damage.failed ["Probe"]`},
-		{"summon cow 0 100 0", ""},
+		{"summon cow 3 -60 3", ""},
 		{"testfor @e[type=cow]", until + `+testfor.success ["Cow"]`}, // it is there from the next tick on
 		{"damage @e[type=cow] 0", `+damage.success ["Cow"]`},
 		{"damage @e[type=cow] 1", `+damage.success ["Cow"]`},
@@ -119,7 +119,7 @@ func replaceItemCommand(t *testing.T, w *sim.World) {
 func TestInputPermissionCommand(t *testing.T) {
 	t.Parallel()
 	runCommandCases(t, []commandCase{
-		{"summon cow 0 100 0", ""},
+		{"summon cow 3 -60 3", ""},
 		{"testfor @e[type=cow]", until + `+testfor.success ["Cow"]`}, // it is there from the next tick on
 		{"inputpermission set @s jump disabled", `+Jump input disabled for Probe   ["1"]`},
 		{"inputpermission set @s jump disabled", `+Jump input disabled for Probe   ["1"]`},
