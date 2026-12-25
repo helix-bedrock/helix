@@ -284,13 +284,18 @@ func TestUnsavedCopyNotStoredLate(t *testing.T) {
 		r.SaveBlockEntity(w.empty)
 		r.save(r.chunks[w.to], true, true)
 	})
+	// This store takes the two chunks one after the other: only once both are there does the disk say who has the diamonds.
+	both := func() bool { return !w.d.saves.tied(tiedPos{mcdb.Overworld, w.from}) }
 	// Long enough for a commit that does not wait for the copy.
-	for end := time.Now().Add(300 * time.Millisecond); time.Now().Before(end) && w.inBox(w.to) != boxGems; {
+	for end := time.Now().Add(300 * time.Millisecond); time.Now().Before(end) && !both(); {
 		time.Sleep(5 * time.Millisecond)
 	}
 	close(l.goOn)
 	<-stored
-	waitFor(t, "the diamonds in the other box", func() bool { return w.inBox(w.to) == boxGems })
+	waitFor(t, "the save of both boxes", both)
+	if n := w.inBox(w.to); n != boxGems {
+		t.Errorf("the box they went to has %d diamonds on disk", n)
+	}
 	if n := w.inBox(w.from); n != 0 {
 		t.Errorf("the box they left has %d diamonds on disk", n)
 	}
