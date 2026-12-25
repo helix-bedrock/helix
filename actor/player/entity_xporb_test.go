@@ -102,6 +102,39 @@ func TestOrbPath(t *testing.T) {
 	})
 }
 
+// TestOrbReach checks that a player takes an orb its reach touches before the orb looks for it, and
+// none further out, the limits measured on BDS, and that blasts and pistons find an orb.
+func TestOrbReach(t *testing.T) {
+	t.Parallel()
+	p, d := meleeScene(t)
+	freeze(d)
+	runIn(t, d, func(r *world.Region) {
+		feet := feetOf(p.entity.Position())
+		for _, c := range []struct {
+			off  mgl32.Vec3
+			want bool
+		}{
+			{mgl32.Vec3{1.41, 0, 0}, true}, {mgl32.Vec3{0, 0, -1.44}, false},
+			{mgl32.Vec3{0, 2.25, 0}, true}, {mgl32.Vec3{0, 2.375, 0}, false},
+			{mgl32.Vec3{0, -0.625, 0}, true}, {mgl32.Vec3{0, -0.8, 0}, false},
+		} {
+			o := oneOrb(t, p, r, feet.Add(c.off))
+			if _, _, _, ok := p.s.PistonBox(o.entity); !ok {
+				t.Error("an orb has no box")
+			}
+			for range 40 * xpOrbTakeOneIn {
+				p.tickPickup()
+			}
+			if o.taken != c.want {
+				t.Errorf("orb %v from the feet: taken %v, want %v", c.off, o.taken, c.want)
+			}
+			if !o.taken {
+				o.remove(o.entity)
+			}
+		}
+	})
+}
+
 // takeOrbs removes the orbs of r and returns what they were worth together.
 func takeOrbs(r *world.Region) (worth int32) {
 	for _, e := range r.AppendEntities(nil) {

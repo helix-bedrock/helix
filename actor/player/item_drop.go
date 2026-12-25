@@ -287,11 +287,11 @@ func (p *Player) sameAsClient(s ItemStack, c protocol.ItemInstance) bool {
 	return ok && int32(t.ID) == c.Stack.NetworkID && uint32(uint16(s.Meta)) == c.Stack.MetadataValue && uint16(s.Count) == c.Stack.Count
 }
 
-// tickPickup looks for items the player touches, in BDS's pick-up area: its
-// box grown 1 block sideways and half a block up and down. Spectators never
-// pick up (Helix's choice until BDS's check is read). Region tick.
+// tickPickup looks for items and experience orbs the player touches, in BDS's pick-up area:
+// its box grown 1 block sideways and half a block up and down. Spectators never pick up.
+// Region tick.
 func (p *Player) tickPickup() {
-	if p.entity == nil || p.noPickup || p.Health() <= 0 || p.spectating() {
+	if p.entity == nil || p.Health() <= 0 || p.spectating() {
 		return
 	}
 	r := p.entity.Region()
@@ -304,16 +304,30 @@ func (p *Player) tickPickup() {
 	p.touching = r.AppendEntitiesIn(p.touching[:0], lo[0], lo[2], hi[0], hi[2])
 	for i, e := range p.touching {
 		p.touching[i] = nil
-		it, ok := e.Owner().(*ItemActor)
-		if !ok || it.taken || it.pickupDelay != 0 || it.throwTime != 0 || !it.CanSee(p) || !p.entity.MaySee(e) {
+		if !p.entity.MaySee(e) {
 			continue
 		}
-		ip := e.Position()
-		if ip[0] < lo[0] || ip[0] > hi[0] || ip[1] < lo[1] || ip[1] > hi[1] || ip[2] < lo[2] || ip[2] > hi[2] {
-			continue
+		switch o := e.Owner().(type) {
+		case *ItemActor:
+			if !p.noPickup && !o.taken && o.pickupDelay == 0 && o.throwTime == 0 && o.CanSee(p) && within(e.Position(), lo, hi) {
+				p.s.game.sys.PickUp(p, o)
+			}
+		case *XPOrb:
+			if !o.taken && within(orbMiddle(e.Position()), lo, hi) {
+				o.touch(r, e, p)
+			}
 		}
-		p.s.game.sys.PickUp(p, it)
 	}
+}
+
+// within reports whether at is inside the box lo to hi, its faces left out.
+func within(at, lo, hi mgl32.Vec3) bool {
+	for i := range at {
+		if at[i] <= lo[i] || at[i] >= hi[i] {
+			return false
+		}
+	}
+	return true
 }
 
 // CanPickUp reports whether the player picks up items it touches. Runs: the player's region.
@@ -323,7 +337,7 @@ func (p *Player) CanPickUp() bool { return !p.noPickup }
 // Runs: the player's region.
 func (p *Player) SetCanPickUp(on bool) { p.noPickup = !on }
 
-// How far past the player's box it picks up items.
+// How far past the player's box it picks up items and experience orbs.
 const (
 	pickupSideways = 1
 	pickupVertical = 0.5
