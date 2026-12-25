@@ -7,6 +7,7 @@ import (
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/entityname"
 	"github.com/helix-bedrock/helix/actor/player"
+	"github.com/helix-bedrock/helix/block/shape"
 	"github.com/helix-bedrock/helix/internal/playertest"
 	"github.com/helix-bedrock/helix/internal/regiontest"
 	"github.com/helix-bedrock/helix/world"
@@ -61,10 +62,11 @@ func BenchmarkFallingBoxMove(b *testing.B) {
 		// A wall and a door beside it: a box from the state and a worked out one.
 		w.Set(b, r, cube.Pos{4, y, 8}, blockname.CobblestoneWall, nil)
 		w.Set(b, r, cube.Pos{3, y, 9}, blockname.WoodenDoor, nil)
+		var m shape.Loose
 		b.ReportAllocs()
 		for b.Loop() {
 			vel := mgl32.Vec3{0.1, -player.LooseGravity, 0.1}
-			w.HostIn.Shapes().Steps(r, mgl32.Vec3{3.5, float32(y) + player.TNTHalfSize, 8.5}, player.TNTHalfSize, &vel)
+			w.HostIn.Shapes().Steps(r, mgl32.Vec3{3.5, float32(y) + player.TNTHalfSize, 8.5}, player.TNTHalfSize, &vel, &m)
 		}
 	})
 }

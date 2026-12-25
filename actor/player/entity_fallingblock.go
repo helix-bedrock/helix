@@ -87,6 +87,8 @@ type FallingBlock struct {
 	// crumbles is set for suspicious sand and gravel, which break where they land and never
 	// leave an item.
 	crumbles bool
+	// mover is what its move through the blocks keeps from tick to tick.
+	mover shape.Loose
 }
 
 // Entity returns its entity.
@@ -272,7 +274,7 @@ func (f *FallingBlock) think(e *world.Entity) {
 	f.vel[1] -= LooseGravity
 	var stops bool
 	f.vel, stops = f.s.slowedMove(r, e.Position(), fallingHalf, f.vel)
-	pos, hitY := f.s.shapes().Steps(r, e.Position(), fallingHalf, &f.vel)
+	pos, hitY := f.s.shapes().Steps(r, e.Position(), fallingHalf, &f.vel, &f.mover)
 	f.next = thought{pos: pos, hitY: hitY, ok: true, stops: stops}
 }
 
@@ -408,6 +410,7 @@ func (s *Host) loadFallingBlock(r *world.Region, at mcdb.ChunkPos, saved chunk.E
 	}
 	t, _ := saved.Data[fallingKeyTime].(uint8)
 	f.time = int32(t)
+	f.mover.Loaded()
 	f.entity = r.AddLoadedEntity(at, f.config(saved.ID, s.runtimeIDs.Add(1), mgl32.Vec3{pos[0], pos[1], pos[2]}, rot))
 	return true
 }

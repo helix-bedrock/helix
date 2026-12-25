@@ -75,66 +75,6 @@ func Clip(lo, hi, origin mgl32.Vec3, box registry.Box, axis int, d float32) floa
 	return d
 }
 
-// Steps moves pos by vel through the blocks' collision axis by axis (y, x, z), the way
-// items, XP orbs, TNT and falling blocks move. A side that hits loses its speed; hitY reports
-// the vertical one hitting. Runs: a think step or the owner.
-func (s Shapes) Steps(r *world.Region, pos mgl32.Vec3, half float32, vel *mgl32.Vec3) (mgl32.Vec3, bool) {
-	hitY := false
-	for _, axis := range [...]int{1, 0, 2} {
-		if axis == 1 && vel[1] < 0 {
-			if up := s.LiftOut(r, pos, half); up > 0 {
-				pos[1] += up
-				hitY = true
-				continue
-			}
-		}
-		d := s.SweepCube(r, pos, half, axis, vel[axis])
-		if d != vel[axis] {
-			if axis == 1 {
-				hitY = true
-			} else {
-				vel[axis] = 0
-			}
-		}
-		pos[axis] += d
-	}
-	return pos, hitY
-}
-
-// LiftOut is how far up a falling entity whose box is half around pos goes to stand on a
-// block it is in, as BDS's move does for a box less than a block deep in one: TNT a piston
-// pulled a trapdoor or slab up into ends on top of it, not under it, whatever is above. 0
-// when it is in none.
-func (s Shapes) LiftOut(r *world.Region, pos mgl32.Vec3, half float32) float32 {
-	lo := mgl32.Vec3{pos[0] - half, pos[1] - half, pos[2] - half}
-	hi := mgl32.Vec3{pos[0] + half, pos[1] + half, pos[2] + half}
-	var up float32
-	var cc world.ChunkCache
-	for x := floor(lo[0]); x <= floor(hi[0]); x++ {
-		for y := floor(lo[1]); y <= floor(hi[1]); y++ {
-			for z := floor(lo[2]); z <= floor(hi[2]); z++ {
-				at := cube.Pos{x, y, z}
-				b, ok := r.CachedBlock(&cc, at, 0)
-				if !ok {
-					return 0
-				}
-				origin := mgl32.Vec3{float32(x), float32(y), float32(z)}
-				for _, box := range s.ForBox(r, at, b, lo, hi) {
-					if hi[0] <= origin[0]+box[0]+clipSkin || lo[0] >= origin[0]+box[3]-clipSkin ||
-						hi[2] <= origin[2]+box[2]+clipSkin || lo[2] >= origin[2]+box[5]-clipSkin ||
-						hi[1] <= origin[1]+box[1]+clipSkin {
-						continue
-					}
-					if deep := origin[1] + box[4] - lo[1]; deep > clipSkin && deep < 1 {
-						up = max(up, deep)
-					}
-				}
-			}
-		}
-	}
-	return up
-}
-
 // depenetrateLimit is the deepest overlap with a block's box, in blocks on each axis,
 // that the move pushes an item out of at once, as BDS's move does.
 const depenetrateLimit = 1.0

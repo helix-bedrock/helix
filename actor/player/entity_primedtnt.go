@@ -8,6 +8,7 @@ import (
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix-data/itemname"
 	"github.com/helix-bedrock/helix-data/statename"
+	"github.com/helix-bedrock/helix/block/shape"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
@@ -66,6 +67,8 @@ type PrimedTNT struct {
 	stay portalStay
 	// water is whether it is in water, for the splash it makes getting in.
 	water waterEntry
+	// mover is what its move through the blocks keeps from tick to tick.
+	mover shape.Loose
 }
 
 // Entity returns the TNT's entity.
@@ -187,7 +190,7 @@ func (t *PrimedTNT) think(e *world.Entity) {
 	t.vel[1] -= LooseGravity
 	var stops bool
 	t.vel, stops = t.s.slowedMove(r, e.Position(), TNTHalfSize, t.vel)
-	pos, hitY := t.s.shapes().Steps(r, e.Position(), TNTHalfSize, &t.vel)
+	pos, hitY := t.s.shapes().Steps(r, e.Position(), TNTHalfSize, &t.vel, &t.mover)
 	t.next = thought{pos: pos, hitY: hitY, ok: true, stops: stops}
 }
 
@@ -224,6 +227,9 @@ func (t *PrimedTNT) BlastBox() (lo, hi mgl32.Vec3, ok bool) {
 
 // BlastHit does nothing: explosions do not hurt it.
 func (t *PrimedTNT) BlastHit(float32, DamageSource) {}
+
+// teleportStop takes its speed away, as a teleport does, and the move it thought out from where it was.
+func (t *PrimedTNT) teleportStop() { t.vel, t.next = mgl32.Vec3{}, thought{} }
 
 // BlastPush adds to its speed.
 func (t *PrimedTNT) BlastPush(push mgl32.Vec3) {
@@ -276,6 +282,7 @@ func (s *Host) loadTNT(r *world.Region, at mcdb.ChunkPos, saved chunk.Entity) bo
 		t.fuse, t.lit = s.redstone.Get().TNT.Fuse, true
 	}
 	t.stay.load(saved.Data)
+	t.mover.Loaded()
 	t.entity = r.AddLoadedEntity(at, t.config(saved.ID, s.runtimeIDs.Add(1), mgl32.Vec3{pos[0], pos[1], pos[2]}, rot))
 	return true
 }

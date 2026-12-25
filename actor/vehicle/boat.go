@@ -304,27 +304,8 @@ func (enterWorld) ContainsMaterial(physics.Box, path.Material) bool { return fal
 // ContainsLiquid is always false, as ContainsMaterial.
 func (enterWorld) ContainsLiquid(physics.Box) bool { return false }
 
-// CollisionBoxes adds the boxes of the blocks that touch b.
+// CollisionBoxes adds the boxes of the blocks around b.
 func (w enterWorld) CollisionBoxes(dst []physics.Box, b physics.Box) []physics.Box {
-	lo, hi := mgl32.Vec3{b.Min.X, b.Min.Y, b.Min.Z}, mgl32.Vec3{b.Max.X, b.Max.Y, b.Max.Z}
-	// One block lower too, for the 1.5 high boxes of fences and walls.
-	from, to := world.BlockAt(lo.Sub(mgl32.Vec3{0, 1, 0})), world.BlockAt(hi)
-	for x := from[0]; x <= to[0]; x++ {
-		for y := from[1]; y <= to[1]; y++ {
-			for z := from[2]; z <= to[2]; z++ {
-				at := cube.Pos{x, y, z}
-				block, ok := w.r.Block(at, 0)
-				if !ok {
-					continue
-				}
-				corner := mgl32.Vec3{float32(x), float32(y), float32(z)}
-				for _, box := range w.Shapes.ForBox(w.r, at, block, lo, hi) {
-					if from, to := corner.Add(mgl32.Vec3{box[0], box[1], box[2]}), corner.Add(mgl32.Vec3{box[3], box[4], box[5]}); shape.Overlaps(lo, hi, from, to) {
-						dst = append(dst, bodyBox(from, to))
-					}
-				}
-			}
-		}
-	}
+	dst, _ = w.Shapes.BoxesAround(dst, w.r, b, physics.Vec3{})
 	return dst
 }

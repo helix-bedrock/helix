@@ -138,7 +138,20 @@ func (t EntityTarget) Teleport(h *Host, dim *world.Dimension, feet mgl32.Vec3, r
 		m.placeUnticked(e)
 		return true
 	}
-	return e.Apply(world.Movement{Pos: at, Rot: rot, Teleport: true})
+	if !e.Apply(world.Movement{Pos: at, Rot: rot, Teleport: true}) {
+		return false
+	}
+	if s, ok := e.Owner().(teleportStopped); ok {
+		s.teleportStop()
+	}
+	return true
+}
+
+// teleportStopped is a thing a teleport stops, as measured on BDS 1.26.70 for lit TNT: it starts again from where it
+// was put with no speed, so one put into a wall is pushed out of it straight and falls from there.
+type teleportStopped interface {
+	// teleportStop takes its speed away. Runs: its region.
+	teleportStop()
 }
 
 // remake takes an entity out and makes it again from its save at a position of a dimension,
