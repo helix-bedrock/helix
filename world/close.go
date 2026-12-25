@@ -6,8 +6,10 @@ import (
 	"time"
 )
 
-// closePatience is how long closing waits for what is on its way to a chunk that is still
-// loading: longer than a disk that refused something takes to be tried again. Tests shorten it.
+// closePatience is how long closing waits for what is on its way to a chunk no worker has a load
+// of: longer than a disk that refused something takes to be tried again. One that is queued or
+// being made is waited for as long as it takes, since the workers end with it either way. Tests
+// shorten it.
 var closePatience = 10 * time.Second
 
 // closeLook is how long closing waits between two looks at the chunks still loading.
@@ -92,18 +94,18 @@ func closeTogether(dims []*Dimension) {
 // what that queues in turn, until everything on its way to a chunk is there. Work that queues itself
 // again each time is left after a few rounds.
 func settleClosing(dims []*Dimension) {
-	end := time.Now().Add(closePatience)
+	idle, last := time.Duration(0), time.Now() // idle is how long no worker has been at what is waited for
 	for calm := 0; calm < settleRounds; calm++ {
 		for _, d := range dims {
 			for _, r := range d.allRegions() {
 				d.drainClosing(r)
 			}
 		}
-		waits, queued := false, false
+		waits, queued, loads := false, false, false
 		for _, d := range dims {
 			for _, r := range d.allRegions() {
 				w, q := r.expects()
-				waits, queued = waits || w, queued || q
+				waits, queued, loads = waits || w, queued || q, loads || r.awaitsWorker()
 			}
 		}
 		switch {
@@ -111,10 +113,14 @@ func settleClosing(dims []*Dimension) {
 			return
 		case !waits:
 			continue
-		case time.Now().After(end):
+		case !loads:
+			idle += time.Since(last)
+		}
+		if idle > closePatience {
 			dims[0].log.Error("closing: chunks that something is on its way to do not load, what it left stays as last saved")
 			return
 		}
+		last = time.Now()
 		calm = -1
 		time.Sleep(closeLook)
 	}
@@ -147,6 +153,17 @@ func (r *Region) expects() (waits, queued bool) {
 	r.inMu.Lock()
 	defer r.inMu.Unlock()
 	return waits || slices.ContainsFunc(r.in, func(e entry) bool { return e.add != nil || e.arrival }), len(r.in) > 0
+}
+
+// awaitsWorker reports whether a worker has, or will come to, a chunk that something waits to
+// arrive with. Runs: owner.
+func (r *Region) awaitsWorker() bool {
+	for pos := range r.awaiting {
+		if r.d.pool.has(pos) {
+			return true
+		}
+	}
+	return false
 }
 
 // errTickExit is reported for a tick that ended its goroutine (runtime.Goexit) instead of

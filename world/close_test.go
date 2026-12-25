@@ -2,6 +2,7 @@ package world
 
 import (
 	"errors"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -13,10 +14,12 @@ import (
 	"github.com/helix-bedrock/world/mcdb"
 )
 
-// slowStore holds the loads of far chunks back until open is closed.
+// slowStore holds the loads of far chunks back until open is closed, and with refuse set then
+// does not give them.
 type slowStore struct {
 	*hxdb.DB
 	asked, open chan struct{}
+	refuse      atomic.Bool
 }
 
 // closeFar is where the slow chunks begin.
@@ -29,6 +32,9 @@ func (s *slowStore) LoadColumn(pos mcdb.ChunkPos, dim mcdb.Dimension) (*chunk.Co
 		default:
 		}
 		<-s.open
+		if s.refuse.Load() {
+			return nil, mcdb.ErrUnsaved
+		}
 	}
 	return s.DB.LoadColumn(pos, dim)
 }
@@ -193,19 +199,39 @@ func TestCloseKeepsLastTick(t *testing.T) {
 	}
 }
 
-// TestCloseWithoutArrival closes the world while the chunk an item is on its way to never loads:
-// the item is back where it was last saved.
+// TestCloseWithoutArrival closes the world while the store refuses the chunk an item is on its way
+// to, again and again: the item is back where it was last saved.
 func TestCloseWithoutArrival(t *testing.T) {
 	c := newCloseWorld(t)
 	defer func(was time.Duration) { closePatience = was }(closePatience)
 	closePatience = 50 * time.Millisecond
+	c.store.refuse.Store(true)
 	runAt(t, c.over, mcdb.ChunkPos{}, func(r *Region) { c.send(r, c.hot, mcdb.ChunkPos{closeFar, 0}) })
 	<-c.store.asked
-	time.AfterFunc(500*time.Millisecond, func() { close(c.store.open) }) // the workers end
+	close(c.store.open)
 	if err := c.close(); err == nil {
 		t.Error("closing does not tell that something is not saved")
 	}
+	c.store.refuse.Store(false)
 	c.check(t, nil, 20)
+}
+
+// TestCloseWaitsForSlowLoad closes the world while the chunk an item is on its way to takes longer
+// to load than closing waits for one that nobody loads: the item arrives and is saved there, and
+// what changed in the chunk it left is saved too.
+func TestCloseWaitsForSlowLoad(t *testing.T) {
+	c := newCloseWorld(t)
+	defer func(was time.Duration) { closePatience = was }(closePatience)
+	closePatience = 50 * time.Millisecond
+	runAt(t, c.over, mcdb.ChunkPos{}, func(r *Region) {
+		c.send(r, c.hot, mcdb.ChunkPos{closeFar, 0})
+		be, _ := r.BlockEntity(closeBox)
+		be.(*gemBox).n += 5
+		r.SaveBlockEntity(closeBox)
+	})
+	<-c.store.asked
+	time.AfterFunc(10*closePatience, func() { close(c.store.open) })
+	c.check(t, c.close(), 25)
 }
 
 // TestHandOverWithoutOwner hands an item over to a chunk whose region is gone by the time the

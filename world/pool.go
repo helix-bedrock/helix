@@ -204,6 +204,14 @@ func (p *pool) moveLocked(c *chain, prio priority) {
 	}
 }
 
+// has reports whether a job for the chunk at pos is queued or running.
+func (p *pool) has(pos mcdb.ChunkPos) bool {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	_, ok := p.chains[pos]
+	return ok
+}
+
 // reorder gives the queued loads of the chunks in list their new priorities, lower ones too: a
 // player who flies leaves chunks behind, and those ahead must not wait for them.
 func (p *pool) reorder(list []loadOrder) {

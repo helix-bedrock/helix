@@ -43,14 +43,9 @@ func (d *Dimension) Inside(k inside.Key) DimensionInside {
 		return DimensionInside{}
 	}
 	return DimensionInside{
-		Areas:       d.areas.count,
-		AreasLoaded: d.areas.loadedCount,
-		Loading: func(pos mcdb.ChunkPos) bool {
-			d.pool.mu.Lock()
-			defer d.pool.mu.Unlock()
-			_, ok := d.pool.chains[pos]
-			return ok
-		},
+		Areas:        d.areas.count,
+		AreasLoaded:  d.areas.loadedCount,
+		Loading:      d.pool.has,
 		PostViewer:   d.postViewer,
 		EntityChunks: func(r *Region) int { return len(r.byChunk) },
 		Unsaved:      func() int { return len(d.unsavedChunks()) },
