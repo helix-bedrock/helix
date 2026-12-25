@@ -194,7 +194,11 @@ func (f *EvokerFang) hitAlone(at mgl32.Vec3, l Living) {
 			return
 		}
 		away := o.feet().Sub(at)
-		resist := max(1-o.attributes.get(attrKnockbackResistance), 0) * o.Tuning(TuneKnockbackTakenScale)
+		resist, ok := o.knockbackLeft()
+		if !ok {
+			return
+		}
+		resist *= o.Tuning(TuneKnockbackTakenScale)
 		vel := knockbackOf(o.move.velocity, away[0], away[2], o.Tuning(TuneKnockbackPush)*resist, o.Tuning(TuneKnockbackLift)*resist,
 			o.Tuning(TuneKnockbackRetain), o.Tuning(TuneKnockbackLiftScale), o.Tuning(TuneKnockbackCap))
 		o.move.velocity = vel

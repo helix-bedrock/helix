@@ -256,8 +256,8 @@ func (m *Mob) BlastPush(push mgl32.Vec3) {
 	if m.Dead() {
 		return
 	}
-	left := 1 - m.m.KnockbackResistance()
-	if left <= 0 {
+	left, ok := m.knockbackLeft()
+	if !ok {
 		return
 	}
 	push = push.Mul(left)

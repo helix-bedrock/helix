@@ -104,10 +104,18 @@ func tunedPush(t tuned) hitPush {
 	return hitPush{push: t.Tuning(TuneKnockbackPush), lift: t.Tuning(TuneKnockbackLift), liftCap: t.Tuning(TuneKnockbackCap), retain: t.Tuning(TuneKnockbackRetain)}
 }
 
+// knockbackLeft is knockbackLeft of the mob's knockback resistance.
+func (m *Mob) knockbackLeft() (left float32, ok bool) {
+	return knockbackLeft(m.m.KnockbackResistance())
+}
+
 // knockAway pushes the mob away from from by k, less what it resists, and shows it.
 func (m *Mob) knockAway(from mgl32.Vec3, k hitPush, liftScale float32) {
 	away := m.entity.Position().Sub(from)
-	left := max(1-m.m.KnockbackResistance(), 0)
+	left, ok := m.knockbackLeft()
+	if !ok {
+		return
+	}
 	v := knockbackOf(mglVec(m.m.Body().Vel), away[0], away[2], k.push*left, k.lift*left, k.retain, liftScale, k.liftCap)
 	m.m.Knock(vec(v))
 	m.entity.Send(&packet.SetActorMotion{EntityRuntimeID: m.entity.RuntimeID(), Velocity: v, Tick: m.entity.Tick()})
@@ -239,7 +247,11 @@ func (m *Mob) hitPlayerCause(r *world.Region, p *Player, damage float32, cause D
 	if knock && !p.dead() {
 		feet := p.feet()
 		away := feet.Sub(m.entity.Position())
-		resist := max(1-p.attributes.get(attrKnockbackResistance), 0) * p.Tuning(TuneKnockbackTakenScale)
+		resist, ok := p.knockbackLeft()
+		if !ok {
+			return true
+		}
+		resist *= p.Tuning(TuneKnockbackTakenScale)
 		def := hitPush{push: p.Tuning(TuneKnockbackPush), lift: p.Tuning(TuneKnockbackLift), liftCap: p.Tuning(TuneKnockbackCap), retain: p.Tuning(TuneKnockbackRetain)}
 		k := m.hitKnockback(r, behavior.ID(p.entity.UniqueID()), feet, playerHeight, damage, def)
 		vel := knockbackOf(p.move.velocity, away[0], away[2], k.push*resist, k.lift*resist, k.retain, p.Tuning(TuneKnockbackLiftScale), k.liftCap)

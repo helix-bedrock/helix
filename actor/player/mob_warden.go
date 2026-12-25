@@ -59,7 +59,10 @@ func (m *Mob) Knockback(_ *mob.Mob, target behavior.ID, k behavior.Knockback) {
 		if e.entity == nil || e.Dead() {
 			return
 		}
-		resist := max(1-e.m.KnockbackResistance(), 0)
+		resist, ok := e.knockbackLeft()
+		if !ok {
+			return
+		}
 		v := knockbackParams(mglVec(e.m.Body().Vel), k, resist)
 		e.m.Knock(vec(v))
 		e.entity.Send(&packet.SetActorMotion{EntityRuntimeID: e.entity.RuntimeID(), Velocity: v, Tick: e.entity.Tick()})
@@ -67,7 +70,10 @@ func (m *Mob) Knockback(_ *mob.Mob, target behavior.ID, k behavior.Knockback) {
 		if e.entity == nil || e.dead() {
 			return
 		}
-		resist := max(1-e.attributes.get(attrKnockbackResistance), 0)
+		resist, ok := e.knockbackLeft()
+		if !ok {
+			return
+		}
 		e.move.velocity = knockbackParams(e.move.velocity, k, resist)
 		e.send(&packet.SetActorMotion{EntityRuntimeID: e.runtimeID, Velocity: e.move.velocity, Tick: e.entity.Tick()})
 		e.flush()

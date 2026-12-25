@@ -281,7 +281,11 @@ func vanillaKnockback(target, attacker *Player, extra float32) {
 	if target.entity == nil || attacker == nil || attacker.entity == nil {
 		return
 	}
-	resist := max(1-target.attributes.get(attrKnockbackResistance), 0) * target.Tuning(TuneKnockbackTakenScale) * attacker.Tuning(TuneKnockbackDealtScale)
+	resist, ok := target.knockbackLeft()
+	if !ok {
+		return
+	}
+	resist *= target.Tuning(TuneKnockbackTakenScale) * attacker.Tuning(TuneKnockbackDealtScale)
 	away := target.entity.Position().Sub(attacker.entity.Position())
 	vel := target.knockbackStep(target.move.velocity, away[0], away[2], target.Tuning(TuneKnockbackPush)*resist, target.Tuning(TuneKnockbackLift)*resist)
 	if extra > 0 {
@@ -291,6 +295,19 @@ func vanillaKnockback(target, attacker *Player, extra float32) {
 	target.move.velocity = vel
 	target.send(&packet.SetActorMotion{EntityRuntimeID: target.runtimeID, Velocity: vel, Tick: target.entity.Tick()})
 	target.flush()
+}
+
+// knockbackLeft is the share of a knockback that a knockback resistance leaves. ok is false for one that
+// takes it whole: as BDS 1.26.70 does, that knockback is left out, so the old speed stays too, of which
+// any other knockback keeps only a part.
+func knockbackLeft(resistance float32) (left float32, ok bool) {
+	left = 1 - resistance
+	return left, left > 0
+}
+
+// knockbackLeft is knockbackLeft of the player's knockback resistance.
+func (p *Player) knockbackLeft() (left float32, ok bool) {
+	return knockbackLeft(p.attributes.get(attrKnockbackResistance))
 }
 
 // knockbackStep is one push of BDS's knockback on the player in the direction (x, z).

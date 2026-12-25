@@ -51,8 +51,12 @@ func (o *Mob) pushExtra(yaw, extra float32) {
 	if extra <= 0 || o.entity == nil || o.Dead() {
 		return
 	}
+	left, ok := o.knockbackLeft()
+	if !ok {
+		return
+	}
+	extra *= left
 	s, u := o.s, direction.Units(yaw)
-	extra *= max(1-o.m.KnockbackResistance(), 0)
 	v := knockbackOf(mglVec(o.m.Body().Vel), -direction.Sin(u), direction.Cos(u),
 		extra*s.Tuning(TuneKnockbackExtraPush), extra*s.Tuning(TuneKnockbackExtraLift),
 		s.Tuning(TuneKnockbackRetain), s.Tuning(TuneKnockbackLiftScale), s.Tuning(TuneKnockbackCap))

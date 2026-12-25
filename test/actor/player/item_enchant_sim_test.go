@@ -53,11 +53,13 @@ func meleeHitWhen(t *testing.T, w *playertest.World, typ string, held player.Ite
 		p.Inventory().SetItem(p.HeldSlot(), held)
 		playertest.Mob(o).Brain.SetPersistent()
 		before = playertest.Mob(o).Brain.HealthValue()
+		// The mob may be walking by now, which is not the hit's push.
+		was := playertest.Mob(o).Brain.Velocity()
 		w.In.AttackMob(o)
 		res.lost = before - playertest.Mob(o).Brain.HealthValue()
 		res.fire = playertest.Mob(o).Brain.FireTicks()
 		v := playertest.Mob(o).Brain.Velocity()
-		res.speed = mgl32.Vec2{v.X, v.Z}.Len()
+		res.speed = mgl32.Vec2{v.X - was.X, v.Z - was.Z}.Len()
 		return true
 	})
 	w.Run(func(*world.Region) {
@@ -111,6 +113,26 @@ func TestMeleeEnchantments(t *testing.T) {
 			t.Errorf("%s: lost %v, fire %d, slowness %d, push %.3f", c.name, r.lost, r.fire, r.slow, r.speed)
 		}
 	}
+}
+
+// TestResistedHitKeepsSpeed hits an iron golem that is on the move. On BDS 1.26.70 its knockback resistance
+// of 1 leaves the whole knockback out, so it goes on as fast as before.
+func TestResistedHitKeepsSpeed(t *testing.T) {
+	t.Parallel()
+	w := playertest.OpenFloor(t)
+	golem := w.Settled(t, entityname.IronGolem)
+	w.Run(func(*world.Region) {
+		moving := mgl32.Vec3{0.1, 0, 0.05}
+		golem.SetVelocity(moving)
+		health := playertest.Mob(golem).Brain.HealthValue()
+		w.In.AttackMob(golem)
+		if playertest.Mob(golem).Brain.HealthValue() >= health {
+			t.Fatal("the hit did not land")
+		}
+		if v := playertest.Mob(golem).Brain.Velocity(); v.X != moving[0] || v.Y != moving[1] || v.Z != moving[2] {
+			t.Errorf("the hit left it a speed of %v, want %v", v, moving)
+		}
+	})
 }
 
 // bowDraw is how many ticks the bow is drawn: a part draw, so no critical, and one that keeps

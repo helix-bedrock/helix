@@ -296,8 +296,8 @@ func (p *Player) BlastHit(damage float32, src DamageSource) {
 
 // BlastPush adds to the player's speed, less what its knockback resistance takes.
 func (p *Player) BlastPush(push mgl32.Vec3) {
-	left := 1 - p.attributes.get(attrKnockbackResistance)
-	if left <= 0 {
+	left, ok := p.knockbackLeft()
+	if !ok {
 		return
 	}
 	p.move.velocity = p.move.velocity.Add(push.Mul(left))

@@ -245,7 +245,11 @@ func (p *Player) projectileKnockback(away, flight mgl32.Vec3, k hitPush, punch f
 	if p.entity == nil {
 		return
 	}
-	resist := max(1-p.attributes.get(attrKnockbackResistance), 0) * p.Tuning(TuneKnockbackTakenScale)
+	resist, ok := p.knockbackLeft()
+	if !ok {
+		return
+	}
+	resist *= p.Tuning(TuneKnockbackTakenScale)
 	vel := knockbackOf(p.move.velocity, away[0], away[2], k.push*resist, k.lift*resist, k.retain, p.Tuning(TuneKnockbackLiftScale), k.liftCap)
 	if punch > 0 {
 		vel = p.knockbackStep(vel, flight[0], flight[2], punch*p.Tuning(TuneKnockbackExtraPush)*resist, punch*p.Tuning(TuneKnockbackExtraLift)*resist)

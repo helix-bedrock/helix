@@ -346,7 +346,10 @@ func (m *Mob) blockedByShield(p *Player) {
 	if !ok {
 		s := m.s
 		away := m.entity.Position().Sub(p.entity.Position())
-		resist := max(1-m.m.KnockbackResistance(), 0)
+		resist, ok := m.knockbackLeft()
+		if !ok {
+			return
+		}
 		v := knockbackOf(mglVec(m.m.Body().Vel), away[0], away[2], s.Tuning(TuneShieldPush)*resist, s.Tuning(TuneShieldLift)*resist,
 			s.Tuning(TuneKnockbackRetain), s.Tuning(TuneKnockbackLiftScale), s.Tuning(TuneKnockbackCap))
 		m.m.Knock(vec(v))
@@ -354,7 +357,11 @@ func (m *Mob) blockedByShield(p *Player) {
 		return
 	}
 	away := p.entity.Position().Sub(m.entity.Position())
-	resist := max(1-p.attributes.get(attrKnockbackResistance), 0) * p.Tuning(TuneKnockbackTakenScale)
+	resist, ok := p.knockbackLeft()
+	if !ok {
+		return
+	}
+	resist *= p.Tuning(TuneKnockbackTakenScale)
 	vel := knockbackOf(p.move.velocity, away[0], away[2], p.Tuning(TuneKnockbackPush)*strength*resist, p.Tuning(TuneKnockbackLift)*strength*resist,
 		p.Tuning(TuneKnockbackRetain), p.Tuning(TuneKnockbackLiftScale), p.Tuning(TuneKnockbackCap))
 	p.move.velocity = vel
@@ -368,7 +375,11 @@ func (p *Player) pushOffShield(blocker *Player) {
 	if p.entity == nil || blocker.entity == nil {
 		return
 	}
-	resist := max(1-p.attributes.get(attrKnockbackResistance), 0) * p.Tuning(TuneKnockbackTakenScale)
+	resist, ok := p.knockbackLeft()
+	if !ok {
+		return
+	}
+	resist *= p.Tuning(TuneKnockbackTakenScale)
 	away := p.entity.Position().Sub(blocker.entity.Position())
 	vel := p.knockbackStep(p.move.velocity, away[0], away[2], p.Tuning(TuneShieldPush)*resist, p.Tuning(TuneShieldLift)*resist)
 	p.move.velocity = vel
