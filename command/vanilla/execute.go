@@ -666,13 +666,14 @@ func (e executeRun) Run(src command.Source, out *command.Output) { StartExecute(
 
 // Step runs the command as the context's executor. Its lines are /execute's; one whose
 // executor is on another region runs there at its next tick, and the player who typed /execute
-// is told its lines then. It counts as a success at once, as in runLater. A command without a
-// success gets one more line, naming it and its executor.
+// is told its lines then. It counts as a success at once, as in runLater. A command that answers
+// without a success gets one more line, naming it and its executor; one that answers nothing,
+// such as a /schedule whose area is loaded, did not fail.
 func (e executeRun) Step(x *ExecuteRun, c *player.ContextSource) {
 	here := player.SourceRegion(c)
 	now := c.RunOnExecutor(func(c *player.ContextSource) {
 		out := e.Command.Run(c)
-		if out.Successes() == 0 {
+		if out.Successes() == 0 && len(out.Messages()) > 0 {
 			out.Fail(messagekey.CommandsExecuteFailed, e.Command.Command(), c.Name())
 		}
 		if player.SourceRegion(c) == here {
