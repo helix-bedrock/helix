@@ -11,7 +11,7 @@ import (
 
 // BDS 1.26.60's /kill (KillCommand: names, execute): kill [target],
 // the runner without one. Every target is killed except creative players, which
-// only add commands.kill.attemptKillPlayerCreative (the filter).
+// only add commands.kill.attemptKillPlayerCreative, a line of no success, and count as not found.
 
 var kill = command.Spec{
 	Name: commandname.Kill, Permission: command.GameDirectors,
@@ -37,12 +37,10 @@ func (c killOverload) Run(src command.Source, out *command.Output) {
 		names = append(names, t.Name())
 	}
 	if creative {
-		out.Fail(messagekey.CommandsKillAttemptKillPlayerCreative)
+		out.Also(messagekey.CommandsKillAttemptKillPlayerCreative)
 	}
 	if len(names) == 0 {
-		if !creative {
-			out.Fail(command.KeyNoTarget)
-		}
+		out.Fail(command.KeyNoTarget)
 		return
 	}
 	out.Success(messagekey.CommandsKillSuccessful, strings.Join(names, ", "))
