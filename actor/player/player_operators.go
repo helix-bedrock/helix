@@ -3,6 +3,7 @@ package player
 import (
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix/command"
+	"github.com/helix-bedrock/helix/server/allowlist"
 	"github.com/helix-bedrock/helix/server/ops"
 	"github.com/helix-bedrock/helix/server/pack"
 	"github.com/helix-bedrock/helix/world"
@@ -11,6 +12,27 @@ import (
 // Operators is the server's operator list (permissions.json), nil when the Host was made
 // without one. Runs: anywhere.
 func (h *Host) Operators() *ops.List { return h.operators }
+
+// Allowlist is the server's allowlist, nil when the Host was made without one. Runs: anywhere.
+func (h *Host) Allowlist() *allowlist.List { return h.allowlist }
+
+// joinsFull reports whether the allowlist lets p in even when the server is full. Runs: anywhere.
+func (h *Host) joinsFull(p *Player) bool {
+	if h.allowlist == nil {
+		return false
+	}
+	_, pastLimit := h.allowlist.Admits(p)
+	return pastLimit
+}
+
+// ReloadPacketLimits reads the file of the packet limits again; on an error the last good ones
+// stay. Runs: anywhere.
+func (h *Host) ReloadPacketLimits() error {
+	if h.reloadPacketLimits == nil {
+		return nil
+	}
+	return h.reloadPacketLimits()
+}
 
 // Packs are the behaviour packs the world runs with, the topmost first. Runs: anywhere.
 func (h *Host) Packs() pack.Stack { return h.packs }

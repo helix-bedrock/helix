@@ -29,8 +29,8 @@ type Properties struct {
 	// MaxPlayers is max-players.
 	MaxPlayers *int
 	// OnlineMode is online-mode, MobSpawning mob-spawning, Achievements achievements and
-	// AllowCheats allow-cheats.
-	OnlineMode, MobSpawning, Achievements, AllowCheats *bool
+	// AllowCheats allow-cheats, Allowlist allow-list.
+	OnlineMode, Allowlist, MobSpawning, Achievements, AllowCheats *bool
 	// ViewDistance is view-distance and TickDistance tick-distance, in chunks.
 	ViewDistance, TickDistance *int32
 	// DefaultPermission is default-player-permission-level; it points to nil until one is set.

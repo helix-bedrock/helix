@@ -3,6 +3,7 @@ package network
 import (
 	"cmp"
 	"errors"
+	"sync/atomic"
 	"time"
 
 	"github.com/helix-bedrock/protocol/packet"
@@ -32,7 +33,9 @@ type PacketLimits struct {
 	Mode LimitMode
 	// Total limits all packets together, Each every kind of its own.
 	Total, Each PacketLimit
-	// Groups are limits kinds share, in place of Each.
+	// SubChunks limits the requests for sub chunks, in place of Each.
+	SubChunks PacketLimit
+	// Groups are limits kinds share, in place of Each and SubChunks.
 	Groups []PacketGroup
 	// Flood is how many packets over a limit, less FloodPerSecond forgiven each second, disconnect
 	// the player. 0 never does.
@@ -59,13 +62,13 @@ func DefaultPacketLimits() PacketLimits {
 		Mode:  LimitLog,
 		Total: PacketLimit{Burst: 8000, PerSecond: 1000},
 		Each:  PacketLimit{Burst: 1200, PerSecond: 200},
+		// A client asks for every chunk in view at once.
+		SubChunks: PacketLimit{Burst: 8000, PerSecond: 1000},
 		Groups: []PacketGroup{
 			{[]uint32{packet.IDText, packet.IDBookEdit}, PacketLimit{50, 10}},
 			{[]uint32{packet.IDPlayerSkin}, PacketLimit{50, 10}},
 			{[]uint32{packet.IDPositionTrackingDBClientRequest}, PacketLimit{60, 20}},
 			{[]uint32{matchmakingCancelID}, PacketLimit{5, 1}},
-			// A client asks for every chunk in view at once.
-			{[]uint32{packet.IDSubChunkRequest}, PacketLimit{8000, 1000}},
 		},
 		Flood: 5000, FloodPerSecond: 50,
 		LogInterval: DefaultPacketLimitLogInterval,
@@ -96,6 +99,7 @@ func newLimitTable(conf PacketLimits) *limitTable {
 		t.bucket[i] = uint16(i) //nolint:gosec // below limitedIDs
 		t.limits[i] = conf.Each
 	}
+	t.limits[packet.IDSubChunkRequest] = conf.SubChunks
 	for _, g := range conf.Groups {
 		for _, id := range g.IDs {
 			t.bucket[min(id, limitedIDs-1)] = uint16(len(t.limits)) //nolint:gosec // few groups
@@ -127,7 +131,10 @@ func (b *bucket) take(l PacketLimit, now int64) bool {
 
 // packetLimiter counts one player's packets. Used by the goroutine that reads them.
 type packetLimiter struct {
-	t       *limitTable
+	// limits are the server's limits now, t those the buckets are for.
+	limits *atomic.Pointer[limitTable]
+	t      *limitTable
+	// buckets are what is spent of each of t's limits, total of the one for all packets.
 	buckets []bucket
 	total   bucket
 	// flood is the packets over a limit, less what was forgiven since floodAt.
@@ -139,9 +146,15 @@ type packetLimiter struct {
 	start  time.Time
 }
 
-func newPacketLimiter(t *limitTable) *packetLimiter {
-	return &packetLimiter{t: t, buckets: make([]bucket, len(t.limits)), start: time.Now()}
+// newPacketLimiter counts a new player's packets under limits, which hold a table.
+func newPacketLimiter(limits *atomic.Pointer[limitTable]) *packetLimiter {
+	l := &packetLimiter{limits: limits, start: time.Now()}
+	l.use(limits.Load())
+	return l
 }
+
+// use counts under t from now on, with nothing spent.
+func (l *packetLimiter) use(t *limitTable) { l.t, l.buckets = t, make([]bucket, len(t.limits)) }
 
 // enforces reports whether packets over a limit are dropped.
 func (l *packetLimiter) enforces() bool { return l.t.conf.Mode == LimitEnforce }
@@ -158,6 +171,9 @@ const DefaultPacketLimitLogInterval = 10 * time.Second
 
 // count counts a packet at now, milliseconds since the start.
 func (l *packetLimiter) count(id uint32, now int64) (v limitVerdict) {
+	if t := l.limits.Load(); t != l.t {
+		l.use(t) // The limits were read again.
+	}
 	b := l.t.bucket[min(id, limitedIDs-1)]
 	own := l.buckets[b].take(l.t.limits[b], now)
 	if own && l.total.take(l.t.conf.Total, now) {

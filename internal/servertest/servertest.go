@@ -14,6 +14,7 @@ import (
 
 	"github.com/helix-bedrock/helix"
 	"github.com/helix-bedrock/helix/internal/regiontest"
+	"github.com/helix-bedrock/helix/server/allowlist"
 	"github.com/helix-bedrock/helix/server/network"
 	"github.com/helix-bedrock/helix/server/ops"
 	"github.com/helix-bedrock/helix/world"
@@ -27,7 +28,10 @@ func Config(t testing.TB, plugins ...helix.AnyPlugin) helix.Config {
 	t.Helper()
 	conf := helix.DefaultConfig()
 	conf.WorldsDir, conf.Log, conf.Plugins = t.TempDir(), slog.New(slog.DiscardHandler), plugins
-	conf.OperatorsFile = filepath.Join(t.TempDir(), ops.FileName)
+	files := t.TempDir()
+	conf.OperatorsFile = filepath.Join(files, ops.FileName)
+	conf.AllowlistFile = filepath.Join(files, allowlist.FileName)
+	conf.PacketLimitsFile = filepath.Join(files, network.PacketLimitsFileName)
 	conf.WorldType, conf.OnlineMode, conf.NetherNet.Enabled = generator.NameFlat, false, false
 	conf.Transports = []network.Transport{network.NewMemory()}
 	return conf

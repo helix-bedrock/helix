@@ -6,6 +6,7 @@ import (
 
 	"github.com/helix-bedrock/helix/actor/player"
 	"github.com/helix-bedrock/helix/block/circuit"
+	"github.com/helix-bedrock/helix/server/allowlist"
 	"github.com/helix-bedrock/helix/server/config"
 	"github.com/helix-bedrock/helix/server/network"
 	"github.com/helix-bedrock/helix/server/ops"
@@ -144,6 +145,15 @@ type Config struct {
 	// Xbox Live account that joins with it (package ops). It is read again when it changes
 	// and on /permission reload. Empty keeps the list in memory only.
 	OperatorsFile string
+	// Allowlist lets only the players AllowlistFile names join. It needs OnlineMode.
+	Allowlist bool
+	// AllowlistFile is the allowlist, BDS's allowlist.json (package allowlist). It is read again on
+	// /allowlist reload. Empty keeps the list in memory only.
+	AllowlistFile string
+	// PacketLimitsFile is BDS's packetlimitconfig.json: limits shared by kinds of packets, in
+	// place of the groups of Network.PacketLimits. It is read again on /reloadpacketlimitconfig.
+	// Without the file, or with an empty name, those stay.
+	PacketLimitsFile string
 	// NetherNet configures the NetherNet transport, BDS's default.
 	NetherNet NetherNetConfig
 	// RakNet configures the RakNet transport.
@@ -192,6 +202,8 @@ func DefaultConfig() Config {
 		EntityViewRadius2: world.DefaultConfig().EntityViewRadius2,
 		OnlineMode:        true,
 		OperatorsFile:     ops.FileName,
+		AllowlistFile:     allowlist.FileName,
+		PacketLimitsFile:  network.PacketLimitsFileName,
 		NetherNet: NetherNetConfig{
 			Enabled:         true,
 			Address:         ":19132",
@@ -220,7 +232,7 @@ func DefaultConfig() Config {
 func (c *Config) LoadProperties(path string) error {
 	return config.Properties{
 		Name: &c.Name, LevelName: &c.LevelName, MaxPlayers: &c.MaxPlayers,
-		OnlineMode: &c.OnlineMode, MobSpawning: &c.MobSpawning, Achievements: &c.Achievements, AllowCheats: &c.AllowCheats,
+		OnlineMode: &c.OnlineMode, Allowlist: &c.Allowlist, MobSpawning: &c.MobSpawning, Achievements: &c.Achievements, AllowCheats: &c.AllowCheats,
 		ViewDistance: &c.ViewDistance, TickDistance: &c.TickDistance, DefaultPermission: &c.DefaultPermission,
 		Seed: &c.Seed, WorldType: &c.WorldType, WorldTypeOptions: &c.WorldTypeOptions,
 		RakNetAddress: &c.RakNet.Address, NetherNetAddress: &c.NetherNet.Address,

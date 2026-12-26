@@ -26,6 +26,8 @@ const (
 	KeyMaxPlayers Key = "max-players"
 	// KeyOnlineMode is whether players must be signed in to Xbox Live.
 	KeyOnlineMode Key = "online-mode"
+	// KeyAllowList is whether only the players of allowlist.json may join.
+	KeyAllowList Key = "allow-list"
 	// KeyServerPort is the port players join on.
 	KeyServerPort Key = "server-port"
 	// KeyViewDistance is the largest view distance in chunks.
@@ -88,6 +90,8 @@ var settings = []setting{
 	words(KeyServerName, "Used as the server name in the server list.", func(p Properties) *string { return p.Name }),
 	number(KeyMaxPlayers, "The most players that can be online at once.", func(p Properties) *int { return p.MaxPlayers }),
 	toggle(KeyOnlineMode, "Players must be signed in to Xbox Live.", func(p Properties) *bool { return p.OnlineMode }),
+	toggle(KeyAllowList, `Only the players allowlist.json names can join. It needs online-mode; /allowlist in the console
+changes the list.`, func(p Properties) *bool { return p.Allowlist }),
 	{
 		key: KeyServerPort,
 		comment: `The port players join on (UDP), and the NetherNet signaling port (TCP). Each server on one

@@ -766,6 +766,13 @@ Folders:
   does the same for packet, movement and think handlers.
 - `server/task`: the plugins' scheduler (`Plugin.Tasks`, `ForPlayer`, `ForRegion`),
   run by the global owner's tick.
+- `server/playerlist`: what the lists of players in the server folder share: the JSON file with
+  its atomic save and kept faulty entries (`Store`), who an entry is for and which identities to trust.
+- `server/allowlist`: BDS's allowlist.json (`Config.Allowlist`, `allow-list`; `Config.AllowlistFile`): who may
+  join while it is on, asked by the login step `network.StepAllowlist`; entries with ignoresPlayerLimit
+  join a full server. `/allowlist` is the console's (`command/vanilla/allowlist.go`).
+- `server/network/packetlimitfile.go`: BDS's packetlimitconfig.json (`Config.PacketLimitsFile`), read at the
+  start and on `/reloadpacketlimitconfig`; its groups stand in for `PacketLimits.Groups`.
 - `server/ops`: the operator list, BDS's permissions.json (`Config.OperatorsFile`, `ops.FileName`
   in the server folder): a JSON list of `{"permission": "operator", "name": "...", "xuid": "..."}`,
   BDS's entry with Helix's `name` beside it; permission is visitor, member, operator or custom

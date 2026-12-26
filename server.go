@@ -32,6 +32,7 @@ import (
 	"github.com/helix-bedrock/helix/game/endfight"
 	"github.com/helix-bedrock/helix/game/scoreboard"
 	"github.com/helix-bedrock/helix/game/weather"
+	"github.com/helix-bedrock/helix/server/allowlist"
 	"github.com/helix-bedrock/helix/server/network"
 	"github.com/helix-bedrock/helix/server/ops"
 	"github.com/helix-bedrock/helix/server/plugin"
@@ -55,6 +56,8 @@ type Server struct {
 	auth *auth.Service
 	// operators is the operator list (Config.OperatorsFile).
 	operators *ops.List
+	// allowlist is who may join while it is on (Config.AllowlistFile).
+	allowlist *allowlist.List
 	listener  *network.Listener
 	serverID  int64
 	reg       *registry.Registry
@@ -101,6 +104,7 @@ func New(conf Config) (*Server, error) {
 	}
 	s := &Server{conf: conf, log: conf.Log, serverID: int64(binary.LittleEndian.Uint64(id[:])), redstone: circuit.NewSettings(conf.Redstone)}
 	s.operators = ops.New(ops.Config{Path: conf.OperatorsFile, Log: conf.Log.With("part", "operators"), Trusted: conf.OnlineMode})
+	s.allowlist = allowlist.New(allowlist.Config{Path: conf.AllowlistFile, Log: conf.Log.With("part", "allowlist"), Trusted: conf.OnlineMode, On: conf.Allowlist})
 	if err := s.buildRegistry(); err != nil {
 		return nil, err
 	}
@@ -133,12 +137,27 @@ func New(conf Config) (*Server, error) {
 		return nil, err
 	}
 	s.listener = l
+	if err := s.ReloadPacketLimits(); err != nil {
+		s.log.Error("Cannot read the packet limits; the built-in ones hold", "file", conf.PacketLimitsFile, "err", err)
+	}
 	return s, nil
 }
 
 // Operators is the operator list (permissions.json): who joins as an operator. Adding,
 // removing and reloading give online players their new level at once. Runs: anywhere.
 func (s *Server) Operators() *ops.List { return s.operators }
+
+// Allowlist is the allowlist (allowlist.json): who may join while it is on. Runs: anywhere.
+func (s *Server) Allowlist() *allowlist.List { return s.allowlist }
+
+// ReloadPacketLimits reads Config.PacketLimitsFile again; the limits it gives hold at once, for
+// players online too. On an error the last good ones stay. Runs: anywhere.
+func (s *Server) ReloadPacketLimits() error {
+	if s.conf.PacketLimitsFile == "" {
+		return nil
+	}
+	return s.listener.LoadPacketLimits(s.conf.PacketLimitsFile)
+}
 
 // RunCommand runs a command line as the server console, the server's owner, and returns
 // what the console is told. Before Run has started the players there is nothing to run it
@@ -300,6 +319,8 @@ func (s *Server) newHost() (*player.Host, error) {
 		Items:              s.itemContents(),
 		TracePackets:       s.conf.TracePackets,
 		Operators:          s.operators,
+		Allowlist:          s.allowlist,
+		ReloadPacketLimits: s.ReloadPacketLimits,
 		Packs:              s.world.Packs,
 		DefaultPermission:  s.conf.DefaultPermission,
 		Scoreboard:         s.world.Scoreboard,
@@ -532,6 +553,23 @@ func (g serverGuests) IsOnline(id uuid.UUID) bool {
 
 // IsFull implements network.Guests.
 func (g serverGuests) IsFull() bool { return g.s.PlayerCount() >= g.s.maxPlayers() }
+
+// Admits implements network.Guests.
+func (g serverGuests) Admits(lg *network.Login) (allowed, pastLimit bool) {
+	return g.s.allowlist.Admits(loginIdentity{lg})
+}
+
+// loginIdentity is who a login says it is, as the player lists see it.
+type loginIdentity struct{ login *network.Login }
+
+// Name implements playerlist.Identity.
+func (i loginIdentity) Name() string { return i.login.Identity.DisplayName }
+
+// XUID implements playerlist.Identity.
+func (i loginIdentity) XUID() string { return i.login.Identity.XUID }
+
+// Authenticated implements playerlist.Identity.
+func (i loginIdentity) Authenticated() bool { return i.login.Authenticated }
 
 // Refuses implements network.Guests.
 func (g serverGuests) Refuses(lg *network.Login) (refused bool, message string) {

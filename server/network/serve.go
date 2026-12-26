@@ -185,16 +185,21 @@ type Guests interface {
 	IsOnline(id uuid.UUID) bool
 	// IsFull reports whether no more players may join.
 	IsFull() bool
+	// Admits asks the allowlist about a login: whether the player may join, and whether even when
+	// the server is full.
+	Admits(lg *Login) (allowed, pastLimit bool)
 	// Refuses asks the plugins about a login: whether one refuses it, and what the player is told.
 	Refuses(lg *Login) (refused bool, message string)
 }
 
 // WithGuests adds the checks of a running server to a login: a player already online is refused
-// after the login packet, then a full server and a plugin's refusal just before the login succeeds.
+// after the login packet, then one the allowlist keeps out, a full server and a plugin's refusal just
+// before the login succeeds.
 func (s Steps) WithGuests(g Guests) Steps {
 	c := guestChecks{g}
 	return s.
 		After(StepLogin, Step{Name: StepAlreadyOnline, Run: c.alreadyOnline}).
+		Before(StepLoginSuccess, Step{Name: StepAllowlist, Run: c.allowlist}).
 		Before(StepLoginSuccess, Step{Name: StepServerFull, Run: c.serverFull}).
 		Before(StepLoginSuccess, Step{Name: StepPlugins, Run: c.plugins})
 }
@@ -203,6 +208,8 @@ func (s Steps) WithGuests(g Guests) Steps {
 const (
 	// StepAlreadyOnline refuses a player who is online.
 	StepAlreadyOnline = "already_online"
+	// StepAllowlist refuses a player the allowlist does not name.
+	StepAllowlist = "allowlist"
 	// StepServerFull refuses a login to a full server.
 	StepServerFull = "server_full"
 	// StepPlugins asks the plugins.
@@ -222,10 +229,18 @@ func (c guestChecks) alreadyOnline(_ context.Context, lg *Login) error {
 	return nil
 }
 
+// allowlist refuses players the allowlist does not name, with BDS's reason.
+func (c guestChecks) allowlist(_ context.Context, lg *Login) error {
+	if allowed, _ := c.guests.Admits(lg); !allowed {
+		return Refuse(packet.DisconnectReasonNotAllowed, "", errors.New("not on the allowlist"))
+	}
+	return nil
+}
+
 // serverFull refuses players beyond MaxPlayers, as BDS does after
-// encryption with ServerFull.
-func (c guestChecks) serverFull(_ context.Context, _ *Login) error {
-	if c.guests.IsFull() {
+// encryption with ServerFull, but those the allowlist lets in all the same.
+func (c guestChecks) serverFull(_ context.Context, lg *Login) error {
+	if _, pastLimit := c.guests.Admits(lg); !pastLimit && c.guests.IsFull() {
 		return Refuse(packet.DisconnectReasonServerFull, "", errors.New("server full"))
 	}
 	return nil

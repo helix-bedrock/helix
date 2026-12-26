@@ -79,6 +79,8 @@ var all = []command.Spec{
 	recipeSpec,
 	placeSpec,
 	packStackSpec,
+	allowlistSpec,
+	reloadConfigSpec, reloadPacketLimitsSpec,
 	damageSpec,
 	replaceItemSpec,
 	inputPermissionSpec,

@@ -42,6 +42,7 @@ import (
 	"github.com/helix-bedrock/helix/game/scoreboard"
 	"github.com/helix-bedrock/helix/game/tickingarea"
 	"github.com/helix-bedrock/helix/game/weather"
+	"github.com/helix-bedrock/helix/server/allowlist"
 	"github.com/helix-bedrock/helix/server/network"
 	"github.com/helix-bedrock/helix/server/ops"
 	"github.com/helix-bedrock/helix/server/pack"
@@ -161,6 +162,10 @@ type HostConfig struct {
 	// player its permission level; online players get a new level when it changes. Nil leaves
 	// players at the level they were saved with.
 	Operators *ops.List
+	// Allowlist is the server's allowlist, for /allowlist and who may join a full server. Nil: none.
+	Allowlist *allowlist.List
+	// ReloadPacketLimits reads the packet limits' file again. Nil: there is none.
+	ReloadPacketLimits func() error
 	// DefaultPermission is the permission level of players joining for the first time: visitor,
 	// member or operator. Nil means member.
 	DefaultPermission *ops.Level
@@ -258,6 +263,9 @@ type Host struct {
 	circuits CircuitHooks
 	// operators is HostConfig.Operators: the operator list; nil for none.
 	operators *ops.List
+	// allowlist and reloadPacketLimits are HostConfig's; nil for none.
+	allowlist          *allowlist.List
+	reloadPacketLimits func() error
 	// packs is HostConfig.Packs. Never changed.
 	packs pack.Stack
 	// board is the world's scoreboard; its changes are sent to the players (host_scoreboard.go).
@@ -437,6 +445,8 @@ func NewHost(conf HostConfig, setup *Setup) (*Host, error) {
 		entityLoot:         t.entityLoot,
 		foods:              item.Foods(conf.Registry.Items),
 		operators:          conf.Operators,
+		allowlist:          conf.Allowlist,
+		reloadPacketLimits: conf.ReloadPacketLimits,
 		packs:              conf.Packs,
 	}
 	h.mobFoods = mobFoodTable(h.foods)
@@ -633,7 +643,7 @@ func (h *Host) playerDone() {
 // online or the server is full, and says which. Global owner only.
 func (h *Host) admit(p *Player) (dup, full bool) {
 	_, dup = h.global.players[p.uuid]
-	full = len(h.global.players) >= h.MaxPlayers()
+	full = len(h.global.players) >= h.MaxPlayers() && !h.joinsFull(p)
 	if !dup && !full {
 		h.global.add(p)
 	}

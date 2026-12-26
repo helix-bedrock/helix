@@ -82,6 +82,9 @@ func TestSettingsReachConfig(t *testing.T) {
 			t.Errorf("%s: %v, %v", key, field(c), err)
 		}
 	}
+	if c, err := load(t, config.KeyAllowList, "true"); err != nil || !c.Allowlist {
+		t.Errorf("%s: %v, %v", config.KeyAllowList, c.Allowlist, err)
+	}
 	if c, err := load(t, config.KeySubChunkRate, "2048"); err != nil || c.SubChunkRate != 2048 {
 		t.Errorf("%s: %d, %v", config.KeySubChunkRate, c.SubChunkRate, err)
 	}

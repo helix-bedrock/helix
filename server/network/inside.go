@@ -2,6 +2,7 @@ package network
 
 import (
 	"net/http"
+	"sync/atomic"
 
 	"github.com/helix-bedrock/helix/internal/inside"
 	"github.com/helix-bedrock/nethernet/discovery"
@@ -34,11 +35,12 @@ func InsideNetherNet(k inside.Key, tr Transport) NetherNetInside {
 // whether it is over a limit and whether the player floods the server. A Key that is not valid, or
 // a conf that limits nothing, gets nil.
 func InsideLimits(k inside.Key, conf PacketLimits) func(id uint32, now int64) (over, flood bool) {
-	table := newLimitTable(conf)
-	if !k.Valid() || table == nil {
+	var limits atomic.Pointer[limitTable]
+	limits.Store(newLimitTable(conf))
+	if !k.Valid() || limits.Load() == nil {
 		return nil
 	}
-	l := newPacketLimiter(table)
+	l := newPacketLimiter(&limits)
 	return func(id uint32, now int64) (over, flood bool) {
 		v := l.count(id, now)
 		return v.over, v.flood

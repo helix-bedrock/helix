@@ -25,6 +25,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/helix-bedrock/helix/server/skin"
@@ -135,7 +136,7 @@ type Listener struct {
 	sem   chan struct{}
 	guard *Guard
 	// limits is nil when packets are not limited.
-	limits *limitTable
+	limits atomic.Pointer[limitTable]
 
 	incoming chan *Conn
 	closed   chan struct{}
@@ -184,7 +185,8 @@ func New(conf Config) (*Listener, error) {
 		steps = DefaultSteps()
 	}
 	ctx, cancel := context.WithCancel(context.Background())
-	l := &Listener{conf: conf, log: conf.Log, steps: steps, incoming: make(chan *Conn), closed: make(chan struct{}), ctx: ctx, cancel: cancel, pending: map[string]*Login{}, guard: NewGuard(conf.Guard), limits: newLimitTable(conf.PacketLimits)}
+	l := &Listener{conf: conf, log: conf.Log, steps: steps, incoming: make(chan *Conn), closed: make(chan struct{}), ctx: ctx, cancel: cancel, pending: map[string]*Login{}, guard: NewGuard(conf.Guard)}
+	l.limits.Store(newLimitTable(conf.PacketLimits))
 	if conf.MaxLogins > 0 {
 		l.sem = make(chan struct{}, conf.MaxLogins)
 	}
@@ -399,8 +401,8 @@ func (l *Listener) login(t conn.Transport) {
 		return
 	}
 	pc := &Conn{c: c, login: lg}
-	if l.limits != nil {
-		pc.limiter = newPacketLimiter(l.limits)
+	if l.limits.Load() != nil {
+		pc.limiter = newPacketLimiter(&l.limits)
 	}
 	select {
 	case l.incoming <- pc:

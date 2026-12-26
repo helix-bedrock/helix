@@ -186,6 +186,8 @@ func serverConfig(conf Config, dir string, memory *network.Memory) helix.Config 
 		c.Log = slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelError}))
 	}
 	c.WorldsDir, c.LevelName = dir, levelName
+	// A sim reads no server folder and leaves no files in the one it runs in.
+	c.AllowlistFile, c.PacketLimitsFile = "", ""
 	c.WorldType = conf.WorldType
 	if c.WorldType == "" {
 		c.WorldType = generator.NameFlat

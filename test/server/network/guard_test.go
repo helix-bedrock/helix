@@ -2,8 +2,11 @@ package network_test
 
 import (
 	"bytes"
+	"fmt"
 	"log/slog"
 	"net"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -90,5 +93,27 @@ func TestLimitLogs(t *testing.T) {
 	}
 	if n := strings.Count(b.String(), "again"); n != 3 || b.Len() > 4000 {
 		t.Fatalf("%d lines, %d bytes", n, b.Len())
+	}
+}
+
+// TestPacketLimitsFile checks a file of limits holds at once and one that is wrong changes nothing.
+func TestPacketLimitsFile(t *testing.T) {
+	l, err := network.New(network.Config{PacketLimits: network.DefaultPacketLimits(), Log: slog.New(slog.DiscardHandler)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = l.Close() }()
+	path := filepath.Join(t.TempDir(), network.PacketLimitsFileName)
+	if err := l.LoadPacketLimits(path); err != nil {
+		t.Errorf("no file: %v", err)
+	}
+	const group = `{"limitGroups":[{"minecraftPacketIds":[9],"algorithm":{"name":"BucketPacketLimitAlgorithm","params":{"drainRatePerSec":1,"maxBucketSize":%d}}}]}`
+	for size, ok := range []bool{false, true} {
+		if err := os.WriteFile(path, fmt.Appendf(nil, group, size), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if err := l.LoadPacketLimits(path); (err == nil) != ok {
+			t.Errorf("bucket size %d: %v, want success %v", size, err, ok)
+		}
 	}
 }
