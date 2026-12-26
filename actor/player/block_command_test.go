@@ -22,7 +22,7 @@ func commandWorld(t *testing.T) (*Player, *world.Dimension) {
 	p.abilities.SetGameMode(GameModeCreative, GameModeCreative)
 	p.abilities.SetPermission(PermissionOperator)
 	p.s.ruleSet.Load().CommandBlocksEnabled, p.s.ruleSet.Load().CommandBlockOutput, p.s.ruleSet.Load().MaxCommandChainLength = true, true, 65535
-	waitRegion(t, d, func(*world.Region) bool { return p.entity.Region() != nil })
+	waitPlayer(t, d, p)
 	return p, d
 }
 

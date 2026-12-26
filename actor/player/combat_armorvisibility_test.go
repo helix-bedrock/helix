@@ -16,7 +16,7 @@ func TestArmorVisibility(t *testing.T) {
 	p.flush = func() {}
 	p.entity = d.NewEntity(world.EntityConfig{UniqueID: 2, RuntimeID: p.s.runtimeIDs.Add(1), Pos: mgl32.Vec3{4, 0, 5}, Owner: p})
 	d.Add(p.entity)
-	waitRegion(t, d, func(*world.Region) bool { return p.entity.Region() != nil })
+	waitPlayer(t, d, p)
 	onRegion(d, func(*world.Region) {
 		handleToggleArmorVisibility(p, &packet.PlayerToggleArmorVisibilityRequest{HideArmor: true})
 		p.tickArmorVisibility()

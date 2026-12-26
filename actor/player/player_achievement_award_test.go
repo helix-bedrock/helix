@@ -32,7 +32,7 @@ func awardWorld(t *testing.T) (p *Player, d *world.Dimension, at mgl32.Vec3, awa
 		UniqueID: p.uniqueID, RuntimeID: p.s.runtimeIDs.Add(1), Pos: at.Add(mgl32.Vec3{0, posHeight, 0}), Viewer: p.viewer, Owner: p,
 	})
 	d.Add(p.entity)
-	waitRegion(t, d, func(*world.Region) bool { return p.entity.Region() != nil })
+	waitPlayer(t, d, p)
 	return p, d, at, func(fn func(r *world.Region)) (ids []int32) {
 		onRegion(d, func(r *world.Region) {
 			p.unsent = func(pk packet.Packet) {

@@ -39,6 +39,13 @@ func waitRegion(t testing.TB, d *world.Dimension, cond func(r *world.Region) boo
 	regiontest.Wait(t, d, mcdb.ChunkPos{}, cond)
 }
 
+// waitPlayer waits until p is in the region owning chunk 0,0, where onRegion runs. A player starts in
+// a region of its own, which merges with that one a moment later: until then both tick at once.
+func waitPlayer(t *testing.T, d *world.Dimension, p *Player) {
+	t.Helper()
+	waitRegion(t, d, func(r *world.Region) bool { return p.entity.Region() == r })
+}
+
 // waitTicks waits until the region has ticked n more times.
 func waitTicks(t *testing.T, d *world.Dimension, n uint64) {
 	t.Helper()

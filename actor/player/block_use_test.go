@@ -16,7 +16,7 @@ func TestClickOpensDoors(t *testing.T) {
 	p, d := machineWorld(t)
 	p.abilities = DefaultAbilities()
 	blocks := p.s.reg.Blocks
-	waitRegion(t, d, func(*world.Region) bool { return p.entity.Region() != nil })
+	waitPlayer(t, d, p)
 	open := func(r *world.Region, pos cube.Pos) bool {
 		b, _ := r.Block(pos, 0)
 		v, _ := blocks.States(b)["open_bit"].(uint8)
