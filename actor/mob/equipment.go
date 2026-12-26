@@ -90,7 +90,9 @@ func equipmentNames(equip *[EquipSlots]behavior.Item, domain string, dst []strin
 // equipmentSlots are the equipment slots a filter domain names.
 func equipmentSlots(domain string, dst []int) []int {
 	switch domain {
-	case filtername.DomainHand, filtername.DomainMainHand:
+	case filtername.DomainHand:
+		return append(dst, EquipMainhand, EquipOffhand)
+	case filtername.DomainMainHand, filtername.DomainInteractionHand:
 		return append(dst, EquipMainhand)
 	case filtername.DomainOffhand:
 		return append(dst, EquipOffhand)

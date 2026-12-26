@@ -107,46 +107,67 @@ func (a playerActor) HasAbility(name string) bool {
 
 // Equipment appends the items in the slots a filter domain names.
 func (a playerActor) Equipment(domain string, dst []string) []string {
+	a.eachEquipped(domain, func(s ItemStack) { dst = append(dst, s.Name) })
+	return dst
+}
+
+// EquipmentEnchanted reports an item with the enchantment in the slots a filter domain names.
+func (a playerActor) EquipmentEnchanted(domain, enchantment string) bool {
+	has := false
+	a.eachEquipped(domain, func(s ItemStack) { has = has || a.p.s.stackEnchanted(s, enchantment) })
+	return has
+}
+
+// eachEquipped hands fn the items in the slots a filter domain names. Matching BDS, the hands are
+// both hands, and any slot is the hands and the armour, never the rest of the inventory.
+func (a playerActor) eachEquipped(domain string, fn func(s ItemStack)) {
 	p := a.p
-	add := func(s ItemStack) {
-		if !s.Empty() {
-			dst = append(dst, s.Name)
+	slot := func(inv *Inventory, i int) {
+		if inv != nil && i < inv.Size() {
+			if s := inv.Item(i); !s.Empty() {
+				fn(s)
+			}
 		}
 	}
-	armour := func(slot int) {
-		if inv := p.Armour(); inv != nil && slot < inv.Size() {
-			add(inv.Item(slot))
+	mainHand := func() {
+		if s := p.Held(); !s.Empty() {
+			fn(s)
+		}
+	}
+	armour := func() {
+		for i := range p.Armour().Size() {
+			slot(p.Armour(), i)
 		}
 	}
 	switch domain {
-	case filtername.DomainHand, filtername.DomainMainHand:
-		add(p.Held())
+	case filtername.DomainMainHand, filtername.DomainInteractionHand:
+		mainHand()
 	case filtername.DomainOffhand:
-		if inv := p.Offhand(); inv != nil && inv.Size() > 0 {
-			add(inv.Item(0))
-		}
+		slot(p.Offhand(), 0)
+	case filtername.DomainHand:
+		mainHand()
+		slot(p.Offhand(), 0)
 	case filtername.DomainHead:
-		armour(0)
+		slot(p.Armour(), 0)
 	case filtername.DomainTorso:
-		armour(1)
+		slot(p.Armour(), 1)
 	case filtername.DomainLeg:
-		armour(2)
+		slot(p.Armour(), 2)
 	case filtername.DomainFeet:
-		armour(3)
+		slot(p.Armour(), 3)
 	case filtername.DomainArmor:
-		for i := range 4 {
-			armour(i)
-		}
+		armour()
 	case filtername.DomainInventory:
 		for _, s := range p.inventories().main.Items() {
-			add(s)
+			if !s.Empty() {
+				fn(s)
+			}
 		}
-	default:
-		dst = a.Equipment(filtername.DomainOffhand, dst)
-		dst = a.Equipment(filtername.DomainArmor, dst)
-		dst = a.Equipment(filtername.DomainInventory, dst)
+	case filtername.DomainAny:
+		mainHand()
+		slot(p.Offhand(), 0)
+		armour()
 	}
-	return dst
 }
 
 // ItemTags are an item's tags from the registry.

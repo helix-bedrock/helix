@@ -128,6 +128,13 @@ type DamageHooks interface {
 	ItemDamaged(it behavior.Item) bool
 }
 
+// EnchantHooks answer whether an item has an enchantment, by its name with or without the
+// namespace: like damage, enchantments are in the stack's Data. The filter tests about enchanted
+// equipment ask it.
+type EnchantHooks interface {
+	ItemEnchanted(it behavior.Item, enchantment string) bool
+}
+
 // Hooks are what the engine does for one mob: its packets and its effects on others. They
 // run on the region's goroutine, never while mobs think.
 type Hooks interface {

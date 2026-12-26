@@ -1,6 +1,8 @@
 package player
 
 import (
+	"log/slog"
+
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/entity/path"
 	"github.com/helix-bedrock/helix/block/circuit"
@@ -31,6 +33,8 @@ type HostInside struct {
 	EntityLoot **loot.EntityTables
 	// SetUpMobs gives the host its mobs and its villages.
 	SetUpMobs func()
+	// MobLog has the host's mobs log to l. Call it before a mob is made.
+	MobLog func(l *slog.Logger)
 	// StartGlobal starts the goroutine that owns the player list; panicked is told of its panics, and
 	// stop ends it. SetOnline makes ps the players online, after StartGlobal.
 	StartGlobal func(panicked func(v any, stack []byte)) (stop func())
@@ -142,7 +146,7 @@ func InsideHost(k inside.Key, s *Host) *HostInside {
 		return nil
 	}
 	return &HostInside{
-		Difficulty: s.difficulty.Store, Overworld: &s.overworld, EntityLoot: &s.entityLoot, SetUpMobs: s.setUpMobs,
+		Difficulty: s.difficulty.Store, Overworld: &s.overworld, EntityLoot: &s.entityLoot, SetUpMobs: s.setUpMobs, MobLog: func(l *slog.Logger) { s.mobs.Log = l },
 		StartGlobal: func(panicked func(v any, stack []byte)) func() {
 			s.global = newGlobal(panicked)
 			if s.game != nil {

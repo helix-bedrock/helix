@@ -167,6 +167,10 @@ func (m *Mob) Role() string {
 	return m.states.Dweller.DwellerRole
 }
 
+// raider reports a mob that takes part in raids: its village role is hostile, which a raid
+// captain's group and the raid's waves give it.
+func (m *Mob) raider() bool { return m.Role() == village.RoleHostile }
+
 // Nitwit reports the nitwit family, which never takes a job site.
 func (m *Mob) Nitwit() bool { return slices.Contains(m.families, family.Nitwit) }
 

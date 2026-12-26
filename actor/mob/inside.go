@@ -152,3 +152,12 @@ func InsideTester(k inside.Key, t definition.Tester) (self, other behavior.Actor
 	}
 	return s.self, s.other, true
 }
+
+// InsideTesterOf gives the engine's own tests the tester m's filters run with, about m and other,
+// nil for none. A Key that is not valid gets nil.
+func InsideTesterOf(k inside.Key, m *Mob, other behavior.Actor) definition.Tester {
+	if !k.Valid() {
+		return nil
+	}
+	return m.tester(other)
+}

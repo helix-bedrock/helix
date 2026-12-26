@@ -11,17 +11,18 @@ import (
 	"github.com/helix-bedrock/entity/componentname"
 	"github.com/helix-bedrock/entity/definition"
 	"github.com/helix-bedrock/entity/filtername"
+	"github.com/helix-bedrock/entity/sensor"
+	"github.com/helix-bedrock/helix-data/enchantname"
 	"github.com/helix-bedrock/helix-data/identifier"
 	"github.com/helix-bedrock/helix-data/itemname"
+	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/world/cube"
 )
 
 // The filter tests beyond the core ones in host.go, by what answers them: the mob itself (or
-// another mob's snapshot), a player (PlayerInfo), or the world around the mob (Env). Written
-// from the test names and vanilla's use of them, not yet checked against BDS 1.26.60's filter
-// test classes one by one. Mobs have no equipment, riders, owners, effects or name tags yet,
-// so those tests answer as BDS would for a mob without them.
+// another mob's snapshot), a player (PlayerInfo), or the world around the mob (Env). Those that
+// say so match BDS; the others are written from their names and vanilla's use of them.
 
 // PlayerInfo is what the filter tests ask about a player beyond behavior.Actor. The player
 // package's actor implements it. Its methods only read and may run while mobs think.
@@ -36,9 +37,12 @@ type PlayerInfo interface {
 	// HasAbility reports one of the player's abilities by its filter name (instabuild,
 	// invulnerable, flying, mayfly and the rest).
 	HasAbility(name string) bool
-	// Equipment appends the items in the slots a filter domain names ("hand", "main_hand",
-	// "offhand", "head", "torso", "leg", "feet", "armor", "inventory", "any").
+	// Equipment appends the items in the slots a filter domain names (filtername's Domain
+	// words).
 	Equipment(domain string, dst []string) []string
+	// EquipmentEnchanted reports an item with the enchantment in the slots a filter domain
+	// names.
+	EquipmentEnchanted(domain, enchantment string) bool
 	// ItemTags are an item's tags.
 	ItemTags(item string) []string
 }
@@ -47,6 +51,8 @@ type PlayerInfo interface {
 const (
 	flagOnFire   = protocol.EntityDataFlagOnFire
 	flagSleeping = protocol.EntityDataFlagSleeping
+	// flagInvisible is an entity nobody sees, as with the invisibility effect.
+	flagInvisible = protocol.EntityDataFlagInvisible
 )
 
 const (
@@ -89,13 +95,12 @@ func (t tester) more(test *definition.Test, a behavior.Actor, m *Mob, s *Snapsho
 		}
 		return definition.CompareBool(op, t.equipped(p, test, true), true), true
 	case filtername.AllSlotsEmpty:
-		var empty bool
-		if eq := mobEquip(m, s); eq != nil {
-			empty = len(equipmentNames(eq, domainOf(test), nil)) == 0
-		} else {
-			empty = p == nil || len(p.Equipment(domainOf(test), nil)) == 0
+		// Matches BDS: the value names the slots, and only the operator turns the answer round.
+		slots := test.Text()
+		if slots == "" {
+			slots = filtername.DomainAny
 		}
-		return definition.CompareBool(op, empty, test.Bool()), true
+		return definition.CompareBool(op, t.firstItem(slots, p, m, s) == "", true), true
 	case filtername.IsSneakHeld, filtername.IsSneaking:
 		return definition.CompareBool(op, p != nil && p.Sneaking(), test.Bool()), true
 	case filtername.IsSprinting:
@@ -108,13 +113,8 @@ func (t tester) more(test *definition.Test, a behavior.Actor, m *Mob, s *Snapsho
 		return definition.CompareBool(op, a.Vehicle() != behavior.NoID, test.Bool()), true
 	case filtername.HasRangedWeapon:
 		// As BDS: a bow or crossbow in the main hand.
-		var hand []string
-		if eq := mobEquip(m, s); eq != nil {
-			hand = equipmentNames(eq, filtername.DomainHand, nil)
-		} else if p != nil {
-			hand = p.Equipment(filtername.DomainHand, nil)
-		}
-		ranged := slices.ContainsFunc(hand, func(n string) bool { return n == itemname.Bow || n == itemname.Crossbow })
+		held := t.firstItem(filtername.DomainMainHand, p, m, s)
+		ranged := held == itemname.Bow || held == itemname.Crossbow
 		return definition.CompareBool(op, ranged, test.Bool()), true
 	case filtername.IsOwner:
 		// The subject owns the mob running the filter.
@@ -154,9 +154,39 @@ func (t tester) more(test *definition.Test, a behavior.Actor, m *Mob, s *Snapsho
 		return definition.CompareBool(op, hasNameTag(a), test.Bool()), true
 	case filtername.IsAvoidingMobs:
 		return definition.CompareBool(op, a.Flag(behavior.FlagAvoidingMobs), test.Bool()), true
-	case filtername.HasSameEquipmentInSlotAs, filtername.HasTradeSupply:
-		// Not hooked up yet: comparing what two actors wear, and whether a trader has offers left.
-		return definition.CompareBool(op, false, test.Bool()), true
+	case filtername.HasSameEquipmentInSlotAs:
+		// Matches BDS: what the subject holds against what the mob the filter belongs to
+		// holds; two empty slots are not the same.
+		slot := domainOf(test)
+		own := t.firstItem(slot, nil, t.m, nil)
+		same := own != "" && own == t.firstItem(slot, p, m, s)
+		return definition.CompareBool(op, same, test.Bool()), true
+	case filtername.HasTradeSupply:
+		return definition.CompareBool(op, m != nil && m.tradeSupply(), test.Bool()), true
+	case filtername.HasDamage:
+		return definition.CompareBool(op, m != nil && m.lastDamageIs(test.Text()), true), true
+	case filtername.TakingFireDamage:
+		last, ok := lastDamage(m)
+		return definition.CompareBool(op, ok && last.Cause == CauseFire, test.Bool()), true
+	case filtername.OnHotBlock:
+		return definition.CompareBool(op, m != nil && m.onHotBlock, test.Bool()), true
+	case filtername.IsVisible:
+		return definition.CompareBool(op, !a.Flag(flagInvisible), test.Bool()), true
+	case filtername.IsRaider:
+		raids := m != nil && m.raider() || s != nil && s.raider
+		return definition.CompareBool(op, raids, test.Bool()), true
+	case filtername.HasSilkTouch:
+		silk := t.enchanted(filtername.DomainMainHand, enchantname.SilkTouch, p, m, s)
+		return definition.CompareBool(op, silk, test.Bool()), true
+	case filtername.ActorHasItemWithEnchantmentInSlot:
+		return definition.CompareBool(op, t.enchanted(domainOf(test), test.Text(), p, m, s), true), true
+	case filtername.OwnerDistance:
+		// Matches BDS: only a player counts as the owner.
+		owner := t.m.actor(ownerOf(m))
+		return owner != nil && owner.IsPlayer() && definition.Compare(op, dist(a.Pos(), owner.Pos()), test.Float()), true
+	case filtername.HomeDistance:
+		d, ok := m.homeDistance()
+		return ok && definition.Compare(op, d, test.Float()), true
 	case filtername.HasMobEffect:
 		return definition.CompareBool(op, t.hasMobEffect(a, m, s, test.Text()), true), true
 	case filtername.Trusts:
@@ -251,6 +281,8 @@ func (t tester) more(test *definition.Test, a behavior.Actor, m *Mob, s *Snapsho
 	case filtername.IsBrightness:
 		b := float32(r.Brightness(at.Add(cube.Pos{0, 1, 0}), uint8(min(max(env.SkyDarken(r), 0), 15)))) / 15 //nolint:gosec // clamped
 		return definition.Compare(op, b, test.Float()), true
+	case filtername.IsInVillage:
+		return definition.CompareBool(op, t.m.rt.villageAt(r, pos), test.Bool()), true
 	case filtername.RedstoneStrengthAtPosition:
 		// Matches BDS: the redstone in the block of the subject's feet and what gives power into it.
 		return definition.Compare(op, float32(env.RedstonePower(r, at)), test.Float()), true
@@ -259,7 +291,29 @@ func (t tester) more(test *definition.Test, a behavior.Actor, m *Mob, s *Snapsho
 	case filtername.Weather, filtername.WeatherAtPosition:
 		return definition.CompareBool(op, weatherIs(test.Text(), env.Rain(r), env.Thunder(r)), true), true
 	}
+	return t.unknown(test)
+}
+
+// unknown fails a test nothing here answers, and tells the log.
+func (t tester) unknown(test *definition.Test) (pass, resolved bool) {
+	t.m.rt.Log.Debug(UnknownTest, "type", t.m.typ, "test", test.Name)
 	return false, true
+}
+
+// UnknownTest is the log message about a filter test the runtime has no answer for.
+const UnknownTest = "mob filter test not known"
+
+// villageAt reports a village around p. Runs: any core, read only.
+func (rt *Runtime) villageAt(r *world.Region, p behavior.Vec3) bool {
+	if rt.Villages == nil {
+		return false
+	}
+	mgr := rt.Villages.Manager(r)
+	if mgr == nil {
+		return false
+	}
+	_, ok := mgr.At(p)
+	return ok
 }
 
 // boxHasBlock is in_block for an actor, matching BDS: the named block in either layer of any
@@ -299,7 +353,7 @@ func (t tester) blockTest(test *definition.Test) (pass, resolved bool) {
 		wet := ok && t.m.rt.Blocks.reg.Properties(id).Material == materialWater
 		return definition.CompareBool(test.Operator, wet, test.Bool()), true
 	}
-	return false, true
+	return t.unknown(test)
 }
 
 // equipped is has_equipment and has_equipment_tag: an item (or an item with the tag) in the
@@ -410,12 +464,83 @@ func weatherIs(v string, rain, thunder float32) bool {
 	return false
 }
 
-// domainOf is the equipment a test looks at, any when it does not say.
+// domainOf is the equipment a test looks at, by its word or its number, any when it does not say.
 func domainOf(test *definition.Test) string {
 	if d := test.DomainText(); d != "" {
 		return d
 	}
+	if n, ok := test.DomainNumber(); ok {
+		if d, ok := filtername.DomainNumbered(n); ok {
+			return d
+		}
+	}
 	return filtername.DomainAny
+}
+
+// firstItem is the name of the first item in the slots a domain names, of the player or the mob
+// behind a test's subject; empty when they hold nothing.
+func (t tester) firstItem(domain string, p PlayerInfo, m *Mob, s *Snapshot) string {
+	var buf [EquipSlots]string
+	items := buf[:0]
+	if eq := mobEquip(m, s); eq != nil {
+		items = equipmentNames(eq, domain, items)
+	} else if p != nil {
+		items = p.Equipment(domain, items)
+	}
+	if len(items) == 0 {
+		return ""
+	}
+	return items[0]
+}
+
+// enchanted reports an item with the enchantment in the slots a domain names, of the player or
+// the mob behind a test's subject.
+func (t tester) enchanted(domain, enchantment string, p PlayerInfo, m *Mob, s *Snapshot) bool {
+	eq := mobEquip(m, s)
+	if eq == nil {
+		return p != nil && p.EquipmentEnchanted(domain, enchantment)
+	}
+	h, ok := t.m.hooks.(EnchantHooks)
+	if !ok {
+		return false
+	}
+	var buf [EquipSlots]int
+	for _, k := range equipmentSlots(domain, buf[:0]) {
+		if it := eq[k]; !it.Empty() && h.ItemEnchanted(it, enchantment) {
+			return true
+		}
+	}
+	return false
+}
+
+// lastDamage is the damage the mob's damage sensor recorded last, false without a sensor.
+func lastDamage(m *Mob) (sensor.LastDamage, bool) {
+	if m == nil || m.sensors == nil || m.sensors.Damage == nil {
+		return sensor.LastDamage{}, false
+	}
+	return m.sensors.Damage.Last(), true
+}
+
+// lastDamageIs is has_damage: the damage the damage sensor deals with was enough to kill
+// ([filtername.DamageFatal]) or had the cause.
+func (m *Mob) lastDamageIs(what string) bool {
+	last, ok := lastDamage(m)
+	if !ok {
+		return false
+	}
+	if what == filtername.DamageFatal {
+		return last.Fatal
+	}
+	cause, known := DamageCauseNamed(what)
+	return known && last.Cause == cause
+}
+
+// ownerOf is the owner of the mob, NoID for a subject that is not the mob itself.
+func ownerOf(m *Mob) behavior.ID {
+	if m == nil {
+		return behavior.NoID
+	}
+	return m.owner
 }
 
 func dist(a, b behavior.Vec3) float32 {

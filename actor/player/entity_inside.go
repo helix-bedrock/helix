@@ -3,6 +3,7 @@ package player
 import (
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/entity/behavior"
+	"github.com/helix-bedrock/entity/definition"
 	"github.com/helix-bedrock/helix/actor/mob"
 	"github.com/helix-bedrock/helix/internal/inside"
 	"github.com/helix-bedrock/helix/world"
@@ -43,6 +44,8 @@ type MobInside struct {
 	PushWithWeapon func(p *Player)
 	// LeaveVillage tells its village that the player by killed it, nil for none.
 	LeaveVillage func(r *world.Region, by *Player)
+	// Tester is what the mob's filters run with, about it and the other entity, nil for none.
+	Tester func(other *world.Entity) definition.Tester
 }
 
 // InsideMob returns the private state of m, or nil for a key that opens nothing.
@@ -61,6 +64,12 @@ func InsideMob(k inside.Key, m *Mob) *MobInside {
 			m.wither.Spawn = 0
 			return true
 		}, SetItem: m.setItem, Metadata: m.metadata, Save: func() (chunk.Entity, bool) { return m.saveEntity(m.entity) }, Wear: m.wearItem,
+		Tester: func(other *world.Entity) definition.Tester {
+			if other == nil {
+				return mob.InsideTesterOf(k, m.m, nil)
+			}
+			return mob.InsideTesterOf(k, m.m, actorOf(other))
+		},
 		Touch: func(r *world.Region, lo, hi mgl32.Vec3) {
 			m.s.tickHazardsFrom(r, m, lo, hi, mgl32.Vec3{}, m.s.touching(r, lo, hi))
 		},

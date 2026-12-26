@@ -431,6 +431,8 @@ type Snapshot struct {
 	// name tag. Both are for filter tests of other mobs.
 	leashHolder behavior.ID
 	named       bool
+	// raider is set for a mob that takes part in raids, for other mobs' is_raider tests.
+	raider bool
 	// equip is the equipment, for other mobs' has_equipment tests.
 	equip [EquipSlots]behavior.Item
 	// lovePartner, loveLeader, willing and breedFood are the make_love state (love.go).
@@ -502,6 +504,7 @@ func (m *Mob) snapshot() {
 	s.trusted, s.hasTrust = m.trusted, m.hasTrust()
 	s.chasing, s.inCaravan, s.caravanHead, s.caravanTail = m.chasing, m.InCaravan(), m.caravanHead, m.caravanTail
 	s.leashHolder, s.named = m.leashHolder, m.Named()
+	s.raider = m.raider()
 	s.riders, s.vehicle = append(s.riders[:0], m.ride.riders...), m.ride.vehicle
 	s.offering, s.offerTicks = m.transport.offering, m.transport.offerTicks
 	s.rideable = m.ride.seats != nil

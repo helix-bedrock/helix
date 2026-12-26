@@ -118,6 +118,22 @@ func (m *Mob) boundToHeart() bool {
 	return !loaded || m.rt.Blocks.reg.Name(b) == blockname.CreakingHeart
 }
 
+// homeDistance is home_distance, matching BDS: how far the mob's feet are from the middle of the
+// bottom of its home block. False for a subject that is not the mob itself, without a home and in
+// another dimension.
+func (m *Mob) homeDistance() (float32, bool) {
+	if m == nil {
+		return 0, false
+	}
+	p, dim, ok := m.HomeAt()
+	if !ok || dim != m.Dimension() {
+		return 0, false
+	}
+	b := m.body.Box
+	feet := behavior.Vec3{X: (b.Min.X + b.Max.X) / 2, Y: b.Min.Y, Z: (b.Min.Z + b.Max.Z) / 2}
+	return dist(feet, behavior.Vec3{X: float32(p.X) + 0.5, Y: float32(p.Y), Z: float32(p.Z) + 0.5}), true
+}
+
 // BlockEventEnv is what an engine whose blocks answer entity events implements on its Env:
 // a trigger aimed at a block (target "block"), such as a bee's minecraft:bee_returned_to_hive
 // on its hive.

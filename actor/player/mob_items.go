@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/helix-bedrock/entity/behavior"
+	"github.com/helix-bedrock/helix-data/identifier"
 	"github.com/helix-bedrock/helix-data/itemname"
 	"github.com/helix-bedrock/helix/actor/mob"
 	"github.com/helix-bedrock/helix/game/item"
@@ -465,3 +466,19 @@ var _ behavior.ItemRules = itemRules{}
 
 // ItemDamaged implements mob.DamageHooks: the stack has taken damage.
 func (m *Mob) ItemDamaged(it behavior.Item) bool { return realStack(it).Damage() > 0 }
+
+// ItemEnchanted implements mob.EnchantHooks: the stack has the enchantment.
+func (m *Mob) ItemEnchanted(it behavior.Item, enchantment string) bool {
+	return m.s.stackEnchanted(realStack(it), enchantment)
+}
+
+// stackEnchanted reports the stack has the enchantment with the name, with or without the
+// namespace.
+func (s *Host) stackEnchanted(st ItemStack, enchantment string) bool {
+	name, has := identifier.Short(enchantment), false
+	st.EachEnchant(func(id, _ int16) {
+		e, ok := s.game.enchant(id)
+		has = has || ok && identifier.Short(e.Name) == name
+	})
+	return has
+}

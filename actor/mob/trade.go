@@ -1,6 +1,8 @@
 package mob
 
 import (
+	"slices"
+
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/entity/componentname"
 	"github.com/helix-bedrock/entity/definition"
@@ -43,6 +45,8 @@ type TradeWant struct {
 // tradeState is the mob's trade state.
 type tradeState struct {
 	wants []TradeWant
+	// made is set once the engine made the offers.
+	made bool
 }
 
 // TradeTable is minecraft:economy_trade_table, nil without one. A villager loses it when it
@@ -119,8 +123,22 @@ func (m *Mob) SetTradingPlayer(id behavior.ID) {
 	m.setData(DataTradeTarget, int64(id))
 }
 
-// SetTradeWants gives the mob what its offers want and sell. Runs: outside its think.
-func (m *Mob) SetTradeWants(w []TradeWant) { m.trade.wants = append(m.trade.wants[:0], w...) }
+// SetTradeWants gives the mob what its offers want and sell, nil when it has none yet.
+// Runs: outside its think.
+func (m *Mob) SetTradeWants(w []TradeWant) {
+	m.trade.wants, m.trade.made = append(m.trade.wants[:0], w...), w != nil
+}
+
+// tradeSupply is has_trade_supply, matching BDS: the mob trades and has an offer that is not
+// used up, or its offers are not made yet.
+func (m *Mob) tradeSupply() bool {
+	if !m.HasTradeTable() {
+		return false
+	}
+	return !m.trade.made || slices.ContainsFunc(m.trade.wants, func(w TradeWant) bool {
+		return w.MaxUses < 0 || w.Uses < w.MaxUses
+	})
+}
 
 // --- behavior.TradeInterested ---
 
