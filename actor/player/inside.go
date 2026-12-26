@@ -13,6 +13,7 @@ import (
 	"github.com/helix-bedrock/helix/block/copper"
 	"github.com/helix-bedrock/helix/block/fire"
 	"github.com/helix-bedrock/helix/game/aimassist"
+	"github.com/helix-bedrock/helix/game/container"
 	"github.com/helix-bedrock/helix/game/gamerule"
 	"github.com/helix-bedrock/helix/game/item"
 	"github.com/helix-bedrock/helix/game/loot"
@@ -124,7 +125,7 @@ func InsidePlayer(k inside.Key, st Start) (*Player, error) {
 		if s.attach, err = attach.New(st.Registry.Blocks); err != nil {
 			return nil, err
 		}
-		if s.furnaces, err = loadFurnaceFacts(); err != nil {
+		if s.furnaces, err = container.LoadFurnaceFacts(); err != nil {
 			return nil, err
 		}
 	}

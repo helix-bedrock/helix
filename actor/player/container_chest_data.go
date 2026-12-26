@@ -350,7 +350,7 @@ func (c *Chest) SaveData(pos cube.Pos) map[string]any {
 			m[transferCooldownTag] = c.cooldown
 		}
 		if c.furnace != nil {
-			c.furnace.save(m)
+			c.furnace.Save(m)
 		}
 		if c.brewing != nil {
 			c.brewing.save(m)

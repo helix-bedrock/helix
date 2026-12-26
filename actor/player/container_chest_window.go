@@ -4,6 +4,7 @@ import (
 	"slices"
 
 	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/helix/game/container"
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
@@ -309,7 +310,7 @@ func (p *Player) commitChestWork() {
 		if cur.Unchanged(s) {
 			continue
 		}
-		if c := p.windowChest(r); c != nil && c.furnace != nil && i == furnaceResult && !cur.Empty() && (s.Empty() || cur.StacksWith(s) && s.Count < cur.Count) {
+		if c := p.windowChest(r); c != nil && c.furnace != nil && i == container.FurnaceResult && !cur.Empty() && (s.Empty() || cur.StacksWith(s) && s.Count < cur.Count) {
 			c.resultTaken(r, p, *cur, int(cur.Count)-int(s.Count))
 		}
 		*cur = s

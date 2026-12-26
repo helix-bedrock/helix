@@ -10,6 +10,7 @@ import (
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/entityname"
 	"github.com/helix-bedrock/helix-data/itemname"
+	"github.com/helix-bedrock/helix/game/container"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
@@ -259,8 +260,11 @@ func TestKelpFuelAward(t *testing.T) {
 	waitRegion(t, d, func(r *world.Region) bool { c = p.s.chestAt(r, pos); return c != nil })
 	light := func(fuel string) func(*world.Region) {
 		return func(r *world.Region) {
-			c.items[furnaceFuel] = ItemStack{Name: fuel, Count: 2}
-			if !c.furnace.lightFuel(FurnaceInfo{Region: r, Pos: pos, Furnace: c.furnace}, func(FurnaceInfo, ItemStack) int32 { return 200 }) {
+			c.items[container.FurnaceInput] = ItemStack{Name: itemname.RawIron, Count: 1}
+			c.items[container.FurnaceFuel] = ItemStack{Name: fuel, Count: 2}
+			c.furnace.SetBurnTime(0, 0)
+			c.tickFurnace(r, pos)
+			if !c.furnace.Lit() {
 				t.Errorf("%s does not burn", fuel)
 			}
 		}

@@ -12,6 +12,7 @@ import (
 
 	"github.com/helix-bedrock/helix/block/sculk"
 	"github.com/helix-bedrock/helix/game/aimassist"
+	"github.com/helix-bedrock/helix/game/container"
 	"github.com/helix-bedrock/helix/game/item"
 	"github.com/helix-bedrock/helix/game/raid"
 	"github.com/helix-bedrock/helix/game/trade"
@@ -297,7 +298,7 @@ type Host struct {
 	// ores are the redstone ores, which light up when touched.
 	ores blockuse.Ores
 	// furnaces are BDS's fuel, experience and cook times.
-	furnaces *furnaceFacts
+	furnaces *container.FurnaceFacts
 	// discs is the music discs by item name.
 	discs map[string]data.MusicDisc
 	// drops holds what each block drops.
@@ -500,7 +501,7 @@ type hostTables struct {
 	connections *connect.Table
 	attach      *attach.Table
 	chests      *chestTable
-	furnaces    *furnaceFacts
+	furnaces    *container.FurnaceFacts
 	discs       map[string]data.MusicDisc
 	drops       *loot.Table
 	entityLoot  *loot.EntityTables
@@ -526,7 +527,7 @@ func loadHostTables(reg *registry.Registry) (t hostTables, err error) {
 	if t.entityLoot, err = loot.NewEntityTables(); err != nil {
 		return t, fmt.Errorf("player: entity loot: %w", err)
 	}
-	if t.furnaces, err = loadFurnaceFacts(); err != nil {
+	if t.furnaces, err = container.LoadFurnaceFacts(); err != nil {
 		return t, fmt.Errorf("player: furnaces: %w", err)
 	}
 	return t, nil

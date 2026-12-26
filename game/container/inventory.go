@@ -251,6 +251,20 @@ func (inv *Inventory[V, E]) changed(slot int) {
 	}
 }
 
+// AddOne returns what a slot that holds cur holds once one of s is put on it, false if it has
+// no room for it: limit is the most it may hold.
+func AddOne(cur, s item.Stack, limit uint8) (item.Stack, bool) {
+	switch {
+	case cur.Empty():
+		s.Count = 1
+		return s, true
+	case cur.StacksWith(s) && cur.Count < limit:
+		cur.Count++
+		return cur, true
+	}
+	return cur, false
+}
+
 // AddItem puts s in the inventory, on matching stacks first and then in empty slots, and
 // returns what did not fit.
 func (inv *Inventory[V, E]) AddItem(s item.Stack) item.Stack {

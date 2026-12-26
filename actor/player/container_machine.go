@@ -7,6 +7,7 @@ import (
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/statename"
 	"github.com/helix-bedrock/helix/block/circuit"
+	"github.com/helix-bedrock/helix/game/container"
 	"github.com/helix-bedrock/helix/game/item"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
@@ -34,7 +35,7 @@ type machineSpec struct {
 	// crafter makes recipes instead of giving out what it holds.
 	crafter bool
 	// furnace smelts: a furnace, blast furnace or smoker, lit or not.
-	furnace *furnaceKind
+	furnace *container.FurnaceKind
 	// brewing brews potions: a brewing stand.
 	brewing bool
 	// barrel shows open_bit while anyone has it open.
@@ -72,7 +73,7 @@ func (s *Host) loadMachine(pos cube.Pos, saved map[string]any, spec *machineSpec
 	c := s.newMachine(pos, spec)
 	c.saved = maps.Clone(saved)
 	if c.furnace != nil {
-		c.furnace.load(saved)
+		c.furnace.Load(c.saved)
 	}
 	for _, item := range item.Compounds(saved[nbtkey.Items]) {
 		slot, _ := item[nbtkey.Slot].(uint8)

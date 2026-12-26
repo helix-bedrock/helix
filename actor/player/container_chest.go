@@ -214,7 +214,7 @@ func (c *Chest) Kind() ContainerKind {
 	case c.machine.crafter:
 		return ContainerCrafter
 	case c.machine.furnace != nil:
-		return c.machine.furnace.kind
+		return c.machine.furnace.Kind
 	case c.machine.brewing:
 		return ContainerBrewingStand
 	case c.machine.barrel:

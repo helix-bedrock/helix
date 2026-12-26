@@ -177,7 +177,7 @@ func TestRuleExperience(t *testing.T) {
 		withRule(p, func(on bool) { p.s.ruleSet.Load().DoTileDrops = on }, func(on bool) {
 			setNamed(t, p, r, at, blockname.Furnace, nil)
 			c := p.s.chestAt(r, at)
-			c.furnace.storedXP = 5 * furnaceXPScale
+			c.furnace.SetStoredExperience(5)
 			c.furnaceBroken(r, at)
 			check("dotiledrops", "a broken furnace", on)
 		})
