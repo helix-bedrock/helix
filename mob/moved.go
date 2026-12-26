@@ -242,6 +242,9 @@ func DyedCarpet(a0 string) bool { return moved.DyedCarpet(a0) }
 // EffectHooks is mob.EffectHooks.
 type EffectHooks = moved.EffectHooks
 
+// EnchantHooks is mob.EnchantHooks.
+type EnchantHooks = moved.EnchantHooks
+
 // Env is mob.Env.
 type Env = moved.Env
 
@@ -372,6 +375,11 @@ func InsideMob(a0 inside.Key, a1 moved.Bare) (*moved.Mob, moved.Inside) {
 // InsideTester is mob.InsideTester.
 func InsideTester(a0 inside.Key, a1 definition.Tester) (self behavior.Actor, other behavior.Actor, ok bool) {
 	return moved.InsideTester(a0, a1)
+}
+
+// InsideTesterOf is mob.InsideTesterOf.
+func InsideTesterOf(a0 inside.Key, a1 *moved.Mob, a2 behavior.Actor) definition.Tester {
+	return moved.InsideTesterOf(a0, a1, a2)
 }
 
 // InstanceNames is mob.InstanceNames.
@@ -595,6 +603,9 @@ type TransformHooks = moved.TransformHooks
 
 // TransportEnv is mob.TransportEnv.
 type TransportEnv = moved.TransportEnv
+
+// UnknownTest is mob.UnknownTest.
+const UnknownTest = moved.UnknownTest
 
 // VehicleLeaver is mob.VehicleLeaver.
 type VehicleLeaver = moved.VehicleLeaver
