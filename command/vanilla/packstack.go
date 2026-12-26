@@ -57,9 +57,9 @@ func (c packStack) Run(src command.Source, out *command.Output) {
 	}
 	for _, p := range stack {
 		if c.Verbose.Set {
-			out.Print(fmt.Sprintf("Pack Name: %s\n  UUID: %s\n  Type: Behavior\n  Version: %s\n", p.Name, p.ID, p.Version))
+			out.Print(fmt.Sprintf("Pack Name: %s\n  UUID: %s\n  Type: Behavior\n  Version: %s\n\n", p.Name, p.ID, p.Version))
 		} else {
-			out.Print(fmt.Sprintf("%s (%s)", p.Name, p.Version))
+			out.Print(fmt.Sprintf("%s (%s)\n", p.Name, p.Version))
 		}
 	}
 	if len(stack) == 0 {
