@@ -160,13 +160,7 @@ func (sc *Scanner) done() bool {
 }
 
 // syntaxAt is a syntax error at the token from start.
-func (sc *Scanner) syntaxAt(start int) *ParseError {
-	end := start
-	for end < len(sc.Line) && sc.Line[end] != ' ' {
-		end++
-	}
-	return &ParseError{Full: sc.Full, Start: sc.Base + start, End: sc.Base + end, Syntax: true}
-}
+func (sc *Scanner) syntaxAt(start int) *ParseError { return sc.tokenError(start) }
 
 // failAt is a value error at start.
 func (sc *Scanner) failAt(start int, key string, params ...string) *ParseError {
@@ -572,7 +566,8 @@ func (m *matcher) read(sc *Scanner, p param) (reflect.Value, *ParseError) {
 		return reflect.ValueOf(w), nil
 	}
 	w, start, ok := sc.word()
-	if !ok {
+	if !ok || sc.Line[start] == '"' {
+		// Only what may be any text is read in quotes: BDS 1.26.70 refuses /help "give".
 		return reflect.Value{}, sc.syntaxAt(start)
 	}
 	switch p.kind {
@@ -636,7 +631,7 @@ func (m *matcher) read(sc *Scanner, p param) (reflect.Value, *ParseError) {
 		}
 		return reflect.ValueOf(CompareOperator(w)), nil
 	case kindEnum:
-		if i := strings.IndexByte(w, '['); i > 0 && p.enum.Type() == EnumBlock && sc.Line[start] != '"' {
+		if i := strings.IndexByte(w, '['); i > 0 && p.enum.Type() == EnumBlock {
 			// Block states may touch the block's name: stone["a"=1].
 			w, sc.i = w[:i], start+i
 		}

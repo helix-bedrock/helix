@@ -19,7 +19,7 @@ func TestSelectorArgs(t *testing.T) {
 
 		"@E": "@E", "@x": "@x", "@all": "@all", "@": "@", "@e[]": "]", "@e[": "end", "@e[type=cow": "end",
 		"@e[type=cow,]": "]", "@e[,type=cow]": ",", "@e[foo=1]": "foo", "@e[type]": "]", "@e[type cow]": "cow",
-		"@e[type=5]": "5", "@e[type=nosuch]": "nosuch", "@e[type=\"cow\"]": "\"cow\"]", "@e[name=]": "]", "@e[name=5]": "5",
+		"@e[type=5]": "5", "@e[type=nosuch]": "nosuch", "@e[type=\"cow\"]": "\"cow\"", "@e[name=]": "]", "@e[name=5]": "5",
 		"@e[name=a b]": "b", "@e[name=!!a]": "!", "@e[name=a+b]": "+b", "@e[tag=1.5]": "1.5", "@e[family=]": "]",
 		"@e[m = -1]": "-1", "@e[m=foo]": "foo", "@e[c=1.5]": "1.5", "@e[c=!1]": "!", "@e[dx=true]": "true", "@e[dx=~1]": "~1",
 		"@e[x=hi]": "hi", "@e[x=^3]": "^3", "@e[x=~ 1]": "1", "@e[r=1e3]": "1e3", "@e[l=-1]": "-1", "@e[scores={}]": "}",

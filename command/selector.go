@@ -134,7 +134,8 @@ func (sc *Scanner) tokenError(i int) *ParseError {
 }
 
 // tokenEnd is where the token starting at i in s ends: a word or number, "@" or "~" with
-// what belongs to it, one mark of a selector, or any other text up to a space.
+// what belongs to it, one mark of a selector, a quoted text with its quotes (or the rest,
+// when none ends it), or any other text up to a space.
 func tokenEnd(s string, i int) int {
 	if i >= len(s) {
 		return i
@@ -146,6 +147,11 @@ func tokenEnd(s string, i int) int {
 		return i + 1 + wordLen(s[i+1:])
 	case c == '~' || c == '^':
 		return i + 1 + numberLen(s[i+1:])
+	case c == '"':
+		if end := strings.IndexByte(s[i+1:], c); end >= 0 {
+			return i + end + 2
+		}
+		return len(s)
 	case wordLen(s[i:]) > 0:
 		return i + wordLen(s[i:])
 	}
