@@ -20,8 +20,6 @@ const (
 	// A dispensed item starts ejectReach from the block's centre towards its front,
 	// ejectLow above the bottom of the block when it faces a side.
 	ejectReach = 0.7
-	// transferCooldownTag is the saved hopper cooldown.
-	transferCooldownTag = "TransferCooldown"
 )
 
 // machineSpec is what makes each of these block entities differ.
@@ -81,14 +79,14 @@ func (s *Host) loadMachine(pos cube.Pos, saved map[string]any, spec *machineSpec
 			c.items[slot] = s.loadedItem(item)
 		}
 	}
-	c.cooldown, _ = saved[transferCooldownTag].(int32)
+	c.hopper.Load(c.saved)
 	if v, ok := saved[disabledSlotsTag].(int16); ok {
 		c.disabled = uint16(v) & allCrafterSlots //nolint:gosec // masked
 	}
 	if c.brewing != nil {
 		c.brewing.load(saved)
 	}
-	dropReadTags(c.saved, disabledSlotsTag, nbtkey.Items, transferCooldownTag)
+	dropReadTags(c.saved, disabledSlotsTag, nbtkey.Items)
 	return c
 }
 

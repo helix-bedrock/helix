@@ -7,6 +7,7 @@ import (
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix-data/itemname"
 	"github.com/helix-bedrock/helix-data/statename"
+	"github.com/helix-bedrock/helix/game/container"
 	"github.com/helix-bedrock/helix/game/item"
 	"github.com/helix-bedrock/helix/game/loot"
 	"github.com/helix-bedrock/helix/server/registry"
@@ -129,7 +130,7 @@ func (p *Player) blockDrops(r *world.Region, pos cube.Pos, block uint32) ([]Bloc
 		}
 	}
 	// A creative player's break leaves nothing, but BDS still drops a box with items in it
-	if c := p.s.chestAt(r, pos); p.creative() && p.s.rules().DoTileDrops && c != nil && c.shulker && !c.emptySlots(chestSize) {
+	if c := p.s.chestAt(r, pos); p.creative() && p.s.rules().DoTileDrops && c != nil && c.shulker && !container.SlotsEmpty(c.items[:]) {
 		items, _ := g.sys.Drops(p.s, block, p.breakContext(r, pos))
 		for _, it := range p.s.shulkerDrops(r, pos, items) {
 			drops = append(drops, NewBlockDrop(pos, it))

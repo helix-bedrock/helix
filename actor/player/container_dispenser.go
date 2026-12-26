@@ -371,8 +371,8 @@ func (c *Chest) giveOne(r *world.Region, to machineTarget, s ItemStack) bool {
 	if !c.putOne(r, to.chest, s) {
 		return false
 	}
-	if m := to.chest.machine; m != nil && m.hopper && to.chest.cooldown <= 0 {
-		to.chest.cooldown = c.s.redstone.Get().Hopper.FirstItemCooldown
+	if m := to.chest.machine; m != nil && m.hopper {
+		to.chest.hopper.WaitIfReady(c.s.redstone.Get().Hopper.FirstItemCooldown)
 	}
 	return true
 }

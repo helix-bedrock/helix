@@ -10,6 +10,7 @@ import (
 	"github.com/helix-bedrock/helix/actor/mob"
 	"github.com/helix-bedrock/helix/actor/vehicle"
 	"github.com/helix-bedrock/helix/block/shape"
+	"github.com/helix-bedrock/helix/game/container"
 	"github.com/helix-bedrock/helix/game/item"
 	"github.com/helix-bedrock/helix/game/ride"
 	"github.com/helix-bedrock/helix/internal/nbtnum"
@@ -384,7 +385,7 @@ func (m *Minecart) tickHopper(r *world.Region, pos mgl32.Vec3) {
 	m.hopperWait = m.s.redstone.Get().CartHopper.Every - 1
 	lo, hi := vehicle.CartBox(pos)
 	centre := world.BlockAt(mgl32.Vec3{pos[0], (lo[1] + hi[1]) / 2, pos[2]})
-	if !m.chest.fullSlots(m.chest.halfSize()) && m.chest.pullOrCollect(r, centre, &m.s.redstone.Get().Hopper) != hopperIdle {
+	if !container.SlotsFull(m.s.reg, m.chest.items[:m.chest.halfSize()]) && m.chest.pullOrCollect(r, centre, &m.s.redstone.Get().Hopper) != container.HopperIdle {
 		return
 	}
 	m.pickUpAround(r, lo, hi)

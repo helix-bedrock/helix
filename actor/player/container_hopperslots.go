@@ -1,6 +1,7 @@
 package player
 
 import (
+	"github.com/helix-bedrock/helix/game/container"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
 )
@@ -51,16 +52,11 @@ func (s *Host) putInSlots(r *world.Region, pos cube.Pos, b slotBlock, from itemH
 	}
 	limit := min(it.MaxStack(s.reg), b.slotLimit())
 	for i := range b.slotCount() {
-		next := b.slotItem(i)
-		switch {
-		case !b.mayPush(i, it):
+		if !b.mayPush(i, it) {
 			continue
-		case next.Empty():
-			next = it
-			next.Count = 1
-		case next.StacksWith(it) && next.Count < limit:
-			next.Count++
-		default:
+		}
+		next, ok := container.AddOne(b.slotItem(i), it, limit)
+		if !ok {
 			continue
 		}
 		if !s.mayTransfer(r, from, slotHolder(b, pos), it) {

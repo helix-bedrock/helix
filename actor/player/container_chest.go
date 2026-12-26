@@ -76,9 +76,8 @@ type Chest struct {
 	furnace *Furnace
 	// brewing is a brewing stand's own part.
 	brewing *BrewingStand
-	// cooldown and lastTick are a hopper's, in ticks.
-	cooldown int32
-	lastTick int64
+	// hopper is when a hopper moves items next.
+	hopper container.Hopper
 	// fromCart is if a hopper's last move took an item from a chest cart or chest boat.
 	fromCart bool
 	// transferRefused is set when a listener cancels a move out of these slots

@@ -347,7 +347,7 @@ func (c *Chest) SaveData(pos cube.Pos) map[string]any {
 	if c.machine != nil {
 		delete(m, nbtkey.Findable)
 		if c.machine.hopper {
-			m[transferCooldownTag] = c.cooldown
+			c.hopper.Save(m)
 		}
 		if c.furnace != nil {
 			c.furnace.Save(m)

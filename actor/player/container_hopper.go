@@ -9,6 +9,7 @@ import (
 	"github.com/helix-bedrock/helix-data/itemname"
 	"github.com/helix-bedrock/helix-data/statename"
 	"github.com/helix-bedrock/helix/block/circuit"
+	"github.com/helix-bedrock/helix/game/container"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/world/cube"
@@ -22,17 +23,9 @@ func (c *Chest) tickHopper(r *world.Region, pos cube.Pos, depth int) {
 	if gate := c.s.circuits.RedstoneTick; gate != nil && !gate(r) {
 		return
 	}
-	now := r.CurrentTick()
-	if c.lastTick >= now {
+	if !c.hopper.Due(r.CurrentTick()) {
 		return
 	}
-	c.lastTick = now
-	waited := c.cooldown <= 1
-	c.cooldown--
-	if !waited {
-		return
-	}
-	c.cooldown = 0
 	block, ok := r.Block(pos, 0)
 	if !ok {
 		return
@@ -46,10 +39,10 @@ func (c *Chest) tickHopper(r *world.Region, pos cube.Pos, depth int) {
 	}
 	conf := &c.s.redstone.Get().Hopper
 	switch c.moveItems(r, pos, front, conf) {
-	case hopperMoved:
-		c.cooldown = conf.MoveCooldown
-	case hopperPickedUp:
-		c.cooldown = conf.PickupCooldown
+	case container.HopperMoved:
+		c.hopper.Wait(conf.MoveCooldown)
+	case container.HopperPickedUp:
+		c.hopper.Wait(conf.PickupCooldown)
 	}
 }
 
@@ -88,57 +81,48 @@ func (c *Chest) hopperAt(r *world.Region, pos cube.Pos) *Chest {
 // Any other block only matters by where items can lie: on a slab or stair they are in
 // the box, on a full block just out of it. It says what the move did. BDS has one
 // cooldown for all of it, and both of Config's are that number by default.
-func (c *Chest) moveItems(r *world.Region, pos, front cube.Pos, conf *circuit.HopperConfig) hopperResult {
-	size := c.halfSize()
-	result := hopperIdle
+func (c *Chest) moveItems(r *world.Region, pos, front cube.Pos, conf *circuit.HopperConfig) container.HopperResult {
+	slots := c.items[:c.halfSize()]
+	result := container.HopperIdle
 	for range conf.ItemsPerMove {
-		if c.emptySlots(size) || !c.pushTo(r, front) && (front != pos.Side(cube.FaceDown) || !c.compostOne(r, front)) {
+		if container.SlotsEmpty(slots) || !c.pushTo(r, front) && (front != pos.Side(cube.FaceDown) || !c.compostOne(r, front)) {
 			break
 		}
-		result = hopperMoved
+		result = container.HopperMoved
 	}
 	c.fromCart = false
 	for range conf.ItemsPerMove {
-		if c.fullSlots(size) {
+		if container.SlotsFull(c.s.reg, slots) {
 			break
 		}
 		switch c.pullOrCollect(r, pos, conf) {
-		case hopperIdle:
+		case container.HopperIdle:
 			return result
-		case hopperPickedUp:
-			return hopperPickedUp
+		case container.HopperPickedUp:
+			return container.HopperPickedUp
 		}
-		result = hopperMoved
+		result = container.HopperMoved
 	}
 	return result
 }
 
-// hopperResult is what one hopper move did.
-type hopperResult uint8
-
-const (
-	hopperIdle hopperResult = iota
-	hopperMoved
-	hopperPickedUp
-)
-
 // pullOrCollect is the second half of a hopper's move: one item from the container or
 // cart above, or items in the box above unless the block above is a container.
-func (c *Chest) pullOrCollect(r *world.Region, pos cube.Pos, conf *circuit.HopperConfig) hopperResult {
+func (c *Chest) pullOrCollect(r *world.Region, pos cube.Pos, conf *circuit.HopperConfig) container.HopperResult {
 	above := pos.Side(cube.FaceUp)
 	if c.pullBoneMeal(r, above) {
-		return hopperMoved
+		return container.HopperMoved
 	}
 	if c.pullFrom(r, above) {
-		return hopperMoved
+		return container.HopperMoved
 	}
 	if b, ok := r.Block(above, 0); ok && containerBlock(c.s.reg.Blocks.Name(b)) {
-		return hopperIdle
+		return container.HopperIdle
 	}
 	if c.collectItems(r, pos, conf) {
-		return hopperPickedUp
+		return container.HopperPickedUp
 	}
-	return hopperIdle
+	return container.HopperIdle
 }
 
 // compostOne is a hopper facing down onto a composter with no container there (BDS's
@@ -186,27 +170,6 @@ func containerBlock(name string) bool {
 	return strings.HasSuffix(name, chestEnding) || blockfamily.ShulkerBox.Has(name)
 }
 
-// emptySlots reports whether it holds nothing.
-func (c *Chest) emptySlots(size int) bool {
-	for i := range size {
-		if !c.items[i].Empty() {
-			return false
-		}
-	}
-	return true
-}
-
-// fullSlots reports whether every slot holds a full stack.
-func (c *Chest) fullSlots(size int) bool {
-	for i := range size {
-		s := c.items[i]
-		if s.Empty() || s.Count < s.MaxStack(c.s.reg) {
-			return false
-		}
-	}
-	return true
-}
-
 // pushTo moves one item into the container at at. A hopper given its first item
 // waits, so a chain does not outrun itself.
 func (c *Chest) pushTo(r *world.Region, at cube.Pos) bool {
@@ -221,7 +184,7 @@ func (c *Chest) pushTo(r *world.Region, at cube.Pos) bool {
 
 // pushInto moves one item into a container.
 func (c *Chest) pushInto(r *world.Region, to *Chest) bool {
-	wasEmpty := to.machine != nil && to.machine.hopper && to.emptySlots(to.machine.size)
+	wasEmpty := to.machine != nil && to.machine.hopper && container.SlotsEmpty(to.items[:to.machine.size])
 	for i := range c.halfSize() {
 		s := c.items[i]
 		if s.Empty() {
@@ -233,10 +196,7 @@ func (c *Chest) pushInto(r *world.Region, to *Chest) bool {
 		s.Count--
 		c.Inventory(r).SetItem(i, s)
 		if wasEmpty {
-			to.cooldown = c.s.redstone.Get().Hopper.FirstItemCooldown
-			if to.lastTick < r.CurrentTick() {
-				to.cooldown++
-			}
+			to.hopper.WaitFirst(r.CurrentTick(), c.s.redstone.Get().Hopper.FirstItemCooldown)
 		}
 		if c.fromCart && to.plainContainer() {
 			c.s.awardEveryone(protocol.AchievementFreightStation)
@@ -272,24 +232,15 @@ func (c *Chest) takeOne(r *world.Region, from itemHolder, s ItemStack) bool {
 		if c.machine != nil && c.machine.crafter && !c.crafterTakes(i, s) {
 			continue
 		}
-		cur := c.Inventory(r).Item(i)
-		switch {
-		case cur.Empty():
-			if !c.s.mayTransfer(r, from, c.holder(), s) {
-				return false
-			}
-			one := s
-			one.Count = 1
-			c.Inventory(r).SetItem(i, one)
-			return true
-		case cur.StacksWith(s) && cur.Count < limit:
-			if !c.s.mayTransfer(r, from, c.holder(), s) {
-				return false
-			}
-			cur.Count++
-			c.Inventory(r).SetItem(i, cur)
-			return true
+		next, ok := container.AddOne(c.Inventory(r).Item(i), s, limit)
+		if !ok {
+			continue
 		}
+		if !c.s.mayTransfer(r, from, c.holder(), s) {
+			return false
+		}
+		c.Inventory(r).SetItem(i, next)
+		return true
 	}
 	return false
 }
