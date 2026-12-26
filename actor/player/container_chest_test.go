@@ -1,6 +1,8 @@
 package player
 
 import (
+	"bytes"
+	"runtime/pprof"
 	"testing"
 	"time"
 
@@ -29,7 +31,9 @@ func runIn(t *testing.T, d *world.Dimension, fn func(r *world.Region)) {
 			t.FailNow()
 		}
 	case <-time.After(time.Minute):
-		t.Fatal("region never ran")
+		var stacks bytes.Buffer
+		_ = pprof.Lookup("goroutine").WriteTo(&stacks, 1)
+		t.Fatalf("region never ran; regions %+v%c%s", d.Regions(), 10, &stacks)
 	}
 }
 
