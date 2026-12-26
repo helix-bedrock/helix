@@ -37,6 +37,7 @@ func (m *Mob) move() (remove bool) {
 	if m.Dead() {
 		// A death that skipped Hurt (health set to 0) runs the class's death here.
 		m.horseDied()
+		m.transformTick()
 		m.deathTime++
 		ends := max(DeathTicks, m.wither.deathTicks)
 		if m.isDragon() {

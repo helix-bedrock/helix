@@ -67,3 +67,40 @@ func TestMobStateFilters(t *testing.T) {
 		}
 	})
 }
+
+// TestKilledVillagerRises has a zombie kill a villager on hard: it rises as a zombie villager. One a
+// cow kills, or a zombie only hurts, does not.
+func TestKilledVillagerRises(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		name, by string
+		damage   float32
+		rises    int
+	}{
+		{"killed by a zombie", entityname.Zombie, 100, 1},
+		{"killed by a cow", entityname.Cow, 100, 0},
+		{"hurt by a zombie", entityname.Zombie, 1, 0},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			w := playertest.OpenFloor(t)
+			w.HostIn.Difficulty(player.DifficultyHard)
+			villager, by := w.Settled(t, entityname.VillagerV2), w.Settled(t, c.by)
+			w.Run(func(*world.Region) {
+				by.HurtBy(nil, playertest.Mob(villager).Brain.ID(), int(player.DamageEntityAttack), c.damage, true)
+			})
+			w.WaitTicks(t, 5)
+			w.Run(func(r *world.Region) {
+				risen := 0
+				for _, e := range r.AppendEntities(nil) {
+					if m, ok := e.Owner().(*player.Mob); ok && m.Type() == entityname.ZombieVillagerV2 {
+						risen++
+					}
+				}
+				if risen != c.rises {
+					t.Errorf("%d zombie villagers, want %d", risen, c.rises)
+				}
+			})
+		})
+	}
+}

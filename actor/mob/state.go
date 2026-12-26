@@ -84,14 +84,30 @@ func (m *Mob) stateTick() bool {
 		}
 	}
 	if m.states != nil {
-		if m.states.Tick(&m.stateEnv, state.TickInput{Chunks: despawnChunks{m}, LeashChunks: despawnChunks{m}, Actions: stateActions{m}, CelebrationSound: true, AngryAfterGoals: true}) && !m.transforming {
-			// Making the new entity is the engine's (TransformHooks), at Apply. Asked once:
-			// the engine removes the mob, or leaves it if it cannot make the new one.
-			m.transforming = true
-			m.do(op{kind: opTransform})
+		if m.states.Tick(&m.stateEnv, state.TickInput{Chunks: despawnChunks{m}, LeashChunks: despawnChunks{m}, Actions: stateActions{m}, CelebrationSound: true, AngryAfterGoals: true}) {
+			m.transformNow()
 		}
 	}
 	return m.despawned
+}
+
+// transformNow asks for the mob its minecraft:transformation turns it into. Making the new entity
+// is the engine's (TransformHooks), at Apply. Asked once: the engine removes the mob, or leaves it
+// if it cannot make the new one.
+func (m *Mob) transformNow() {
+	if m.transforming {
+		return
+	}
+	m.transforming = true
+	m.do(op{kind: opTransform})
+}
+
+// transformTick runs the minecraft:transformation of a dying mob, the one state component that
+// goes on then: a villager a zombie killed rises as a zombie villager. Runs: think.
+func (m *Mob) transformTick() {
+	if m.states != nil && m.states.Transformation != nil && m.states.Transformation.Tick(&m.stateEnv) {
+		m.transformNow()
+	}
 }
 
 // FireTicks is how long the mob still burns.

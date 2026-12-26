@@ -296,7 +296,7 @@ func (m *Mob) run(o op) {
 	case opTransform:
 		m.traceOp(&o, "transform", true)
 		m.transforming = false
-		if h, ok := m.hooks.(TransformHooks); ok && m.states != nil && m.states.Transformation != nil && !m.Dead() {
+		if h, ok := m.hooks.(TransformHooks); ok && m.states != nil && m.states.Transformation != nil {
 			h.Transform(m, m.states.Transformation.Config())
 		}
 	case opExplode:
