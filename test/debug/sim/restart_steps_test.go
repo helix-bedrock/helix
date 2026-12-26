@@ -55,6 +55,10 @@ type stepper struct {
 // stepsPlayer is who the player of the steps is, the same after every start.
 var stepsPlayer = login.IdentityData{Identity: "6c1c4b54-6bb5-4a7f-8d53-3b8b0c4ff1a1", DisplayName: "alpha"}
 
+// stepsEnchantSeed is the enchanting seed of that player. A new player draws one by chance, so two worlds can only be
+// compared when both give the player the same: it then has to stay through the restarts.
+const stepsEnchantSeed = 1234567
+
 // startSteps starts the server in dir and lets the player join.
 func startSteps(ctx context.Context, t *testing.T, dir string) *stepper {
 	t.Helper()
@@ -167,6 +171,7 @@ func savedAfter(t *testing.T, rounds [][]step, restarts bool) map[string]string 
 	defer cancel()
 	dir := t.TempDir()
 	s := startSteps(ctx, t, dir)
+	onPlayer(ctx, t, s.w, s.bot, func(p *player.Player) { p.SetEnchantSeed(stepsEnchantSeed) })
 	for i, round := range rounds {
 		if i > 0 && restarts {
 			s.close(t)
