@@ -42,6 +42,8 @@ const (
 	brewTimeTag  = "CookTime"
 	brewFuelTag  = "FuelAmount"
 	brewTotalTag = "FuelTotal"
+	// justBrewedTag marks a potion a stand made. It stays on the item.
+	justBrewedTag = "wasJustBrewed"
 )
 
 // bottleStates are the block states that show a bottle in slots 1 to 3.
@@ -316,6 +318,7 @@ func (b *BrewingStand) brew(info BrewInfo, resultFn BrewResultFunc) {
 	inv := c.ownInventory()
 	for i, out := range e.Results {
 		if !out.Empty() {
+			out = out.WithTag(justBrewedTag, nbtnum.Bool(true))
 			out.Count = 1
 			out.NetID = c.s.nextStackID()
 			inv.SetItem(brewBottleA+i, out)
