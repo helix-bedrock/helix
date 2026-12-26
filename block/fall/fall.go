@@ -114,6 +114,8 @@ type stateInfo struct {
 	stability int8
 	checked   bool
 	bottom    bool
+	// hardened is the concrete a concrete powder becomes in water, 0 for any other block.
+	hardened uint32
 }
 
 // SupportFunc reports whether block holds something on face, as BDS's
@@ -161,6 +163,7 @@ func New(blocks *registry.Blocks, support SupportFunc) (*Table, error) {
 		switch {
 		case fallingNames[name] || blockfamily.ConcretePowder.Has(name):
 			in.kind = Block
+			in.hardened = hardenedState(blocks, name)
 		case name == blockname.SnowLayer:
 			in.kind = Snow
 			states := blocks.States(b)

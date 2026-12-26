@@ -227,6 +227,10 @@ func (f *FallingBlock) tick(e *world.Entity) {
 		f.s.restOnOre(r, pos, lo[1])
 	}
 	at := world.BlockAt(pos)
+	if f.s.falling != nil && f.s.falling.HardensFalling(r, at, f.block) {
+		f.remove(e)
+		return
+	}
 	if f.s.falling != nil && f.s.falling.StopsFalling(r, at, f.block, onGround) {
 		f.vel = mgl32.Vec3{f.vel[0] * blockGroundDrag, f.vel[1] * blockBounce, f.vel[2] * blockGroundDrag}
 		if onGround {

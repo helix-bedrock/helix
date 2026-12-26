@@ -36,11 +36,14 @@ func NewTicker(t *Table, start StartFunc, destroy DestroyFunc, next world.BlockT
 func (k *Ticker) Table() *Table { return k.t }
 
 // Placed has a falling block and a snow layer look in 2 ticks whether they fall, however they were
-// set. Measured on BDS.
+// set. Measured on BDS. A concrete powder put beside water is concrete at once.
 func (k *Ticker) Placed(r *world.Region, pos cube.Pos, block uint32, layer uint8) {
 	if layer == 0 {
 		switch k.t.Kind(block) {
 		case Block, Snow:
+			if k.t.harden(r, pos, block) {
+				return
+			}
 			r.ScheduleTick(pos, block, delayPlaced, 0)
 		case Scaffold:
 			k.scaffoldPlaced(r, pos, block)
@@ -51,14 +54,14 @@ func (k *Ticker) Placed(r *world.Region, pos cube.Pos, block uint32, layer uint8
 
 // NeighbourChanged is neighborChanged: a falling block looks again in 1 tick when the
 // block under it changed and in 2 for any other side; a snow layer only for the block
-// under it.
+// under it. A concrete powder beside water looks again in 1 tick whatever changed.
 func (k *Ticker) NeighbourChanged(r *world.Region, pos, from cube.Pos, block uint32, layer uint8) {
 	if layer == 0 {
 		below := from == pos.Side(cube.FaceDown)
 		switch k.t.Kind(block) {
 		case Block:
 			delay := int32(delayAround)
-			if below {
+			if below || k.t.hardens(r, pos, block) {
 				delay = delayBelow
 			}
 			r.ScheduleTick(pos, block, delay, 0)
@@ -77,7 +80,9 @@ func (k *Ticker) NeighbourChanged(r *world.Region, pos, from cube.Pos, block uin
 func (k *Ticker) QueuedTick(r *world.Region, pos cube.Pos, block uint32) {
 	switch k.t.Kind(block) {
 	case Block:
-		k.tickBlock(r, pos)
+		if !k.t.harden(r, pos, block) {
+			k.tickBlock(r, pos)
+		}
 	case Snow:
 		k.tickSnow(r, pos, block)
 	case Scaffold:
