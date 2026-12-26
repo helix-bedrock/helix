@@ -73,8 +73,12 @@ func (c gameModeByNumber) Run(src command.Source, out *command.Output) {
 
 // setGameMode gives each target the game mode.
 func setGameMode(src command.Source, out *command.Output, mode int32, who command.Optional[command.Targets]) {
+	list, ok := onlyPlayers(out, targetsOr(src, who))
+	if !ok {
+		return
+	}
 	runner, _ := player.SourcePlayer(src)
-	onEach(src, out, players(targetsOr(src, who)), func(p *player.Player) (string, []string, bool) {
+	onEach(src, out, list, func(p *player.Player) (string, []string, bool) {
 		if !p.SetGameMode(mode) {
 			return "", nil, false
 		}

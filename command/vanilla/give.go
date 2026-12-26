@@ -44,13 +44,13 @@ func (c giveOverload) Run(_ command.Source, out *command.Output) {
 	if !inRange(out, amount, 1, giveMax) || !inRange(out, data, 0, giveMax) {
 		return
 	}
+	list, ok := onlyPlayers(out, c.Player.List)
+	if !ok {
+		return
+	}
 	var names []string
 	var shown string
-	for _, t := range c.Player.List {
-		p, ok := t.(*player.Player)
-		if !ok {
-			continue
-		}
+	for _, p := range list {
 		item, ok := p.Host().CommandItem(string(c.ItemName), 1, int16(data)) //nolint:gosec // checked above
 		if !ok {
 			out.Fail(messagekey.CommandsGiveItemNotFound, string(c.ItemName))
@@ -66,10 +66,6 @@ func (c giveOverload) Run(_ command.Source, out *command.Output) {
 		names = append(names, p.Name())
 		shown = player.ItemShownName(item)
 		p.Run(func(p *player.Player) { giveItems(p, item, amount, shown) })
-	}
-	if len(names) == 0 {
-		out.Fail(command.KeyNoTarget)
-		return
 	}
 	out.Success(messagekey.CommandsGiveSuccess, shown, strconv.Itoa(int(amount)), strings.Join(names, ", "))
 }

@@ -35,9 +35,8 @@ type tellraw struct {
 
 // Run sends each player the message as it reads for them, and says nothing.
 func (c tellraw) Run(src command.Source, out *command.Output) {
-	list := players(c.Target.List)
-	if len(list) == 0 {
-		out.Fail(command.KeyNoTarget)
+	list, ok := onlyPlayers(out, c.Target.List)
+	if !ok {
 		return
 	}
 	msg, err := parseRawText(string(c.Message))
@@ -68,8 +67,7 @@ type titlerawText struct {
 
 // Run shows each player the text as it reads for them.
 func (c titlerawText) Run(src command.Source, out *command.Output) {
-	if len(players(c.Player.List)) == 0 {
-		out.Fail(command.KeyNoTarget)
+	if _, ok := onlyPlayers(out, c.Player.List); !ok {
 		return
 	}
 	msg, err := parseRawText(string(c.Message))
@@ -135,9 +133,8 @@ const titlerawKey = messagekey.CommandsTitlerawSuccess
 // titleEach sends each player its packet and says the command worked once with key, naming
 // them, as BDS does.
 func titleEach(out *command.Output, key string, targets []command.Target, pk func(p *player.Player) packet.Packet) {
-	list := players(targets)
-	if len(list) == 0 {
-		out.Fail(command.KeyNoTarget)
+	list, ok := onlyPlayers(out, targets)
+	if !ok {
 		return
 	}
 	names := make([]string, len(list))

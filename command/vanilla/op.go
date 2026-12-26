@@ -88,8 +88,12 @@ func (c opOverload) Run(src command.Source, out *command.Output) {
 	if !ok {
 		return
 	}
+	targets, ok := onlyPlayers(out, c.Player.List)
+	if !ok {
+		return
+	}
 	var done, failed []string
-	for _, p := range players(c.Player.List) {
+	for _, p := range targets {
 		if list.IsOperator(p) {
 			failed = append(failed, p.Name())
 			continue
@@ -113,8 +117,12 @@ func (c deopOverload) Run(src command.Source, out *command.Output) {
 	if _, ok := operators(src, out); !ok {
 		return
 	}
+	targets, ok := onlyPlayers(out, c.Player.List)
+	if !ok {
+		return
+	}
 	var done []string
-	for _, p := range players(c.Player.List) {
+	for _, p := range targets {
 		p.Run(makeMember)
 		done = append(done, p.Name())
 	}

@@ -52,9 +52,8 @@ func (c clearOverload) Run(src command.Source, out *command.Output) {
 	if !inRange(out, rule.data, -1, giveMax) || !inRange(out, rule.max, -1, 1<<31-1) {
 		return
 	}
-	targets := players(targetsOr(src, c.Player))
-	if len(targets) == 0 {
-		out.Fail(command.KeyNoTarget)
+	targets, ok := onlyPlayers(out, targetsOr(src, c.Player))
+	if !ok {
 		return
 	}
 	if c.ItemName.Set {

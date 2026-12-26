@@ -29,9 +29,12 @@ func (c msgCommand) Run(src command.Source, out *command.Output) {
 		out.Fail(messagekey.CommandsGenericInvalidMessage)
 		return
 	}
-	list := players(c.Target.List)
-	if len(list) == 0 {
+	if len(c.Target.List) == 0 {
 		out.Error(command.KeyNoPlayer)
+		return
+	}
+	list, ok := onlyPlayers(out, c.Target.List)
+	if !ok {
 		return
 	}
 	text := messageText(src, string(c.Message))

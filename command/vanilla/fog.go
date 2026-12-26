@@ -43,24 +43,18 @@ type fogTake struct {
 // at once; a victim that refuses (full stack, no such user ID) is reported to a player runner
 // when its region gets to it.
 func eachVictim(src command.Source, t command.Targets, out *command.Output, fn func(p *player.Player) bool, done, refused, param string) {
+	list, ok := onlyPlayers(out, t.List)
+	if !ok {
+		return
+	}
 	runner, _ := player.SourcePlayer(src)
-	found := false
-	for _, v := range t.List {
-		p, ok := v.(*player.Player)
-		if !ok {
-			continue
-		}
-		found = true
+	for _, p := range list {
 		name := p.Name()
 		p.Run(func(p *player.Player) {
 			if !fn(p) && runner != nil {
 				runner.Run(func(r *player.Player) { r.MessageTranslated(refused, param, name) })
 			}
 		})
-	}
-	if !found {
-		out.Fail(command.KeyNoTarget)
-		return
 	}
 	out.Success(done, param)
 }
