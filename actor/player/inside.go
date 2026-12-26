@@ -42,6 +42,8 @@ type Start struct {
 	Machines bool
 	// Fire lets fire burn, with no rules of its own, and light portals.
 	Fire bool
+	// Ticker ticks the blocks of the dimension internal/playertest opens, nil for none.
+	Ticker world.BlockTicker
 }
 
 // What the player of InsidePlayer holds.

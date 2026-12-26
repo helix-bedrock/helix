@@ -5,16 +5,44 @@ import (
 
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix/actor/player"
+	"github.com/helix-bedrock/helix/block/fall"
+	"github.com/helix-bedrock/helix/block/liquid"
 	"github.com/helix-bedrock/helix/internal/playertest"
+	"github.com/helix-bedrock/helix/internal/regiontest"
+	"github.com/helix-bedrock/helix/internal/regtest"
 	"github.com/helix-bedrock/helix/world"
+	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
+	"github.com/helix-bedrock/world/mcdb"
 )
 
 // TestConcretePowderHardens puts concrete powder beside water, lets water come to it and drops it
 // into water: each becomes concrete of its colour. Water only under it leaves it powder.
 func TestConcretePowderHardens(t *testing.T) {
 	t.Parallel()
-	w, y := playertest.OpenLine(t, blockname.Stone, nil)
+	var w *playertest.World
+	blocks := regtest.Vanilla(t).Blocks
+	table, err := fall.New(blocks, func(b uint32, _ cube.Face) bool { return b != blocks.Air() })
+	if err != nil {
+		t.Fatal(err)
+	}
+	start := func(r *world.Region, pos cube.Pos, b uint32) bool { return w.Host.StartFalling(r, pos, b) }
+	w = playertest.Open(t, player.Start{Machines: true, Ticker: fall.NewTicker(table, start, nil, liquid.New(blocks))})
+	w.Host.SetFalling(table)
+	// Queued ticks run only where the chunks around are loaded.
+	v := w.Dim.AddViewer(func(packet.Packet) {}, func() {})
+	t.Cleanup(v.Close)
+	v.Move(mcdb.ChunkPos{}, 2)
+	regiontest.Poll(t, "the chunks around", func() bool {
+		select {
+		case <-v.Ready():
+			return true
+		default:
+			return false
+		}
+	})
+	y := regiontest.LayLine(t, w.Dim, w.Blocks, blockname.Stone, nil)
 	block := func(name string) uint32 {
 		b, ok := w.Blocks.Block(name)
 		if !ok {

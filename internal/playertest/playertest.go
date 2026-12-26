@@ -40,7 +40,11 @@ func Open(tb testing.TB, st player.Start) *World {
 	if st.Drops = regtest.BlockLoot(tb); st.Registry == nil {
 		st.Registry = regtest.Vanilla(tb)
 	}
-	st.Dimension = regiontest.OpenFlat(tb, st.Registry, nil)
+	st.Dimension = regiontest.OpenFlat(tb, st.Registry, func(c *world.Config) {
+		if st.Ticker != nil {
+			c.Ticker = st.Ticker
+		}
+	})
 	p, err := player.InsidePlayer(inside.Open(), st)
 	if err != nil {
 		tb.Fatal(err)
