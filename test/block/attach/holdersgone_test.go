@@ -1,4 +1,4 @@
-package test
+package attach_test
 
 import (
 	"fmt"
@@ -13,6 +13,7 @@ import (
 	"github.com/helix-bedrock/helix-data/itemname"
 	"github.com/helix-bedrock/helix/actor/player"
 	"github.com/helix-bedrock/helix/internal/regiontest"
+	"github.com/helix-bedrock/helix/internal/servertest"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
 	"github.com/helix-bedrock/world/mcdb"
@@ -20,10 +21,16 @@ import (
 
 // itemWatch is a plugin that notes every item that enters the world.
 type itemWatch struct {
-	testPlugin
+	helix.Plugin
 	mu sync.Mutex
 	// items are how many of each item came out at each lane.
 	items map[int]map[string]int
+}
+
+func newItemWatch() *itemWatch { return &itemWatch{items: map[int]map[string]int{}} }
+
+func (w *itemWatch) Info() helix.Info {
+	return helix.Info{Name: "watch", Description: "A test.", Version: "1.0.0"}
 }
 
 func (w *itemWatch) Setup(s *helix.Setup) error {
@@ -54,8 +61,8 @@ const holderLaneWidth = 8
 // TestHoldersGone blows up, clears, destroys, fills and pushes each block that keeps items, and compares what
 // comes out, and where the block is after a push, with BDS 1.26.70, measured.
 func TestHoldersGone(t *testing.T) {
-	w := &itemWatch{testPlugin: testPlugin{info: helix.Info{Name: "watch", Description: "A test.", Version: "1.0.0"}, did: &calls{}}, items: map[int]map[string]int{}}
-	s, _ := runServer(t, testConfig(t, w))
+	w := newItemWatch()
+	s, _ := servertest.Run(t, servertest.Config(t, w))
 	d := s.Host().Overworld()
 	ticket := d.KeepLoaded(world.Radius(16, 64, 80), true)
 	defer ticket.Release()
@@ -95,7 +102,7 @@ func TestHoldersGone(t *testing.T) {
 	}
 	const x, y = 40, 100
 	run := func(fn func(r *world.Region)) { regiontest.Run(d, mcdb.ChunkPos{x >> 4, 0}, fn) }
-	waitFor(t, "chunks", func() (ok bool) {
+	servertest.WaitFor(t, "chunks", func() (ok bool) {
 		run(func(r *world.Region) {
 			ok = true
 			for i := range len(blocks) {

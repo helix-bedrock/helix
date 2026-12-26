@@ -1,4 +1,4 @@
-package test
+package vanilla_test
 
 import (
 	"context"
@@ -7,6 +7,7 @@ import (
 
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/messagekey"
+	"github.com/helix-bedrock/helix/internal/servertest"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
 )
@@ -14,7 +15,7 @@ import (
 // TestBlocksFromConsole fills a chest from the console, and saves and loads a structure from the console, there and in another dimension,
 // where the load waits for its area, and deletes it. BDS 1.26.70 gave the same answers.
 func TestBlocksFromConsole(t *testing.T) {
-	s, _ := runServer(t, testConfig(t))
+	s, _ := servertest.Run(t, servertest.Config(t))
 	h := s.Host()
 	defer h.Overworld().KeepLoaded(world.Radius(0, 0, 32), true).Release()
 	answer := func(line, want string) {

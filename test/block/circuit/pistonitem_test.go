@@ -1,4 +1,4 @@
-package test
+package circuit_test
 
 import (
 	"fmt"
@@ -8,6 +8,7 @@ import (
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix/actor/player"
 	"github.com/helix-bedrock/helix/internal/regiontest"
+	"github.com/helix-bedrock/helix/internal/servertest"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/mcdb"
 )
@@ -16,15 +17,15 @@ import (
 // sticky piston, as measured in BDS 1.26.70: on stone the item rides 1.5 blocks and back; on
 // honey, whose shape is narrower, only the first half block and it stays there.
 func TestPistonCarriesItemOnTop(t *testing.T) {
-	s, _ := runServer(t, testConfig(t))
+	s, _ := servertest.Run(t, servertest.Config(t))
 	d := s.Host().Overworld()
 	ticket := d.KeepLoaded(world.Radius(16, 8, 16), true)
 	defer ticket.Release()
 	const oy, ox = 100, 8
 	run := func(fn func(r *world.Region)) { regiontest.Run(d, mcdb.ChunkPos{}, fn) }
-	waitFor(t, "chunks", func() bool {
+	servertest.WaitFor(t, "chunks", func() bool {
 		ok := false
-		run(func(r *world.Region) { ok = squareLoaded(r, 2) })
+		run(func(r *world.Region) { ok = servertest.SquareLoaded(r, 2) })
 		return ok
 	})
 	cmd := func(f string, a ...any) {
@@ -52,7 +53,7 @@ func TestPistonCarriesItemOnTop(t *testing.T) {
 	wait := func(n int64) {
 		var start int64
 		run(func(r *world.Region) { start = r.CurrentTick() })
-		waitFor(t, "ticks", func() bool {
+		servertest.WaitFor(t, "ticks", func() bool {
 			var now int64
 			run(func(r *world.Region) { now = r.CurrentTick() })
 			return now >= start+n

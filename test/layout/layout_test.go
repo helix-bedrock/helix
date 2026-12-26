@@ -49,10 +49,10 @@ var layers = []struct {
 	pattern string
 	layer   int
 }{
-	// 9 programs and whole-server tests
-	{"cmd/*", 9}, {"debug/sim", 9}, {"test", 9}, {"test/*", 9},
+	// 9 programs and tests from outside
+	{"cmd/*", 9}, {"debug/sim", 9}, {"test/*", 9},
 	// 8 the server: boot, config, plugins
-	{".", 8},
+	{".", 8}, {"internal/servertest", 8},
 	// 7 features built on the players
 	{"command/vanilla", 7}, {"server/chat", 7}, {"game/endfight", 7}, {"world/open", 7},
 	{"internal/playertest", 7},

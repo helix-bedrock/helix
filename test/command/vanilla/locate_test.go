@@ -1,10 +1,11 @@
-package test
+package vanilla_test
 
 import (
 	"slices"
 	"testing"
 
 	"github.com/helix-bedrock/helix/command"
+	"github.com/helix-bedrock/helix/internal/servertest"
 )
 
 // locateSeed is the seed of the BDS 1.26.70 world the answers below were read from.
@@ -13,10 +14,10 @@ const locateSeed int64 = 236621124415672384
 // TestLocate runs /locate from the console (at the world's origin) on a vanilla world and
 // checks the answers against the ones BDS 1.26.70 gave from the same spot.
 func TestLocate(t *testing.T) {
-	conf := testConfig(t)
+	conf := servertest.Config(t)
 	seed := locateSeed
 	conf.WorldType, conf.Seed = "vanilla", &seed
-	s, stop := runServer(t, conf)
+	s, stop := servertest.Run(t, conf)
 	defer stop()
 	for _, c := range []struct {
 		line string

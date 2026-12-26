@@ -1,4 +1,4 @@
-package test
+package poi_test
 
 import (
 	"slices"
@@ -7,6 +7,7 @@ import (
 
 	"github.com/helix-bedrock/helix-data/messagekey"
 	"github.com/helix-bedrock/helix/command"
+	"github.com/helix-bedrock/helix/internal/servertest"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/dbkey"
 	"github.com/helix-bedrock/world/mcdb"
@@ -27,11 +28,11 @@ func noPOI(what string) command.Message {
 // command can, and checks /locate poi after each and again once the world was closed and opened, with
 // nothing loaded. The rules were measured on BDS 1.26.70.
 func TestPointsOfInterest(t *testing.T) {
-	conf := testConfig(t)
-	s, stop := runServer(t, conf)
+	conf := servertest.Config(t)
+	s, stop := servertest.Run(t, conf)
 	defer func() { stop() }()
 	hold := s.Host().Overworld().KeepLoaded(world.Radius(0, 0, 48), true)
-	waitSquare(t, s.Host().Overworld(), 3)
+	servertest.WaitSquare(t, s.Host().Overworld(), 3)
 	for _, line := range []string{
 		"setblock 0 100 0 smithing_table",
 		"setblock 12 100 0 lodestone", "setblock 24 100 0 waxed_oxidized_lightning_rod", "setblock 0 100 24 lit_blast_furnace",
@@ -78,7 +79,7 @@ func TestPointsOfInterest(t *testing.T) {
 	hold.Release()
 	stop()
 
-	s, stop = runServer(t, conf)
+	s, stop = servertest.Run(t, conf)
 	check()
 	for _, key := range []string{dbkey.POITypes, mcdb.LevelKeyPOIRegions(mcdb.Overworld), mcdb.LevelKeyPOIRegion(mcdb.Overworld, 0, 0)} {
 		if _, err := s.Host().Overworld().Store().LoadLevel(key); err != nil {

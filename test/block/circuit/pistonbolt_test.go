@@ -1,4 +1,4 @@
-package test
+package circuit_test
 
 import (
 	"math"
@@ -7,6 +7,7 @@ import (
 
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix/internal/regiontest"
+	"github.com/helix-bedrock/helix/internal/servertest"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
 	"github.com/helix-bedrock/world/mcdb"
@@ -211,7 +212,7 @@ var pistonBoltBlocks = []boltBlock{
 // TestPistonBoltCarriesCart runs the piston bolt and checks that the cart ends where it does
 // in BDS 1.26.70: on the straight rail over the emerald block, at x 2.885, z 2.5.
 func TestPistonBoltCarriesCart(t *testing.T) {
-	s, _ := runServer(t, testConfig(t))
+	s, _ := servertest.Run(t, servertest.Config(t))
 	d := s.Host().Overworld()
 	ticket := d.KeepLoaded(world.Radius(16, 8, 20), true)
 	defer ticket.Release()
@@ -219,9 +220,9 @@ func TestPistonBoltCarriesCart(t *testing.T) {
 	run := func(fn func(r *world.Region)) {
 		regiontest.Run(d, mcdb.ChunkPos{}, fn)
 	}
-	waitFor(t, "chunks", func() bool {
+	servertest.WaitFor(t, "chunks", func() bool {
 		ok := false
-		run(func(r *world.Region) { ok = squareLoaded(r, 2) })
+		run(func(r *world.Region) { ok = servertest.SquareLoaded(r, 2) })
 		return ok
 	})
 	blocks := s.Registry().Blocks
@@ -251,7 +252,7 @@ func TestPistonBoltCarriesCart(t *testing.T) {
 	})
 	var tick int64
 	run(func(r *world.Region) { tick = r.CurrentTick() })
-	waitFor(t, "the circuits to settle", func() bool {
+	servertest.WaitFor(t, "the circuits to settle", func() bool {
 		var now int64
 		run(func(r *world.Region) { now = r.CurrentTick() })
 		return now >= tick+40

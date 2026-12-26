@@ -1,10 +1,9 @@
-package test
+package plugin_test
 
 import (
 	"context"
 	"errors"
 	"fmt"
-	"log/slog"
 	"runtime"
 	"slices"
 	"strings"
@@ -17,8 +16,7 @@ import (
 	"github.com/helix-bedrock/helix"
 	"github.com/helix-bedrock/helix/actor/player"
 	"github.com/helix-bedrock/helix/command"
-	"github.com/helix-bedrock/helix/internal/regiontest"
-	"github.com/helix-bedrock/helix/server/network"
+	"github.com/helix-bedrock/helix/internal/servertest"
 	"github.com/helix-bedrock/helix/server/plugin"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/mcdb"
@@ -84,85 +82,6 @@ func newTestPlugin(did *calls, name string, needs ...string) *testPlugin {
 	return &testPlugin{info: helix.Info{Name: name, Description: "A test.", Version: "1.0.0", Dependencies: needs}, did: did}
 }
 
-func testConfig(t testing.TB, plugins ...helix.AnyPlugin) helix.Config {
-	t.Helper()
-	conf := helix.DefaultConfig()
-	conf.WorldsDir, conf.Log, conf.Plugins = t.TempDir(), slog.New(slog.DiscardHandler), plugins
-	conf.WorldType, conf.OnlineMode, conf.NetherNet.Enabled = "flat", false, false
-	conf.Transports = []network.Transport{network.NewMemory()}
-	return conf
-}
-
-// runServer starts a server and returns it once its plugins were enabled, and what stops it. However long the start
-// takes on a busy machine it is waited for: one that hangs runs into go test's own timeout, which prints where.
-// No block gets a random tick unless the test turns them on: copper that ages or a plant that grows while a test
-// looks at it would fail it now and then.
-func runServer(t testing.TB, conf helix.Config) (s *helix.Server, stop func()) {
-	t.Helper()
-	s, err := helix.New(conf)
-	if err != nil {
-		t.Fatal(err)
-	}
-	s.SetRandomTickSpeed(0)
-	ctx, cancel := context.WithCancel(context.Background())
-	var ended error // Run's error, once done is closed
-	done := make(chan struct{})
-	go func() {
-		defer close(done)
-		ended = s.Run(ctx)
-	}()
-	stop = sync.OnceFunc(func() {
-		cancel()
-		select {
-		case <-done:
-			if ended != nil {
-				t.Error(ended)
-			}
-		case <-time.After(time.Minute):
-			t.Error("the server did not stop")
-		}
-	})
-	t.Cleanup(stop)
-	select {
-	case <-s.Plugins().Started():
-	case <-done:
-		t.Fatal("the server ended before its plugins were enabled")
-	}
-	return s, stop
-}
-
-// waitSquare waits until the n by n chunks from chunk 0,0 on are all loaded (squareLoaded): only then
-// does a command find every block in them.
-func waitSquare(t testing.TB, d *world.Dimension, n int32) {
-	t.Helper()
-	waitFor(t, "chunks", func() (ok bool) {
-		regiontest.Run(d, mcdb.ChunkPos{}, func(r *world.Region) { ok = squareLoaded(r, n) })
-		return ok
-	})
-}
-
-// squareLoaded reports whether the n by n chunks from chunk 0,0 on are all loaded: they come in
-// any order, and blocks put in one that is not there yet are lost.
-func squareLoaded(r *world.Region, n int32) bool {
-	for x := range n {
-		for z := range n {
-			if !r.ChunkLoaded(world.ChunkPos(x*16, z*16)) {
-				return false
-			}
-		}
-	}
-	return true
-}
-
-func waitFor(t testing.TB, what string, ok func() bool) {
-	t.Helper()
-	for end := time.Now().Add(time.Minute); !ok(); time.Sleep(5 * time.Millisecond) {
-		if time.Now().After(end) {
-			t.Fatalf("waited too long for %s", what)
-		}
-	}
-}
-
 // explode sets off an explosion and waits for its listeners.
 func explode(t *testing.T, s *helix.Server) {
 	t.Helper()
@@ -186,7 +105,7 @@ func TestPlugins(t *testing.T) {
 	econ, shop := newTestPlugin(did, "Economy"), newTestPlugin(did, "Shop", "economy")
 	spec := command.Spec{Name: "shop", Description: "Opens the shop.", Overloads: []command.Runnable{noRun{}}}
 	shop.setup = func(s *helix.Setup) error { return player.RegisterCommand(s.Player, spec) }
-	s, stop := runServer(t, testConfig(t, shop, econ))
+	s, stop := servertest.Run(t, servertest.Config(t, shop, econ))
 	ps := s.Plugins()
 	want := func(what string, list ...string) {
 		t.Helper()
@@ -252,7 +171,7 @@ func TestPluginEnableFails(t *testing.T) {
 	bad, panics, needs, good := newTestPlugin(did, "Bad"), newTestPlugin(did, "Panics"), newTestPlugin(did, "Needs", "Bad"), newTestPlugin(did, "Good")
 	bad.onEnable = func() error { return errors.New("no database") }
 	panics.onEnable = func() error { panic("boom") }
-	s, _ := runServer(t, testConfig(t, good, bad, panics, needs))
+	s, _ := servertest.Run(t, servertest.Config(t, good, bad, panics, needs))
 	explode(t, s)
 	for _, p := range []*testPlugin{good, bad, panics, needs} {
 		st, _ := s.Plugins().Status(p.info.Name)
@@ -282,7 +201,7 @@ func TestPluginErrors(t *testing.T) {
 		"Info panicked":                 {null},
 		"Setup panicked":                {setupPanics},
 	} {
-		if _, err := helix.New(testConfig(t, plugins...)); err == nil || !strings.Contains(err.Error(), want) {
+		if _, err := helix.New(servertest.Config(t, plugins...)); err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("error %v, want one with %q", err, want)
 		}
 	}
@@ -297,9 +216,9 @@ func TestPluginPanicLimit(t *testing.T) {
 		bad.setup = func(s *helix.Setup) error {
 			return player.OnExplosionStart(s.Player, func(*player.ExplosionStartEvent) { panic("boom") }, player.Last)
 		}
-		conf := testConfig(t, bad, needs)
+		conf := servertest.Config(t, bad, needs)
 		conf.PluginPanics = helix.PanicLimit{Count: limit}
-		s, stop := runServer(t, conf)
+		s, stop := servertest.Run(t, conf)
 		explode(t, s)
 		explode(t, s)
 		if st, _ := s.Plugins().Status("Bad"); st.State != helix.PluginOn || st.Panics != 2 {
@@ -307,7 +226,7 @@ func TestPluginPanicLimit(t *testing.T) {
 		}
 		explode(t, s)
 		if limit > 0 {
-			waitFor(t, "both plugins to be off", func() bool {
+			servertest.WaitFor(t, "both plugins to be off", func() bool {
 				a, _ := s.Plugins().Status("Bad")
 				b, _ := s.Plugins().Status("Needs")
 				return a.State == helix.PluginOff && b.State == helix.PluginOff
@@ -339,7 +258,7 @@ func (p *greedyPlugin) Setup(s *helix.Setup) error {
 // What a plugin allocates and the time it takes are known, and nobody else's.
 func TestPluginCosts(t *testing.T) {
 	other := newTestPlugin(&calls{}, "Other")
-	s, _ := runServer(t, testConfig(t, &greedyPlugin{}, other))
+	s, _ := servertest.Run(t, servertest.Config(t, &greedyPlugin{}, other))
 	for range 8 * plugin.SampleEvery {
 		explode(t, s)
 		if st, _ := s.Plugins().Status("Greedy"); st.Time > 0 {
@@ -377,13 +296,13 @@ func TestPluginTasks(t *testing.T) {
 		})
 		return nil
 	}
-	s, stop := runServer(t, testConfig(t, p))
-	waitFor(t, "ticks", func() bool { return ticks.Load() > 2 })
+	s, stop := servertest.Run(t, servertest.Config(t, p))
+	servertest.WaitFor(t, "ticks", func() bool { return ticks.Load() > 2 })
 	<-started
 	if err := s.Plugins().Disable("Tasks"); err != nil {
 		t.Fatal(err)
 	}
-	waitFor(t, "the background task to end", ended.Load)
+	servertest.WaitFor(t, "the background task to end", ended.Load)
 	time.Sleep(2 * world.TickDuration)
 	n := ticks.Load()
 	time.Sleep(4 * world.TickDuration)
@@ -394,7 +313,7 @@ func TestPluginTasks(t *testing.T) {
 	if err := s.Plugins().Enable("Tasks"); err != nil {
 		t.Fatal(err)
 	}
-	waitFor(t, "ticks again", func() bool { return ticks.Load() > n })
+	servertest.WaitFor(t, "ticks again", func() bool { return ticks.Load() > n })
 	<-started
 	stop()
 	if !ended.Load() {
@@ -413,7 +332,7 @@ func (consoleSource) Targets(command.Selector) []command.Target { return nil }
 
 // /plugins lists the plugins and turns them on and off.
 func TestPluginsCommand(t *testing.T) {
-	s, _ := runServer(t, testConfig(t, newTestPlugin(&calls{}, "Shop"), newTestPlugin(&calls{}, "BigShop")))
+	s, _ := servertest.Run(t, servertest.Config(t, newTestPlugin(&calls{}, "Shop"), newTestPlugin(&calls{}, "BigShop")))
 	run := func(line, want string) {
 		t.Helper()
 		out := s.Host().Commands().Execute(consoleSource{}, line)
@@ -426,10 +345,10 @@ func TestPluginsCommand(t *testing.T) {
 	}
 	run("plugins", "Shop 1.0.0 (on): 0.0")
 	run("plugins disable bigshop", "BigShop is being disabled")
-	waitFor(t, "BigShop to be off", is("BigShop", helix.PluginOff))
+	servertest.WaitFor(t, "BigShop to be off", is("BigShop", helix.PluginOff))
 	run("plugins", "BigShop 1.0.0 (off)")
 	run("plugins enable BigShop", "BigShop is being enabled")
-	waitFor(t, "BigShop to be on", is("BigShop", helix.PluginOn))
+	servertest.WaitFor(t, "BigShop to be on", is("BigShop", helix.PluginOn))
 	run("plugins disable Nothing", "syntax")
 	pk := s.Host().Commands().Packet(consoleSource{})
 	var offered []string
@@ -449,7 +368,7 @@ func TestPluginsCommand(t *testing.T) {
 // Helix's own plugins are on every server, listed and turned off like any other, and a
 // server's plugin of the same name takes their place.
 func TestBuiltinPlugins(t *testing.T) {
-	s, _ := runServer(t, testConfig(t, newTestPlugin(&calls{}, "Shop")))
+	s, _ := servertest.Run(t, servertest.Config(t, newTestPlugin(&calls{}, "Shop")))
 	st, ok := s.Plugins().Status("chat")
 	if !ok || st.State != helix.PluginOn {
 		t.Fatalf("chat is %+v, want on", st)
@@ -457,10 +376,10 @@ func TestBuiltinPlugins(t *testing.T) {
 	if err := s.Plugins().Disable("chat"); err != nil {
 		t.Fatal(err)
 	}
-	waitFor(t, "chat to be off", func() bool { st, _ := s.Plugins().Status("chat"); return st.State == helix.PluginOff })
+	servertest.WaitFor(t, "chat to be off", func() bool { st, _ := s.Plugins().Status("chat"); return st.State == helix.PluginOff })
 
 	own := newTestPlugin(&calls{}, "Chat")
-	s, _ = runServer(t, testConfig(t, own))
+	s, _ = servertest.Run(t, servertest.Config(t, own))
 	list := s.Plugins().List()
 	if len(list) != 1 || list[0].Name != "Chat" {
 		t.Fatalf("plugins are %+v, want only the server's Chat", list)

@@ -1,15 +1,15 @@
-package test
+package attach_test
 
 import (
 	"maps"
 	"testing"
 
-	"github.com/helix-bedrock/helix"
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/itemname"
 	"github.com/helix-bedrock/helix-data/statename"
 	"github.com/helix-bedrock/helix/actor/player"
 	"github.com/helix-bedrock/helix/internal/regiontest"
+	"github.com/helix-bedrock/helix/internal/servertest"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
 	"github.com/helix-bedrock/world/mcdb"
@@ -30,8 +30,8 @@ const (
 // what is there after the tick they are set in, after a few more, and what dropped, with BDS
 // 1.26.70, measured.
 func TestSetWithoutSupport(t *testing.T) {
-	w := &itemWatch{testPlugin: testPlugin{info: helix.Info{Name: "watch", Description: "A test.", Version: "1.0.0"}, did: &calls{}}, items: map[int]map[string]int{}}
-	s, _ := runServer(t, testConfig(t, w))
+	w := newItemWatch()
+	s, _ := servertest.Run(t, servertest.Config(t, w))
 	h := s.Host()
 	d, blocks := h.Overworld(), h.Registry().Blocks
 	const x, y = 8, 100

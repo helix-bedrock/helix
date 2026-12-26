@@ -1,4 +1,4 @@
-package test
+package world_test
 
 import (
 	"fmt"
@@ -14,6 +14,7 @@ import (
 	"github.com/helix-bedrock/helix"
 	"github.com/helix-bedrock/helix-data/entityname"
 	"github.com/helix-bedrock/helix/internal/regiontest"
+	"github.com/helix-bedrock/helix/internal/servertest"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/mcdb"
 	"github.com/helix-bedrock/world/nbtkey"
@@ -32,7 +33,7 @@ var restChunk = mcdb.ChunkPos{5, 0}
 
 func openRestScene(t testing.TB, conf helix.Config) (restScene, func()) {
 	t.Helper()
-	s, stop := runServer(t, conf)
+	s, stop := servertest.Run(t, conf)
 	c := restScene{t: t, s: s, d: s.Host().Overworld()}
 	c.console("gamerule domobspawning false")
 	c.console("tickingarea add 0 0 0 15 0 15 home")
@@ -65,7 +66,7 @@ func (c restScene) finds(sel string) int {
 func (c restScene) put(pos mcdb.ChunkPos, lines ...string) {
 	c.t.Helper()
 	ticket := c.d.KeepLoaded(world.Chunks(pos), true)
-	waitFor(c.t, "the chunk to tick", func() bool {
+	servertest.WaitFor(c.t, "the chunk to tick", func() bool {
 		ticks := false
 		regiontest.Run(c.d, pos, func(r *world.Region) { ticks, _ = r.ChunkTicked(pos) })
 		return ticks
@@ -81,7 +82,7 @@ func (c restScene) put(pos mcdb.ChunkPos, lines ...string) {
 // released waits until the chunk is not loaded.
 func (c restScene) released(pos mcdb.ChunkPos) {
 	c.t.Helper()
-	waitFor(c.t, "the chunk to be released", func() bool {
+	servertest.WaitFor(c.t, "the chunk to be released", func() bool {
 		done := make(chan bool, 1)
 		return !c.d.RunIfLoaded(pos, func(r *world.Region) { done <- r.ChunkLoaded(pos) }) || !<-done
 	})
@@ -126,7 +127,7 @@ func TestCommandsOnOtherRegions(t *testing.T) {
 // commandsReach runs commands on entities of restChunk, which stays loaded with held set.
 func commandsReach(t *testing.T, held bool) {
 	t.Helper()
-	c, _ := openRestScene(t, testConfig(t))
+	c, _ := openRestScene(t, servertest.Config(t))
 	c.put(restChunk,
 		"summon cow 88 -60 8", "tag @e[type=cow,x=88,y=-60,z=8,r=1] add Moo", "summon zombie 90 -60 8", "tag @e[type=zombie,x=90,y=-60,z=8,r=1] add Zed", "summon armor_stand 84 -60 4", "tag @e[type=armor_stand,x=84,y=-60,z=4,r=1] add Stand", "summon cow 86 -60 12", "tag @e[type=cow,x=86,y=-60,z=12,r=1] add Doomed",
 		"replaceitem entity @e[tag=Stand] slot.weapon.mainhand 0 diamond_sword",
@@ -138,7 +139,7 @@ func commandsReach(t *testing.T, held bool) {
 	before, had := c.saved(restChunk)
 	if held {
 		// The first search from no region has a lone one write its entities down.
-		waitFor(t, "the entities to be found", func() bool { return c.finds("@e[x=88,y=-60,z=8,r=20]") >= 5 })
+		servertest.WaitFor(t, "the entities to be found", func() bool { return c.finds("@e[x=88,y=-60,z=8,r=20]") >= 5 })
 	} else {
 		c.released(restChunk)
 	}
@@ -169,7 +170,7 @@ func commandsReach(t *testing.T, held bool) {
 	c.console("setblock 0 -60 0 stone") // the changes were queued before this
 	var after map[string]map[string]any
 	var n map[string]int
-	waitFor(t, "the changes", func() bool {
+	servertest.WaitFor(t, "the changes", func() bool {
 		after, n = c.saved(restChunk)
 		moo, zed := after["minecraft:cowMoo"], after["minecraft:zombieZed"]
 		return n["minecraft:cowDoomed"] == 0 && len(moo["Tags"].([]string)) == 2 && zed["ActiveEffects"] != nil && !reflect.DeepEqual(moo["Attributes"], before["minecraft:cowMoo"]["Attributes"])
@@ -196,7 +197,7 @@ func commandsReach(t *testing.T, held bool) {
 			t.Logf("last found %d changed cows and %d helmets; %d of all, %d resting", cows, helmets, c.finds("@e"), c.d.RestingCount())
 		}
 	}()
-	waitFor(t, "the changed entities to be found", func() bool {
+	servertest.WaitFor(t, "the changed entities to be found", func() bool {
 		cows, helmets = c.finds("@e[tag=Moo,tag=red]"), c.finds("@e[hasitem={item=golden_helmet,location=slot.armor.head}]")
 		return cows == 1 && helmets == 1
 	})
@@ -206,7 +207,7 @@ func commandsReach(t *testing.T, held bool) {
 // another released one: each is in one place, also for a second command in the same moment.
 func TestTeleportFromReleasedChunk(t *testing.T) {
 	t.Parallel()
-	c, _ := openRestScene(t, testConfig(t))
+	c, _ := openRestScene(t, servertest.Config(t))
 	c.put(restChunk, "summon armor_stand 88 -60 8", "tag @e[type=armor_stand,x=88,y=-60,z=8,r=1] add Home", "summon armor_stand 84 -60 8", "tag @e[type=armor_stand,x=84,y=-60,z=8,r=1] add Away")
 	c.remote("tp @e[tag=Home] 4 -60 4")
 	c.remote("tp @e[tag=Away] 100 -60 8")
@@ -218,8 +219,8 @@ func TestTeleportFromReleasedChunk(t *testing.T) {
 		}
 	}()
 	at := func(name string, x int) string { return fmt.Sprintf("@e[tag=%s,x=%d,y=-60,z=6,r=4]", name, x) }
-	waitFor(t, "the stands to arrive", func() bool { return c.finds(at("Home", 4)) == 1 && c.finds(at("Away", 100)) == 1 })
-	waitFor(t, "the tag", func() bool { return c.finds("@e[tag=Away,tag=late]") == 1 })
+	servertest.WaitFor(t, "the stands to arrive", func() bool { return c.finds(at("Home", 4)) == 1 && c.finds(at("Away", 100)) == 1 })
+	servertest.WaitFor(t, "the tag", func() bool { return c.finds("@e[tag=Away,tag=late]") == 1 })
 	for _, name := range []string{"Home", "Away"} {
 		if n := c.finds("@e[tag=" + name + "]"); n != 1 {
 			t.Errorf("%d of %s", n, name)
@@ -238,13 +239,13 @@ func TestTeleportFromReleasedChunk(t *testing.T) {
 // chunk ticks, with what a command changed kept.
 func TestReleasedEntitiesAfterRestart(t *testing.T) {
 	t.Parallel()
-	conf := testConfig(t)
+	conf := servertest.Config(t)
 	c, stop := openRestScene(t, conf)
 	c.put(restChunk, "summon armor_stand 88 -60 8", "tag @e[type=armor_stand,x=88,y=-60,z=8,r=1] add Stand", "summon armor_stand 84 -60 8", "tag @e[type=armor_stand,x=84,y=-60,z=8,r=1] add Gone")
 	c.remote("tag @e[tag=Stand] add kept")
 	c.remote("kill @e[tag=Gone]")
 	stop() // with the changes only just asked for
-	s, _ := runServer(t, conf)
+	s, _ := servertest.Run(t, conf)
 	c = restScene{t: t, s: s, d: s.Host().Overworld()}
 	if n := c.finds("@e[type=armor_stand]"); n != 0 {
 		t.Errorf("%d found before their chunk ticked", n)
@@ -259,7 +260,7 @@ func TestReleasedEntitiesAfterRestart(t *testing.T) {
 // chunk loads once and stays, and is released some seconds after the last one.
 func TestRepeatedCommandHoldsChunk(t *testing.T) {
 	t.Parallel()
-	c, _ := openRestScene(t, testConfig(t))
+	c, _ := openRestScene(t, servertest.Config(t))
 	c.put(restChunk, "summon armor_stand 88 -60 8", "tag @e[type=armor_stand,x=88,y=-60,z=8,r=1] add Stand")
 	loads := 0
 	loaded := func() bool {
@@ -301,13 +302,13 @@ func TestRepeatedCommandHoldsChunk(t *testing.T) {
 // there once an area covers it again until it ticks.
 func TestForgottenPastEveryArea(t *testing.T) {
 	t.Parallel()
-	c, _ := openRestScene(t, testConfig(t))
+	c, _ := openRestScene(t, servertest.Config(t))
 	c.put(mcdb.ChunkPos{8, 0}, "summon armor_stand 136 -60 8", "tag @e[type=armor_stand,x=136,y=-60,z=8,r=1] add Edge")
 	c.put(mcdb.ChunkPos{9, 0}, "summon armor_stand 152 -60 8", "tag @e[type=armor_stand,x=152,y=-60,z=8,r=1] add Past")
 	if c.finds("@e[tag=Edge]") != 1 || c.finds("@e[tag=Past]") != 0 {
 		t.Error("the area does not end 8 chunks out")
 	}
-	waitFor(t, "the far one to be forgotten", func() bool { return c.d.RestingCount() == 1 })
+	servertest.WaitFor(t, "the far one to be forgotten", func() bool { return c.d.RestingCount() == 1 })
 	spawn := c.d.NewAreaHold(world.HolderSpawn)
 	defer spawn.Release()
 	spawn.MoveBox(144, 0, 159, 15)
@@ -325,7 +326,7 @@ func TestForgottenPastEveryArea(t *testing.T) {
 func BenchmarkReleasedCows(b *testing.B) {
 	for _, n := range []int{1000, 10000} {
 		b.Run(strconv.Itoa(n), func(b *testing.B) {
-			c, stop := openRestScene(b, testConfig(b))
+			c, stop := openRestScene(b, servertest.Config(b))
 			defer stop()
 			h := c.s.Host()
 			// The ticking area is no neighbour, whose region would keep what it last worked on.
@@ -339,9 +340,9 @@ func BenchmarkReleasedCows(b *testing.B) {
 					b.Fatal("no cow")
 				}
 			}
-			waitFor(b, "the cows", func() bool { return c.finds("@e[type=cow]") == n })
+			servertest.WaitFor(b, "the cows", func() bool { return c.finds("@e[type=cow]") == n })
 			ticket.Release()
-			waitFor(b, "the chunks to be released", func() bool { return c.d.RestingCount() == n })
+			servertest.WaitFor(b, "the chunks to be released", func() bool { return c.d.RestingCount() == n })
 			heap := func() uint64 {
 				var m runtime.MemStats
 				for range 3 {
@@ -366,7 +367,7 @@ func BenchmarkReleasedCows(b *testing.B) {
 			}
 			with := least()
 			spawn.Release()
-			waitFor(b, "the cows to be forgotten", func() bool { return c.d.RestingCount() == 0 })
+			servertest.WaitFor(b, "the cows to be forgotten", func() bool { return c.d.RestingCount() == 0 })
 			b.ReportMetric((float64(with)-float64(least()))/float64(n), "B/cow")
 		})
 	}

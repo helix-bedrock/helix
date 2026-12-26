@@ -1,4 +1,4 @@
-package test
+package blockuse_test
 
 import (
 	"fmt"
@@ -7,13 +7,14 @@ import (
 
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/entityname"
+	"github.com/helix-bedrock/helix/internal/servertest"
 	"github.com/helix-bedrock/helix/world"
 )
 
 // TestThingsLightOre drops things on redstone ore and checks which light it, as measured on BDS
 // 1.26.70: whatever comes to rest on it, but nothing that only breaks on it or floats.
 func TestThingsLightOre(t *testing.T) {
-	s, stop := runServer(t, testConfig(t))
+	s, stop := servertest.Run(t, servertest.Config(t))
 	defer stop()
 	defer s.Host().Overworld().KeepLoaded(world.Radius(0, 0, 48), true).Release()
 	run := func(format string, args ...any) bool {
@@ -27,7 +28,7 @@ func TestThingsLightOre(t *testing.T) {
 		}
 		return false
 	}
-	waitSquare(t, s.Host().Overworld(), 3)
+	servertest.WaitSquare(t, s.Host().Overworld(), 3)
 	if !run("fill 0 99 6 36 99 10 %s", blockname.RedstoneOre) {
 		t.Fatal("the ore was not placed")
 	}

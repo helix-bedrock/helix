@@ -45,8 +45,8 @@ func (l *levelKeys) StoreLevel(key string, value []byte) error {
 	return nil
 }
 
-// world is the game's types and blocks, and an empty overworld index.
-type world struct {
+// gameWorld is the game's types and blocks, and an empty overworld index.
+type gameWorld struct {
 	*poi.Index
 	// types are the game's types, kinds the type of each block state.
 	types *poi.Types
@@ -56,7 +56,7 @@ type world struct {
 }
 
 // newWorld makes a world without points.
-func newWorld(t testing.TB) *world {
+func newWorld(t testing.TB) *gameWorld {
 	t.Helper()
 	types, err := poi.Vanilla()
 	if err != nil {
@@ -70,16 +70,16 @@ func newWorld(t testing.TB) *world {
 	if err != nil {
 		t.Fatal(err)
 	}
-	w := &world{types: types, blocks: reg.Blocks, kinds: types.ByState(reg.Blocks)}
+	w := &gameWorld{types: types, blocks: reg.Blocks, kinds: types.ByState(reg.Blocks)}
 	w.Index = w.empty()
 	return w
 }
 
 // empty is another index without points.
-func (w *world) empty() *poi.Index { return poi.NewIndex(w.types, w.kinds, minY) }
+func (w *gameWorld) empty() *poi.Index { return poi.NewIndex(w.types, w.kinds, minY) }
 
 // block is a block's default state.
-func (w *world) block(t testing.TB, name string) uint32 {
+func (w *gameWorld) block(t testing.TB, name string) uint32 {
 	t.Helper()
 	b, ok := w.blocks.Block(name)
 	if !ok {
@@ -89,7 +89,7 @@ func (w *world) block(t testing.TB, name string) uint32 {
 }
 
 // all are every type there is.
-func (w *world) all() (kinds []poi.Kind) {
+func (w *gameWorld) all() (kinds []poi.Kind) {
 	for k := range w.types.Len() {
 		kinds = append(kinds, poi.Kind(k)) //nolint:gosec // a few types
 	}

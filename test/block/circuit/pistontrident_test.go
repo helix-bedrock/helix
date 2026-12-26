@@ -1,4 +1,4 @@
-package test
+package circuit_test
 
 import (
 	"fmt"
@@ -11,6 +11,7 @@ import (
 	"github.com/helix-bedrock/helix-data/entityname"
 	"github.com/helix-bedrock/helix-data/statename"
 	"github.com/helix-bedrock/helix/internal/regiontest"
+	"github.com/helix-bedrock/helix/internal/servertest"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
 	"github.com/helix-bedrock/world/mcdb"
@@ -46,7 +47,7 @@ var pistonTridentLanes = []tridentLane{
 // TestPistonMovesStuckTrident pushes and pulls packed ice with tridents stuck in it and
 // checks the tridents end where BDS 1.26.70 puts them.
 func TestPistonMovesStuckTrident(t *testing.T) {
-	s, _ := runServer(t, testConfig(t))
+	s, _ := servertest.Run(t, servertest.Config(t))
 	d := s.Host().Overworld()
 	ticket := d.KeepLoaded(world.Radius(16, 8, 16), true)
 	defer ticket.Release()
@@ -54,9 +55,9 @@ func TestPistonMovesStuckTrident(t *testing.T) {
 	run := func(fn func(r *world.Region)) {
 		regiontest.Run(d, mcdb.ChunkPos{}, fn)
 	}
-	waitFor(t, "chunks", func() bool {
+	servertest.WaitFor(t, "chunks", func() bool {
 		ok := false
-		run(func(r *world.Region) { ok = squareLoaded(r, 2) })
+		run(func(r *world.Region) { ok = servertest.SquareLoaded(r, 2) })
 		return ok
 	})
 	blocks := s.Registry().Blocks
@@ -98,7 +99,7 @@ func TestPistonMovesStuckTrident(t *testing.T) {
 		var tick int64
 		run(func(r *world.Region) { tick = r.CurrentTick() })
 		last := tick
-		waitFor(t, "ticks", func() bool {
+		servertest.WaitFor(t, "ticks", func() bool {
 			var now int64
 			run(func(r *world.Region) {
 				if now = r.CurrentTick(); now == last {

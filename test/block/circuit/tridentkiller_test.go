@@ -1,4 +1,4 @@
-package test
+package circuit_test
 
 import (
 	"os"
@@ -8,6 +8,7 @@ import (
 	"github.com/helix-bedrock/helix-data/entityname"
 	"github.com/helix-bedrock/helix/actor/player"
 	"github.com/helix-bedrock/helix/internal/regiontest"
+	"github.com/helix-bedrock/helix/internal/servertest"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
 	"github.com/helix-bedrock/world/mcdb"
@@ -42,12 +43,12 @@ func runTridentKillers(t *testing.T, killers []*tridentKiller, limit int64) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	s, _ := runServer(t, testConfig(t))
+	s, _ := servertest.Run(t, servertest.Config(t))
 	d := s.Host().Overworld()
 	ticket := d.KeepLoaded(world.Radius(48, 48, 64), true)
 	defer ticket.Release()
-	waitFor(t, "chunks", func() (ok bool) {
-		regiontest.Run(d, mcdb.ChunkPos{}, func(r *world.Region) { ok = squareLoaded(r, 6) })
+	servertest.WaitFor(t, "chunks", func() (ok bool) {
+		regiontest.Run(d, mcdb.ChunkPos{}, func(r *world.Region) { ok = servertest.SquareLoaded(r, 6) })
 		return ok
 	})
 	var built int64

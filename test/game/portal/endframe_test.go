@@ -1,10 +1,11 @@
-package test
+package portal_test
 
 import (
 	"testing"
 
 	"github.com/helix-bedrock/helix"
 	"github.com/helix-bedrock/helix/internal/regiontest"
+	"github.com/helix-bedrock/helix/internal/servertest"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
 	"github.com/helix-bedrock/world/mcdb"
@@ -30,7 +31,7 @@ func openFrameScene(t *testing.T, s *helix.Server) frameScene {
 	f := frameScene{t: t, s: s, d: s.Host().Overworld()}
 	ticket := f.d.KeepLoaded(world.Radius(0, 0, 32), true)
 	t.Cleanup(ticket.Release)
-	waitFor(t, "chunks", func() bool {
+	servertest.WaitFor(t, "chunks", func() bool {
 		all := true
 		f.run(func(r *world.Region) {
 			for _, c := range []cube.Pos{{2, 0, 2}, {-2, 0, 2}, {2, 0, -2}, {-2, 0, -2}} {
@@ -105,7 +106,7 @@ func (f frameScene) portals(r *world.Region) int {
 // TestEndFrameRemoved takes frames of a finished end portal away as a BDS 1.26.70 server was
 // made to, and checks how many of the nine portal blocks each leaves.
 func TestEndFrameRemoved(t *testing.T) {
-	s, _ := runServer(t, testConfig(t))
+	s, _ := servertest.Run(t, servertest.Config(t))
 	f := openFrameScene(t, s)
 	air, stone, corner := f.block(blockname.Air), f.block(blockname.Stone), f.frame("south", 0)
 	type set struct {
@@ -156,14 +157,14 @@ func TestEndFrameRemoved(t *testing.T) {
 
 // TestEndFrameRemovedSaved checks a portal taken down stays down after a restart.
 func TestEndFrameRemovedSaved(t *testing.T) {
-	conf := testConfig(t)
-	s, stop := runServer(t, conf)
+	conf := servertest.Config(t)
+	s, stop := servertest.Run(t, conf)
 	f := openFrameScene(t, s)
 	f.run(func(r *world.Region) { f.build(r) })
 	f.run(func(r *world.Region) { r.SetBlock(frameMid.Add(cube.Pos{0, 0, -2}), 0, f.block(blockname.Air)) })
 	stop()
 
-	s, _ = runServer(t, conf)
+	s, _ = servertest.Run(t, conf)
 	f = openFrameScene(t, s)
 	f.run(func(r *world.Region) {
 		if n := f.portals(r); n != 0 {

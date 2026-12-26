@@ -73,8 +73,8 @@ file you touch before changing it, and update its entry when behaviour changes.
 - `debug/`: `sim` (load tests), `memwatch` (memory growth), `view` (the debug views of /debug; those that
   read mobs are in `actor/player/debug_*.go`); the mob watcher is
   `actor/player/debug_mob.go`.
-- `test/`: whole-server tests through the exported API; `test/<path>/` holds the tests of
-  package `<path>` that are written from outside it; `test/layout` checks the structure rules,
+- `test/`: `test/<path>/` holds the tests of package `<path>` that are written from outside it,
+  also those that start a whole server (`internal/servertest`); `test/layout` checks the structure rules,
   `test/names` that no name is a raw string. Both run before every push.
 
 ## No hard-coded values (strict)
@@ -116,7 +116,8 @@ removed, never grow or be added. Fix what you touch.
 - **API line.** Each package doc comment says `API: stable`, `API: advanced` (may change
   with Minecraft versions) or `API: internal` plus the reason.
 - **Tests.** A test written from outside its package (`package foo_test`) lives in
-  `test/<path of foo>/`; new tests are written that way. Whole-server tests are in `test/` itself.
+  `test/<path of foo>/`; new tests are written that way. A test that starts
+  a whole server (`internal/servertest`) is in the folder of what it tests; none is in `test/` itself.
   Look for a public name first. A private name a test needs is opened with a full doc comment when
   a plugin can do no harm with it (constants, pure functions, read-only methods). State a plugin
   could break the engine with (region ownership, locks, save state, queues, frozen tables) stays
