@@ -108,7 +108,7 @@ func (c opOverload) Run(src command.Source, out *command.Output) {
 // PermissionChangeEvent listener refuses it. Runs: the player's region.
 func makeOperator(p *player.Player) {
 	if p.GivePermission(player.PermissionOperator) {
-		p.MessageTranslated(messagekey.CommandsOpMessage)
+		p.TellChanged(messagekey.CommandsOpMessage)
 	}
 }
 
@@ -133,7 +133,7 @@ func (c deopOverload) Run(src command.Source, out *command.Output) {
 // unless a PermissionChangeEvent listener refuses it. Runs: the player's region.
 func makeMember(p *player.Player) {
 	if p.GivePermission(player.PermissionMember) {
-		p.MessageTranslated(messagekey.CommandsDeopMessage)
+		p.TellChanged(messagekey.CommandsDeopMessage)
 	}
 }
 

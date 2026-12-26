@@ -3,6 +3,7 @@ package sim_test
 import (
 	"context"
 	"slices"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -78,7 +79,7 @@ func deathInfos(b *sim.Bot) []*packet.DeathInfo {
 func textsOf(b *sim.Bot, key string) []packet.Text {
 	var out []packet.Text
 	for _, tx := range b.Texts() {
-		if tx.Message == key {
+		if tx.Message == key || tx.TextType == packet.TextTypeObject && strings.Contains(tx.Message, `"translate":"`+key+`"`) {
 			out = append(out, tx)
 		}
 	}
@@ -276,7 +277,7 @@ func TestLifeEvents(t *testing.T) {
 	}
 	eventually(t, "alpha told of its game mode", func() bool {
 		texts := textsOf(alpha, "gameMode.changed")
-		return len(texts) == 1 && slices.Equal(texts[0].Parameters, []string{spectator})
+		return len(texts) == 1 && strings.Contains(texts[0].Message, spectator)
 	})
 	if got := alpha.Received(packet.IDUpdatePlayerGameType); len(got) != updates+1 {
 		t.Errorf("alpha sent %d game type updates, want 1", len(got)-updates)
@@ -292,7 +293,7 @@ func TestLifeEvents(t *testing.T) {
 	// Another player, by number; a number for no game mode is refused.
 	// Answered in the output, or told once done when bravo is on another region.
 	command("/gamemode 5 bravo")
-	other := []string{"%createWorldScreen.gameMode.default", "bravo"}
+	other := []string{"%createWorldScreen.gameMode.serverDefault", "bravo"}
 	eventually(t, "the answer for bravo", func() bool {
 		texts := textsOf(alpha, "commands.gamemode.success.other")
 		return answered(alpha, true, "commands.gamemode.success.other", other...) ||

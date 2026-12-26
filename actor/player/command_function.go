@@ -92,11 +92,22 @@ func rawText(parts ...rawPart) *packet.Text {
 	return &packet.Text{TextType: packet.TextTypeObject, Message: string(msg) + "\n"}
 }
 
+// TellChanged tells the player what a command did to them, a translation key such as
+// "gameMode.changed" with its parameters. It goes out as a raw text message, as on BDS 1.26.70,
+// where MessageTranslated's lines name the key themselves. Runs: anywhere.
+func (p *Player) TellChanged(key string, params ...string) {
+	with := &rawMessage{}
+	for _, v := range params {
+		with.Parts = append(with.Parts, rawPart{Text: v})
+	}
+	p.send(rawText(rawPart{Translate: key, With: with}))
+}
+
 // TellTeleported tells the player a command moved them to what dest names, unless the
 // sendcommandfeedback game rule is off. Runs: anywhere.
 func (p *Player) TellTeleported(dest string) {
 	if !p.Host().rules().SendCommandFeedback {
 		return
 	}
-	p.send(rawText(rawPart{Translate: messagekey.CommandsTpSuccessVictim, With: &rawMessage{Parts: []rawPart{{Text: dest}}}}))
+	p.TellChanged(messagekey.CommandsTpSuccessVictim, dest)
 }

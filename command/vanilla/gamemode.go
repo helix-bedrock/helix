@@ -44,11 +44,11 @@ var gameModes = map[command.GameMode]int32{
 
 // gameModeNames are the game modes' names in the world settings' words.
 var gameModeNames = map[int32]string{
-	player.GameModeSurvival:  "%createWorldScreen.gameMode.survival",
-	player.GameModeCreative:  "%createWorldScreen.gameMode.creative",
-	player.GameModeAdventure: "%createWorldScreen.gameMode.adventure",
-	player.GameModeDefault:   "%createWorldScreen.gameMode.default",
-	player.GameModeSpectator: "%createWorldScreen.gameMode.spectator",
+	player.GameModeSurvival:  clientText + messagekey.CreateWorldScreenGameModeSurvival,
+	player.GameModeCreative:  clientText + messagekey.CreateWorldScreenGameModeCreative,
+	player.GameModeAdventure: clientText + messagekey.CreateWorldScreenGameModeAdventure,
+	player.GameModeDefault:   clientText + messagekey.CreateWorldScreenGameModeServerDefault,
+	player.GameModeSpectator: clientText + messagekey.CreateWorldScreenGameModeSpectator,
 }
 
 // Run sets the game mode by name or first letter.
@@ -83,7 +83,7 @@ func setGameMode(src command.Source, out *command.Output, mode int32, who comman
 			return "", nil, false
 		}
 		name := gameModeName(p, mode)
-		p.MessageTranslated(messagekey.GameModeChanged, name)
+		p.TellChanged(messagekey.GameModeChanged, name)
 		if p == runner {
 			return messagekey.CommandsGamemodeSuccessSelf, []string{name}, true
 		}

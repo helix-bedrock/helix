@@ -92,5 +92,5 @@ func giveItems(p *player.Player, item player.ItemStack, amount int32, name strin
 			p.Drop(rest)
 		}
 	}
-	p.MessageTranslated(messagekey.CommandsGiveSuccessRecipient, name, strconv.Itoa(int(amount)))
+	p.TellChanged(messagekey.CommandsGiveSuccessRecipient, name, strconv.Itoa(int(amount)))
 }
