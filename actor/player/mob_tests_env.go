@@ -70,6 +70,14 @@ func (s *Host) BiomeRains(r *world.Region, pos cube.Pos) bool {
 	return ok && b.Rain
 }
 
+// RedstonePower is the power of the redstone at pos and around it, 0 to 15.
+func (s *Host) RedstonePower(r *world.Region, pos cube.Pos) int32 {
+	if s.circuits.PowerAt == nil {
+		return 0
+	}
+	return s.circuits.PowerAt(r, pos)
+}
+
 // DayTime is the overworld clock's time.
 func (s *Host) DayTime() int32 {
 	if s.clock == nil {

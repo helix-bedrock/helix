@@ -570,6 +570,16 @@ func (t *Ticker) Signal(r *world.Region, pos cube.Pos) int32 {
 	return int32(t.circuitOf(r).sys.Strength(toPos(pos)))
 }
 
+// PowerAt is the power of the redstone at pos and around it, 0 to 15, as BDS works it out for an
+// entity there. Runs: any core, read only, while the circuits do not run.
+func (t *Ticker) PowerAt(r *world.Region, pos cube.Pos) int32 {
+	v, _ := r.LocalSet(localKey{})
+	if c, ok := v.(*regionCircuit); ok {
+		return c.sys.PowerAt(toPos(pos))
+	}
+	return 0
+}
+
 // IsComponent reports whether the block state is one redstone deals with: wire, torches,
 // repeaters, comparators, sources such as levers, buttons and plates, and the blocks power
 // works on such as lamps, pistons, doors, rails and note blocks. Runs: anywhere.

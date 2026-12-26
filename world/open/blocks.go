@@ -132,6 +132,7 @@ func (w *World) HookCircuits(host *player.Host) {
 		ActivateSculk: c.ActivateSculkSensor,
 		SculkInput:    c.SculkInput,
 		Signal:        c.Signal,
+		PowerAt:       c.PowerAt,
 		RedstoneTick:  c.RedstoneTick,
 		IsComponent:   c.IsComponent,
 		Links:         c.Links,

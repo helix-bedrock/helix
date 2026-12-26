@@ -251,6 +251,9 @@ func (t tester) more(test *definition.Test, a behavior.Actor, m *Mob, s *Snapsho
 	case filtername.IsBrightness:
 		b := float32(r.Brightness(at.Add(cube.Pos{0, 1, 0}), uint8(min(max(env.SkyDarken(r), 0), 15)))) / 15 //nolint:gosec // clamped
 		return definition.Compare(op, b, test.Float()), true
+	case filtername.RedstoneStrengthAtPosition:
+		// Matches BDS: the redstone in the block of the subject's feet and what gives power into it.
+		return definition.Compare(op, float32(env.RedstonePower(r, at)), test.Float()), true
 	case filtername.InBlock:
 		return definition.CompareBool(op, t.boxHasBlock(a.Box(), ns(test.Text())), true), true
 	case filtername.Weather, filtername.WeatherAtPosition:

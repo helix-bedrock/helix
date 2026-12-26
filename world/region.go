@@ -293,14 +293,23 @@ func (r *Region) runDeferred(t BlockTicker) {
 // region ticks, which run one at a time per region; it is not saved, and
 // regions that merge or split start with none. Runs: owner.
 func (r *Region) Local(key any, newFn func() any) any {
-	for i := range r.locals {
-		if r.locals[i].key == key {
-			return r.locals[i].value
-		}
+	if v, ok := r.LocalSet(key); ok {
+		return v
 	}
 	v := newFn()
 	r.locals = append(r.locals, regionLocal{key: key, value: v})
 	return v
+}
+
+// LocalSet returns the value kept on the region under key, false when no system made it yet. It
+// changes nothing. Runs: any core while the owner waits, as mobs do that think at once.
+func (r *Region) LocalSet(key any) (any, bool) {
+	for i := range r.locals {
+		if r.locals[i].key == key {
+			return r.locals[i].value, true
+		}
+	}
+	return nil, false
 }
 
 // regionLocal is one system's working state on a region (Region.Local).

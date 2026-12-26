@@ -156,6 +156,9 @@ type CircuitHooks struct {
 	// Signal is the strength of the circuit part at pos, -1 for none: what an armour
 	// stand takes its pose from.
 	Signal func(r *world.Region, pos cube.Pos) int32
+	// PowerAt is the power of the redstone at pos and around it, 0 to 15, for an entity there
+	// (circuit.Ticker.PowerAt). Nil means none.
+	PowerAt func(r *world.Region, pos cube.Pos) int32
 	// RedstoneTick reports whether this is the tick after r's circuits evaluated, the only
 	// tick BDS's hoppers act on. Nil means every tick.
 	RedstoneTick func(r *world.Region) bool

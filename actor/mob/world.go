@@ -66,6 +66,8 @@ type Env interface {
 	// Temperature is the biome's temperature at pos, lowered with height as BDS's; false
 	// where the chunk is not loaded.
 	Temperature(r *world.Region, pos cube.Pos) (float32, bool)
+	// RedstonePower is the power of the redstone at pos and around it, 0 to 15.
+	RedstonePower(r *world.Region, pos cube.Pos) int32
 	// DayTime is the overworld clock's time.
 	DayTime() int32
 	// GameRule is a boolean game rule by its lower case name; false if there is none.
