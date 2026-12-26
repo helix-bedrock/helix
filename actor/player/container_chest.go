@@ -83,9 +83,9 @@ type Chest struct {
 	// transferRefused is set when a listener cancels a move out of these slots
 	// (ContainerTransferEvent), for a dropper, which then keeps the item.
 	transferRefused bool
-	// disabled is a crafter's turned off slots, by bit, and crafting how long it still
-	// shows that it crafted.
-	disabled uint16
+	// crafter is a crafter's turned off slots, and crafting how long it still shows that it
+	// crafted.
+	crafter  container.Crafter
 	crafting int32
 	items    [chestSize]ItemStack
 	// cold means the items are on disk only, coldSlots what is kept of each for
@@ -498,7 +498,7 @@ func (c *Chest) SetName(r *world.Region, name string) {
 // other half are. An ender chest's items belong to players, so it reads as empty.
 func (c *Chest) ComparatorSignal(r *world.Region, _ cube.Pos) int32 {
 	if c.machine != nil && c.machine.crafter {
-		return c.crafterSignal()
+		return c.crafter.Signal(c.items[:])
 	}
 	c.unpackHalves(r, nil)
 	if lead, follower := c.halves(r); lead.cold || follower != nil && follower.cold {

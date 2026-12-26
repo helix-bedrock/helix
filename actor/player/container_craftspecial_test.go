@@ -7,6 +7,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/itemname"
+	"github.com/helix-bedrock/helix/game/container"
 	"github.com/helix-bedrock/helix/game/effect"
 	"github.com/helix-bedrock/helix/game/item"
 	"github.com/helix-bedrock/helix/game/worldmap"
@@ -240,7 +241,7 @@ func TestCrafterMakesSpecials(t *testing.T) {
 			}},
 		} {
 			inv := c.Inventory(r)
-			for i := range crafterSize {
+			for i := range container.CrafterSize {
 				inv.SetItem(i, c2.grid[i])
 			}
 			chest.Inventory(r).SetItem(0, ItemStack{})
@@ -249,7 +250,7 @@ func TestCrafterMakesSpecials(t *testing.T) {
 			if got := chest.Inventory(r).Item(0); got.Name != name || got.Count != c2.count || !c2.check(got) {
 				t.Errorf("%s: chest holds %+v", name, got)
 			}
-			for i := range crafterSize {
+			for i := range container.CrafterSize {
 				if left := inv.Item(i); !left.Empty() {
 					t.Errorf("%s: %+v stays in the crafter", name, left)
 				}

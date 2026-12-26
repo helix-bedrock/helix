@@ -33,7 +33,7 @@ func TestSlotRulesFollowWindow(t *testing.T) {
 	runIn(t, d, func(r *world.Region) {
 		iron := p.s.freshStack(ItemStack{Name: "minecraft:iron_ingot", Count: 8})
 		c := open(r, "minecraft:crafter")
-		c.disabled = 1 << 1
+		c.crafter.Toggle(1)
 		for _, name := range plainSlotNames {
 			p.inventory.ui[cursorSlot] = iron
 			if s := move(slotInfo(containerCursor, cursorSlot, iron.NetID), slotInfo(name, 1, 0)); s == ok || !c.items[1].Empty() {

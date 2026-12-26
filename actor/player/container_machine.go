@@ -45,7 +45,7 @@ var machineSpecs = map[string]*machineSpec{
 	blockname.Hopper:          {id: "Hopper", size: 5, window: byte(protocol.ContainerTypeHopper), hopper: true},
 	blockname.Dispenser:       {id: "Dispenser", size: 9, window: byte(protocol.ContainerTypeDispenser)},
 	blockname.Dropper:         {id: "Dropper", size: 9, window: byte(protocol.ContainerTypeDropper), dropper: true},
-	blockname.Crafter:         {id: nbtkey.BlockEntityCrafter, size: crafterSize, window: byte(protocol.ContainerTypeCrafter), crafter: true},
+	blockname.Crafter:         {id: nbtkey.BlockEntityCrafter, size: container.CrafterSize, window: byte(protocol.ContainerTypeCrafter), crafter: true},
 	blockname.Furnace:         furnaceSpec,
 	blockname.LitFurnace:      furnaceSpec,
 	blockname.BlastFurnace:    blastFurnaceSpec,
@@ -80,13 +80,11 @@ func (s *Host) loadMachine(pos cube.Pos, saved map[string]any, spec *machineSpec
 		}
 	}
 	c.hopper.Load(c.saved)
-	if v, ok := saved[disabledSlotsTag].(int16); ok {
-		c.disabled = uint16(v) & allCrafterSlots //nolint:gosec // masked
-	}
+	c.crafter.Load(c.saved)
 	if c.brewing != nil {
 		c.brewing.load(saved)
 	}
-	dropReadTags(c.saved, disabledSlotsTag, nbtkey.Items)
+	dropReadTags(c.saved, nbtkey.Items)
 	return c
 }
 

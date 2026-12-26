@@ -1,16 +1,13 @@
 package player
 
 import (
-	"slices"
-
 	"maps"
-	"math/bits"
-	"strings"
 
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/google/uuid"
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/statename"
+	"github.com/helix-bedrock/helix/game/container"
 	"github.com/helix-bedrock/helix/game/crafting"
 	"github.com/helix-bedrock/helix/game/direction"
 	"github.com/helix-bedrock/helix/game/item"
@@ -19,45 +16,25 @@ import (
 	"github.com/helix-bedrock/world/cube"
 )
 
-// BDS's names and numbers for a crafter.
-const (
-	crafterSize        = 9
-	crafterGridWidth   = 3
-	disabledSlotsTag   = "disabled_slots"
-	allCrafterSlots    = 1<<crafterSize - 1
-	crafterEjectHeight = 0.3
-)
+// crafterEjectHeight is how far above the bottom of a crafter what it throws out starts.
+const crafterEjectHeight = 0.3
 
-// crafterOrientations is BDS's orientation state, in its order: the first part is the way
-// the crafter faces.
-var crafterOrientations = [...]string{
-	statename.ValueDownEast, statename.ValueDownNorth, statename.ValueDownSouth, statename.ValueDownWest, statename.ValueUpEast, statename.ValueUpNorth, statename.ValueUpSouth, statename.ValueUpWest,
-	statename.ValueWestUp, statename.ValueEastUp, statename.ValueNorthUp, statename.ValueSouthUp,
-}
-
-// Which of a side's orientations a crafter is placed in: looking down at it or up at it
-// from close by turns the crafter to the player, with the top as the way the player faces.
-var (
-	crafterDownOf = map[cube.Face]int{cube.FaceNorth: 1, cube.FaceSouth: 2, cube.FaceWest: 3, cube.FaceEast: 0}
-	crafterUpOf   = map[cube.Face]int{cube.FaceNorth: 5, cube.FaceSouth: 6, cube.FaceWest: 7, cube.FaceEast: 4}
-	crafterSideOf = map[cube.Face]int{cube.FaceNorth: 10, cube.FaceSouth: 11, cube.FaceWest: 8, cube.FaceEast: 9}
-)
-
-// crafter is BDS's getPlacementBlock for a crafter. Its table is by the opposite of the way
-// the player looks.
+// crafter turns a crafter as BDS places it. Its side is the opposite of the way
+// the player looks: looking down at it or up at it from close by turns the crafter to the
+// player, with the top as the way the player faces.
 func (s *placeState) crafter() {
 	face := direction.FromYaw(s.yaw).Opposite().Face()
-	table := crafterSideOf
+	tilt := container.CrafterLevel
 	if at := s.pl.Player.entity.Position(); absInt(int(floorInt(at[0]))-s.pl.Pos[0]) <= 1 && absInt(int(floorInt(at[2]))-s.pl.Pos[2]) <= 1 {
 		y := float32(s.pl.Pos[1])
 		switch {
 		case s.feet > y:
-			table = crafterUpOf
+			tilt = container.CrafterUp
 		case y > s.feet+playerHeight:
-			table = crafterDownOf
+			tilt = container.CrafterDown
 		}
 	}
-	s.states[statename.Orientation] = crafterOrientations[table[face]]
+	s.states[statename.Orientation] = container.CrafterOrientation(face, tilt)
 }
 
 func absInt(v int) int {
@@ -70,40 +47,13 @@ func absInt(v int) int {
 // crafterFace is the way a crafter faces, down if its state is not one of BDS's.
 func (s *Host) crafterFace(block uint32) cube.Face {
 	name, _ := s.reg.Blocks.States(block)[statename.Orientation].(string)
-	first, _, _ := strings.Cut(name, "_")
-	face, _ := direction.ParseFace(first)
-	return face
-}
-
-// crafterTakes is BDS's canPlaceItem for a crafter: never a disabled slot, an empty one
-// always, and a slot holding the same item only if it is not full and no later enabled slot
-// is empty or holds less of it. That spreads items evenly over the grid.
-func (c *Chest) crafterTakes(slot int, s ItemStack) bool {
-	if c.slotDisabled(slot) {
-		return false
-	}
-	cur := c.items[slot]
-	if cur.Empty() {
-		return true
-	}
-	if !cur.StacksWith(s) || cur.Count >= cur.MaxStack(c.s.reg) {
-		return false
-	}
-	for i := slot + 1; i < crafterSize; i++ {
-		if c.slotDisabled(i) {
-			continue
-		}
-		if later := c.items[i]; later.Empty() || cur.Count > later.Count && later.StacksWith(cur) {
-			return false
-		}
-	}
-	return true
+	return container.CrafterFront(name)
 }
 
 // crafterSlotOff reports whether the player has a crafter open whose slot is turned off.
 // Runs: the player's region.
 func (p *Player) crafterSlotOff(slot byte) bool {
-	if p.window.kind != ContainerCrafter || p.entity == nil || slot >= crafterSize {
+	if p.window.kind != ContainerCrafter || p.entity == nil || slot >= container.CrafterSize {
 		return false
 	}
 	r := p.entity.Region()
@@ -111,24 +61,7 @@ func (p *Player) crafterSlotOff(slot byte) bool {
 		return false
 	}
 	c := p.windowChest(r)
-	return c != nil && c.machine != nil && c.machine.crafter && c.slotDisabled(int(slot))
-}
-
-// slotDisabled says the crafter's slot is turned off.
-func (c *Chest) slotDisabled(slot int) bool { return c.disabled&(1<<slot) != 0 }
-
-// crafterSignal is BDS's comparator reading of a crafter: disabled slots and filled ones.
-func (c *Chest) crafterSignal() int32 {
-	if c.disabled&allCrafterSlots == allCrafterSlots {
-		return crafterSize
-	}
-	n := bits.OnesCount16(c.disabled & allCrafterSlots)
-	for i := range crafterSize {
-		if !c.items[i].Empty() {
-			n++
-		}
-	}
-	return int32(n) //nolint:gosec // at most 18
+	return c != nil && c.machine != nil && c.machine.crafter && c.crafter.SlotOff(int(slot))
 }
 
 // setBlockState changes one state of the block at pos, telling no neighbours: BDS's flag 2.
@@ -162,11 +95,11 @@ func (c *Chest) tickCrafter(r *world.Region, pos cube.Pos) {
 // crafterResults is what the grid makes once: the first recipe of a crafting table that
 // fits it, or else the first special recipe that does. None for no recipe.
 func (c *Chest) crafterResults() []ItemStack {
-	s, items := c.s, c.items[:crafterSize]
-	if !slices.ContainsFunc(items, func(it ItemStack) bool { return !it.Empty() }) {
+	s, items := c.s, c.items[:container.CrafterSize]
+	if container.SlotsEmpty(items) {
 		return nil
 	}
-	grid := crafting.Grid{Items: make([]crafting.Item, crafterSize), Width: crafterGridWidth}
+	grid := crafting.Grid{Items: make([]crafting.Item, container.CrafterSize), Width: container.CrafterGridWidth}
 	for i := range items {
 		grid.Items[i] = s.craftItem(items[i])
 	}
@@ -223,7 +156,7 @@ func (c *Chest) craft(r *world.Region, pos cube.Pos, block uint32) {
 	if len(results) != 0 {
 		c.throwResults(r, pos, face, results)
 	}
-	for i := range crafterSize {
+	for i := range container.CrafterSize {
 		if it := c.items[i]; !it.Empty() {
 			it.Count--
 			c.Inventory(r).SetItem(i, it)
@@ -259,17 +192,17 @@ func handleToggleCrafterSlot(p *Player, pk *packet.PlayerToggleCrafterSlotReques
 	}
 	pos := cube.Pos{int(pk.PosX), int(pk.PosY), int(pk.PosZ)}
 	c := p.windowChest(r)
-	if c == nil || c.pos != pos || c.machine == nil || !c.machine.crafter || pk.Slot >= crafterSize {
+	if c == nil || c.pos != pos || c.machine == nil || !c.machine.crafter || pk.Slot >= container.CrafterSize {
 		return
 	}
 	if pk.Disabled && !c.items[pk.Slot].Empty() {
 		return
 	}
-	was := c.slotDisabled(int(pk.Slot))
+	was := c.crafter.SlotOff(int(pk.Slot))
 	if was == pk.Disabled {
 		return
 	}
-	c.disabled ^= 1 << pk.Slot
+	c.crafter.Toggle(int(pk.Slot))
 	c.changed = true
 	r.SaveBlockEntity(pos)
 }

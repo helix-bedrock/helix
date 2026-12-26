@@ -5,6 +5,7 @@ import (
 
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/statename"
+	"github.com/helix-bedrock/helix/game/container"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
 )
@@ -78,9 +79,9 @@ func TestCrafterSpreadsItemsAndSkipsDisabledSlots(t *testing.T) {
 	p, d := machineWorld(t)
 	c, _, _ := crafterAt(t, p, d)
 	onRegion(d, func(r *world.Region) {
-		c.disabled = 1 << 1
+		c.crafter.Toggle(1)
 		iron := ItemStack{Name: "minecraft:iron_ingot", Count: 1}
-		for range crafterSize {
+		for range container.CrafterSize {
 			if !c.takeOne(r, itemHolder{}, iron) {
 				t.Fatal("no room")
 			}
@@ -95,11 +96,8 @@ func TestCrafterSpreadsItemsAndSkipsDisabledSlots(t *testing.T) {
 			t.Errorf("signal %d", got)
 		}
 		saved := c.SaveData(c.pos)
-		if saved[disabledSlotsTag] != int16(2) {
-			t.Errorf("saved %v", saved[disabledSlotsTag])
-		}
-		if back := p.s.loadMachine(c.pos, saved, c.machine); back.disabled != 2 {
-			t.Errorf("loaded %d", back.disabled)
+		if back := p.s.loadMachine(c.pos, saved, c.machine); back.crafter != c.crafter {
+			t.Errorf("loaded %b", back.crafter)
 		}
 	})
 }

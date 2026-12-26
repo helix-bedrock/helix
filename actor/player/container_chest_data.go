@@ -312,7 +312,7 @@ func (c *Chest) NetworkData(pos cube.Pos) map[string]any {
 	if c.machine != nil {
 		m[nbtkey.ID] = c.machine.id
 		if c.machine.crafter {
-			m[disabledSlotsTag] = int16(c.disabled) //nolint:gosec // nine bits
+			c.crafter.Save(m)
 		}
 	}
 	m[nbtkey.X], m[nbtkey.Y], m[nbtkey.Z] = int32(pos[0]), int32(pos[1]), int32(pos[2]) //nolint:gosec // block coordinates fit int32

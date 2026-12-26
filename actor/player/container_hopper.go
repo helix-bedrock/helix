@@ -229,7 +229,7 @@ func (c *Chest) takeOne(r *world.Region, from itemHolder, s ItemStack) bool {
 	}
 	limit := s.MaxStack(c.s.reg)
 	for i, size := 0, c.Inventory(r).Size(); i < size; i++ {
-		if c.machine != nil && c.machine.crafter && !c.crafterTakes(i, s) {
+		if c.machine != nil && c.machine.crafter && !c.crafter.Takes(c.s.reg, c.items[:], i, s) {
 			continue
 		}
 		next, ok := container.AddOne(c.Inventory(r).Item(i), s, limit)
