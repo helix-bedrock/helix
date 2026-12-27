@@ -149,3 +149,18 @@ func TestHurtTraderClosesWindow(t *testing.T) {
 		}
 	})
 }
+
+// TestTraderLevelUp gives a villager the regeneration of a new tier once its window is closed.
+func TestTraderLevelUp(t *testing.T) {
+	p, d, o := tradeScene(t)
+	runIn(t, d, func(r *world.Region) {
+		o.trades.player, o.trades.levelTimer = p, 1
+		p.window.open, p.window.kind, p.window.trader = true, ContainerTrade, o
+		if o.tickTrades(r); o.trades.levelTimer != 1 {
+			t.Error("the reward came with the window open")
+		}
+		o.trades.player = nil
+		o.tickTrades(r)
+	})
+	regiontest.Wait(t, d, mcdb.ChunkPos{}, func(*world.Region) bool { return o.m.HasEffect(int(EffectRegeneration)) })
+}

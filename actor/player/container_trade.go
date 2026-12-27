@@ -39,6 +39,8 @@ const (
 	levelUpOrbs     = 5
 	// levelUpTicks is the wait before a level up's reward.
 	levelUpTicks = 10
+	// levelUpRegeneration is how many ticks of Regeneration the reward is.
+	levelUpRegeneration = 200
 	// tradeSlotA and tradeSlotB are the trade window's two ingredient slots in the UI.
 	tradeSlotA = 4
 	tradeSlotB = 5
@@ -97,8 +99,11 @@ func (o *Mob) tickTrades(r *world.Region) {
 	}
 	if t.player == nil && t.levelTimer > 0 {
 		if t.levelTimer--; t.levelTimer == 0 {
-			// The reward is Regeneration for 200 ticks and a village standing; mobs have no
-			// effects and villages no standings yet.
+			// The village standing BDS adds is not kept: villages have none, and no price reads it.
+			if t.levelPlayer != behavior.NoID && o.m.HasVillage() {
+				o.m.ActorEvent(packet.ActorEventVillagerHappy, 0)
+			}
+			o.m.AddEffect(int(EffectRegeneration), levelUpRegeneration, 0)
 			t.levelPlayer = behavior.NoID
 		}
 	}
