@@ -63,6 +63,8 @@ const (
 	// volleyReach is the time from the end of a volley to its dash or charge, volleyRest the pause
 	// every second armoured volley ends in instead.
 	volleyReach, volleyRest = 40, 60
+	// armouredWait is how many times longer that time is once it is armoured.
+	armouredWait = 2
 	// chargeTicks is how long a charge lasts, windupTicks how long it winds up for one.
 	chargeTicks, windupTicks = 10, 20
 	// breakTicks is the time from a hurt to the blocks around it breaking.
@@ -149,8 +151,9 @@ type Boss struct {
 	idle [2]int32
 	// breaking counts down to the blocks around it breaking.
 	breaking int32
-	// reach, counting to 0, starts a dash or a charge at a target it cannot get at.
-	reach int32
+	// reach, counting to 0, starts a dash or a charge at a target it cannot get at; wait is what it
+	// counts from at the end of a volley.
+	reach, wait int32
 	// windup counts down to a charge, charge is the charge left and dir where it goes.
 	windup, charge int32
 	dir            behavior.Vec3
@@ -163,7 +166,7 @@ type Boss struct {
 // New is a wither of the maximum health past its charge-up, in its flying half.
 func New(most float32) Boss {
 	return Boss{
-		interval: shotTicks, shot: shotTicks, flick: flickFirst, phases: 1, spin: spinFirst,
+		interval: shotTicks, shot: shotTicks, wait: volleyReach, flick: flickFirst, phases: 1, spin: spinFirst,
 		half: float32(int(most) / 2), step: float32(int(most) / healthSteps), mark: most, Aerial: true,
 		Heads: [2]behavior.ID{behavior.NoID, behavior.NoID},
 	}
@@ -259,7 +262,7 @@ func (b *Boss) Hurt(health float32, quickens bool) (armoured bool) {
 		return false
 	}
 	b.phases--
-	b.Aerial, b.Landing, b.interval = false, true, shotTicks
+	b.Aerial, b.Landing, b.interval, b.wait = false, true, shotTicks, b.wait*armouredWait
 	return true
 }
 

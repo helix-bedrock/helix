@@ -81,7 +81,7 @@ func (b *Boss) Volley() (blue bool) {
 		return false
 	}
 	b.shots = 0
-	b.reach = volleyReach
+	b.reach = b.wait
 	if !b.Aerial {
 		if b.rests = !b.rests; !b.rests {
 			b.reach, b.Cooldown = 0, volleyRest
