@@ -13,8 +13,10 @@ import (
 	"github.com/helix-bedrock/helix/actor/player"
 	"github.com/helix-bedrock/helix/game/daytime"
 	"github.com/helix-bedrock/helix/internal/playertest"
+	"github.com/helix-bedrock/helix/internal/regiontest"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
+	"github.com/helix-bedrock/world/mcdb"
 )
 
 // ironFarm is a village built as an iron farm: a floor golems can spawn on, a hall of clerics
@@ -136,7 +138,7 @@ func openFarm(t *testing.T, beds, villagers, tables int) *ironFarm {
 func (w *ironFarm) run(t *testing.T, n int, came func(r *world.Region, tick int, golem *player.Mob)) {
 	t.Helper()
 	seen, tick := map[*player.Mob]bool{}, 0
-	w.Wait(t, func(r *world.Region) bool {
+	regiontest.Ticks(t, w.Dim, mcdb.ChunkPos{}, n, func(r *world.Region) {
 		tick++
 		for c := range world.Radius(farmX, farmZ, 32) {
 			w.HostIn.TickVillages(r, c)
@@ -147,7 +149,6 @@ func (w *ironFarm) run(t *testing.T, n int, came func(r *world.Region, tick int,
 				came(r, tick, g)
 			}
 		}
-		return tick >= n
 	})
 }
 
@@ -226,7 +227,7 @@ func TestIronFarm(t *testing.T) {
 }
 
 // TestIronFarmNeeds checks no golem comes with a bed or a worker too few, or with nobody near, as
-// measured on BDS.
+// measured on BDS. The farms run one at a time: each is much work for a small machine.
 func TestIronFarmNeeds(t *testing.T) {
 	t.Parallel()
 	for _, one := range []struct {
@@ -239,7 +240,6 @@ func TestIronFarmNeeds(t *testing.T) {
 		{"nobody near", 20, 20, true},
 	} {
 		t.Run(one.what, func(t *testing.T) {
-			t.Parallel()
 			w := openFarm(t, one.beds, 20, one.tables)
 			if one.away {
 				w.HostIn.SetOnline()

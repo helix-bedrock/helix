@@ -233,3 +233,28 @@ func Wait(t testing.TB, d *world.Dimension, pos mcdb.ChunkPos, cond func(r *worl
 		t.Fatal("condition not met in time")
 	}
 }
+
+// Ticks runs n ticks of the world, one after the other without the time between them, and fn on
+// the region owning the chunk at pos in each. The ticks are the only limit: a machine that stands
+// still for minutes only makes it slower. A frozen world is frozen again after it. fn may end the
+// test (Fatal).
+func Ticks(tb testing.TB, d *world.Dimension, pos mcdb.ChunkPos, n int, fn func(r *world.Region)) {
+	tb.Helper()
+	for range n {
+		ran, ticked := make(chan bool, 1), make(chan struct{})
+		d.RunAt(pos, func(r *world.Region) {
+			returned := false
+			defer func() { ran <- returned }()
+			fn(r)
+			returned = true
+		})
+		if err := d.Scheduler().Sprint(1, func(world.SprintResult) { close(ticked) }); err != nil {
+			tb.Fatal(err)
+		}
+		returned := <-ran
+		<-ticked
+		if !returned {
+			tb.FailNow()
+		}
+	}
+}
