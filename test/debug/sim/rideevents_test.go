@@ -288,9 +288,7 @@ func TestMountAndLeashEvents(t *testing.T) {
 	if it := held(); it.Name != itemname.Lead || it.Count != 1 {
 		t.Errorf("refused, alpha holds %+v", it)
 	}
-	if len(alpha.Received(packet.IDInventorySlot)) == slots {
-		t.Error("refused, alpha's hand was not sent again")
-	}
+	eventually(t, "alpha's hand sent again", func() bool { return len(alpha.Received(packet.IDInventorySlot)) > slots })
 	rp.set("leash", false)
 	near(cow)
 	use(cow.Entity().RuntimeID())
