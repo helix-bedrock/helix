@@ -54,13 +54,7 @@ func Ray(r *world.Region, from, to mgl32.Vec3, limit int, shapes BoxesFunc) (flo
 		if pos == end {
 			return 0, at, mgl32.Vec3{}, mgl32.Vec3{}, false
 		}
-		n := 0
-		if next[1] < next[n] {
-			n = 1
-		}
-		if next[2] < next[n] {
-			n = 2
-		}
+		n := NextAxis(next)
 		if next[n] > 1 {
 			return 0, at, mgl32.Vec3{}, mgl32.Vec3{}, false
 		}
@@ -68,6 +62,20 @@ func Ray(r *world.Region, from, to mgl32.Vec3, limit int, shapes BoxesFunc) (flo
 		next[n] += delta[n]
 	}
 	return 0, cube.Pos{}, mgl32.Vec3{}, mgl32.Vec3{}, false
+}
+
+// NextAxis is the axis a ray walk steps along next, given how far along the ray each axis
+// reaches its next block face. On a tie z goes before y and y before x, as BDS: a ray through
+// a block corner enters the z neighbour first.
+func NextAxis(next [3]float64) int {
+	n := 2
+	if next[1] < next[n] {
+		n = 1
+	}
+	if next[0] < next[n] {
+		n = 0
+	}
+	return n
 }
 
 // Enters is how far along from to to it enters the box, 0 to 1.

@@ -54,3 +54,25 @@ func TestRayHits(t *testing.T) {
 		}
 	}
 }
+
+// TestNextAxisTies checks which way a ray walk steps when it reaches block faces on several axes
+// at once, as through a block corner: z before y before x, x only when it is strictly first.
+func TestNextAxisTies(t *testing.T) {
+	cases := []struct {
+		name string
+		next [3]float64
+		want int
+	}{
+		{"all three", [3]float64{0.5, 0.5, 0.5}, 2},
+		{"x and z", [3]float64{0.5, 0.9, 0.5}, 2},
+		{"x and y", [3]float64{0.5, 0.5, 0.9}, 1},
+		{"y and z", [3]float64{0.9, 0.5, 0.5}, 2},
+		{"x first", [3]float64{0.4, 0.5, 0.5}, 0},
+		{"y first", [3]float64{0.5, 0.4, 0.5}, 1},
+	}
+	for _, c := range cases {
+		if got := shape.NextAxis(c.next); got != c.want {
+			t.Errorf("%s: axis %d, want %d", c.name, got, c.want)
+		}
+	}
+}

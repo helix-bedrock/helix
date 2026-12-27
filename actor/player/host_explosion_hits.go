@@ -5,6 +5,7 @@ import (
 
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix-data/itemname"
+	"github.com/helix-bedrock/helix/block/shape"
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
@@ -235,13 +236,7 @@ func (s *Host) rayBlocked(r *world.Region, from, to mgl32.Vec3) bool {
 		if pos == end {
 			return false
 		}
-		n := 0
-		if next[1] < next[n] {
-			n = 1
-		}
-		if next[2] < next[n] {
-			n = 2
-		}
+		n := shape.NextAxis(next)
 		if next[n] > 1 {
 			return false
 		}
