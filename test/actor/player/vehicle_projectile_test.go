@@ -69,6 +69,7 @@ func TestProjectileHitsCart(t *testing.T) {
 			}
 			var a *player.Projectile
 			w.Run(func(*world.Region) {
+				w.HostIn.Rules().DoEntityDrops = true
 				a = w.HostIn.NewProjectile(spec, mgl32.Vec3{4.5, floorY + 1.4, 7}, mgl32.Vec3{0, 0, 1}, c.speed, nil)
 				a.SetVelocity(mgl32.Vec3{0, 0, c.speed})
 				*playertest.Projectile(a).FireTicks = c.burn

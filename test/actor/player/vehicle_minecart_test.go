@@ -258,6 +258,7 @@ func TestCartBreaksAfterHitsAndDrops(t *testing.T) {
 	w, y := playertest.OpenLine(t, blockname.Rail, rail(0))
 	m := w.Host.SpawnMinecart(w.Dim, entityname.ChestMinecart, mgl32.Vec3{10.5, float32(y) + 0.5, 10.5})
 	w.Run(func(r *world.Region) {
+		w.HostIn.Rules().DoEntityDrops = true
 		m.Chest().Inventory(r).SetItem(0, player.ItemStack{Name: itemname.Emerald, Count: 2})
 		for range 4 {
 			if m.Hurt(r, 1, nil) {

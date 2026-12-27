@@ -120,6 +120,16 @@ func Kill(t command.Target) {
 			l.TakeDamage(math.MaxFloat32, DamageSource{Cause: DamageSelfDestruct})
 			return
 		}
+		switch o := t.e.Owner().(type) {
+		case *Minecart:
+			// It leaves its item, whatever the rules say of drops.
+			o.Break(t.e.Region(), true)
+			return
+		case *Boat:
+			// Only what is in its chest spills.
+			o.Break(t.e.Region(), false)
+			return
+		}
 		t.e.Remove()
 	}
 }

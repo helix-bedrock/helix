@@ -106,7 +106,7 @@ func (m *Minecart) Hurt(r *world.Region, damage float32, by *Player) bool {
 	if (!creative && m.integrity > 0) || !m.s.vehicleDestroyAllowed(r, m, m.entity.Position(), by) {
 		return false
 	}
-	m.Break(r, !creative)
+	m.Break(r, !creative && m.s.rules().DoEntityDrops)
 	return true
 }
 
