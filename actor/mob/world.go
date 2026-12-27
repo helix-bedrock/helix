@@ -262,8 +262,6 @@ func (w pathWorld) BorderBlock(x, z int32) (border, loaded bool) {
 	return w.r.BorderColumn(int(x), int(z))
 }
 
-func (w pathWorld) BlocksMotion(b path.Block) bool { return w.blocks.Goal(uint32(b)).BlocksMotion }
-
 func (w pathWorld) SwimClear(a, b path.Vec3) bool { _, hit := w.clip(a, b); return !hit }
 
 // clip walks the line from a to b block by block and returns the first point inside a
