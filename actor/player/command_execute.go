@@ -33,7 +33,8 @@ type ContextSource struct {
 	runOn *world.Region
 	// run is the function the command is a line of, nil for a command of its own.
 	run *functionRun
-	// initiator is the player whose dialogue the command comes from (@initiator), nil for none.
+	// initiator is the player whose dialogue the command comes from (@initiator), nil for none. Only the
+	// first subcommand of /execute knows them: what it leads to has none.
 	initiator *Player
 }
 
@@ -70,21 +71,21 @@ func (c *ContextSource) PositionEntity() command.Target { return c.posEntity }
 // and rotation stay.
 func (c *ContextSource) WithExecutor(t command.Target) *ContextSource {
 	cp := *c
-	cp.executor = t
+	cp.executor, cp.initiator = t, nil
 	return &cp
 }
 
 // WithPosition is the context moved to a point, taken from an entity's (bound) or not (nil).
 func (c *ContextSource) WithPosition(pos mgl32.Vec3, bound command.Target) *ContextSource {
 	cp := *c
-	cp.pos, cp.posEntity = pos, bound
+	cp.pos, cp.posEntity, cp.initiator = pos, bound, nil
 	return &cp
 }
 
 // WithRotation is the context turned to a yaw and pitch, in degrees.
 func (c *ContextSource) WithRotation(yaw, pitch float32) *ContextSource {
 	cp := *c
-	cp.yaw, cp.pitch = yaw, pitch
+	cp.yaw, cp.pitch, cp.initiator = yaw, pitch, nil
 	return &cp
 }
 
@@ -92,7 +93,14 @@ func (c *ContextSource) WithRotation(yaw, pitch float32) *ContextSource {
 // an entity.
 func (c *ContextSource) WithDimension(d *world.Dimension, pos mgl32.Vec3) *ContextSource {
 	cp := *c
-	cp.dim, cp.pos, cp.posEntity = d, pos, nil
+	cp.dim, cp.pos, cp.posEntity, cp.initiator = d, pos, nil, nil
+	return &cp
+}
+
+// WithoutInitiator is the context as a condition of /execute sees it, which knows no @initiator.
+func (c *ContextSource) WithoutInitiator() *ContextSource {
+	cp := *c
+	cp.initiator = nil
 	return &cp
 }
 
@@ -127,13 +135,13 @@ func (c *ContextSource) Targets(sel command.Selector) []command.Target {
 		return nil
 	}
 	self, _ := c.executor.(*Player)
-	if sel.Kind == command.SelectInitiator && c.initiator != nil {
-		self = c.initiator
-	}
-	if (sel.Kind == command.SelectSelf || sel.Kind == command.SelectInitiator) && self == nil {
-		if sel.Kind == command.SelectInitiator {
+	if sel.Kind == command.SelectInitiator {
+		if c.initiator == nil {
 			return nil
 		}
+		self = c.initiator
+	}
+	if sel.Kind == command.SelectSelf && self == nil {
 		e, ok := c.executor.(EntityTarget)
 		filter := newSelectorFilter(sel, c.dim, c.pos)
 		if !ok || !h.matchesEntity(e, &filter) {

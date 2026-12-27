@@ -651,6 +651,7 @@ func (e executeIfEntity) Run(src command.Source, out *command.Output) { StartExe
 
 // Step tests whether the selector, seen from the context, finds anything.
 func (e executeIfEntity) Step(x *ExecuteRun, c *player.ContextSource) {
+	c = c.WithoutInitiator()
 	found := len(c.Targets(e.Target.Selector)) > 0
 	x.Condition(c, string(e.Subcommand), commandword.Entity, found, 0, false, e.ChainedCommand)
 }
