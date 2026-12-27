@@ -1,6 +1,7 @@
 package player_test
 
 import (
+	"math/rand/v2"
 	"slices"
 	"testing"
 
@@ -122,6 +123,7 @@ func openFarm(t *testing.T, beds, villagers, tables int) *ironFarm {
 		}
 		w.In.PublishState()
 	})
+	w.Run(func(r *world.Region) { w.HostIn.Villages(r).SetRoll(certain) })
 	for _, at := range homes {
 		if _, ok := w.Host.SpawnMobEvent(w.Dim, entityname.VillagerV2, at, 0, "minecraft:spawn_cleric"); !ok {
 			t.Fatal("no villager")
@@ -149,6 +151,31 @@ func (w *ironFarm) run(t *testing.T, n int, came func(r *world.Region, tick int,
 	})
 }
 
+// certain is a roll that always takes a one in many chance, so a golem comes in the first tick it may;
+// where it comes stays chance.
+func certain(n int32) int32 {
+	if n > longOdds {
+		return 0
+	}
+	return rand.Int32N(max(n, 1)) //nolint:gosec // a test's place
+}
+
+// never is a roll that takes no one in many chance.
+func never(n int32) int32 {
+	if n > longOdds {
+		return n - 1
+	}
+	return certain(n)
+}
+
+// The farm's times, in ticks. By farmBusy every villager of a full farm has its bed and has worked, and
+// farmRest is long for a roll that always hits. longOdds are the odds from which a roll is certain.
+const (
+	farmBusy = 600
+	farmRest = 200
+	longOdds = 100
+)
+
 // TestIronFarm checks a village with enough beds and workers gets iron golems of its own, near the
 // middle of its box, up to one for every ten villagers, and another once one is gone.
 func TestIronFarm(t *testing.T) {
@@ -157,7 +184,10 @@ func TestIronFarm(t *testing.T) {
 	const reach, limit = 8, 20 / 10
 	golems := map[*player.Mob]bool{}
 	var last *player.Mob
-	w.run(t, 12000, func(r *world.Region, _ int, g *player.Mob) {
+	came := func(r *world.Region, _ int, g *player.Mob) {
+		if golems[g] { // it came in an earlier run and walked off since
+			return
+		}
 		golems[g], last = true, g
 		v, ok := w.HostIn.Villages(r).NearestView(behavior.Vec3{X: farmX, Y: farmY, Z: farmZ}, -1)
 		if !ok {
@@ -173,12 +203,23 @@ func TestIronFarm(t *testing.T) {
 		if !playertest.Mob(g).Brain.IsDweller() {
 			t.Error("golem of no village")
 		}
-	})
+	}
+	// The box moves while beds are claimed, so the first golem waits until all are.
+	roll := func(rnd func(n int32) int32) {
+		w.Run(func(r *world.Region) { w.HostIn.Villages(r).SetRoll(rnd) })
+	}
+	roll(never)
+	w.run(t, farmBusy, came)
+	if len(golems) != 0 {
+		t.Fatalf("%d golems without luck", len(golems))
+	}
+	roll(certain)
+	w.run(t, farmRest, came)
 	if len(golems) != limit {
 		t.Fatalf("%d golems, want %d", len(golems), limit)
 	}
 	w.Run(func(*world.Region) { playertest.Mob(last).Brain.Remove() })
-	w.run(t, 10000, func(_ *world.Region, _ int, g *player.Mob) { golems[g] = true })
+	w.run(t, farmRest, came)
 	if len(golems) != limit+1 {
 		t.Errorf("%d golems after one was gone, want %d", len(golems), limit+1)
 	}
@@ -203,7 +244,7 @@ func TestIronFarmNeeds(t *testing.T) {
 			if one.away {
 				w.HostIn.SetOnline()
 			}
-			w.run(t, 6000, func(*world.Region, int, *player.Mob) { t.Error("a golem came") })
+			w.run(t, farmBusy, func(*world.Region, int, *player.Mob) { t.Error("a golem came") })
 		})
 	}
 }

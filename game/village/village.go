@@ -343,6 +343,14 @@ type Manager struct {
 	removed []uuid.UUID
 }
 
+// SetRoll has the manager draw its numbers in [0, n) with rnd from now on. Runs: before its villages
+// tick, or their region.
+func (m *Manager) SetRoll(rnd func(n int32) int32) {
+	m.mu.Lock()
+	m.rnd = rnd
+	m.mu.Unlock()
+}
+
 // NewManager makes a dimension's village manager. rnd draws a number in [0, n).
 func NewManager(env Env, table *Table, rnd func(n int32) int32) *Manager {
 	m := &Manager{env: env, table: table, byDweller: map[behavior.ID]*Village{}, known: map[cube.Pos]*POI{}, rnd: rnd}
