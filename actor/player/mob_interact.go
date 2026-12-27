@@ -131,6 +131,9 @@ func (p *Player) interactMob(o *Mob, d *protocol.UseItemOnEntityTransactionData)
 // Piglins and piglin brutes, as BDS, offer only the components' interactions: no dye
 // before them and no open inventory after them, though their inventory is not private.
 func (p *Player) mobInteractions(r *world.Region, o *Mob) {
+	if o.m.AskToWake() {
+		return // a sleeping villager only gets up
+	}
 	piglin := o.class().componentsOnly
 	accepted := (!piglin && p.dyeMob(o)) || p.bucketMob(r, o) || p.tameMob(o) || p.trustMob(o) || p.feedMob(o) || p.bribeMob(o) ||
 		p.leashMob(o) || p.leashToMob(o) || p.nameMob(o) || p.eggOnMob(o) || p.feedMount(o) || p.mountMob(o) || p.sitMob(o) ||

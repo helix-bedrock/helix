@@ -164,3 +164,15 @@ func TestTraderLevelUp(t *testing.T) {
 	})
 	regiontest.Wait(t, d, mcdb.ChunkPos{}, func(*world.Region) bool { return o.m.HasEffect(int(EffectRegeneration)) })
 }
+
+// TestClickWakesVillager clicks a sleeping villager: it is asked to get up and does not trade.
+func TestClickWakesVillager(t *testing.T) {
+	p, d, o := tradeScene(t)
+	runIn(t, d, func(r *world.Region) {
+		o.m.SetFlag(behavior.FlagSleeping, true)
+		p.mobInteractions(r, o)
+		if p.window.open || !o.m.Flag(behavior.FlagWantsToWake) {
+			t.Errorf("window %v, asked to wake %v", p.window.open, o.m.Flag(behavior.FlagWantsToWake))
+		}
+	})
+}
