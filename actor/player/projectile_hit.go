@@ -105,8 +105,8 @@ func (t *Projectile) hitPlayer(target *Player, at mgl32.Vec3) {
 	src := t.source()
 	src.Cause, src.Projectile = causeProjectile, t.spec.ID
 	hurt := damage > 0 && g.sys.Hurt(target, damage, src)
+	t.giveHitEffects(target.GiveEffect)
 	if hurt {
-		t.giveHitEffects(target.GiveEffect)
 		if !target.creative() {
 			t.hitFireFlame(target)
 		}
@@ -124,7 +124,13 @@ func (t *Projectile) hitPlayer(target *Player, at mgl32.Vec3) {
 	}
 }
 
-// giveHitEffects gives target the projectile's hit effects.
+// hitEffectMinTicks is the length a hit effect must pass to be given: a difficulty's length
+// at or below it (the wither skull's 0 on easy) gives nothing.
+const hitEffectMinTicks = 20
+
+// giveHitEffects gives the mob or player a projectile hit its hit effects, as BDS does on
+// every such hit, whether it hurt or not (a wither skull does no damage of its own, only its
+// blast).
 func (t *Projectile) giveHitEffects(give func(ActiveEffect)) {
 	for _, h := range t.spec.HitEffects {
 		e, ok := t.s.EffectNamed(h.Name)
@@ -137,6 +143,9 @@ func (t *Projectile) giveHitEffects(give func(ActiveEffect)) {
 			d = h.Easy
 		case 3: // hard
 			d = h.Hard
+		}
+		if d <= hitEffectMinTicks {
+			continue
 		}
 		give(ActiveEffect{ID: e.ID, Amplifier: h.Amplifier, Duration: d})
 	}
@@ -181,8 +190,8 @@ func (t *Projectile) hitMob(target *Mob, at mgl32.Vec3) {
 	if hurt && t.spec.StopOnHurt {
 		t.tridentHurt()
 	}
+	t.giveHitEffects(target.giveEffect)
 	if hurt {
-		t.giveHitEffects(target.giveEffect)
 		t.hitFireFlame(target)
 	}
 	if hurt && t.punch > 0 {

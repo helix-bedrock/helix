@@ -219,3 +219,42 @@ func TestWitherChargeUpPushesPlayers(t *testing.T) {
 		}
 	})
 }
+
+// TestWitherSkullHitGivesWither checks that a wither skull that hits a mob gives it wither II
+// for its difficulty's length, though the skull itself does no damage: 200 ticks on normal,
+// none on easy, as measured on BDS 1.26.70.
+func TestWitherSkullHitGivesWither(t *testing.T) {
+	t.Parallel()
+	p, d, y := cartWorld(t, blockname.Stone, nil)
+	p.s.setUpMobs()
+	spec, ok := p.s.ProjectileSpec(entityname.WitherSkull)
+	if !ok {
+		t.Fatal("no wither skull")
+	}
+	cow, ok := p.s.SpawnMob(d, entityname.Cow, mgl32.Vec3{4.5, float32(y + 1), 4.5}, 0)
+	if !ok {
+		t.Fatal("no cow")
+	}
+	waitRegion(t, d, func(*world.Region) bool { return cow.entity.Region() != nil })
+	for _, c := range []struct {
+		difficulty int32
+		ticks      int32
+	}{{2, 200}, {1, 0}} {
+		onRegion(d, func(r *world.Region) {
+			cow.m.Effects().Remove(EffectWither)
+			p.s.level.Difficulty = c.difficulty
+			s := p.s.newProjectile(spec, cow.entity.Position(), mgl32.Vec3{1, 0, 0}, spec.Power, p)
+			s.entity = cow.entity
+			s.hitMob(cow, cow.entity.Position())
+			var got int32
+			for _, e := range *cow.m.Effects() {
+				if e.ID == EffectWither && e.Amplifier == 1 {
+					got = e.Duration
+				}
+			}
+			if got != c.ticks {
+				t.Errorf("difficulty %d: wither II for %d ticks, want %d", c.difficulty, got, c.ticks)
+			}
+		})
+	}
+}
