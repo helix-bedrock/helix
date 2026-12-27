@@ -16,8 +16,8 @@ import (
 type BoxesFunc func(r *world.Region, pos cube.Pos, b uint32) []registry.Box
 
 // Ray walks at most limit blocks from from to to, and says how far along it first
-// enters one of the boxes shapes gives, which block and which box. A block not loaded stops
-// it.
+// crosses a face of one of the boxes shapes gives (see RayHits), which block and which box. A
+// block not loaded stops it.
 func Ray(r *world.Region, from, to mgl32.Vec3, limit int, shapes BoxesFunc) (float64, cube.Pos, mgl32.Vec3, mgl32.Vec3, bool) {
 	var pos, end, step [3]int
 	var next, delta [3]float64
@@ -44,7 +44,7 @@ func Ray(r *world.Region, from, to mgl32.Vec3, limit int, shapes BoxesFunc) (flo
 		for _, box := range shapes(r, at, b) {
 			lo := mgl32.Vec3{float32(at[0]) + box[0], float32(at[1]) + box[1], float32(at[2]) + box[2]}
 			hi := mgl32.Vec3{float32(at[0]) + box[3], float32(at[1]) + box[4], float32(at[2]) + box[5]}
-			if v, hits := Enters(from, to, lo, hi); hits && v < best {
+			if v, hits := RayHits(from, to, lo, hi); hits && v < best {
 				best, found, bestLo, bestHi = v, true, lo, hi
 			}
 		}
@@ -94,6 +94,52 @@ func Enters(from, to, lo, hi mgl32.Vec3) (float64, bool) {
 	return t0, true
 }
 
+// clipStill is the square of the least move along an axis a block ray counts, as BDS:
+// along an axis it moves less than that, the ray crosses neither of the box's faces.
+const clipStill = 1e-7
+
+// RayHits is how far along from to to the line first crosses a face of the box, 0 to 1, as
+// BDS tests a ray against a block's box: each face counts where the line crosses its plane
+// inside the face, edges included, and the nearest wins (on a tie the first of x, y, z, low
+// face before high). So a line that starts inside the box hits where it leaves it, and one
+// along a face, as a projectile lying on a block's top flying sideways, hits too. A box
+// with no room in it is never hit.
+func RayHits(from, to, lo, hi mgl32.Vec3) (float64, bool) {
+	if lo[0] >= hi[0] || lo[1] >= hi[1] || lo[2] >= hi[2] {
+		return 0, false
+	}
+	best, found := 0.0, false
+	for n := range 3 {
+		a, d := float64(from[n]), float64(to[n]-from[n])
+		if d*d < clipStill {
+			continue
+		}
+		for _, plane := range [2]float32{lo[n], hi[n]} {
+			t := (float64(plane) - a) / d
+			if t < 0 || t > 1 || found && t >= best || !onFace(from, to, lo, hi, n, t) {
+				continue
+			}
+			best, found = t, true
+		}
+	}
+	return best, found
+}
+
+// onFace reports whether the line from from to to, t along, is inside the box on the two
+// axes other than n, edges included.
+func onFace(from, to, lo, hi mgl32.Vec3, n int, t float64) bool {
+	for m := range 3 {
+		if m == n {
+			continue
+		}
+		v := float64(from[m]) + float64(to[m]-from[m])*t
+		if v < float64(lo[m]) || v > float64(hi[m]) {
+			return false
+		}
+	}
+	return true
+}
+
 // Clamp keeps a point on the box it hit: rounding can leave it just outside, and a stuck
 // projectile must still count as in its block.
 func Clamp(p, lo, hi mgl32.Vec3) mgl32.Vec3 {
@@ -114,7 +160,9 @@ func Contains(p, lo, hi mgl32.Vec3) bool {
 	return true
 }
 
-// Side is the face of the box lo to hi that a flight along vel entered at pos.
+// Side is the outward direction of the face of the box lo to hi that a flight along vel hit
+// at pos: the face it entered by, or for one that started inside (see RayHits) the face it
+// left by.
 func Side(pos, lo, hi, vel mgl32.Vec3) mgl32.Vec3 {
 	const edge = 1e-4
 	var n mgl32.Vec3
@@ -125,6 +173,16 @@ func Side(pos, lo, hi, vel mgl32.Vec3) mgl32.Vec3 {
 			return n
 		case vel[a] < 0 && hi[a]-pos[a] < edge:
 			n[a] = 1
+			return n
+		}
+	}
+	for a := range 3 {
+		switch {
+		case vel[a] > 0 && hi[a]-pos[a] < edge:
+			n[a] = 1
+			return n
+		case vel[a] < 0 && pos[a]-lo[a] < edge:
+			n[a] = -1
 			return n
 		}
 	}

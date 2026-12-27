@@ -603,8 +603,12 @@ func (t *Projectile) apply(r *world.Region, e *world.Entity, hit projectileHit, 
 		t.hitFire(r, hit, kind)
 		if burningProjectiles[t.spec.ID] {
 			// It ends here, so what it burns inside of is lit now: the block the flight came
-			// through, not the one whose face it hit.
-			t.lightInside(r, hit.pos.Add(hit.normal.Mul(hitStandOff)))
+			// through, not the one whose face it hit, or the block it left by its far face.
+			back := hit.normal
+			if back.Dot(t.vel) > 0 {
+				back = back.Mul(-1)
+			}
+			t.lightInside(r, hit.pos.Add(back.Mul(hitStandOff)))
 		}
 		if t.spec.Stick {
 			t.stickIn(e, hit)

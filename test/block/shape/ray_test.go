@@ -1,6 +1,7 @@
 package shape_test
 
 import (
+	"math"
 	"testing"
 
 	"github.com/go-gl/mathgl/mgl32"
@@ -27,5 +28,29 @@ func TestHitStaysInBox(t *testing.T) {
 	}
 	if shape.Contains(mgl32.Vec3{10.5, 65.01, 30.5}, lo, hi) {
 		t.Error("a point above the block counts as inside")
+	}
+}
+
+// TestRayHits checks a block ray as BDS tests one against a box: a line starting inside the box
+// hits where it leaves it, one along a face hits it, one that does not move misses.
+func TestRayHits(t *testing.T) {
+	lo, hi := mgl32.Vec3{4, 100, 11}, mgl32.Vec3{5, 100.1825, 12}
+	cases := []struct {
+		name     string
+		from, to mgl32.Vec3
+		at       float64
+		hits     bool
+	}{
+		{"inside, leaves by the far side", mgl32.Vec3{4.5, 100.1, 11.125}, mgl32.Vec3{4.5, 100.1, 12.125}, 0.875, true},
+		{"along the top", mgl32.Vec3{4.5, 100.1825, 11.125}, mgl32.Vec3{4.5, 100.1825, 12.125}, 0.875, true},
+		{"from outside", mgl32.Vec3{4.5, 100.1, 10.5}, mgl32.Vec3{4.5, 100.1, 11.5}, 0.5, true},
+		{"still", mgl32.Vec3{4.5, 100.1, 11.5}, mgl32.Vec3{4.5, 100.1, 11.5}, 0, false},
+		{"above", mgl32.Vec3{4.5, 100.2, 10.5}, mgl32.Vec3{4.5, 100.2, 11.5}, 0, false},
+	}
+	for _, c := range cases {
+		at, hits := shape.RayHits(c.from, c.to, lo, hi)
+		if hits != c.hits || hits && math.Abs(at-c.at) > 1e-4 {
+			t.Errorf("%s: at %v, hits %v; want %v, %v", c.name, at, hits, c.at, c.hits)
+		}
 	}
 }
