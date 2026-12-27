@@ -412,11 +412,12 @@ func (m *Manager) current() (query, bool) {
 	return query{}, false
 }
 
-// Submit queues a POI scan around a dweller: at most 64 wait, one each.
+// Submit queues a POI scan around a dweller at tick now: at most 64 wait, one each.
 // Runs: the dweller's region.
-func (m *Manager) Submit(id behavior.ID, p behavior.Vec3) {
+func (m *Manager) Submit(id behavior.ID, p behavior.Vec3, now int64) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	m.now = now
 	m.dropStuck()
 	if len(m.queue) >= queryLimit || m.scanning && m.scan.id == id || slices.ContainsFunc(m.queue, func(q query) bool { return q.id == id }) {
 		return
@@ -457,10 +458,14 @@ func (m *Manager) ChunkTick(r *world.Region, pos mcdb.ChunkPos) {
 	m.mu.Lock()
 	now := r.CurrentTick()
 	m.now = now
-	m.dropStuck()
-	if q, ok := m.current(); ok && q.pos[0]>>4 == int(pos[0]) && q.pos[2]>>4 == int(pos[1]) && m.tick != now {
-		m.tick = now
-		m.scanStep(r)
+	if q, ok := m.current(); ok && q.pos[0]>>4 == int(pos[0]) && q.pos[2]>>4 == int(pos[1]) {
+		// The place ticks, however long ago the last step was.
+		if m.tick != now {
+			m.tick = now
+			m.scanStep(r)
+		}
+	} else {
+		m.dropStuck()
 	}
 	changed := false
 	var here []*Village

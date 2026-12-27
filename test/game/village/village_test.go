@@ -62,6 +62,8 @@ type oneBedEnv struct {
 	// at is where the bed stands, def what it is.
 	at  cube.Pos
 	def *village.Def
+	// later is what it is once the test puts it there.
+	later *village.Def
 }
 
 // POIAt finds the bed at its place.
@@ -96,7 +98,7 @@ func TestScanOutOfReachGivenUp(t *testing.T) {
 	near := behavior.Vec3{X: float32(at[0]), Y: float32(at[1]), Z: float32(at[2])}
 	m := village.NewManager(&oneBedEnv{at: at, def: &village.Def{Kind: village.Bed}}, nil, func(int32) int32 { return 0 })
 	const away, here = 1, 2
-	m.Submit(away, behavior.Vec3{X: 1000, Y: near.Y, Z: 1000})
+	m.Submit(away, behavior.Vec3{X: 1000, Y: near.Y, Z: 1000}, 0)
 	d := regiontest.OpenFlat(t, regtest.Vanilla(t), nil)
 	home := mcdb.ChunkPos{int32(at[0] >> 4), int32(at[2] >> 4)}
 	regiontest.Ticks(t, d, home, 60, func(r *world.Region) {
@@ -105,5 +107,31 @@ func TestScanOutOfReachGivenUp(t *testing.T) {
 	})
 	if _, ok := m.Nearest(near, 64); !ok {
 		t.Error("the scan of the dweller that is there was never made")
+	}
+}
+
+// TestLoneDwellerFindsItsBed checks a dweller that asks only now and then, with nobody else around,
+// has its search made and not given up for the time since the last one asked.
+func TestLoneDwellerFindsItsBed(t *testing.T) {
+	t.Parallel()
+	at := cube.Pos{5, 70, 5}
+	near := behavior.Vec3{X: float32(at[0]), Y: float32(at[1]), Z: float32(at[2])}
+	bed := &oneBedEnv{at: at, later: &village.Def{Kind: village.Bed}}
+	m := village.NewManager(bed, nil, func(int32) int32 { return 0 })
+	d := regiontest.OpenFlat(t, regtest.Vanilla(t), nil)
+	home := mcdb.ChunkPos{int32(at[0] >> 4), int32(at[2] >> 4)}
+	const every = 50
+	tick := 0
+	regiontest.Ticks(t, d, home, 3*every, func(r *world.Region) {
+		if tick%every == 0 {
+			m.DwellerTick(r, &seeker{id: 1, pos: near}, true, false)
+		}
+		if tick++; tick > every {
+			bed.def = bed.later
+		}
+		m.ChunkTick(r, home)
+	})
+	if _, ok := m.Nearest(near, 64); !ok {
+		t.Error("the search was given up")
 	}
 }

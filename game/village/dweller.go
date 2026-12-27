@@ -17,7 +17,7 @@ import (
 // that happened while it was away). Runs: the dweller's region, outside its think.
 func (m *Manager) DwellerTick(r *world.Region, d Dweller, findPOI, migrate bool) {
 	if findPOI {
-		m.Submit(d.ID(), d.Pos())
+		m.Submit(d.ID(), d.Pos(), r.CurrentTick())
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
