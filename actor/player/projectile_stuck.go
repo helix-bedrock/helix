@@ -92,8 +92,13 @@ func (t *Projectile) box(e *world.Entity) (lo, hi mgl32.Vec3) {
 // a push to the north or west (helix-bedrock/helix#10). A slowdown a cobweb or powder snow
 // left on it (slow) scales the push and stops it, as BDS: a wind charge, which has no
 // gravity, then hangs where the push left it, anything else falls from rest
-// (helix-bedrock/helix#64).
-func (t *Projectile) pistonPush(r *world.Region, e *world.Entity, by mgl32.Vec3) {
+// (helix-bedrock/helix#64). Slime throws it as it throws any actor: one a piston knocked
+// loose flies on with throw, so pulled to the side of a block it sticks in that side
+// (helix-bedrock/helix#70); a stuck one's next stuck tick drops it again.
+func (t *Projectile) pistonPush(r *world.Region, e *world.Entity, by, throw mgl32.Vec3, thrown bool) {
+	if thrown {
+		t.vel = throw
+	}
 	var stops bool
 	if by, stops = t.slow.Take(by); stops {
 		t.vel = mgl32.Vec3{}
@@ -108,6 +113,13 @@ func (t *Projectile) pistonPush(r *world.Region, e *world.Entity, by mgl32.Vec3)
 // loosen takes a stuck one off the ground for one tick of flight from rest (see loose).
 func (t *Projectile) loosen() {
 	t.stuck, t.stuckTicks, t.vel, t.loose, t.planned = false, 0, mgl32.Vec3{}, true, false
+}
+
+// restsOn finds the block the ray of its next move, from pos, meets at once: false if that
+// move leaves pos freely.
+func (t *Projectile) restsOn(r *world.Region, pos mgl32.Vec3) (cube.Pos, bool) {
+	at, block, _, _, hit := shape.Ray(r, pos, pos.Add(t.vel), projectileClipLimit, t.s.shapes().ForRay)
+	return block, hit && at == 0
 }
 
 // holderAt finds a block whose collision box holds pos (faces count), looking first at the

@@ -476,7 +476,10 @@ func (t *Projectile) fly(r *world.Region, e *world.Entity) {
 	t.insideHoney(r, e)
 	if t.loose {
 		t.loose = false
-		if at, held := t.holderAt(r, pos); held {
+		// As BDS, it lies down again only where the ray of its next move meets a block right
+		// where it is, as on the top of the block it lay on; one a piston lifted into a block
+		// flies on and falls out of it (helix-bedrock/helix#70).
+		if at, held := t.restsOn(r, pos); held {
 			t.lie(at, pos)
 			e.Apply(world.Movement{Pos: pos, Rot: t.rot, OnGround: true, Tick: e.Tick()})
 		}
