@@ -211,15 +211,17 @@ func (e *pistonEntity) TickBlockEntity(r *world.Region, pos cube.Pos) {
 				return
 			}
 			// BDS pushes once as a move starts, before the arm steps, then again after
-			// the step: a block's first push sees it still where it stood.
+			// the step: a block's first push sees it still where it stood. The arm only
+			// pushes after a step: as an extend starts it has not left the base, so it
+			// leaves what is in the base's block (helix-bedrock/helix#70).
 			if e.state == pistonExpanding || e.state == pistonRetracting {
-				e.pushEntities(r, pos, dir)
+				e.pushEntities(r, pos, dir, false)
 			}
 		}
 	}
 	e.step()
 	if e.state == pistonExpanding || e.state == pistonRetracting {
-		e.pushEntities(r, pos, dir)
+		e.pushEntities(r, pos, dir, true)
 	}
 }
 
@@ -275,9 +277,9 @@ func (e *pistonEntity) step() {
 	}
 }
 
-// pushEntities moves what a moving arm or block runs into out in front of it, and what
-// rides on a block moving sideways. Runs: owner of its chunk.
-func (e *pistonEntity) pushEntities(r *world.Region, pos cube.Pos, dir pistonFacing) {
+// pushEntities moves what a moving block runs into out in front of it, what rides on a
+// block moving sideways, and with arm what the arm runs into. Runs: owner of its chunk.
+func (e *pistonEntity) pushEntities(r *world.Region, pos cube.Pos, dir pistonFacing, arm bool) {
 	expanding := e.state == pistonExpanding
 	if e.pistonBox() == nil || (!expanding && e.state != pistonRetracting) {
 		return
@@ -297,7 +299,7 @@ func (e *pistonEntity) pushEntities(r *world.Region, pos cube.Pos, dir pistonFac
 		e.blockPush(c, at, travel, gone, moved)
 	}
 	// The arm pushes outwards after the blocks, also while a sticky one draws back, as BDS.
-	if expanding || e.sticky {
+	if arm && (expanding || e.sticky) {
 		at := mgl32.Vec3{float32(pos[0]), float32(pos[1]), float32(pos[2])}
 		e.armPush(c, at.Add(step.Mul(progress)), at.Add(step.Mul(e.last)), step, nil, 0)
 	}
