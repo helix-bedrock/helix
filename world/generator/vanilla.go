@@ -116,6 +116,7 @@ func NewVanilla(reg *registry.Registry, seed int64, conf *overworld.Config) (*Va
 	}
 	v := &Vanilla{gen: gen, water: water, air: reg.Blocks.Air()}
 	v.cache.shrink = (*overworld.TerrainCache).Shrink
+	v.cache.expect = (*overworld.TerrainCache).Expect
 	v.cache.make = func() *overworld.TerrainCache { return overworld.NewTerrainCache(gen, cacheChunks) }
 	v.pool.New = func() any { return new(overworld.Chunk) }
 	return v, nil
@@ -338,6 +339,9 @@ type idleCache[T any] struct {
 	make func() *T
 	// shrink drops what players do not need whose views are across chunks wide together.
 	shrink func(c *T, across int)
+	// expect makes room for players who load all they see, across as in shrink; nil for a cache
+	// that only grows by what is asked of it.
+	expect func(c *T, across int)
 
 	mu   sync.Mutex
 	c    *T
@@ -345,7 +349,9 @@ type idleCache[T any] struct {
 	// players is how many players are in the dimension, and across how many chunks wide their
 	// views are together.
 	players, across int
-	timer           *time.Timer
+	// expected is the across the cache last made room for.
+	expected int
+	timer    *time.Timer
 }
 
 // get returns the cache, making it when there is none, and marks it used.
@@ -361,6 +367,10 @@ func (c *idleCache[T]) get() *T {
 			c.timer.Reset(cacheIdle)
 		}
 	}
+	if c.expect != nil && c.across > c.expected {
+		c.expect(c.c, c.across)
+	}
+	c.expected = c.across
 	return c.c
 }
 
@@ -379,7 +389,7 @@ func (c *idleCache[T]) check() {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if !c.used && c.players == 0 {
-		c.c = nil
+		c.c, c.expected = nil, 0
 		return
 	}
 	if !c.used {

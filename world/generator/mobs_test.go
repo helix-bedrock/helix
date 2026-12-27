@@ -1,6 +1,7 @@
 package generator
 
 import (
+	"slices"
 	"sync/atomic"
 	"testing"
 	"testing/synctest"
@@ -60,6 +61,32 @@ func TestMobStashKnown(t *testing.T) {
 	if !s.known(empty) || s.known(full) {
 		t.Errorf("after they are taken: %v, %v, want true, false", s.known(empty), s.known(full))
 	}
+}
+
+// TestCacheExpectsPlayers checks that a cache makes room once for each player who comes, and again
+// after it was made anew, but not for one who leaves.
+func TestCacheExpectsPlayers(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		const across = 17
+		var room []int
+		c := idleCache[int]{make: func() *int { return new(int) }, shrink: func(*int, int) {}, expect: func(_ *int, n int) { room = append(room, n) }}
+		for _, players := range []int{1, 2, 1, 2} {
+			c.setPlayers(players, players*across)
+			c.get()
+			c.get()
+		}
+		if want := []int{across, 2 * across, 2 * across}; !slices.Equal(room, want) {
+			t.Errorf("made room for views %v chunks wide, want %v", room, want)
+		}
+		c.setPlayers(0, 0)
+		time.Sleep(3 * cacheIdle)
+		c.setPlayers(1, across)
+		if c.get(); len(room) != 4 || room[3] != across {
+			t.Errorf("a new cache made room for %v", room)
+		}
+		c.setPlayers(0, 0)
+		time.Sleep(3 * cacheIdle)
+	})
 }
 
 // TestCacheStaysForPlayers checks that a generator keeps its cache while a player is in the

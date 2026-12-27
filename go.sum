@@ -34,8 +34,8 @@ github.com/helix-bedrock/redstone v0.0.0-20261226193521-236d3544029a h1:p5i4N/9b
 github.com/helix-bedrock/redstone v0.0.0-20261226193521-236d3544029a/go.mod h1:DHX0DtqUbmhrktDRhZDJPd2nEQ1wdkbpLEB3ur/TBIs=
 github.com/helix-bedrock/world v0.0.0-20261223190057-ae37b9c48226 h1:SNo6fUbhkXnb+cQ1g/u3Jh/is37Y8QXPO5J0V5sb/vY=
 github.com/helix-bedrock/world v0.0.0-20261223190057-ae37b9c48226/go.mod h1:jqDdFokinRZfWP/oOIu8TqD0+zRGS67sLzKg+q3vDWA=
-github.com/helix-bedrock/worldgen v0.0.0-20261226203347-c48433627b81 h1:3rE337rVDZUWjLiyJTn1bObsm99yYbOpudRl/cBEamo=
-github.com/helix-bedrock/worldgen v0.0.0-20261226203347-c48433627b81/go.mod h1:+BZQg3vulwX7GAtAa34yWveayr1kL6uZmNfTJ++ibn0=
+github.com/helix-bedrock/worldgen v0.0.0-20261227075646-6940983c67e0 h1:MIrLqyIRWn8lKRkipyw3fVmbI8b4Ka1j08c61T/X9EU=
+github.com/helix-bedrock/worldgen v0.0.0-20261227075646-6940983c67e0/go.mod h1:+BZQg3vulwX7GAtAa34yWveayr1kL6uZmNfTJ++ibn0=
 github.com/klauspost/compress v1.20.3 h1:zWNoFqq/lSuYQRim3dUXlXeA0IqwuZGicdG5ZTfY5j4=
 github.com/klauspost/compress v1.20.3/go.mod h1:LUdAzn7YLVvxLpc7y3V1m40wESHTgc1422pwwBSKYuI=
 github.com/nxadm/tail v1.4.8 h1:nPr65rt6Y5JFSKQO7qToXr7pePgD6Gwiw05lkbyAQTE=
