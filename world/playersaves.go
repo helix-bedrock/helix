@@ -163,6 +163,15 @@ func (s *PlayerSaves) LoadPlayer(ids mcdb.PlayerIDs) (map[string]any, bool, erro
 	return s.store.LoadPlayer(ids)
 }
 
+// cloneEntities returns a copy of saved entities that shares none of their data.
+func cloneEntities(list []chunk.Entity) []chunk.Entity {
+	out := slices.Clone(list)
+	for i := range out {
+		out[i].Data = cloneCompound(out[i].Data)
+	}
+	return out
+}
+
 // cloneCompound copies a compound with the compounds and lists in it.
 func cloneCompound(m map[string]any) map[string]any {
 	out := make(map[string]any, len(m))

@@ -73,10 +73,7 @@ func (u *unsavedChunk) column() *chunk.Column {
 	col := u.save.col
 	col.Chunk = col.Chunk.Snapshot()
 	// Tied to a player, the save may still be stored while the entities live on.
-	col.Entities = slices.Clone(col.Entities)
-	for i := range col.Entities {
-		col.Entities[i].Data = cloneCompound(col.Entities[i].Data)
-	}
+	col.Entities = cloneEntities(col.Entities)
 	col.ScheduledBlocks, col.RandomTicks = slices.Clone(col.ScheduledBlocks), slices.Clone(col.RandomTicks)
 	col.BlockEntities, col.KeepBlockEntities, col.KeepBlockEntitiesAt = nil, false, nil
 	return &col

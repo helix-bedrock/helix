@@ -88,9 +88,10 @@ func (r *Region) holdsSaved(pos mcdb.ChunkPos) bool {
 }
 
 // entitiesToSave returns the chunk's saved entities the engine does not run
-// plus the live ones, the oldest first, and whether there were any live ones.
+// plus the live ones, the oldest first, and whether there were any live ones. All of it is the
+// save's own: a store writes in the data on a worker, while the chunk's may still be loaded from.
 func (r *Region) entitiesToSave(c *Chunk) ([]chunk.Entity, bool) {
-	all := slices.Clip(c.col.Entities)
+	all := cloneEntities(c.col.Entities)
 	live := false
 	here := slices.Clone(r.byChunk[c.pos])
 	if c != r.unloading {

@@ -142,3 +142,26 @@ func TestLoadedOrder(t *testing.T) {
 	}
 	w.check("loaded", 1, 4, 3, 2)
 }
+
+// TestSavedEntitiesNotShared saves a chunk whose entities still wait for it to tick, then wakes them, and
+// checks that the save keeps them as they were and that what the store writes in them stays there.
+func TestSavedEntitiesNotShared(t *testing.T) {
+	w := openOrderWorld(t)
+	w.add(1, 66)
+	w.pass()
+	const taken, left, lost = 2, 3, "lost"
+	w.d.SetEntityLoader(func(_ *Region, _ mcdb.ChunkPos, saved chunk.Entity) bool { return saved.ID == taken })
+	w.run(func(r *Region) {
+		c := &Chunk{d: w.d, r: r, pos: mcdb.ChunkPos{w.ticks[0] + 1, w.ticks[1]}, col: &chunk.Column{}}
+		c.col.Entities = []chunk.Entity{{ID: taken, Data: map[string]any{}}, {ID: left, Data: map[string]any{}}}
+		saved, _ := r.entitiesToSave(c)
+		saved[1].Data[lost] = true
+		r.loadEntities(c)
+		if len(saved) != 2 || saved[0].ID != taken || saved[1].ID != left {
+			t.Errorf("the save has %+v once the chunk woke, want %d and %d", saved, taken, left)
+		}
+		if len(c.col.Entities) != 1 || c.col.Entities[0].Data[lost] != nil {
+			t.Errorf("the chunk has %+v, want %d as it was", c.col.Entities, left)
+		}
+	})
+}
