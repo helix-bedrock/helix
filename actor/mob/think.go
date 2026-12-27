@@ -59,6 +59,8 @@ const (
 	opLeaveCaravan
 	opHurtBy
 	opRaidBlock
+	// opFarm is a farmer's work (farmer.go).
+	opFarm
 	opSpawnProjectile
 	opDropLoot
 	// opGiftDropped tells the engine that the mob dropped a gift for the entity id.
@@ -344,6 +346,8 @@ func (m *Mob) run(o op) {
 		if e, ok := env.(CropEnv); ok && !m.Dead() {
 			e.GrowCrop(r, o.pos, m)
 		}
+	case opFarm:
+		m.runFarmOp(r, &o)
 	case opRaidBlock:
 		if e, ok := env.(GardenEnv); ok {
 			e.RaidBlock(r, o.pos, m.id)

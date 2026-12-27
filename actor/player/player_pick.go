@@ -166,6 +166,7 @@ func (s *Host) pickedItem(block uint32) (ItemStack, bool) {
 	if unpickable[name] {
 		return ItemStack{}, false
 	}
+	planter := item.Planter(name)
 	item := name
 	as, picked := pickedAs[name]
 	single, double := singleSlabName(name)
@@ -176,13 +177,8 @@ func (s *Host) pickedItem(block uint32) (ItemStack, bool) {
 		item = single
 	case isSignBlock(name):
 		item = s.game.signs.items[name]
-	default:
-		for planted, placed := range plantedBlocks {
-			if placed == name {
-				item = planted
-				break
-			}
-		}
+	case planter != "":
+		item = planter
 	}
 	if _, ok := s.reg.Items.ByName(item); !ok {
 		return ItemStack{}, false

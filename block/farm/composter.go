@@ -31,21 +31,23 @@ const Composter = blockname.Composter
 
 // The composter's numbers.
 const (
-	composterReady = 7
-	composterFull  = 8
+	// ComposterReady is the fill level a composter takes nothing more at, ComposterFull the one
+	// it holds bone meal at, a moment later.
+	ComposterReady = 7
+	ComposterFull  = 8
 	composterDelay = 20
 	compostDraw    = 100
 )
 
 // composterKit holds the composter's states and the compost chances.
 type composterKit struct {
-	levels  [composterFull + 1]uint32
+	levels  [ComposterFull + 1]uint32
 	chances atomic.Pointer[map[string]uint8]
 }
 
 func (t *Ticker) newComposterKit() *composterKit {
 	k := &composterKit{}
-	for lvl := range int32(composterFull + 1) {
+	for lvl := range int32(ComposterFull + 1) {
 		if id, ok := t.blocks.StateID(Composter, map[string]any{statename.ComposterFillLevel: lvl}); ok {
 			k.levels[lvl] = id
 			t.info[id] = stateInfo{kind: kindComposter, age: int8(lvl)}
@@ -101,7 +103,7 @@ func (t *Ticker) Compost(r *world.Region, pos cube.Pos, item string, count int) 
 		return 0
 	}
 	chance := int(t.CompostChance(item))
-	if chance <= 0 || s.age >= composterReady {
+	if chance <= 0 || s.age >= ComposterReady {
 		return 0
 	}
 	rng := t.rng(r)
@@ -112,7 +114,7 @@ func (t *Ticker) Compost(r *world.Region, pos cube.Pos, item string, count int) 
 			continue
 		}
 		lvl++
-		if lvl == composterReady {
+		if lvl == ComposterReady {
 			r.ScheduleTick(pos, t.composterKit.levels[lvl], composterDelay, 0)
 			break
 		}
@@ -130,7 +132,7 @@ func (t *Ticker) Compost(r *world.Region, pos cube.Pos, item string, count int) 
 // gives out the bone meal. Runs: owner of the chunk.
 func (t *Ticker) EmptyComposter(r *world.Region, pos cube.Pos) bool {
 	b, ok := r.Block(pos, 0)
-	if s := t.state(b); !ok || s.kind != kindComposter || s.age != composterFull {
+	if s := t.state(b); !ok || s.kind != kindComposter || s.age != ComposterFull {
 		return false
 	}
 	t.set(r, pos, t.composterKit.levels[0])
@@ -140,8 +142,8 @@ func (t *Ticker) EmptyComposter(r *world.Region, pos cube.Pos) bool {
 
 // composterTick is the composter's queued tick: at 7 it becomes ready.
 func (t *Ticker) composterTick(r *world.Region, pos cube.Pos) {
-	if b, ok := r.Block(pos, 0); ok && t.state(b).kind == kindComposter && t.state(b).age == composterReady {
-		t.set(r, pos, t.composterKit.levels[composterFull])
+	if b, ok := r.Block(pos, 0); ok && t.state(b).kind == kindComposter && t.state(b).age == ComposterReady {
+		t.set(r, pos, t.composterKit.levels[ComposterFull])
 		playSound(r, pos, packet.SoundEventComposterReady)
 	}
 }

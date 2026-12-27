@@ -100,6 +100,7 @@ func InsidePlayer(k inside.Key, st Start) (*Player, error) {
 		c.Run()
 	}
 	s.tuning, s.foods = newTuningOver(s.game.tuning), item.Foods(st.Registry.Items)
+	s.mobFoods = mobFoodTable(s.foods)
 	setup.Owners().OnChange(s.game.refreshPlugins)
 	setup.Owners().OnChange(s.tuning.server.Refresh)
 	setup.freeze()

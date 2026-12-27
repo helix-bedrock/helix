@@ -15,7 +15,7 @@ import (
 // Every item of the table is real and places a real block.
 func TestPlantedBlocks(t *testing.T) {
 	p := testPlayer(t)
-	for item, block := range plantedBlocks {
+	for item, block := range item.PlantedBlocks {
 		if _, ok := p.s.reg.Items.ByName(item); !ok {
 			t.Errorf("no item %s", item)
 		}

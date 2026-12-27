@@ -5,6 +5,8 @@ import (
 	"reflect"
 	"slices"
 
+	"github.com/helix-bedrock/helix-data/blockname"
+
 	"github.com/helix-bedrock/helix-data/itemname"
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/world/nbtkey"
@@ -220,3 +222,35 @@ func (s Stack) withDisplay(key string, value any) Stack {
 
 // IsMap reports whether the item is a map drawn on, not an empty one.
 func (s Stack) IsMap() bool { return s.Name == itemname.FilledMap }
+
+// PlantedBlocks is the block of each item named differently from what it places.
+// Signs are not here: their block depends on the face clicked and their block
+// entities are not built. Banners place in item_banner.go.
+var PlantedBlocks = map[string]string{
+	itemname.Redstone:         blockname.RedstoneWire,
+	itemname.Repeater:         blockname.UnpoweredRepeater,
+	itemname.Comparator:       blockname.UnpoweredComparator,
+	itemname.String:           blockname.TripWire,
+	itemname.SugarCane:        blockname.Reeds,
+	itemname.WheatSeeds:       blockname.Wheat,
+	itemname.BeetrootSeeds:    blockname.Beetroot,
+	itemname.Carrot:           blockname.Carrots,
+	itemname.Potato:           blockname.Potatoes,
+	itemname.MelonSeeds:       blockname.MelonStem,
+	itemname.PumpkinSeeds:     blockname.PumpkinStem,
+	itemname.TorchflowerSeeds: blockname.TorchflowerCrop,
+	itemname.PitcherPod:       blockname.PitcherCrop,
+	itemname.SweetBerries:     blockname.SweetBerryBush,
+	itemname.GlowBerries:      blockname.CaveVines,
+	itemname.CocoaBeans:       blockname.Cocoa,
+}
+
+// Planter is the item that plants a block, "" for a block with an item of its own name.
+func Planter(block string) string {
+	for planter, placed := range PlantedBlocks {
+		if placed == block {
+			return planter
+		}
+	}
+	return ""
+}

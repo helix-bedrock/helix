@@ -281,6 +281,9 @@ type ExplodeHooks = moved.ExplodeHooks
 // Familied is mob.Familied.
 type Familied = moved.Familied
 
+// FarmEnv is mob.FarmEnv.
+type FarmEnv = moved.FarmEnv
+
 // FeedHooks is mob.FeedHooks.
 type FeedHooks = moved.FeedHooks
 

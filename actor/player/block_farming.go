@@ -3,6 +3,9 @@ package player
 import (
 	"slices"
 
+	"github.com/helix-bedrock/entity/behavior"
+	"github.com/helix-bedrock/helix/block/farm"
+
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix/game/loot"
 	"github.com/helix-bedrock/helix/world"
@@ -208,7 +211,7 @@ func (p *Player) useComposter(r *world.Region, u *BlockUse) bool {
 		p.s.dropComposterBoneMeal(r, u.Pos)
 		return true
 	}
-	if lvl >= composterReady || u.Item.Empty() || f.Compost(r, u.Pos, u.Item.Name, 1) != 1 {
+	if lvl >= farm.ComposterReady || u.Item.Empty() || f.Compost(r, u.Pos, u.Item.Name, 1) != 1 {
 		return false
 	}
 	levelEvent(r, u.Pos, blockVec(u.Pos).Add(mgl32.Vec3{0, composterParticleUp, 0}), packet.LevelEventParticleCropGrowth, 0)
@@ -217,12 +220,8 @@ func (p *Player) useComposter(r *world.Region, u *BlockUse) bool {
 	return true
 }
 
-// The composter's numbers the player side reads.
-const (
-	composterReady = 7
-	// composterParticleUp is how far above the block's corner BDS shows the particles.
-	composterParticleUp = 0.75
-)
+// composterParticleUp is how far above the block's corner BDS shows the particles.
+const composterParticleUp = 0.75
 
 // dropComposterBoneMeal throws out the bone meal of a full composter at pos, as BDS's
 // composter spawns it (0.15 to 0.85 into the block on each axis, picked up after 10 ticks,
@@ -240,12 +239,25 @@ func (s *Host) composterDrops(r *world.Region, pos cube.Pos, items []ItemStack) 
 		return items
 	}
 	if b, ok := r.Block(pos, 0); ok {
-		if lvl, ok := f.ComposterLevel(b); ok && lvl == composterFull {
+		if lvl, ok := f.ComposterLevel(b); ok && lvl == farm.ComposterFull {
 			items = append(items, ItemStack{Name: itemname.BoneMeal, Count: 1})
 		}
 	}
 	return items
 }
 
-// composterFull is a composter holding bone meal.
-const composterFull = 8
+// Farm implements mob.FarmEnv: nil without farming.
+func (s *Host) Farm() *farm.Ticker { return s.farm }
+
+// FertilizeCrop is bone meal used on the crop at p, with the growth particles.
+func (s *Host) FertilizeCrop(r *world.Region, p behavior.Pos) bool {
+	at := cubePos(p)
+	if !s.fertilizeAllowed(r, nil, at) || !s.farm.Fertilize(r, at, false, false) {
+		return false
+	}
+	levelEvent(r, at, blockVec(at), packet.LevelEventParticleCropGrowth, 0)
+	return true
+}
+
+// DropBoneMeal drops a composter's bone meal at p.
+func (s *Host) DropBoneMeal(r *world.Region, p behavior.Pos) { s.dropComposterBoneMeal(r, cubePos(p)) }

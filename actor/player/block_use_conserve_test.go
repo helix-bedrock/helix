@@ -152,7 +152,7 @@ func TestBlockUsesConserve(t *testing.T) {
 			for _, at := range usesCauldrons {
 				setNamed(t, p, r, at, blockname.Cauldron, nil)
 			}
-			setNamed(t, p, r, usesComposter, blockname.Composter, map[string]any{statename.ComposterFillLevel: int32(composterFull)})
+			setNamed(t, p, r, usesComposter, blockname.Composter, map[string]any{statename.ComposterFillLevel: int32(farm.ComposterFull)})
 			setNamed(t, p, r, usesNest.Side(cube.FaceDown), blockname.Bedrock, nil)
 			setNamed(t, p, r, usesCandle, blockname.RedCandle, nil)
 			targets := []cube.Pos{usesCauldrons[0], usesCauldrons[0], usesCauldrons[1], usesComposter, usesCake, usesCandle, usesNest}
@@ -173,10 +173,10 @@ func TestBlockUsesConserve(t *testing.T) {
 				if b, _ := r.Block(usesCake, 0); b == p.s.reg.Blocks.Air() {
 					setNamed(t, p, r, usesCake, blockname.Cake, nil)
 				}
-				if s.blockState(r, usesComposter, blockname.Composter, statename.ComposterFillLevel) == composterReady {
-					setNamed(t, p, r, usesComposter, blockname.Composter, map[string]any{statename.ComposterFillLevel: int32(composterFull)})
+				if s.blockState(r, usesComposter, blockname.Composter, statename.ComposterFillLevel) == farm.ComposterReady {
+					setNamed(t, p, r, usesComposter, blockname.Composter, map[string]any{statename.ComposterFillLevel: int32(farm.ComposterFull)})
 				}
-				was, full := s.total(r), s.blockState(r, usesComposter, blockname.Composter, statename.ComposterFillLevel) == composterFull
+				was, full := s.total(r), s.blockState(r, usesComposter, blockname.Composter, statename.ComposterFillLevel) == farm.ComposterFull
 				held := v.Held()
 				took := v.useItemOn(at, int32(cube.FaceUp), mgl32.Vec3{0.5, 0.5, 0.5}, true)
 				now := s.total(r)

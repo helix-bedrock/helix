@@ -576,6 +576,19 @@ func (t *Ticker) NeighbourChanged(r *world.Region, pos, from cube.Pos, block uin
 	t.BlockTicker.NeighbourChanged(r, pos, from, block, layer)
 }
 
+// IsCrop reports a crop or stem, which stands on farmland.
+func (t *Ticker) IsCrop(block uint32) bool { return t.state(block).keepsSoil }
+
+// Plant puts a crop at pos, which must be free and on farmland; false when it may not stand
+// there. Runs: owner of the region.
+func (t *Ticker) Plant(r *world.Region, pos cube.Pos, crop uint32) bool {
+	if b, ok := r.Block(pos, 0); !ok || b != t.blocks.Air() || !t.onSoil(r, pos) || !t.MayPlace(r, pos, crop) {
+		return false
+	}
+	t.set(r, pos, crop)
+	return true
+}
+
 // MayPlace reports whether block may be placed at pos as far as farming says: a crop where it
 // survives, a stem on farmland, farmland under nothing solid. Other blocks pass. Runs: owner
 // of the region.
