@@ -101,27 +101,33 @@ func TestPistonMovesStuckTrident(t *testing.T) {
 	var trace []string
 	// heights holds each lane's trident position every tick, for hangs.
 	heights := make([][]mgl32.Vec3, len(pistonTridentLanes))
-	wait := func(n int64) {
-		var tick int64
-		run(func(r *world.Region) { tick = r.CurrentTick() })
-		last := tick
-		servertest.WaitFor(t, "ticks", func() bool {
-			var now int64
-			run(func(r *world.Region) {
-				if now = r.CurrentTick(); now == last {
-					return
-				}
-				last = now
-				line := fmt.Sprintf("t%d", now-tick)
-				for i, l := range pistonTridentLanes {
-					p := tridents[i].Position()
-					heights[i] = append(heights[i], p.Sub(mgl32.Vec3{ox, oy, float32(l.z)}))
-					line += fmt.Sprintf(" | z%d %.4f %.4f %.4f", l.z, p[0]-ox, p[1]-oy, p[2]-float32(l.z))
-				}
-				trace = append(trace, line)
+	// The world is stepped one tick at a time, so no tick goes unseen on a slow machine.
+	d.Scheduler().Freeze()
+	wait := func(n int) {
+		var last int64
+		run(func(r *world.Region) { last = r.CurrentTick() })
+		for tick := range n {
+			if err := d.Scheduler().Step(1); err != nil {
+				t.Fatal(err)
+			}
+			servertest.WaitFor(t, "a tick", func() bool {
+				seen := false
+				run(func(r *world.Region) {
+					if seen = r.CurrentTick() > last; !seen {
+						return
+					}
+					last = r.CurrentTick()
+					line := fmt.Sprintf("t%d", tick+1)
+					for i, l := range pistonTridentLanes {
+						p := tridents[i].Position()
+						heights[i] = append(heights[i], p.Sub(mgl32.Vec3{ox, oy, float32(l.z)}))
+						line += fmt.Sprintf(" | z%d %.4f %.4f %.4f", l.z, p[0]-ox, p[1]-oy, p[2]-float32(l.z))
+					}
+					trace = append(trace, line)
+				})
+				return seen
 			})
-			return now >= tick+n
-		})
+		}
 	}
 	check := func(what string, want func(l tridentLane) mgl32.Vec3) {
 		for i, l := range pistonTridentLanes {
