@@ -1,11 +1,14 @@
 package player
 
 import (
+	"maps"
+
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/entity/definition"
 	"github.com/helix-bedrock/helix-data/identifier"
 	"github.com/helix-bedrock/helix-data/itemname"
 	"github.com/helix-bedrock/helix/actor/mob"
+	"github.com/helix-bedrock/helix/game/item"
 	"github.com/helix-bedrock/helix/game/loot"
 	"github.com/helix-bedrock/helix/game/trade"
 	"github.com/helix-bedrock/helix/internal/nbtnum"
@@ -153,14 +156,25 @@ func (w offerMaker) TradeItem(name string, aux int16, count int32) (ItemStack, b
 // nextTradeID is the number clients name the next offer by.
 func (s *Host) nextTradeID() int32 { return s.tradeIDs.Add(1) }
 
-// TradeFunction runs one give function and returns the price enchant_book_for_trading
-// sets, 0 for none. random_dye is not built: its item stays plain.
-func (w offerMaker) TradeFunction(st *ItemStack, f *trade.Function) int32 {
+// TradeFunction runs one give function and returns what it does to the price.
+func (w offerMaker) TradeFunction(st *ItemStack, f *trade.Function) (c trade.Cost) {
 	o := w.o
 	rnd := o.m.Rand()
 	switch identifier.Short(f.Function) {
 	case loot.FunctionEnchantWithLevels:
-		*st = o.s.EnchantItem(*st, f.Levels.Min+rnd.NextInt(max(f.Levels.Max-f.Levels.Min, 0)+1), 0, f.Treasure)
+		level := f.Levels.Min + rnd.NextInt(max(f.Levels.Max-f.Levels.Min, 0)+1)
+		*st = o.s.EnchantItem(*st, level, 0, f.Treasure)
+		c.Extra = level
+	case loot.FunctionRandomDye:
+		dyed := *st
+		dyed.Tag = maps.Clone(st.Tag)
+		if dyed.Tag == nil {
+			dyed.Tag = map[string]any{}
+		}
+		dyed.Tag[item.CustomColorTag] = int32(trade.RandomColour(rnd)) //nolint:gosec // ARGB bits
+		if o.s.keepsColour(dyed) {
+			*st = dyed
+		}
 	case loot.FunctionRandomAuxValue:
 		st.Meta = int16(f.Values.Min + rnd.NextInt(max(f.Values.Max-f.Values.Min, 0)+1)) //nolint:gosec // aux values are small
 	case loot.FunctionSetPotion:
@@ -180,9 +194,9 @@ func (w offerMaker) TradeFunction(st *ItemStack, f *trade.Function) int32 {
 	case loot.FunctionExplorationMap:
 		*st = o.s.explorerMapItem(*st, f.Destination)
 	case loot.FunctionEnchantBookForTrading:
-		return o.enchantBookForTrading(st, f)
+		c.Price = o.enchantBookForTrading(st, f)
 	}
-	return 0
+	return c
 }
 
 // enchantBookForTrading puts a random enchantment books may have (Lootable) on the book at a random

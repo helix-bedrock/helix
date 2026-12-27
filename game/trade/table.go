@@ -12,10 +12,12 @@ import (
 	"fmt"
 	"io/fs"
 	"log/slog"
+	"math"
 	"strings"
 
 	"github.com/helix-bedrock/entity/definition"
 	files "github.com/helix-bedrock/helix-data/data/files"
+	"github.com/helix-bedrock/helix/game/item"
 )
 
 // tablesPath is where the trade tables are in helix-data's vanilla pack.
@@ -213,6 +215,44 @@ func (f *Function) BookPrice(level int32, random func(n int32) int32) int32 {
 	base, baseRand := val(f.BaseCost, defaultBaseCost), val(f.BaseRandomCost, defaultBaseRandomCost)
 	perRand, per := val(f.PerLevelRandomCost, defaultPerLevelRandomCost), val(f.PerLevelCost, defaultPerLevelCost)
 	return random(max(baseRand+level*perRand, 1)) + base + level*per
+}
+
+// The dyes of random_dye: one always, and the chances of a second and a third.
+const (
+	secondDyeChance = 0.3
+	thirdDyeChance  = 0.2
+)
+
+// Dice are the random numbers of random_dye.
+type Dice interface {
+	// NextInt draws a number from 0 up to but not n.
+	NextInt(n int32) int32
+	// NextFloat draws a number from 0 up to but not 1.
+	NextFloat() float32
+}
+
+// RandomColour is the colour random_dye gives, as ARGB: the mean of one to three random dyes.
+func RandomColour(d Dice) uint32 {
+	var sum [3]uint32
+	var n uint32
+	add := func() {
+		c := item.DyeColour(uint8(d.NextInt(item.ColorMask + 1))) //nolint:gosec // 16 dyes
+		for i := range sum {
+			sum[i] += c >> (8 * i) & math.MaxUint8
+		}
+		n++
+	}
+	add()
+	for _, chance := range [...]float32{secondDyeChance, thirdDyeChance} {
+		if d.NextFloat() < chance {
+			add()
+		}
+	}
+	colour := uint32(math.MaxUint8) << 24
+	for i := range sum {
+		colour |= sum[i] / n << (8 * i)
+	}
+	return colour
 }
 
 // Range is a number or {min, max}.

@@ -16,11 +16,18 @@ type Trader interface {
 	Test(f *definition.Filter) bool
 	// TradeItem makes a stack of an item, false if there is no such item.
 	TradeItem(name string, aux int16, count int32) (item.Stack, bool)
-	// TradeFunction runs a function on what a trade gives and returns the price it sets, 0 for
-	// none.
-	TradeFunction(st *item.Stack, f *Function) (price int32)
+	// TradeFunction runs a function on what a trade gives and returns what it does to the price.
+	TradeFunction(st *item.Stack, f *Function) Cost
 	// NextNetID numbers an offer for the clients.
 	NextNetID() int32
+}
+
+// Cost is what the functions of a trade's give do to the count of its first want.
+type Cost struct {
+	// Price takes the place of the table's count, 0 for none.
+	Price int32
+	// Extra comes on top: an enchanted tool costs the level it was enchanted at more.
+	Extra int32
 }
 
 // Make makes a trader's offers from the table: every tier at once, each group's num_to_select
@@ -75,13 +82,15 @@ func (e *Entry) offer(who Trader, tier int32) (Offer, bool) {
 	if len(wants) == 0 || len(e.Gives) == 0 {
 		return Offer{}, false
 	}
-	sell, _, price, ok := e.Gives[0].stack(who)
+	sell, _, cost, ok := e.Gives[0].stack(who)
 	if !ok {
 		return Offer{}, false
 	}
-	if price > 0 {
-		wants[0].Count = uint8(min(price, math.MaxUint8)) //nolint:gosec // bounded
+	price := int32(wants[0].Count)
+	if cost.Price > 0 {
+		price = cost.Price
 	}
+	wants[0].Count = uint8(min(price+cost.Extra, math.MaxUint8)) //nolint:gosec // bounded
 	off := Offer{BuyA: wants[0], Sell: sell, BaseA: int32(wants[0].Count), MultA: mults[0], Tier: tier,
 		TraderExp: e.TraderExp, MaxUses: e.MaxUses, RewardExp: e.RewardExp}
 	if len(wants) > 1 {
@@ -92,8 +101,8 @@ func (e *Entry) offer(who Trader, tier int32) (Offer, bool) {
 }
 
 // stack makes one want or give: a random choice among those the filters let through, its item
-// and quantity, and its functions. price is what a function sets, 0 for none.
-func (it *Item) stack(who Trader) (st item.Stack, mult float32, price int32, ok bool) {
+// and quantity, and its functions. cost is what these do to the price.
+func (it *Item) stack(who Trader) (st item.Stack, mult float32, cost Cost, ok bool) {
 	if len(it.Choice) != 0 {
 		var pass []*Item
 		for i := range it.Choice {
@@ -102,11 +111,11 @@ func (it *Item) stack(who Trader) (st item.Stack, mult float32, price int32, ok 
 			}
 		}
 		if len(pass) == 0 {
-			return item.Stack{}, 0, 0, false
+			return item.Stack{}, 0, Cost{}, false
 		}
 		it = pass[who.NextInt(int32(len(pass)))] //nolint:gosec // small
 	} else if !who.Test(it.filter) {
-		return item.Stack{}, 0, 0, false
+		return item.Stack{}, 0, Cost{}, false
 	}
 	name, aux := item.Named(it.Item)
 	count := it.Quantity.Min
@@ -115,16 +124,16 @@ func (it *Item) stack(who Trader) (st item.Stack, mult float32, price int32, ok 
 	}
 	st, made := who.TradeItem(name, aux, count)
 	if !made {
-		return item.Stack{}, 0, 0, false
+		return item.Stack{}, 0, Cost{}, false
 	}
 	for _, raw := range it.Functions {
 		var f Function
 		if json.Unmarshal(raw, &f) != nil {
 			continue
 		}
-		if p := who.TradeFunction(&st, &f); p > 0 {
-			price = p
-		}
+		c := who.TradeFunction(&st, &f)
+		cost.Price = max(cost.Price, c.Price)
+		cost.Extra += c.Extra
 	}
-	return st, it.PriceMultiplier, price, true
+	return st, it.PriceMultiplier, cost, true
 }

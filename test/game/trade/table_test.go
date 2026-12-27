@@ -3,6 +3,7 @@ package trade_test
 import (
 	"testing"
 
+	"github.com/helix-bedrock/entity/definition"
 	"github.com/helix-bedrock/helix-data/itemname"
 	"github.com/helix-bedrock/helix/game/item"
 	"github.com/helix-bedrock/helix/game/trade"
@@ -64,5 +65,40 @@ func TestDiscountedTrade(t *testing.T) {
 		if off.Discounted() != want {
 			t.Errorf("paying %d of 10: %v", count, !want)
 		}
+	}
+}
+
+// smith is a trader whose dice always show the highest number, and whose tools are enchanted at a level.
+type smith struct{ level int32 }
+
+func (smith) NextInt(n int32) int32        { return n - 1 }
+func (smith) NextFloat() float32           { return 0 }
+func (smith) Test(*definition.Filter) bool { return true }
+func (smith) NextNetID() int32             { return 1 }
+func (s smith) TradeFunction(*item.Stack, *trade.Function) trade.Cost {
+	return trade.Cost{Extra: s.level}
+}
+
+func (smith) TradeItem(name string, aux int16, count int32) (item.Stack, bool) {
+	return item.Stack{Name: name, Meta: aux, Count: uint8(count)}, true //nolint:gosec // small
+}
+
+// TestEnchantedToolCostsItsLevel checks the level a tool was enchanted at comes on top of its price.
+func TestEnchantedToolCostsItsLevel(t *testing.T) {
+	table, err := trade.ParseTable([]byte(`{"tiers":[{"groups":[{"trades":[{"wants":[{"item":"minecraft:emerald","quantity":3}],
+		"gives":[{"item":"minecraft:iron_pickaxe","functions":[{"function":"enchant_with_levels"}]}]}]}]}]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	list, _ := table.Make(smith{level: 12})
+	if len(list) != 1 || list[0].BaseA != 15 || list[0].BuyA.Count != 15 {
+		t.Errorf("offers are %+v, want one at 15 emeralds", list)
+	}
+}
+
+// TestRandomColourMixesDyes checks three dyes of one colour give that colour, whole.
+func TestRandomColourMixesDyes(t *testing.T) {
+	if got, want := trade.RandomColour(smith{}), 0xFF000000|item.DyeColour(item.ColorMask); got != want {
+		t.Errorf("the colour is %#x, want %#x", got, want)
 	}
 }

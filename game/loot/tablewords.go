@@ -85,6 +85,8 @@ const (
 	FunctionSpecificEnchants = "specific_enchants"
 	// FunctionEnchantBookForTrading makes a book hold one enchantment, and prices it in a trade.
 	FunctionEnchantBookForTrading = "enchant_book_for_trading"
+	// FunctionRandomDye dyes leather armour with a mix of one to three dyes.
+	FunctionRandomDye = "random_dye"
 	// FunctionFurnaceSmelt gives what the item smelts to.
 	FunctionFurnaceSmelt = "furnace_smelt"
 	// FunctionSetDamage wears the item down by a part of its durability.
