@@ -17,7 +17,8 @@ import (
 
 // A ray whose end lies exactly on a block's face, as BDS 1.26.70 clips it (measured with a wind charge
 // flying east, one block a tick): stairs keep the hit farthest from the end, so one at the end itself
-// never counts. A plain block hit at the end of a step, on one face only, still counts.
+// never counts, and the walk never enters the end block when the end is a corner two blocks share. A
+// plain block hit at the end of a step, on one face only, still counts.
 func TestRayEndOnFace(t *testing.T) {
 	s, _ := servertest.Run(t, servertest.Config(t))
 	d := s.Host().Overworld()
@@ -42,6 +43,8 @@ func TestRayEndOnFace(t *testing.T) {
 	}{
 		{"stairs, end on the step's face", mgl32.Vec3{6.5, 100.75, 9.5}, mgl32.Vec3{7.5, 100.75, 9.5}, false, 0, cube.Pos{}},
 		{"stairs, start on the step's face", mgl32.Vec3{7.5, 100.75, 9.5}, mgl32.Vec3{8.5, 100.75, 9.5}, true, 0, stairsAt},
+		{"stone, end on a shared corner", mgl32.Vec3{13.5, 100.5, 6.75}, mgl32.Vec3{14, 100.5, 7}, false, 0, cube.Pos{}},
+		{"stone, start on that corner", mgl32.Vec3{14, 100.5, 7}, mgl32.Vec3{14.5, 100.5, 7.25}, true, 0, stoneAt},
 		{"stone, end on one face", mgl32.Vec3{13.5, 100.5, 7.5}, mgl32.Vec3{14, 100.5, 7.5}, true, 1, stoneAt},
 	}
 	servertest.WaitFor(t, "chunks", func() bool {

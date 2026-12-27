@@ -22,7 +22,9 @@ type FromEndFunc func(b uint32) bool
 // Ray walks at most limit blocks from from to to, and says how far along it first
 // crosses a face of one of the boxes shapes gives (see RayHits), which block and which box. A
 // block not loaded stops it. Of a block's boxes the nearest hit wins, or for a block fromEnd
-// names the hit farthest from to, where one exactly at to never counts, as BDS.
+// names the hit farthest from to, where one exactly at to never counts, as BDS. A step that
+// reaches to exactly ends the walk, as BDS's walk has nothing left to move: a line ending on a
+// corner two blocks share never enters the end block.
 func Ray(r *world.Region, from, to mgl32.Vec3, limit int, shapes BoxesFunc, fromEnd FromEndFunc) (float64, cube.Pos, mgl32.Vec3, mgl32.Vec3, bool) {
 	var pos, end, step [3]int
 	var next, delta [3]float64
@@ -38,6 +40,7 @@ func Ray(r *world.Region, from, to mgl32.Vec3, limit int, shapes BoxesFunc, from
 			next[n] = math.Inf(1)
 		}
 	}
+	spent := false
 	for range limit {
 		at := cube.Pos{pos[0], pos[1], pos[2]}
 		b, ok := r.Block(at, 0)
@@ -47,13 +50,14 @@ func Ray(r *world.Region, from, to mgl32.Vec3, limit int, shapes BoxesFunc, from
 		if best, lo, hi, found := blockHit(r, at, b, from, to, shapes, fromEnd(b)); found {
 			return best, at, lo, hi, true
 		}
-		if pos == end {
+		if pos == end || spent {
 			return 0, at, mgl32.Vec3{}, mgl32.Vec3{}, false
 		}
 		n := NextAxis(next)
 		if next[n] > 1 {
 			return 0, at, mgl32.Vec3{}, mgl32.Vec3{}, false
 		}
+		spent = next[n] == 1
 		pos[n] += step[n]
 		next[n] += delta[n]
 	}
