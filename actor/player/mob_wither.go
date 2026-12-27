@@ -279,11 +279,12 @@ func (m *Mob) witherHurting(cause DamageCause, by behavior.ID) bool {
 		}
 	}
 	if w.Spawn > 0 && cause == DamageEntityAttack && r != nil {
-		// A melee hit while it charges up throws the attacker back. BDS passes the height
-		// difference where the z difference belongs; that is kept.
-		if a := m.s.Actor(r, by); a != nil {
-			p, q := m.m.Pos(), a.Pos()
-			m.Knockback(m.m, by, behavior.Knockback{Power: wither.Push, Height: wither.Push, HeightCap: wither.Push, Extra: wither.PushKeeps, DirX: p.X - q.X, DirZ: p.Y - q.Y})
+		// A player's melee hit while it charges up throws that player back; other attackers
+		// are not pushed. BDS passes the height difference where the z difference belongs;
+		// that is kept.
+		if a, ok := m.s.entityByID(r, by).(*Player); ok && a != nil {
+			p, q := m.m.Pos(), a.entity.Position()
+			m.Knockback(m.m, by, behavior.Knockback{Power: wither.Push, Height: wither.Push, HeightCap: wither.Push, Extra: wither.PushKeeps, DirX: p.X - q.X(), DirZ: p.Y - q.Y()})
 		}
 	}
 	out := cause == DamageVoid || cause == DamageSelfDestruct

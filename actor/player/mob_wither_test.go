@@ -6,6 +6,7 @@ import (
 
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/entity/behavior"
+	"github.com/helix-bedrock/entity/physics"
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/entityname"
 	"github.com/helix-bedrock/helix/actor/mob/wither"
@@ -177,6 +178,44 @@ func TestWitherKillLeavesRose(t *testing.T) {
 		}
 		if items[blast[2]] != 1 || items[hit[2]] != 0 || items[effect[2]] != 0 {
 			t.Errorf("wither rose items by z: %v, want one at z %d", items, blast[2])
+		}
+	})
+}
+
+// TestWitherChargeUpPushesPlayers checks that a melee hit on a wither that charges up throws a
+// player back, as BDS does, while a mob that hits it is not pushed, and neither hit hurts it.
+func TestWitherChargeUpPushesPlayers(t *testing.T) {
+	t.Parallel()
+	p, d, y := cartWorld(t, "minecraft:stone", nil)
+	p.s.setUpMobs()
+	at := mgl32.Vec3{4.5, float32(y + 1), 5.5}
+	p.entity = d.NewEntity(world.EntityConfig{UniqueID: p.uniqueID, RuntimeID: p.runtimeID, Pos: at, Owner: p})
+	d.Add(p.entity)
+	p.gameMode, p.flush = GameModeSurvival, func() {}
+	waitPlayer(t, d, p)
+	o, ok := p.s.SpawnMob(d, entityname.Wither, mgl32.Vec3{at[0] + 2, float32(y + 1), at[2]}, 0)
+	if !ok {
+		t.Fatal("no wither")
+	}
+	c, ok := p.s.SpawnMob(d, entityname.Cow, mgl32.Vec3{at[0] + 4, float32(y + 1), at[2]}, 0)
+	if !ok {
+		t.Fatal("no cow")
+	}
+	waitRegion(t, d, func(*world.Region) bool { return o.wither != nil && o.wither.Spawn > 0 && c.entity.Region() != nil })
+	onRegion(d, func(*world.Region) {
+		p.move.velocity = mgl32.Vec3{}
+		c.m.Body().Vel = physics.Vec3{}
+		health := o.m.HealthValue()
+		o.hurtBy(5, behavior.ID(p.entity.UniqueID()), DamageEntityAttack)
+		o.hurtBy(5, behavior.ID(c.entity.UniqueID()), DamageEntityAttack)
+		if o.m.HealthValue() < health {
+			t.Errorf("a charging wither took damage: %v of %v", o.m.HealthValue(), health)
+		}
+		if v := p.Velocity(); v[0] >= 0 || v[1] <= 0 {
+			t.Errorf("the player who hit the charging wither was not thrown back and up: %v", v)
+		}
+		if v := c.m.Body().Vel; v.X != 0 || v.Z != 0 {
+			t.Errorf("a cow that hit the charging wither was pushed: %v", v)
 		}
 	})
 }

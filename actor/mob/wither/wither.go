@@ -46,10 +46,10 @@ const (
 	HurtBreak = 1
 	// ChargeBreak is how far past its box it breaks blocks while it charges.
 	ChargeBreak = 2
-	// Push is the strength of the push a wither that charges up gives its attacker: the usual
-	// knockback's, assumed.
+	// Push is the strength, lift and lift cap of the push a wither that charges up gives a
+	// player who hits it.
 	Push = 0.4
-	// PushKeeps is how much of its own speed that attacker keeps.
+	// PushKeeps is how much of its own speed that player keeps.
 	PushKeeps = 0.5
 
 	// rangeUp is how far its side heads look up and down.
