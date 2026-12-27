@@ -241,24 +241,20 @@ func (g *gameplay) safeRun(p *Player, fn func(*Player)) {
 	fn(p)
 }
 
-// FindName is the online player with a name, any case. Runs: anywhere.
-func (h *Host) FindName(name string) (*Player, bool) {
-	for _, p := range h.Online() {
-		if strings.EqualFold(p.name, name) {
-			return p, true
-		}
-	}
-	return nil, false
+// LevelName is the name of the world. Runs: anywhere.
+func (h *Host) LevelName() string { return h.level.Name }
+
+// FindName is the player online in the world with a name, any case. Runs: anywhere.
+func (h *Host) FindName(name string) (*Player, bool) { return namedPlayer(h.Online(), name) }
+
+// namedPlayer is the player of list with a name, any case.
+func namedPlayer(list []*Player, name string) (*Player, bool) {
+	return playerWhere(list, func(p *Player) bool { return strings.EqualFold(p.name, name) })
 }
 
-// FindXUID is the online player with an Xbox user ID. Runs: anywhere.
+// FindXUID is the player online in the world with an Xbox user ID. Runs: anywhere.
 func (h *Host) FindXUID(xuid string) (*Player, bool) {
-	for _, p := range h.Online() {
-		if p.xuid == xuid {
-			return p, true
-		}
-	}
-	return nil, false
+	return playerWhere(h.Online(), func(p *Player) bool { return p.xuid == xuid })
 }
 
 // NewItem is a stack of an item by name ("apple" or "minecraft:apple"), with a block

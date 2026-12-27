@@ -29,9 +29,9 @@ func (c transfer) Run(src command.Source, out *command.Output) {
 	if !ok {
 		return
 	}
-	p, ok := h.FindXUID(c.Player)
+	p, ok := h.Server().FindXUID(c.Player)
 	if !ok {
-		p, ok = h.FindName(c.Player)
+		p, ok = h.Server().FindName(c.Player)
 	}
 	switch {
 	case !ok:

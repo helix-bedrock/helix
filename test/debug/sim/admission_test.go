@@ -93,3 +93,29 @@ func TestJoinsAtOnce(t *testing.T) {
 		_ = b.Close()
 	}
 }
+
+// TestKickWhileJoining kicks an account while it joins, over and over: once a kick found it, it is gone, whatever its
+// join had come to, and it can join again.
+func TestKickWhileJoining(t *testing.T) {
+	t.Parallel()
+	ctx, cancel := context.WithTimeout(t.Context(), 3*time.Minute)
+	defer cancel()
+	w, err := sim.Start(ctx, sim.Config{}, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = w.Close() }()
+	account := login.IdentityData{Identity: uuid.NewString(), DisplayName: "kicked"}
+	for round := range 10 {
+		joined := make(chan []*sim.Bot, 1)
+		go func() { joined <- joinTogether(ctx, w, []login.IdentityData{account}) }()
+		// Each round the kick comes a little later in the join.
+		time.Sleep(time.Duration(round) * 5 * time.Millisecond)
+		eventually(t, "a kick to find the player", func() bool { return w.Server.RunCommand("kick "+account.DisplayName).Successes() > 0 })
+		eventually(t, "the kicked player to be gone", func() bool { return w.Server.PlayerCount() == 0 && len(w.Host.Online()) == 0 })
+		for _, b := range <-joined {
+			_ = b.Close()
+		}
+	}
+	leaveAll(t, w, joinTogether(ctx, w, []login.IdentityData{account}))
+}

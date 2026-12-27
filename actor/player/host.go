@@ -320,6 +320,8 @@ type Host struct {
 	globalTicks uint64
 	// tuning is the live value of every Tune.
 	tuning *tuningOver
+	// unhook takes away what the world hooked to things that outlive it, when it closes.
+	unhook []func()
 	wg     sync.WaitGroup
 }
 
@@ -407,24 +409,19 @@ func NewHost(conf HostConfig, setup *Setup) (*Host, error) {
 	h.setUpTickingAreas(conf.TickingAreas)
 	h.startStructureQueue()
 	h.setUpFunctions(conf.Schedule)
-	h.setUpCommands()
-	if h.server.operators != nil {
-		h.server.operators.OnChange(h.operatorsChanged)
-	}
 	for _, c := range g.changes() {
 		c.Run()
 	}
-	setup.h.owners.OnChange(g.refreshPlugins)
 	h.setUpMobs()
-	h.commands.SetEnumOptions(command.EnumEntityProperty, h.entityProperties())
-	h.commands.SetEnumOptions(command.EnumEntityEvents, h.entityEvents())
+	h.server.commandLists.Do(h.setUpCommands)
 	h.difficulty.Store(conf.Level.Difficulty)
 	h.onRules = conf.OnGameRules
 	h.ruleSet.Store(&conf.Level.Rules)
 	h.uniqueIDs.Store(uint64(uint32(conf.Level.StartCount)) << 32) //nolint:gosec // the low 32 bits are the ID's high half, as BDS takes them
 	h.tuning = newTuningOver(g.tuning)
-	setup.h.owners.OnChange(h.tuning.server.Refresh)
-	setup.h.owners.OnChange(h.refreshVisibility)
+	for _, fn := range []func(){g.refreshPlugins, h.tuning.server.Refresh, h.refreshVisibility} {
+		h.unhook = append(h.unhook, setup.h.owners.OnChange(fn))
+	}
 	h.setUpPOI()
 	h.setUpTraders()
 	h.hookDimensions()
@@ -624,6 +621,9 @@ func (h *Host) Close(reason int32) {
 	h.server.close(h)
 	h.Kick(reason)
 	h.wg.Wait()
+	for _, fn := range h.unhook {
+		fn()
+	}
 	h.functions.close()
 	h.global.close()
 	h.maps.Save()

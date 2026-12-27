@@ -46,12 +46,12 @@ var permissionSpec = command.Spec{
 
 // opOverload is /op <player>, players online.
 type opOverload struct {
-	Player command.Targets
+	Player command.ServerTargets
 }
 
 // deopOverload is /deop <player>, players online.
 type deopOverload struct {
-	Player command.Targets
+	Player command.ServerTargets
 }
 
 // permissionFile is /permission <reload|list>.
@@ -62,7 +62,7 @@ type permissionFile struct {
 // permissionSet is /permission set <player> [permission]: without a level, operator.
 type permissionSet struct {
 	Action     permissionAction
-	Player     command.Targets
+	Player     command.ServerTargets
 	Permission command.Optional[command.PermissionLevel]
 }
 

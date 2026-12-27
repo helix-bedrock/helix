@@ -125,12 +125,14 @@ func (h *Host) selectPlayers(self *Player, dim *world.Dimension, from mgl32.Vec3
 // in sees. An argument that is not read here matches nobody.
 func (h *Host) selectFrom(self *Player, in selectorSight, dim *world.Dimension, from mgl32.Vec3, sel command.Selector) []command.Target {
 	if sel.Kind == "" {
-		for _, o := range h.Online() {
-			if strings.EqualFold(o.name, sel.Name) {
-				return []command.Target{o}
-			}
+		o, ok := h.FindName(sel.Name)
+		if !ok && sel.AnyWorld {
+			o, ok = h.server.FindName(sel.Name)
 		}
-		return nil
+		if !ok {
+			return nil
+		}
+		return []command.Target{o}
 	}
 	filter := newSelectorFilter(sel, dim, from)
 	if len(sel.Items) > 0 {
@@ -402,8 +404,8 @@ func (h *Host) setRecipeOptions() {
 	h.commands.SetEnumOptions(command.EnumUnlockableRecipe, append([]string{"*"}, h.Recipes().Unlocks().IDs()...))
 }
 
-// setUpCommands fills the item and block lists and tells online players when commands
-// change.
+// setUpCommands fills the lists of names the commands take, which are the same in every world, and
+// has the players of every world told when commands change.
 func (h *Host) setUpCommands() {
 	m := h.commands
 	lists, err := data.CommandNameLists()
@@ -439,13 +441,16 @@ func (h *Host) setUpCommands() {
 	h.setCommandNames(command.EnumBiome, biomes, lists)
 	h.setRuleLimits()
 	h.setRecipeOptions()
+	m.SetEnumOptions(command.EnumEntityProperty, h.entityProperties())
+	m.SetEnumOptions(command.EnumEntityEvents, h.entityEvents())
+	s := h.server
 	m.OnChange(func() {
-		for _, p := range h.Online() {
+		for _, p := range s.Online() {
 			p.sendNow(m.Packet(&CommandSource{p: p}))
 		}
 	})
 	m.OnEnumChange(func(enumType string) {
-		for _, p := range h.Online() {
+		for _, p := range s.Online() {
 			p.sendNow(m.SoftEnumUpdate(enumType, &CommandSource{p: p}))
 		}
 	})

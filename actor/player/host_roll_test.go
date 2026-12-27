@@ -7,6 +7,9 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
+	"github.com/helix-bedrock/helix/command"
+	"github.com/helix-bedrock/helix/server/allowlist"
+	"github.com/helix-bedrock/helix/server/ops"
 	"github.com/helix-bedrock/protocol/packet"
 )
 
@@ -128,5 +131,89 @@ func TestWorldsOfAServer(t *testing.T) {
 	}
 	for _, h := range worlds {
 		h.global.close()
+	}
+}
+
+// TestNamesInEveryWorld checks that a name reaches a player of another world only where a command asks for it, that
+// the runner's own world comes first, and that selectors stay in their world.
+func TestNamesInEveryWorld(t *testing.T) {
+	s, worlds := twoWorlds(maxConnections)
+	here, there := &Player{uuid: uuid.New(), name: "Here"}, &Player{uuid: uuid.New(), name: "There", xuid: "7"}
+	for i, p := range []*Player{here, there} {
+		worlds[i].global = newGlobal(nil)
+		defer worlds[i].global.close()
+		p.s = worlds[i]
+		if _, ok := s.admit(worlds[i], p); !ok {
+			t.Fatal("not let in")
+		}
+		worlds[i].global.list.Store(&[]*Player{p})
+	}
+	for _, c := range []struct {
+		sel  command.Selector
+		want []command.Target
+	}{
+		{command.Selector{Name: "there"}, nil},
+		{command.Selector{Name: "there", AnyWorld: true}, []command.Target{there}},
+		{command.Selector{Name: "here", AnyWorld: true}, []command.Target{here}},
+		{command.Selector{Name: "nobody", AnyWorld: true}, nil},
+	} {
+		if got := worlds[0].Console().Targets(c.sel); !slices.Equal(got, c.want) {
+			t.Errorf("%+v found %v, want %v", c.sel, got, c.want)
+		}
+	}
+	if got := worlds[0].selectorCandidates(nil, command.Selector{Kind: command.SelectAll, AnyWorld: true}); len(got) != 1 || got[0].p != here {
+		t.Errorf("@a chooses from %d players, want the one of its world", len(got))
+	}
+	if p, ok := s.FindXUID("7"); !ok || p != there {
+		t.Error("the Xbox user ID of a player of the other world was not found")
+	}
+}
+
+// TestOperatorsOfEveryWorld checks that a changed operator list reaches the players of every world.
+func TestOperatorsOfEveryWorld(t *testing.T) {
+	list := ops.New(ops.Config{Trusted: true})
+	s := NewServer(ServerConfig{MaxPlayers: maxConnections, Operators: list})
+	var players [2]*Player
+	for i := range players {
+		h := (&Host{}).putOn(s)
+		p := &Player{uuid: uuid.New(), s: h}
+		if _, ok := s.admit(h, p); !ok {
+			t.Fatal("not let in")
+		}
+		players[i] = p
+	}
+	s.operatorsChanged()
+	for i, p := range players {
+		if len(p.runs.in) != 1 {
+			t.Errorf("the player of world %d has %d changes waiting, want 1", i, len(p.runs.in))
+		}
+	}
+}
+
+// TestBanWhileJoining has the allowlist stop admitting a player and kicks it while it joins: each is refused, or found
+// by the kick.
+func TestBanWhileJoining(t *testing.T) {
+	list := allowlist.New(allowlist.Config{Trusted: true})
+	s := NewServer(ServerConfig{MaxPlayers: maxConnections, Allowlist: list})
+	h := (&Host{}).putOn(s)
+	for i := range 2000 {
+		p := &Player{uuid: uuid.New(), name: "banned"}
+		if err := list.SetOn(false); err != nil {
+			t.Fatal(err)
+		}
+		var in, kicked bool
+		var wg sync.WaitGroup
+		wg.Go(func() { _, in = s.admit(h, p) })
+		wg.Go(func() {
+			if err := list.SetOn(true); err != nil {
+				t.Error(err)
+			}
+			_, kicked = s.FindName(p.name)
+		})
+		wg.Wait()
+		if in != kicked {
+			t.Fatalf("round %d: let in %v, found by the kick %v", i, in, kicked)
+		}
+		s.leave(p)
 	}
 }

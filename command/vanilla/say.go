@@ -1,11 +1,13 @@
 package vanilla
 
 import (
+	"fmt"
 	"strconv"
 	"strings"
 
 	"github.com/helix-bedrock/helix-data/commandname"
 	"github.com/helix-bedrock/helix-data/messagekey"
+	"github.com/helix-bedrock/helix/actor/player"
 	"github.com/helix-bedrock/helix/command"
 	"github.com/helix-bedrock/protocol/packet"
 )
@@ -130,24 +132,44 @@ func (c me) Run(src command.Source, out *command.Output) {
 // list is /list.
 type list struct{}
 
-// Run answers with how many players are online and their names.
+// Run answers with how many players are online and their names: in the runner's world and then how many on the whole
+// server, or for the console world by world. A server with one world answers as BDS.
 func (list) Run(src command.Source, out *command.Output) {
 	h, ok := hostOf(src, out)
 	if !ok {
 		return
 	}
-	online := h.Online()
-	names := make([]string, len(online))
-	for i, p := range online {
-		names[i] = p.Name()
+	online, worlds := h.Online(), h.Server().Worlds()
+	_, console := src.(*player.ConsoleSource)
+	byWorld := console && len(worlds) > 1
+	if byWorld {
+		online = h.Server().Online()
 	}
 	out.Answer(messagekey.CommandsPlayersList, strconv.Itoa(len(online)), strconv.Itoa(h.MaxPlayers()))
-	out.Also(messagekey.CommandsPlayersListNames, strings.Join(names, ", "))
+	if !byWorld {
+		out.Also(messagekey.CommandsPlayersListNames, playerNames(online))
+		if len(worlds) > 1 {
+			out.Also(fmt.Sprintf("%d on the whole server", len(h.Server().Online())))
+		}
+		return
+	}
+	for _, w := range worlds {
+		out.Also(w.LevelName() + ": " + playerNames(w.Online()))
+	}
+}
+
+// playerNames is the names of the players of list, as /list prints them.
+func playerNames(list []*player.Player) string {
+	names := make([]string, len(list))
+	for i, p := range list {
+		names[i] = p.Name()
+	}
+	return strings.Join(names, ", ")
 }
 
 // kick is /kick <name> [reason].
 type kick struct {
-	Name   command.TargetsOrNone
+	Name   command.ServerTargetsOrNone
 	Reason command.Text
 }
 

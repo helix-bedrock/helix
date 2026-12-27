@@ -140,6 +140,13 @@ type Targets struct {
 // a line of its own.
 type TargetsOrNone Targets
 
+// ServerTargets are Targets for what concerns the whole server, such as /op: a name finds a player in
+// any of its worlds (Selector.AnyWorld).
+type ServerTargets Targets
+
+// ServerTargetsOrNone are ServerTargets that may be nobody, as TargetsOrNone.
+type ServerTargetsOrNone Targets
+
 // ScoreHolders are who a scoreboard argument is about, as BDS's wildcard target reads it:
 // "*" (Wildcard), a selector (its List found when the line is read, never empty), or a
 // name, which is the online player with it (List) or else a fake player (List empty,
@@ -330,8 +337,10 @@ type param struct {
 	// taken as left out.
 	skipped bool
 	// none lets a target argument find nobody.
-	none    bool
-	literal string
+	none bool
+	// anyWorld is Selector.AnyWorld for a kindTargets.
+	anyWorld bool
+	literal  string
 	// suffix is what follows a Suffixed number.
 	suffix string
 	// list is the name of the list a literal is sent as.
@@ -353,26 +362,28 @@ type overload struct {
 }
 
 var (
-	typeText          = reflect.TypeFor[Text]()
-	typeJSON          = reflect.TypeFor[JSON]()
-	typeLiteral       = reflect.TypeFor[Literal]()
-	typePosition      = reflect.TypeFor[Position]()
-	typeBlockPosition = reflect.TypeFor[BlockPosition]()
-	typeTargets       = reflect.TypeFor[Targets]()
-	typeRelativeFloat = reflect.TypeFor[RelativeFloat]()
-	typeChain         = reflect.TypeFor[Chain]()
-	typeCommandLine   = reflect.TypeFor[CommandLine]()
-	typeEnum          = reflect.TypeFor[Enum]()
-	typeTargetsOrNone = reflect.TypeFor[TargetsOrNone]()
-	typeScoreHolders  = reflect.TypeFor[ScoreHolders]()
-	typeOperator      = reflect.TypeFor[Operator]()
-	typeCompare       = reflect.TypeFor[CompareOperator]()
-	typeWildcardInt   = reflect.TypeFor[WildcardInt]()
-	typeBlockStates   = reflect.TypeFor[BlockStates]()
-	typeSuffixed      = reflect.TypeFor[Suffixed]()
-	typeRange         = reflect.TypeFor[Range]()
-	typeTimeMarker    = reflect.TypeFor[TimeMarker]()
-	typeOptional      = reflect.TypeFor[optionalField]()
+	typeText                = reflect.TypeFor[Text]()
+	typeJSON                = reflect.TypeFor[JSON]()
+	typeLiteral             = reflect.TypeFor[Literal]()
+	typePosition            = reflect.TypeFor[Position]()
+	typeBlockPosition       = reflect.TypeFor[BlockPosition]()
+	typeTargets             = reflect.TypeFor[Targets]()
+	typeRelativeFloat       = reflect.TypeFor[RelativeFloat]()
+	typeChain               = reflect.TypeFor[Chain]()
+	typeCommandLine         = reflect.TypeFor[CommandLine]()
+	typeEnum                = reflect.TypeFor[Enum]()
+	typeTargetsOrNone       = reflect.TypeFor[TargetsOrNone]()
+	typeServerTargets       = reflect.TypeFor[ServerTargets]()
+	typeServerTargetsOrNone = reflect.TypeFor[ServerTargetsOrNone]()
+	typeScoreHolders        = reflect.TypeFor[ScoreHolders]()
+	typeOperator            = reflect.TypeFor[Operator]()
+	typeCompare             = reflect.TypeFor[CompareOperator]()
+	typeWildcardInt         = reflect.TypeFor[WildcardInt]()
+	typeBlockStates         = reflect.TypeFor[BlockStates]()
+	typeSuffixed            = reflect.TypeFor[Suffixed]()
+	typeRange               = reflect.TypeFor[Range]()
+	typeTimeMarker          = reflect.TypeFor[TimeMarker]()
+	typeOptional            = reflect.TypeFor[optionalField]()
 )
 
 // paramOf works out the argument a Go type is.
@@ -406,6 +417,10 @@ func paramOf(name string, t reflect.Type, literal string) (param, error) {
 		p.kind = kindTargets
 	case t == typeTargetsOrNone:
 		p.kind, p.none = kindTargets, true
+	case t == typeServerTargets:
+		p.kind, p.anyWorld = kindTargets, true
+	case t == typeServerTargetsOrNone:
+		p.kind, p.none, p.anyWorld = kindTargets, true, true
 	case t == typeRelativeFloat:
 		p.kind = kindRelativeFloat
 	case t == typeChain:

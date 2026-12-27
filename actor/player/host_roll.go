@@ -40,9 +40,32 @@ func (s *Server) Online() []*Player {
 // Find returns the player with the identity UUID id, whichever world they are in. Runs: anywhere.
 func (s *Server) Find(id uuid.UUID) (*Player, bool) { return findPlayer(s.Online(), id) }
 
+// FindName is the player with a name, any case, whichever world they are in. One who is being let in at this moment
+// is found or refused: whoever takes a name off the allowlist and then kicks it leaves nobody behind. Runs: anywhere.
+func (s *Server) FindName(name string) (*Player, bool) {
+	return namedPlayer(s.settled(), name)
+}
+
+// FindXUID is FindName for an Xbox user ID. Runs: anywhere.
+func (s *Server) FindXUID(xuid string) (*Player, bool) {
+	return playerWhere(s.settled(), func(p *Player) bool { return p.xuid == xuid })
+}
+
+// settled is Online once everybody being let in now has a place or was refused.
+func (s *Server) settled() []*Player {
+	s.roll.mu.Lock()
+	defer s.roll.mu.Unlock()
+	return s.Online()
+}
+
 // findPlayer is the player of list with the identity UUID id.
 func findPlayer(list []*Player, id uuid.UUID) (*Player, bool) {
-	i := slices.IndexFunc(list, func(p *Player) bool { return p.uuid == id })
+	return playerWhere(list, func(p *Player) bool { return p.uuid == id })
+}
+
+// playerWhere is the first player of list that is the one meant.
+func playerWhere(list []*Player, meant func(p *Player) bool) (*Player, bool) {
+	i := slices.IndexFunc(list, meant)
 	if i < 0 {
 		return nil, false
 	}

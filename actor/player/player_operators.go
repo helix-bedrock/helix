@@ -93,10 +93,10 @@ func (p *Player) refreshPermission() {
 
 // operatorsChanged gives every online player its level from the changed operator list, on
 // its own region. Runs: anywhere (the operator list's OnChange).
-func (h *Host) operatorsChanged() {
-	for _, p := range h.Online() {
+func (s *Server) operatorsChanged() {
+	for _, p := range s.Online() {
 		if !p.Run((*Player).refreshPermission) {
-			h.log.Warn("Cannot update a player's permission level: its queue is full", "name", p.name)
+			p.s.log.Warn("Cannot update a player's permission level: its queue is full", "name", p.name)
 		}
 	}
 }

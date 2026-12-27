@@ -102,7 +102,7 @@ type Owners struct {
 
 	mu      sync.Mutex
 	byName  map[string]*Owner
-	changed []func()
+	changed []*func()
 	onPanic atomic.Pointer[func(o *Owner)]
 }
 
@@ -148,16 +148,22 @@ func (s *Owners) SetEnabled(name string, on bool) {
 	fns := slices.Clone(s.changed)
 	s.mu.Unlock()
 	for _, fn := range fns {
-		fn()
+		(*fn)()
 	}
 }
 
 // OnChange adds fn, called after an Owner is turned on or off. It may be called by more than
-// one goroutine at once.
-func (s *Owners) OnChange(fn func()) {
+// one goroutine at once. What it returns takes fn away again.
+func (s *Owners) OnChange(fn func()) (remove func()) {
 	s.mu.Lock()
-	s.changed = append(s.changed, fn)
-	s.mu.Unlock()
+	defer s.mu.Unlock()
+	h := &fn
+	s.changed = append(s.changed, h)
+	return func() {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		s.changed = slices.DeleteFunc(s.changed, func(o *func()) bool { return o == h })
+	}
 }
 
 // OnPanic sets what is told of every recovered panic, after it was logged and counted. It is

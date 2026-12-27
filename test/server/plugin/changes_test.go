@@ -82,3 +82,18 @@ func TestDiff(t *testing.T) {
 		t.Fatalf("b off: %+v", s)
 	}
 }
+
+// TestOwnersOnChangeRemoved checks that what a closed world hooked to the plugins' switches is not told any more, and
+// what others hooked still is.
+func TestOwnersOnChangeRemoved(t *testing.T) {
+	owners := plugin.NewOwners(nil)
+	var first, second int
+	remove := owners.OnChange(func() { first++ })
+	owners.OnChange(func() { second++ })
+	owners.SetEnabled("shop", false)
+	remove()
+	owners.SetEnabled("shop", true)
+	if first != 1 || second != 2 {
+		t.Fatalf("told %d and %d times, want 1 and 2", first, second)
+	}
+}

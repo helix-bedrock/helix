@@ -26,6 +26,9 @@ type Selector struct {
 	Items       []ItemFilter
 	Properties  []PropertyFilter
 	Permissions []PermissionFilter
+	// AnyWorld has a name find a player in any world of the server, the source's own first. A selector
+	// always looks in the source's world.
+	AnyWorld bool
 }
 
 // SelectorArg is one key=value in a selector's brackets; Negated is a value starting "!".
@@ -526,6 +529,7 @@ func (m *matcher) read(sc *Scanner, p param) (reflect.Value, *ParseError) {
 		if m.lazy {
 			return reflect.ValueOf(Targets{Selector: sel}), nil
 		}
+		sel.AnyWorld = p.anyWorld
 		found := m.src.Targets(sel)
 		if len(found) == 0 && !p.none {
 			return reflect.Value{}, sc.failAt(start, KeyNoTarget)

@@ -2,6 +2,7 @@ package player
 
 import (
 	"slices"
+	"sync"
 	"sync/atomic"
 
 	"github.com/helix-bedrock/helix/server/allowlist"
@@ -39,6 +40,8 @@ type Server struct {
 	onPlayerPanic func(p *Player, v any, stack []byte) bool
 	// trace is the packet types logged whole (ServerConfig.TracePackets).
 	trace packetTrace
+	// commandLists fills the commands' lists of names, once for all worlds.
+	commandLists sync.Once
 	// viewDistance is the largest view radius in chunks a player gets.
 	viewDistance int32
 }
@@ -109,6 +112,9 @@ func NewServer(conf ServerConfig) *Server {
 	s.defaultLevel.Store(uint32(PermissionMember))
 	if conf.DefaultPermission != nil {
 		s.defaultLevel.Store(uint32(*conf.DefaultPermission))
+	}
+	if s.operators != nil {
+		s.operators.OnChange(s.operatorsChanged)
 	}
 	return s
 }
