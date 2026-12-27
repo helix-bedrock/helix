@@ -176,9 +176,19 @@ func (m *Mob) pistonPush(r *world.Region, e *world.Entity, by, throw mgl32.Vec3,
 // clipBoxMove is how far an entity's box gets along by before blocks stop it, axis by axis;
 // false when it does not move.
 func (s *Host) clipBoxMove(r *world.Region, e *world.Entity, by mgl32.Vec3) (mgl32.Vec3, bool) {
+	moved, _, ok := s.clipBoxMoveGround(r, e, by, false)
+	return moved, ok
+}
+
+// clipBoxMoveGround is clipBoxMove that also gives the on ground flag BDS's actor move leaves
+// on the entity, which was onGround before: set when the move asked to go down and a block
+// stopped it, kept when it asked for no height and got none, cleared otherwise. So a push up
+// always lifts it off the ground, and a level push leaves it as it was. Only the part of a
+// long push that runs into blocks is such a move; its jump is not.
+func (s *Host) clipBoxMoveGround(r *world.Region, e *world.Entity, by mgl32.Vec3, onGround bool) (_ mgl32.Vec3, ground, _ bool) {
 	lo, hi, _, ok := s.PistonBox(e)
 	if !ok {
-		return mgl32.Vec3{}, false
+		return mgl32.Vec3{}, onGround, false
 	}
 	var moved mgl32.Vec3
 	// A long push, as BDS: the box jumps all but the last
@@ -197,8 +207,11 @@ func (s *Host) clipBoxMove(r *world.Region, e *world.Entity, by mgl32.Vec3) (mgl
 		moved[axis] += d
 		lo[axis] += d
 		hi[axis] += d
+		if axis == 1 {
+			ground = by[1] < 0 && d != by[1] || by[1] == 0 && d == 0 && onGround
+		}
 	}
-	return moved, moved != (mgl32.Vec3{})
+	return moved, ground, moved != (mgl32.Vec3{})
 }
 
 // pistonPushTail is how much of a long piston push still runs into blocks, as BDS.
