@@ -161,14 +161,14 @@ func (t *Projectile) heldBy(r *world.Region) bool {
 	return t.heldIn(r, t.stuckAt, pos)
 }
 
-// heldIn reports whether the block at at has a collision box holding pos; false when it is
-// not loaded.
+// heldIn reports whether the block at at has a collision box holding pos, as the block
+// answers a projectile (shape.ForProjectile); false when it is not loaded.
 func (t *Projectile) heldIn(r *world.Region, at cube.Pos, pos mgl32.Vec3) bool {
 	b, ok := r.Block(at, 0)
 	if !ok {
 		return false
 	}
-	for _, box := range t.s.shapes().At(r, at, b) {
+	for _, box := range t.s.shapes().ForProjectile(r, at, b) {
 		lo := mgl32.Vec3{float32(at[0]) + box[0], float32(at[1]) + box[1], float32(at[2]) + box[2]}
 		hi := mgl32.Vec3{float32(at[0]) + box[3], float32(at[1]) + box[4], float32(at[2]) + box[5]}
 		if shape.Contains(pos, lo, hi) {

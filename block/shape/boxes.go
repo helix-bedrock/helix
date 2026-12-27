@@ -53,7 +53,23 @@ func (s Shapes) ForRay(r *world.Region, pos cube.Pos, b uint32) []registry.Box {
 		}
 		return []registry.Box{{lo[0], lo[1], lo[2], hi[0], hi[1], hi[2]}}
 	}
+	return s.ForProjectile(r, pos, b)
+}
+
+// ForProjectile is At as BDS's blocks answer a projectile asking for their shape: a piston's
+// arm has none for it, so a projectile stuck in a block a piston's arm takes the place of
+// falls, and one in flight passes the arm. Moving entities still meet the arm (ForBox).
+func (s Shapes) ForProjectile(r *world.Region, pos cube.Pos, b uint32) []registry.Box {
+	if s.IsPistonArm(b) {
+		return nil
+	}
 	return s.At(r, pos, b)
+}
+
+// IsPistonArm reports whether b is a piston's or a sticky piston's arm.
+func (s Shapes) IsPistonArm(b uint32) bool {
+	name := s.Blocks.Name(b)
+	return name == blockname.PistonArmCollision || name == blockname.StickyPistonArmCollision
 }
 
 // ForPearl is what a thrown ender pearl hits: the blocks' own boxes, and an end
@@ -113,7 +129,7 @@ func (s Shapes) ForMover(r *world.Region, pos cube.Pos, b uint32, a *Mover) []re
 		return powderSnowBoxes(pos, a)
 	case name == blockname.EndGateway:
 		return s.endGatewayBoxes(r, pos, a)
-	case name == blockname.PistonArmCollision || name == blockname.StickyPistonArmCollision:
+	case s.IsPistonArm(b):
 		return pistonArmBoxes(r, pos, blocks.States(b))
 	case name == blockname.MovingBlock:
 		return movingBlockBoxes(r, pos)

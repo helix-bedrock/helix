@@ -3,6 +3,7 @@ package circuit_test
 import (
 	"fmt"
 	"math"
+	"slices"
 	"strings"
 	"testing"
 
@@ -28,6 +29,9 @@ type tridentLane struct {
 	// fired is where the trident is, relative to the lane's corner, once the ice is pushed;
 	// pulled once a sticky piston pulls it back (zero: not checked).
 	fired, pulled mgl32.Vec3
+	// hangs is how many ticks one pushed out of the block's way stays at its height after
+	// the push before it falls (zero: not checked).
+	hangs int
 }
 
 // pistonTridentLanes are measured in BDS 1.26.70 (script add-on, every tick logged): a
@@ -38,9 +42,9 @@ var pistonTridentLanes = []tridentLane{
 	{z: 0, piston: blockname.Piston, from: mgl32.Vec3{1.5, 4, 0.5}, dir: mgl32.Vec3{0, -1, 0}, speed: 1.5, fired: mgl32.Vec3{0, 1, 0.5}},
 	{z: 4, piston: blockname.StickyPiston, from: mgl32.Vec3{1.5, 4, 0.5}, dir: mgl32.Vec3{0, -1, 0}, speed: 1.5, fired: mgl32.Vec3{0, 1, 0.5}, pulled: mgl32.Vec3{1.5, 1, 0.5}},
 	{z: 8, piston: blockname.Piston, from: mgl32.Vec3{1.25, 4, 0.5}, dir: mgl32.Vec3{0, -1, 0}, speed: 1.5, fired: mgl32.Vec3{0.25, 1, 0.5}},
-	{z: 12, piston: blockname.Piston, from: mgl32.Vec3{-1.5, 0.6, 0.5}, dir: mgl32.Vec3{1, 0, 0}, speed: 2, fired: mgl32.Vec3{-0.125, 0, 0.5}},
-	// Stuck in the side: BDS ends it at x 0.875, z 1.125 (moved 0.625 along, then out of the
-	// block sideways), which the push as read does not explain yet; logged, not checked.
+	{z: 12, piston: blockname.Piston, from: mgl32.Vec3{-1.5, 0.6, 0.5}, dir: mgl32.Vec3{1, 0, 0}, speed: 2, fired: mgl32.Vec3{-0.125, 0, 0.5}, hangs: 1},
+	// Stuck in the side: BDS ends it at x 0.875, z 1.125 (out of the block sideways the
+	// shortest way, then 0.625 along); Helix does not push it out yet: logged, not checked.
 	{z: 16, piston: blockname.Piston, from: mgl32.Vec3{1.5, 0.6, 2.5}, dir: mgl32.Vec3{0, 0, -1}, speed: 2},
 }
 
@@ -95,6 +99,8 @@ func TestPistonMovesStuckTrident(t *testing.T) {
 		}
 	})
 	var trace []string
+	// heights holds each lane's trident position every tick, for hangs.
+	heights := make([][]mgl32.Vec3, len(pistonTridentLanes))
 	wait := func(n int64) {
 		var tick int64
 		run(func(r *world.Region) { tick = r.CurrentTick() })
@@ -109,6 +115,7 @@ func TestPistonMovesStuckTrident(t *testing.T) {
 				line := fmt.Sprintf("t%d", now-tick)
 				for i, l := range pistonTridentLanes {
 					p := tridents[i].Position()
+					heights[i] = append(heights[i], p.Sub(mgl32.Vec3{ox, oy, float32(l.z)}))
 					line += fmt.Sprintf(" | z%d %.4f %.4f %.4f", l.z, p[0]-ox, p[1]-oy, p[2]-float32(l.z))
 				}
 				trace = append(trace, line)
@@ -138,6 +145,25 @@ func TestPistonMovesStuckTrident(t *testing.T) {
 	})
 	wait(12)
 	check("pushed", func(l tridentLane) mgl32.Vec3 { return l.fired })
+	// BDS: the tick a push leaves one with nothing holding it, it is off the ground but has not
+	// moved yet; it falls from the tick after.
+	for i, l := range pistonTridentLanes {
+		if l.hangs == 0 {
+			continue
+		}
+		h := heights[i]
+		at := slices.IndexFunc(h, func(p mgl32.Vec3) bool { return math.Abs(float64(p[0]-l.fired[0])) < 1e-3 })
+		if at < 0 {
+			t.Fatalf("lane z %d never pushed", l.z)
+		}
+		hung := 0
+		for at+hung+1 < len(h) && h[at+hung+1][1] == h[at][1] {
+			hung++
+		}
+		if hung != l.hangs {
+			t.Errorf("lane z %d stays %d ticks at its height after the push, want %d\n%s", l.z, hung, l.hangs, strings.Join(trace, "\n"))
+		}
+	}
 	wait(30)
 	run(func(r *world.Region) {
 		for _, l := range pistonTridentLanes {
