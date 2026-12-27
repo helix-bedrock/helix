@@ -227,15 +227,16 @@ func MovingBlockBox(r *world.Region, pos cube.Pos) (lo, hi mgl32.Vec3, ok bool) 
 }
 
 // MovingBlockRayBox is the box a ray meets in the moving block at pos, as BDS: the shape of
-// the block it carries only in the whole block it was in at the start of the tick, so a
-// projectile lying where a block is just moving in flies on to the block behind. lo, hi
-// and ok are as MovingBlockBox's. Runs: owner of pos's region.
+// the block it carries only in the whole block its drawn place is in now. So a projectile
+// in it sticks in the moving block, at the face the ray leaves it by, and falls once the
+// block that lands there leaves again (helix-bedrock/helix#70). lo, hi and ok are as
+// MovingBlockBox's. Runs: owner of pos's region.
 func MovingBlockRayBox(r *world.Region, pos cube.Pos) (lo, hi mgl32.Vec3, ok bool) {
-	sLo, sHi, _, was, ok := movingBlockCells(r, pos)
+	sLo, sHi, now, _, ok := movingBlockCells(r, pos)
 	if !ok {
 		return lo, hi, false
 	}
-	return was.Add(sLo), was.Add(sHi), true
+	return now.Add(sLo), now.Add(sHi), true
 }
 
 // movingBlockCells is the shape sLo..sHi of the block the moving block at pos carries, in

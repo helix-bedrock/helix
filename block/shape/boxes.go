@@ -44,7 +44,7 @@ func (s Shapes) At(r *world.Region, pos cube.Pos, b uint32) []registry.Box {
 }
 
 // ForRay is At for a projectile's flight, as BDS's ray: a moving block has its box only in
-// the whole block it was in at the start of the tick (see circuit.MovingBlockRayBox).
+// the whole block its drawn place is in now (see circuit.MovingBlockRayBox).
 func (s Shapes) ForRay(r *world.Region, pos cube.Pos, b uint32) []registry.Box {
 	if s.IsMovingBlock(b) {
 		lo, hi, ok := circuit.MovingBlockRayBox(r, pos)
