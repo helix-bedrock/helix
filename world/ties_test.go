@@ -42,6 +42,15 @@ type tieWorld struct {
 	players [tiePlayers]*tiePlayer
 	// found is where count last found diamonds, for a failure to show.
 	found []string
+	// ledger checks each store on its own and keeps the last moves; nil for none.
+	ledger *tieLedger
+}
+
+// note keeps a line about a move in r for a failure to show.
+func (w *tieWorld) note(r *Region, format string, args ...any) {
+	if w.ledger != nil {
+		w.ledger.note("region %d tick %d: "+format, append([]any{r.id, r.ticks}, args...)...)
+	}
 }
 
 // tiePlayer is a player with n diamonds. Its fields belong to its region.
@@ -115,6 +124,7 @@ func (o *tieDrop) config(id int64, pos mgl32.Vec3) EntityConfig {
 				// As through a portal, to a chunk nobody has loaded.
 				to, n := e.Position(), o.n
 				to[0] = tieFar + rand.Float32()*60 //nolint:gosec // a test
+				o.w.note(e.Region(), "item %d of %d in %v travels to %v", id, n, e.chunk, chunkOf(to))
 				o.n = 0
 				e.Remove()
 				e.TravelTo(o.w.d, chunkOf(to), func(r *Region) { o.w.drop(r, n, to) })
@@ -130,7 +140,9 @@ func (o *tieDrop) config(id int64, pos mgl32.Vec3) EntityConfig {
 }
 
 func (w *tieWorld) drop(r *Region, n int, pos mgl32.Vec3) {
-	r.Add(w.d.NewEntity((&tieDrop{w: w, n: n}).config(rand.Int64(), pos))) //nolint:gosec // a test
+	id := rand.Int64() //nolint:gosec // a test
+	w.note(r, "item %d of %d dropped in %v, loaded %v", id, n, chunkOf(pos), r.chunks[chunkOf(pos)] != nil)
+	r.Add(w.d.NewEntity((&tieDrop{w: w, n: n}).config(id, pos)))
 }
 
 func (w *tieWorld) load(r *Region, at mcdb.ChunkPos, saved chunk.Entity) bool {
@@ -170,6 +182,7 @@ func (p *tiePlayer) join(at mgl32.Vec3) {
 			return mcdb.LinkedPlayer{IDs: gemPlayer(p.i), Data: p.data()}, true
 		},
 		Removed: func(e *Entity) {
+			p.w.note(e.Region(), "player %d leaves with %d", p.i, p.n)
 			e.Region().SaveTied(e)
 			close(p.removed)
 		},
@@ -203,16 +216,19 @@ func (p *tiePlayer) act(e *Entity) {
 			n = max(n, -b.n)
 			p.n, b.n = p.n-n, b.n+n
 			r.SaveBlockEntity(at)
+			p.w.note(r, "player %d puts %d in the box at %v", p.i, n, at)
 		}
 	case 3, 4: // throws some away
 		if p.n > 0 {
 			p.n--
+			p.w.note(r, "player %d throws 1", p.i)
 			p.w.drop(r, 1, pos.Add(mgl32.Vec3{rand.Float32()*32 - 16, 0, 0})) //nolint:gosec // a test
 		}
 	case 5, 6, 7: // picks one up
 		for _, o := range r.AppendEntitiesIn(nil, pos[0]-24, pos[2]-24, pos[0]+24, pos[2]+24) {
 			if it, ok := o.Owner().(*tieDrop); ok && it.n > 0 && !o.Removed() {
 				p.n += it.n
+				p.w.note(r, "player %d picks %d of %d up in %v, stands in %v", p.i, o.conf.UniqueID, it.n, o.chunk, e.chunk)
 				it.n = 0
 				o.ItemsMoved()
 				o.Remove()
@@ -222,6 +238,7 @@ func (p *tiePlayer) act(e *Entity) {
 	case 8: // makes another drop everything
 		for _, o := range r.AppendPlayers(nil) {
 			if v := o.Owner().(*tiePlayer); v != p && v.n > 0 {
+				p.w.note(r, "player %d has player %d in %v drop %d", p.i, v.i, o.chunk, v.n)
 				p.w.drop(r, v.n, o.Position())
 				v.n = 0
 				o.ItemsMoved()
@@ -241,6 +258,7 @@ func (p *tiePlayer) act(e *Entity) {
 		pos[0] = x
 		e.Apply(Movement{Pos: pos, Teleport: true})
 		p.v.Move(chunkOf(pos), 3)
+		p.w.note(r, "player %d goes to %v", p.i, chunkOf(pos))
 	}
 }
 
@@ -298,7 +316,9 @@ func TestItemsNeverSplit(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	w := &tieWorld{t: t, store: &gatedStore{DB: db}}
+	const want = tiePlayers * gemsEach
+	w := &tieWorld{t: t, store: &gatedStore{DB: db}, ledger: newTieLedger(want)}
+	w.store.stored = w.ledger.stored
 	w.runtime.Store(1)
 	w.saves = NewPlayerSaves(w.store, nil)
 	conf := DefaultConfig()
@@ -329,7 +349,6 @@ func TestItemsNeverSplit(t *testing.T) {
 		p.join(mgl32.Vec3{float32(i * 20), 64, 5})
 	}
 	w.running.Store(true)
-	const want = tiePlayers * gemsEach
 	moved := false
 	for round := range 60 {
 		switch rand.IntN(5) { //nolint:gosec // a test
@@ -349,10 +368,13 @@ func TestItemsNeverSplit(t *testing.T) {
 			p.leave()
 			p.join(mgl32.Vec3{rand.Float32() * 60, 64, 5}) //nolint:gosec // a test
 		}
+		if lines := w.ledger.found(); lines != "" {
+			t.Fatalf("round %d: a crash after the last store below would not leave %d diamonds:\n%s", round, want, lines)
+		}
 		before := slices.Clone(w.found)
 		b, dr, p := w.count(dir)
 		if b+dr+p != want {
-			t.Fatalf("round %d: a crash leaves %d diamonds of %d: %d in boxes, %d dropped, %d on players\nnow  %q\nlast %q", round, b+dr+p, want, b, dr, p, w.found, before)
+			t.Fatalf("round %d: a crash leaves %d diamonds of %d: %d in boxes, %d dropped, %d on players\nnow  %q\nlast %q\n%s", round, b+dr+p, want, b, dr, p, w.found, before, w.ledger.recent())
 		}
 		moved = moved || b > 0 && dr > 0
 	}
