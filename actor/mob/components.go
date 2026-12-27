@@ -10,6 +10,7 @@ import (
 	"github.com/helix-bedrock/entity/componentname"
 	"github.com/helix-bedrock/entity/definition"
 	"github.com/helix-bedrock/entity/family"
+	"github.com/helix-bedrock/entity/move"
 	"github.com/helix-bedrock/entity/nav"
 )
 
@@ -31,7 +32,7 @@ func (m *Mob) rebuild(comps definition.Group) {
 	m.readAttributes(comps)
 	m.readStrength(comps)
 	m.readNavigation(order, prev, comps)
-	m.readMovement(order, comps)
+	m.readMovement(order, prev, comps)
 	m.readJump(comps)
 	ctx := component.Context{World: goalWorld{&m.v}, Mob: m.goalSelf(), Resolver: resolver{m}, Readded: m.inst.Readded}
 	m.readStates(ctx, comps)
@@ -83,7 +84,7 @@ func (m *Mob) readNavigation(order []string, prev, comps definition.Group) {
 }
 
 // readMovement reads the mob's movement component; none leaves it unable to move.
-func (m *Mob) readMovement(order []string, comps definition.Group) {
+func (m *Mob) readMovement(order []string, prev, comps definition.Group) {
 	mv, ok, err := component.ReadMovement(order, comps)
 	if !ok && m.class.moveControl != "" {
 		mv, ok = component.Movement{Name: m.class.moveControl, MaxTurn: defaultMaxTurn}, true
@@ -94,6 +95,10 @@ func (m *Mob) readMovement(order []string, comps definition.Group) {
 	}
 	if err != nil {
 		m.rt.Log.Debug("mob movement", "type", m.typ, "err", err)
+	}
+	// Movement that comes anew brings a new control: a slime that turns on a target draws its wait again.
+	if !m.unchanged(mv.Name, prev, comps) {
+		m.slimer = move.Slimer{}
 	}
 	m.movement, m.hasMove = mv, true
 	m.readSway(mv.JSON)
