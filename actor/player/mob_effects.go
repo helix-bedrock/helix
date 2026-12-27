@@ -9,11 +9,13 @@ import (
 
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/entity/behavior"
+	"github.com/helix-bedrock/entity/state"
 	"github.com/helix-bedrock/helix-data/itemname"
 	"github.com/helix-bedrock/helix/actor/mob"
 	"github.com/helix-bedrock/helix/game/effect"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
+	"github.com/helix-bedrock/protocol/packet"
 )
 
 // Mob effects. The list is the mob's (mob.Mob.Effects); this file gives, ticks and shows
@@ -239,7 +241,14 @@ func (o *Mob) effectsChanged() {
 	o.m.SetHealthBoost(mobHealthBoost(o.s.game.effects.Get(), l))
 	o.effectAttackModifiers(l)
 	_, invisible := l.Get(EffectInvisibility)
-	o.m.SetFlag(protocol.EntityDataFlagInvisible, invisible)
+	if was := o.m.Flag(protocol.EntityDataFlagInvisible); invisible != was {
+		sound := packet.SoundEventReappeared
+		if invisible {
+			sound = packet.SoundEventDisappeared
+		}
+		o.soundNamed(sound, o.m.AttachPos(state.AttachBody))
+		o.m.SetFlag(protocol.EntityDataFlagInvisible, invisible)
+	}
 	o.FlagsChanged(o.m)
 }
 
@@ -632,13 +641,15 @@ func (o *Mob) effectAttackModifiers(l effect.List) {
 
 // --- mob.PotionHooks ---
 
-// UseDuration implements mob.PotionHooks: a potion takes potionUseTicks to drink and a
+// UseDuration implements mob.PotionHooks: a potion takes potionUseTicks to drink, milk bucketUseTicks and a
 // crossbow loads in 25 ticks less 5 per Quick Charge level.
 // Other items' use durations are not known to mobs yet.
 func (o *Mob) UseDuration(_ *mob.Mob, it behavior.Item) int32 {
 	switch it.Name {
 	case itemname.Potion:
 		return potionUseTicks
+	case itemname.MilkBucket:
+		return bucketUseTicks
 	case itemname.Crossbow:
 		st, _ := it.Data.(ItemStack)
 		return crossbowLoadTime(st)

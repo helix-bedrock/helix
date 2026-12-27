@@ -539,7 +539,11 @@ func (m *Mob) swingEvent() {
 
 // Sound plays a level sound event the mob made, for those who see it.
 func (m *Mob) Sound(_ *mob.Mob, n int, at behavior.Vec3) {
-	name := mob.SoundName(n)
+	m.soundNamed(mob.SoundName(n), at)
+}
+
+// soundNamed plays the level sound event of the name.
+func (m *Mob) soundNamed(name string, at behavior.Vec3) {
 	if name == "" || m.entity == nil || m.entity.Region() == nil {
 		return
 	}
