@@ -267,17 +267,20 @@ func runTrapdoorScene(t *testing.T, steps []trapdoorStep) {
 	// once the second piston has pulled it under itself.
 	fresh := make([]*world.Entity, len(lanes))
 	var trace []string
-	wait := func(n int64) {
+	// wait lets n ticks run. It counts the ticks it sees run, not the clock: a server that fell
+	// behind skips tick numbers in which nothing moved.
+	wait := func(n int) {
 		var tick int64
 		run(func(r *world.Region) { tick = r.CurrentTick() })
-		last := tick
+		last, ran := tick, 0
 		servertest.WaitFor(t, "ticks", func() bool {
-			var now int64
 			run(func(r *world.Region) {
-				if now = r.CurrentTick(); now == last {
+				now := r.CurrentTick()
+				if now == last {
 					return
 				}
 				last = now
+				ran++
 				line := fmt.Sprintf("t%d", now-tick)
 				for i, l := range lanes {
 					p := tridents[i].Position()
@@ -289,7 +292,7 @@ func runTrapdoorScene(t *testing.T, steps []trapdoorStep) {
 				}
 				trace = append(trace, line)
 			})
-			return now >= tick+n
+			return ran >= n
 		})
 	}
 	setPower := func(at func(trapdoorLane) cube.Pos, name string) {
