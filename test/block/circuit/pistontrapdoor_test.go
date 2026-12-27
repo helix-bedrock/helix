@@ -51,6 +51,42 @@ func (l trapdoorLane) along(p mgl32.Vec3) float32 {
 	return (p[0]-float32(face[0]))*float32(l.step[0]) + (p[2]-float32(face[2]))*float32(l.step[2])
 }
 
+const (
+	// trapdoorOff is how far the trident sticks in from the trapdoor's edge facing the first
+	// piston.
+	trapdoorOff = 0.45
+	// trapdoorTop is the height of a closed bottom trapdoor's top.
+	trapdoorTop = 3.0 / 16
+	// sideFrom and sideSpeed are where a side throw starts, in blocks across the lane, and its
+	// speed in blocks per tick.
+	sideFrom, sideSpeed = 2.5, 2.0
+	// sideUpOpen and sideUpUnder are how high above the trapdoor a side throw starts: over the
+	// open trapdoor, and under the second piston once the trapdoor was pulled below it.
+	sideUpOpen, sideUpUnder = 1.4, 0.5
+)
+
+// mark is the point at height y in cell c where the trident is aimed: trapdoorOff in from the
+// edge facing the first piston, centred across.
+func (l trapdoorLane) mark(c cube.Pos, y float32) mgl32.Vec3 {
+	at := mgl32.Vec3{float32(c[0]) + 0.5, y, float32(c[2]) + 0.5}
+	switch {
+	case l.step[0] > 0:
+		at[0] = float32(c[0]) + trapdoorOff
+	case l.step[0] < 0:
+		at[0] = float32(c[0]+1) - trapdoorOff
+	case l.step[2] > 0:
+		at[2] = float32(c[2]) + trapdoorOff
+	default:
+		at[2] = float32(c[2]+1) - trapdoorOff
+	}
+	return at
+}
+
+// across is how far p is across the lane from the base cell's low side.
+func (l trapdoorLane) across(p mgl32.Vec3) float32 {
+	return (p[0]-float32(l.base[0]))*float32(l.side[0]) + (p[2]-float32(l.base[2]))*float32(l.side[2])
+}
+
 // trapdoorWant is where BDS has the trident a while after one step of the scene: along the
 // push and up from the trapdoor's floor, or fallen into the void.
 type trapdoorWant struct {
@@ -109,9 +145,34 @@ func TestPistonTridentOnTrapdoor(t *testing.T) {
 		t.Fatal("no trident")
 	}
 	spec.UncertaintyBase, spec.UncertaintyPerDifficulty = 0, 0
-	// off is how far the trident sticks in from the trapdoor's edge facing the first piston.
-	const off = 0.45
+	const off = trapdoorOff
+	// throwOn throws a trident straight down from height y onto the trapdoor in cell c, off in
+	// from its edge facing the first piston.
+	throwOn := func(c cube.Pos, y float32, l trapdoorLane) *world.Entity {
+		at := l.mark(c, y)
+		return s.Host().SpawnProjectile(d, spec, at, mgl32.Vec3{0, -1, 0}, 1.5, nil).Entity()
+	}
+	// throwFromSide throws a trident the way a player beside the lane does: from sideFrom
+	// blocks across and up cells above the trapdoor's top in cell c, at the same point.
+	throwFromSide := func(c cube.Pos, up float32, l trapdoorLane) *world.Entity {
+		to := l.mark(c, oy+trapdoorTop)
+		from := to.Add(mgl32.Vec3{float32(l.side[0]), 0, float32(l.side[2])}.Mul(sideFrom)).Add(mgl32.Vec3{0, up, 0})
+		return s.Host().SpawnProjectile(d, spec, from, to.Sub(from).Normalize(), sideSpeed, nil).Entity()
+	}
 	tridents := make([]*world.Entity, len(lanes))
+	// sideFirst and sideFresh are the same tridents thrown from beside the lane, as a player
+	// does: one with the first, one with the new trident.
+	sideFirst, sideFresh := make([]*world.Entity, len(lanes)), make([]*world.Entity, len(lanes))
+	// checkAcross checks where across the lane the side throws stuck.
+	checkAcross := func(what string, set []*world.Entity, want float32) {
+		for i, l := range lanes {
+			var p mgl32.Vec3
+			run(func(*world.Region) { p = set[i].Position() })
+			if math.Abs(float64(l.across(p)-want)) > 1e-3 {
+				t.Errorf("%s: %s side trident %.3f across, want %.3f", what, l.name, l.across(p), want)
+			}
+		}
+	}
 	run(func(r *world.Region) {
 		for i, l := range lanes {
 			place(r, blockname.StickyPiston, map[string]any{statename.FacingDirection: int32(cube.FaceDown)}, l.cell(0, 2))
@@ -121,21 +182,13 @@ func TestPistonTridentOnTrapdoor(t *testing.T) {
 			place(r, blockname.Slime, nil, l.cell(3, 1))
 			place(r, blockname.Slime, nil, l.cell(3, 0))
 			place(r, blockname.RedstoneBlock, nil, firstPower(l))
-			c := l.cell(2, 0)
-			at := mgl32.Vec3{float32(c[0]) + 0.5, oy + 4, float32(c[2]) + 0.5}
-			switch {
-			case l.step[0] > 0:
-				at[0] = float32(c[0]) + off
-			case l.step[0] < 0:
-				at[0] = float32(c[0]+1) - off
-			case l.step[2] > 0:
-				at[2] = float32(c[2]) + off
-			default:
-				at[2] = float32(c[2]+1) - off
-			}
-			tridents[i] = s.Host().SpawnProjectile(d, spec, at, mgl32.Vec3{0, -1, 0}, 1.5, nil).Entity()
+			tridents[i] = throwOn(l.cell(2, 0), oy+4, l)
+			sideFirst[i] = throwFromSide(l.cell(2, 0), sideUpOpen, l)
 		}
 	})
+	// fresh are the tridents of helix-bedrock/helix#70's second report: put on the trapdoor
+	// once the second piston has pulled it under itself.
+	fresh := make([]*world.Entity, len(lanes))
 	var trace []string
 	wait := func(n int64) {
 		var tick int64
@@ -152,6 +205,10 @@ func TestPistonTridentOnTrapdoor(t *testing.T) {
 				for i, l := range lanes {
 					p := tridents[i].Position()
 					line += fmt.Sprintf(" | %s %.3f %.3f %v", l.name, l.along(p), p[1]-oy, tridents[i].OnGround())
+					if fresh[i] != nil {
+						p = fresh[i].Position()
+						line += fmt.Sprintf(" new %.3f %.3f %v", l.along(p), p[1]-oy, fresh[i].OnGround())
+					}
 				}
 				trace = append(trace, line)
 			})
@@ -165,10 +222,10 @@ func TestPistonTridentOnTrapdoor(t *testing.T) {
 			}
 		})
 	}
-	check := func(what string, want func(l trapdoorLane) trapdoorWant) {
+	check := func(what string, set []*world.Entity, want func(l trapdoorLane) trapdoorWant) {
 		for i, l := range lanes {
 			var p mgl32.Vec3
-			run(func(*world.Region) { p = tridents[i].Position() })
+			run(func(*world.Region) { p = set[i].Position() })
 			w := want(l)
 			fell := p[1] < oy-1
 			if fell != w.fell || !w.fell && (math.Abs(float64(l.along(p)-w.along)) > 1e-3 || math.Abs(float64(p[1]-oy-w.y)) > 1e-2) {
@@ -178,49 +235,77 @@ func TestPistonTridentOnTrapdoor(t *testing.T) {
 	}
 	// stuck is the trident stuck in the trapdoor's top.
 	const stuck = 0.183
+	// sideOpenAcross and sideUnderAcross are where across the lane BDS has the side throws
+	// stuck.
+	const sideOpenAcross, sideUnderAcross = 0.563, 0.590
 	wait(40)
-	check("stuck", func(trapdoorLane) trapdoorWant { return trapdoorWant{along: 1 + off, y: stuck} })
+	check("stuck", tridents, func(trapdoorLane) trapdoorWant { return trapdoorWant{along: 1 + off, y: stuck} })
+	check("stuck (side throw)", sideFirst, func(trapdoorLane) trapdoorWant { return trapdoorWant{along: 1 + off, y: stuck} })
+	checkAcross("stuck (side throw)", sideFirst, sideOpenAcross)
 	steps := []struct {
 		what  string
 		power func(trapdoorLane) cube.Pos
 		block string
 		want  func(l trapdoorLane) trapdoorWant
+		// fresh is where BDS has the trident put on the trapdoor after the first pull, nil
+		// before it is there.
+		fresh func(l trapdoorLane) trapdoorWant
 	}{
-		{"second piston extends", secondPower, blockname.RedstoneBlock, func(trapdoorLane) trapdoorWant { return trapdoorWant{along: 1 + off, y: stuck} }},
+		{"second piston extends", secondPower, blockname.RedstoneBlock, func(trapdoorLane) trapdoorWant { return trapdoorWant{along: 1 + off, y: stuck} }, nil},
 		{"second piston pulls the slime", secondPower, blockname.Air, func(l trapdoorLane) trapdoorWant {
 			if l.back {
 				return trapdoorWant{along: 0, y: stuck}
 			}
 			return trapdoorWant{along: 0.375, y: stuck}
-		}},
+		}, nil},
 		{"first piston lifts the concrete", firstPower, blockname.Air, func(l trapdoorLane) trapdoorWant {
 			if l.back {
 				return trapdoorWant{along: 0, y: 1}
 			}
 			return trapdoorWant{along: 0.375, y: stuck}
-		}},
+		}, func(trapdoorLane) trapdoorWant { return trapdoorWant{along: off, y: stuck} }},
 		{"second piston pushes the slime", secondPower, blockname.RedstoneBlock, func(l trapdoorLane) trapdoorWant {
 			if l.back {
 				return trapdoorWant{along: 0, y: 1}
 			}
 			return trapdoorWant{fell: true}
-		}},
+		}, func(trapdoorLane) trapdoorWant { return trapdoorWant{fell: true} }},
 		{"second piston pulls the slime again", secondPower, blockname.Air, func(l trapdoorLane) trapdoorWant {
 			if l.back {
 				return trapdoorWant{along: 1.125, y: 1}
 			}
 			return trapdoorWant{fell: true}
-		}},
+		}, func(trapdoorLane) trapdoorWant { return trapdoorWant{fell: true} }},
 		{"second piston pushes the slime again", secondPower, blockname.RedstoneBlock, func(l trapdoorLane) trapdoorWant {
 			if l.back {
 				return trapdoorWant{along: 3.125, y: 1}
 			}
 			return trapdoorWant{fell: true}
-		}},
+		}, func(trapdoorLane) trapdoorWant { return trapdoorWant{fell: true} }},
 	}
-	for _, st := range steps {
+	// firstPull is the step after which the new trident goes onto the trapdoor, now under the
+	// second piston; freshHeight is where it is thrown from, below that piston.
+	const firstPull, freshHeight = 1, 0.6
+	for i, st := range steps {
 		setPower(st.power, st.block)
 		wait(30)
-		check(st.what, st.want)
+		check(st.what, tridents, st.want)
+		check(st.what+" (side throw)", sideFirst, st.want)
+		if st.fresh != nil {
+			check(st.what+" (new trident)", fresh, st.fresh)
+			check(st.what+" (new side throw)", sideFresh, st.fresh)
+		}
+		if i == firstPull {
+			run(func(*world.Region) {
+				for j, l := range lanes {
+					fresh[j] = throwOn(l.cell(1, 0), oy+freshHeight, l)
+					sideFresh[j] = throwFromSide(l.cell(1, 0), sideUpUnder, l)
+				}
+			})
+			wait(5)
+			check("new trident put on the pulled trapdoor", fresh, func(trapdoorLane) trapdoorWant { return trapdoorWant{along: off, y: stuck} })
+			check("new side throw onto the pulled trapdoor", sideFresh, func(trapdoorLane) trapdoorWant { return trapdoorWant{along: off, y: stuck} })
+			checkAcross("new side throw onto the pulled trapdoor", sideFresh, sideUnderAcross)
+		}
 	}
 }
