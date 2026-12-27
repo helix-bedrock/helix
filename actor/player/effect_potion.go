@@ -31,9 +31,6 @@ const (
 	// potionWater is the water bottle's ID.
 	potionWater = 0
 
-	// splashDurationScale is what a splash keeps of an effect's duration, BDS's 0.75,
-	// before the distance scale.
-	splashDurationScale = 0.75
 	// splashMinTicks is the shortest splashed effect given: BDS gives none of 20 ticks or less.
 	splashMinTicks = 20
 	// splashItemParticles is how many item crack particles a splash shows.
@@ -298,8 +295,7 @@ func (t *Projectile) splashOn(target effectTaker, effects []ActiveEffect, scale 
 		}
 		ticks := eff.Duration
 		if ticks != EffectInfinite {
-			ticks = max(int32(splashDurationScale*float32(ticks)), 0)
-			ticks = int32(scale*float32(ticks) + 0.5)
+			ticks = int32(scale*float32(max(ticks, 0)) + 0.5)
 			if ticks <= splashMinTicks {
 				continue
 			}
