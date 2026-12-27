@@ -16,7 +16,6 @@ import (
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/nbt"
 	"github.com/helix-bedrock/protocol/packet"
-	"github.com/helix-bedrock/world/nbtkey"
 )
 
 // Villager trading as on BDS: offers made from the trade table (game/trade), priced when a player
@@ -513,17 +512,17 @@ func behaviorItem(s ItemStack) behavior.Item {
 	return behavior.Item{Name: s.Name, Aux: s.Meta, Count: int32(s.Count)}
 }
 
-// tradeItem makes a stack of a trade's item, a block item with its block.
+// tradeItem makes a stack of a trade's item. A block item has its block's own state and no aux value, whatever
+// the table says: "birch_log:2" is from before the logs were blocks of their own.
 func (s *Host) tradeItem(name string, aux int16, count int32) (ItemStack, bool) {
-	if _, ok := s.reg.Items.ByName(name); !ok || count <= 0 {
+	if count <= 0 {
 		return ItemStack{}, false
 	}
-	it := ItemStack{Name: name, Meta: aux, Count: uint8(min(count, 255))} //nolint:gosec // bounded
-	if id, ok := s.reg.Blocks.Block(name); ok {
-		blocks := s.reg.Blocks
-		it.Block = map[string]any{nbtkey.BlockName: blocks.Name(id), nbtkey.States: blocks.States(id), nbtkey.Version: blocks.Version(id)}
+	it, ok := s.NewItem(name, int(count), aux)
+	if it.Block != nil {
+		it.Meta = 0
 	}
-	return it, true
+	return it, ok
 }
 
 // saveTrades writes the trade component and the trade data as BDS saves them.

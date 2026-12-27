@@ -7,6 +7,7 @@ import (
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/entity/definition"
+	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/data/files"
 	"github.com/helix-bedrock/helix-data/entityname"
 	"github.com/helix-bedrock/helix-data/itemname"
@@ -103,6 +104,19 @@ func TestTradeItems(t *testing.T) {
 		if name, aux := item.Named(old); name != want.Name || aux != want.Meta {
 			t.Errorf("%s is %s %d, want %s %d", old, name, aux, want.Name, want.Meta)
 		}
+	}
+}
+
+// TestTradedBlockStacks checks a block item from a trade is the one a player gets elsewhere, and a bed
+// keeps its colour.
+func TestTradedBlockStacks(t *testing.T) {
+	h := testPlayer(t).s
+	log, ok := h.tradeItem(blockname.BirchLog, 2, 8)
+	if plain, _ := h.NewItem(blockname.BirchLog, 1, 0); !ok || !log.StacksWith(plain) {
+		t.Errorf("a traded log is %+v, a plain one %+v", log, plain)
+	}
+	if bed, _ := h.tradeItem(blockname.Bed, 14, 1); bed.Meta != 14 || bed.Block != nil {
+		t.Errorf("a traded bed is %+v", bed)
 	}
 }
 
