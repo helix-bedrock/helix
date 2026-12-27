@@ -2,8 +2,8 @@ package world
 
 import (
 	"log/slog"
+	"math"
 	"runtime"
-	"sync"
 	"sync/atomic"
 )
 
@@ -39,9 +39,53 @@ type parallelJob struct {
 	n     int64
 	batch int64
 	next  atomic.Int64
-	wg    sync.WaitGroup
 	log   *slog.Logger
 	sched *Scheduler
+	// inside is how many helpers work on the phase, plus jobClosed once it takes no more.
+	inside atomic.Int32
+	// left gets a value when the last helper leaves a phase that was closed with helpers inside.
+	left chan struct{}
+}
+
+// jobClosed is added to parallelJob.inside when a phase takes no more helpers.
+const jobClosed = math.MinInt32
+
+// open lets helpers into the phase whose fields are set.
+func (j *parallelJob) open() {
+	if j.left == nil {
+		j.left = make(chan struct{}, 1)
+	}
+	j.inside.Store(0)
+}
+
+// enter reports whether a helper may work on the phase; it calls leave when it is done. A helper
+// that comes after the phase it was asked for joins the region's next one if that is open.
+func (j *parallelJob) enter() bool {
+	for {
+		n := j.inside.Load()
+		if n < 0 {
+			return false
+		}
+		if j.inside.CompareAndSwap(n, n+1) {
+			return true
+		}
+	}
+}
+
+// leave ends the work of a helper that entered.
+func (j *parallelJob) leave() {
+	if j.inside.Add(-1) == jobClosed {
+		j.left <- struct{}{}
+	}
+}
+
+// finish lets no more helpers in and waits for those inside. A helper that was asked but has not
+// begun is not waited for: while the chunk workers keep every core busy it gets a core only
+// after many milliseconds, long after the region did its share.
+func (j *parallelJob) finish() {
+	if j.inside.Add(jobClosed) != jobClosed {
+		<-j.left
+	}
 }
 
 // run takes slices of the items until none are left.
@@ -61,7 +105,10 @@ func (j *parallelJob) run() {
 // help runs j on a helper goroutine. A panic goes to the scheduler's panic handler, as a panic
 // in the region's own tick does.
 func (j *parallelJob) help() {
-	defer j.wg.Done()
+	if !j.enter() {
+		return
+	}
+	defer j.leave()
 	defer j.sched.recovered(j.log)
 	j.run()
 }
@@ -127,20 +174,19 @@ func (r *Region) Parallel(n int, fn func(i int)) {
 	j.batch = max(int64(n)/int64((helpers+1)*parallelSlices), 1)
 	j.next.Store(0)
 	r.parallel.Store(true)
+	j.open()
 	// Deferred, so that a panic in fn waits for the helpers too: the region is theirs until then.
 	defer func() {
-		j.wg.Wait()
+		j.finish()
 		r.parallel.Store(false)
 		j.fn = nil
 	}()
 hand:
 	for range helpers {
-		j.wg.Add(1)
 		select {
 		case r.d.sched.help <- j:
 		default:
 			// No helper is idle: the cores are busy with other regions anyway.
-			j.wg.Done()
 			break hand
 		}
 	}
