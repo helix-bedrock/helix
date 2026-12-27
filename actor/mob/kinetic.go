@@ -126,8 +126,8 @@ func (m *Mob) KineticReach() (behavior.Range[float32], bool) {
 }
 
 // StartKineticCharge implements behavior.KineticWielder: the held weapon's charge, its
-// conditions' speeds times speedScale, and the using item flag.
-func (m *Mob) StartKineticCharge(speedScale float32) {
+// reach times reachScale and its conditions' speeds times speedScale, and the using item flag.
+func (m *Mob) StartKineticCharge(reachScale, speedScale float32) {
 	if m.kinetic.on {
 		return
 	}
@@ -135,6 +135,7 @@ func (m *Mob) StartKineticCharge(speedScale float32) {
 	if !ok {
 		return
 	}
+	w.Reach = behavior.Range[float32]{Min: w.Reach.Min * reachScale, Max: w.Reach.Max * reachScale}
 	w.Damage, w.Knockback, w.Dismount = scaledCondition(w.Damage, speedScale), scaledCondition(w.Knockback, speedScale), scaledCondition(w.Dismount, speedScale)
 	m.kinetic = KineticCharge{Weapon: w, hits: m.kinetic.hits[:0], on: true}
 	m.SetFlag(behavior.FlagUsingItem, true)

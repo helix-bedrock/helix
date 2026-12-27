@@ -142,12 +142,13 @@ func (o *Mob) KineticWeapon(_ *mob.Mob, it behavior.Item) (mob.KineticWeapon, bo
 }
 
 // tickKinetic runs the mob's charge one tick: its hits once the delay is over, then the
-// end, else the next tick.
+// end, else the next tick. The hits come before the mob's step of this tick: from where it
+// stood and looked, which is where its entity still is.
 func (o *Mob) tickKinetic(r *world.Region) {
 	k := o.m.Kinetic()
 	if k.Ticks >= k.Weapon.Delay && !o.items.stacks[mob.EquipMainhand].Empty() {
-		pitch, _, head, _ := o.m.Rotation()
-		w := spearWielder{e: o.entity, m: o, origin: mglVec(o.m.AttachPos(kineticHead)), dir: world.LookVector(head, pitch)}
+		rot := o.entity.Rotation()
+		w := spearWielder{e: o.entity, m: o, origin: mglVec(o.m.AttachPos(kineticHead)).Sub(o.rideMoved()), dir: world.LookVector(rot.HeadYaw, rot.Pitch)}
 		o.s.kineticHits(r, w, k, k.Weapon.Reach)
 	}
 	if k.Done() {
