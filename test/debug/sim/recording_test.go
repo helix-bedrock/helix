@@ -13,10 +13,16 @@ import (
 	"testing"
 	"time"
 
+	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix-data/itemname"
 	"github.com/helix-bedrock/helix/actor/player"
+	"github.com/helix-bedrock/helix/block/blockuse"
 	"github.com/helix-bedrock/helix/debug/sim"
+	"github.com/helix-bedrock/helix/server/form"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
+	"github.com/helix-bedrock/world/cube"
 )
 
 // updateRecording writes testdata/recording.txt again instead of comparing with it, after a change that is meant
@@ -32,19 +38,111 @@ type recordedStep struct {
 	lines []string
 	// send is what the first bot sends after the lines; nil for nothing.
 	send func(b *sim.Bot) packet.Packet
+	// act is what else happens then; nil for nothing.
+	act func(on *recordedStage)
 	// ticks is how many ticks the frozen world runs then.
 	ticks int64
+	// until has the world run on, a few ticks at a time, until it is true: for what the server decides outside the
+	// ticks of a region. Nil for nothing.
+	until func(on *recordedStage) bool
 	// join has a third bot join and leave.
 	join bool
 	// loose says the counts differ from run to run, as the blocks an explosion breaks do: only the kinds are recorded.
 	loose bool
-	// clock says the step sets the time: the clocks are recorded here only, as they are also sent now and then in real
-	// time.
+	// clock says the step sets the time: that clocks came is recorded here only, and not how many, as they are also sent
+	// now and then in real time.
 	clock bool
 }
 
+// recordedStage is where a step acts: the server and its two bots.
+type recordedStage struct {
+	t    *testing.T
+	ctx  context.Context //nolint:containedctx // of the test
+	w    *sim.World
+	bots []*sim.Bot
+}
+
+// send sends pk as b.
+func (on *recordedStage) send(b *sim.Bot, pk packet.Packet) {
+	on.t.Helper()
+	if err := b.Send(pk); err != nil {
+		on.t.Fatal(err)
+	}
+}
+
+// layBed puts a bed with its foot at foot and its head to the south, and returns where its head is.
+func (on *recordedStage) layBed(foot cube.Pos) (head cube.Pos) {
+	on.t.Helper()
+	head = foot.Side(cube.FaceSouth)
+	onPlayer(on.ctx, on.t, on.w, on.bots[0], func(p *player.Player) {
+		blocks := on.w.Server.Registry().Blocks
+		bed, ok := blocks.Block(blockname.Bed)
+		if !ok {
+			on.t.Error("no bed")
+			return
+		}
+		bed = blockuse.BedWithFacing(blocks, bed, 0)
+		r := p.Entity().Region()
+		r.SetBlock(foot, 0, bed)
+		r.SetBlock(head, 0, blockuse.BedSet(blocks, bed, blockuse.BedHead, true))
+	})
+	return head
+}
+
+// bothSleep has each bot lie down in a bed of its own.
+func bothSleep(on *recordedStage) {
+	for i, b := range on.bots {
+		head := on.layBed(cube.Pos{i, -60, 1})
+		on.send(b, &packet.InventoryTransaction{TransactionData: &protocol.UseItemTransactionData{
+			ActionType: protocol.UseItemActionClickBlock, TriggerType: protocol.TriggerTypePlayerInput,
+			BlockPosition: protocol.BlockPos{int32(head[0]), int32(head[1]), int32(head[2])}, BlockFace: int32(cube.FaceUp), //nolint:gosec // near the origin
+			Position: b.Pos, ClickedPosition: mgl32.Vec3{0.5, 0.5625, 0.5},
+		}})
+	}
+}
+
+// bothUp reports whether no bot sleeps any more.
+func bothUp(on *recordedStage) bool {
+	up := true
+	for _, b := range on.bots {
+		onPlayer(on.ctx, on.t, on.w, b, func(p *player.Player) { up = up && !p.Sleeping() })
+	}
+	return up
+}
+
+// drawMap has the first bot use the empty map it holds.
+func drawMap(on *recordedStage) {
+	b := on.bots[0]
+	onPlayer(on.ctx, on.t, on.w, b, func(p *player.Player) {
+		if st, ok := on.w.Host.NewItem(itemname.EmptyMap, 1, 0); !ok || !p.Give(st).Empty() {
+			on.t.Error("no empty map given")
+		}
+	})
+	it, _ := on.w.Host.Registry().Items.ByName(itemname.EmptyMap)
+	on.send(b, &packet.InventoryTransaction{TransactionData: &protocol.UseItemTransactionData{
+		ActionType: protocol.UseItemActionClickAir, TriggerType: protocol.TriggerTypePlayerInput, Position: b.Pos,
+		HeldItem: protocol.ItemInstance{Stack: protocol.ItemStack{ItemType: protocol.ItemType{NetworkID: int32(it.ID)}, Count: 1}},
+	}})
+}
+
+// mapGone takes the map away again, so that the steps after it get none of its drawing.
+func mapGone(on *recordedStage) bool {
+	runLines(on.t, on.w, []string{"clear " + on.bots[0].Name})
+	return true
+}
+
+// showForm shows the first bot a form.
+func showForm(on *recordedStage) {
+	onPlayer(on.ctx, on.t, on.w, on.bots[0], func(p *player.Player) {
+		if !p.SendForm(form.ActionForm{Title: "form", Body: "body", Buttons: []form.Button{{Text: "ok"}}}, nil) {
+			on.t.Error("no form sent")
+		}
+	})
+}
+
 // recordedScene uses what reaches more than the players near a spot, one system in each step, and a few things
-// that reach only those near.
+// that reach only those near. Raids are not in it: the size of a wave, where it comes in and what its mobs do are
+// left to chance.
 func recordedScene() []recordedStep {
 	return []recordedStep{
 		{name: "chat", send: func(b *sim.Bot) packet.Packet {
@@ -76,6 +174,15 @@ func recordedScene() []recordedStep {
 		{name: "explosion", lines: []string{"gamerule dotiledrops false", "summon tnt 8 -40 8"}, ticks: 100, loose: true},
 		{name: "boss bar", lines: []string{"summon wither 8 -35 8"}, ticks: 20},
 		{name: "boss bar ends", lines: []string{"gamerule domobloot false", "kill @e[type=wither]"}, ticks: 250},
+		// The blocks beside the TNT always break, bedrock never does: only then is their number the same each time.
+		{name: "explosion on bedrock", lines: []string{
+			"fill -8 -61 -8 20 -61 20 bedrock", "fill 10 -60 10 12 -60 10 glass", "setblock 11 -60 12 glass", "summon tnt 11 -60 11",
+		}, ticks: 100},
+		{name: "function", lines: []string{"function deep/one"}, ticks: 2},
+		{name: "scheduled function", lines: []string{"schedule delay add deep/one 5t"}, ticks: 10},
+		{name: "form", act: showForm},
+		{name: "map", act: drawMap, ticks: 40, until: mapGone, loose: true},
+		{name: "beds", lines: []string{"gamerule dodaylightcycle true", "time set midnight"}, act: bothSleep, ticks: 110, until: bothUp, clock: true},
 		{name: "death", lines: []string{"kill bravo"}, ticks: 25},
 		{name: "selectors", lines: []string{"tag @a add here", "tell @a[tag=here,name=alpha] found", "kill @e[type=arrow]"}, ticks: 25},
 	}
@@ -91,8 +198,15 @@ func unsteady() map[uint32]bool {
 	}
 }
 
+// recordedMore is how many ticks the world runs between two looks at recordedStep.until.
+const recordedMore = 5
+
 // recordingMark is the text that ends each step in what the bots got.
 const recordingMark = "-- "
+
+// recordedActed starts the mark after what a step's act does. It is not in the recording: what came until then belongs to
+// the step.
+const recordedActed = "acted: "
 
 // TestRecording records what one world sends to two players over a busy scene and compares it with the accepted
 // recording: how many packets of each kind a step brings, and for the ones that say something to a player what they
@@ -101,7 +215,7 @@ func TestRecording(t *testing.T) {
 	t.Parallel()
 	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Minute)
 	defer cancel()
-	w, err := sim.Start(ctx, sim.Config{Cores: 1}, 0)
+	w, err := sim.Start(ctx, sim.Config{Cores: 1, Dir: functionWorld(t)}, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -149,6 +263,7 @@ func TestRecording(t *testing.T) {
 	}
 	settle("start")
 	scene := recordedScene()
+	stage := &recordedStage{t: t, ctx: ctx, w: w, bots: bots}
 	for _, st := range scene {
 		// Not every command that worked answers the console: /say does not.
 		for _, line := range st.lines {
@@ -161,6 +276,11 @@ func TestRecording(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
+		if st.act != nil {
+			st.act(stage)
+			// What a bot sends has arrived when the ticks run.
+			settle(recordedActed + st.name)
+		}
 		if st.join {
 			c := join("charlie")
 			settle("join")
@@ -169,6 +289,12 @@ func TestRecording(t *testing.T) {
 		}
 		if st.ticks > 0 {
 			sprint(t, clock, st.ticks)
+		}
+		if st.until != nil {
+			eventually(t, st.name, func() bool {
+				sprint(t, clock, recordedMore)
+				return st.until(stage)
+			})
 		}
 		settle(st.name)
 	}
@@ -219,13 +345,16 @@ func writeRecording(out *strings.Builder, b *sim.Bot, scene []recordedStep) {
 	started := false
 	for _, pk := range b.AllReceived() {
 		if txt, ok := pk.(*packet.Text); ok && strings.HasPrefix(txt.Message, recordingMark) {
+			if strings.HasPrefix(txt.Message, recordingMark+recordedActed) {
+				continue
+			}
 			if started {
 				fmt.Fprintf(out, "%s %s\n", b.Name, txt.Message)
 				if !steps[txt.Message].clock {
-					delete(kinds, reflect.TypeFor[packet.SyncWorldClocks]().Name())
+					delete(kinds, kindOf(&packet.SyncWorldClocks{}))
 				}
 				for _, kind := range slices.Sorted(maps.Keys(kinds)) {
-					if steps[txt.Message].loose {
+					if steps[txt.Message].loose || kind == kindOf(&packet.SyncWorldClocks{}) {
 						fmt.Fprintf(out, "  %s\n", kind)
 						continue
 					}
@@ -241,10 +370,13 @@ func writeRecording(out *strings.Builder, b *sim.Bot, scene []recordedStep) {
 			clear(kinds)
 			continue
 		}
-		kind := reflect.TypeOf(pk).Elem().Name()
+		kind := kindOf(pk)
 		kinds[kind] = append(kinds[kind], packetSays(pk))
 	}
 }
+
+// kindOf is the name of pk's type.
+func kindOf(pk packet.Packet) string { return reflect.TypeOf(pk).Elem().Name() }
 
 // packetSays is what pk tells a player, without IDs and places that differ between runs; empty for a packet that is
 // only counted.
@@ -280,6 +412,10 @@ func packetSays(pk packet.Packet) string {
 		return pk.EntityType
 	case *packet.AddPlayer:
 		return pk.Username
+	case *packet.ModalFormRequest:
+		return string(pk.FormData)
+	case *packet.Event:
+		return fmt.Sprintf("%+v", pk.Event)
 	case *packet.ActorEvent:
 		return fmt.Sprint(pk.EventType)
 	case *packet.SetPlayerGameType:

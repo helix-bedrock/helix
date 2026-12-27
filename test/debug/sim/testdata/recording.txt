@@ -27,7 +27,7 @@ alpha -- join and leave
   Text 1
     2 "" "§e%multiplayer.player.left" ["charlie"]
 alpha -- time
-  SyncWorldClocks 1
+  SyncWorldClocks
 alpha -- weather
   LevelEvent 2
     3001
@@ -131,6 +131,42 @@ alpha -- boss bar ends
     death minecraft:wither
     explode 
   RemoveActor 1
+alpha -- explosion on bedrock
+  AddActor 1
+    minecraft:tnt
+  LevelEvent 1
+    2025
+  LevelEventGeneric 1
+  LevelSoundEvent 1
+    explode 
+  RemoveActor 1
+  UpdateBlock 849
+alpha -- function
+  Text 2
+    8 "Server" "[Server] hi" []
+    8 "Server" "[Server] hi" []
+alpha -- scheduled function
+  Text 2
+    8 "Server" "[Server] hi" []
+    8 "Server" "[Server] hi" []
+alpha -- form
+  ModalFormRequest 1
+    {"type":"form","title":"form","content":"body","buttons":[{"text":"ok"}]}
+alpha -- map
+  ClientBoundMapItemData
+  InventorySlot
+  LevelSoundEvent
+  UnlockedRecipes
+alpha -- beds
+  Animate 1
+  GameRulesChanged 1
+    doDayLightCycle=true
+  SetSpawnPosition 1
+    0 [0 -60 0]
+  SyncWorldClocks
+  Text 1
+    2 "" "tile.bed.respawnSet" []
+  UpdateBlock 12
 alpha -- death
   ActorEvent 2
     2
@@ -172,7 +208,7 @@ bravo -- join and leave
   Text 1
     2 "" "§e%multiplayer.player.left" ["charlie"]
 bravo -- time
-  SyncWorldClocks 1
+  SyncWorldClocks
 bravo -- weather
   LevelEvent 2
     3001
@@ -276,12 +312,46 @@ bravo -- boss bar ends
     death minecraft:wither
     explode 
   RemoveActor 1
+bravo -- explosion on bedrock
+  AddActor 1
+    minecraft:tnt
+  LevelEvent 1
+    2025
+  LevelEventGeneric 1
+  LevelSoundEvent 1
+    explode 
+  RemoveActor 1
+  UpdateBlock 849
+bravo -- function
+  Text 2
+    8 "Server" "[Server] hi" []
+    8 "Server" "[Server] hi" []
+bravo -- scheduled function
+  Text 2
+    8 "Server" "[Server] hi" []
+    8 "Server" "[Server] hi" []
+bravo -- form
+bravo -- map
+  LevelSoundEvent
+  MobEquipment
+bravo -- beds
+  Animate 1
+  GameRulesChanged 1
+    doDayLightCycle=true
+  MobEquipment 1
+  SetSpawnPosition 1
+    0 [1 -60 0]
+  SyncWorldClocks
+  Text 1
+    2 "" "tile.bed.respawnSet" []
+  UpdateBlock 12
 bravo -- death
   ActorEvent 2
     2
     3
   DeathInfo 1
   Event 1
+    &{AttackerEntityID:1 AttackerVariant:-1 EntityDamageCause:13 InRaid:false}
   Respawn 1
   Text 1
     2 "" "death.attack.generic" ["bravo"]
