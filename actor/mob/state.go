@@ -129,6 +129,14 @@ func (m *Mob) Wet() bool { return stateMob{m}.InWaterOrRain() }
 // Despawned reports whether the mob despawned, to be removed without dying.
 func (m *Mob) Despawned() bool { return m.despawned }
 
+// TakesChildren reports that the mobs it holds the leash of go with it when it despawns, the
+// remove_child_entities of its minecraft:despawn or minecraft:instant_despawn.
+func (m *Mob) TakesChildren() bool {
+	c := m.states
+	return c != nil && (c.Despawn != nil && c.Despawn.Config().RemoveChildEntities ||
+		c.InstantDespawn != nil && c.InstantDespawn.RemoveChildEntities)
+}
+
 // blockMatches reports the block at p named by one of the descriptors.
 func (m *Mob) blockMatches(p behavior.Pos, blocks []string) bool {
 	if m.v.r == nil {

@@ -151,6 +151,17 @@ func (m *Mob) dropLeashOnDeath(r *world.Region) {
 	}
 }
 
+// takeChildren removes the mobs of r it holds the leash of, leads and all, as it despawns, when its
+// definition says so: a wandering trader's llamas.
+func (m *Mob) takeChildren(r *world.Region) {
+	if r == nil || !m.m.TakesChildren() {
+		return
+	}
+	for _, o := range m.s.leashedTo(r, m.m.ID()) {
+		m.s.takeOut(o.entity, RemoveDespawned)
+	}
+}
+
 // dropLeashes frees every mob the player leads, each dropping its lead: the player died, left
 // or changed dimension.
 func (p *Player) dropLeashes(r *world.Region) {

@@ -447,6 +447,7 @@ func (m *Mob) apply(e *world.Entity) {
 		if r := e.Region(); r != nil && m.m.Dead() {
 			m.dropExperience(r)
 		} else if !m.m.Dead() {
+			m.takeChildren(r)
 			m.s.entityRemoved(e, RemoveDespawned)
 		}
 		m.remove(e)
