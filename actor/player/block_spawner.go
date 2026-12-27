@@ -12,6 +12,7 @@ import (
 	"github.com/helix-bedrock/entity/spawn"
 	"github.com/helix-bedrock/helix-data/entityname"
 	"github.com/helix-bedrock/helix-data/itemname"
+	"github.com/helix-bedrock/helix/actor/mob/npc"
 	"github.com/helix-bedrock/helix/block/spawner"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
@@ -368,6 +369,10 @@ func (p *Player) useSpawnEgg(r *world.Region, clicked cube.Pos, face int32, held
 	typ := spawnEggMob(held.Name)
 	if typ == "" || !p.s.CanSpawnMob(typ) {
 		return false
+	}
+	if typ == entityname.Npc && !p.worldBuilder() {
+		p.send(rawText(rawPart{Text: "§c"}, rawPart{Translate: npc.KeyEggRefused}))
+		return true
 	}
 	if be, ok := r.BlockEntity(clicked); ok {
 		if sp, ok := be.(eggSettable); ok {

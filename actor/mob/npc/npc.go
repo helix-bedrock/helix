@@ -39,6 +39,9 @@ const (
 	KeyEdit = "action.interact.edit"
 )
 
+// KeyEggRefused tells a player that they may not make an NPC with its spawn egg.
+const KeyEggRefused = "item.spawn_egg.entity.npc.failed"
+
 // component is minecraft:npc as a definition writes it.
 type component struct {
 	// Data is what clients are sent as it stands.
