@@ -2,6 +2,7 @@ package player
 
 import (
 	"math/rand/v2"
+	"slices"
 
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix/block/shape"
@@ -61,17 +62,31 @@ func (t *Projectile) tickStuck(r *world.Region, e *world.Entity) {
 	if t.stuckTicks < t.spec.ShakeTicks {
 		return
 	}
-	t.found = r.AppendEntitiesIn(t.found[:0], pos[0]-projectileScan, pos[2]-projectileScan, pos[0]+projectileScan, pos[2]+projectileScan)
-	for _, o := range t.found {
+	// Only a player may pick it up, and the region's players are few where its entities may be
+	// thousands: when none touches it there is nothing to look for near it.
+	t.found = r.AppendPlayers(t.found[:0])
+	touched := slices.ContainsFunc(t.found, func(o *world.Entity) bool {
 		p, ok := o.Owner().(*Player)
-		if !ok {
-			continue
-		}
-		lo, hi, has := p.BlastBox()
-		if has && shape.Overlaps(pos, pos, lo.Sub(arrowTouchReach), hi.Add(arrowTouchReach)) && t.pickedUpBy(r, e, p) {
+		return ok && t.touchedBy(pos, p)
+	})
+	if !touched {
+		clear(t.found)
+		return
+	}
+	// The players touching it try in the order its neighbourhood lists them.
+	t.found = r.AppendEntitiesIn(t.found[:0], pos[0]-projectileScan, pos[2]-projectileScan, pos[0]+projectileScan, pos[2]+projectileScan)
+	defer clear(t.found)
+	for _, o := range t.found {
+		if p, ok := o.Owner().(*Player); ok && t.touchedBy(pos, p) && t.pickedUpBy(r, e, p) {
 			return
 		}
 	}
+}
+
+// touchedBy reports whether player p's box, grown by arrowTouchReach, holds pos, where it lies.
+func (t *Projectile) touchedBy(pos mgl32.Vec3, p *Player) bool {
+	lo, hi, has := p.BlastBox()
+	return has && shape.Overlaps(pos, pos, lo.Sub(arrowTouchReach), hi.Add(arrowTouchReach))
 }
 
 // insideHoney slows it by the honey blocks its box is in, unless it is in water.
