@@ -10,6 +10,7 @@ import (
 	"github.com/helix-bedrock/helix/block/farm"
 	"github.com/helix-bedrock/helix/block/shape"
 	"github.com/helix-bedrock/helix/command"
+	"github.com/helix-bedrock/helix/game/daytime"
 	"github.com/helix-bedrock/helix/game/gamerule"
 	"github.com/helix-bedrock/helix/game/item"
 	"github.com/helix-bedrock/helix/game/loot"
@@ -135,6 +136,9 @@ type HostInside struct {
 	Villages     func(r *world.Region) *village.Manager
 	// VillageEnv is what the managers ask of the host.
 	VillageEnv func() village.Env
+	// DueTrader has a wandering trader due in the first of the dimensions, as a roll that hit does,
+	// and TickTraders is a tick of every schedule. Global owner only.
+	DueTrader, TickTraders func()
 	// PlayerInVillage is what a spawn rule asks of r: whether a player within dist blocks of from is
 	// in a village or within border blocks of one.
 	PlayerInVillage func(r *world.Region, from path.Pos, dist, border int32) bool
@@ -206,6 +210,19 @@ func InsideHost(k inside.Key, s *Host) *HostInside {
 		TickVillages: func(r *world.Region, pos mcdb.ChunkPos) { s.villages.chunkTick(r, pos) },
 		Villages:     func(r *world.Region) *village.Manager { return s.villages.Manager(r) },
 		VillageEnv:   func() village.Env { return villageEnv{s.villages} },
+		DueTrader: func() {
+			if len(s.traders) == 0 { // a host not made by New
+				s.setUpTraders()
+				s.mobEvents, _ = gamerule.LoadMobEvents(nil)
+			}
+			t := s.traders[0]
+			t.mu.Lock()
+			defer t.mu.Unlock()
+			for now := int64(0); !t.schedule.Due(); now += daytime.DayLength {
+				t.schedule.Tick(now, globalRand{})
+			}
+		},
+		TickTraders: s.traderTick,
 		PlayerInVillage: func(r *world.Region, from path.Pos, dist, border int32) bool {
 			return (&spawnWorld{s: s, r: r, d: r.Dimension()}).PlayerInVillage(from, dist, border)
 		},

@@ -162,7 +162,7 @@ it is not yet compared with BDS side by side, so timing, big circuits and edge c
 - 🧪 `/title`, `/say`, `/me`, `/list`, `/kick`, `/playsound`, `/stopsound`, `/hud`, `/camera`, `/aimassist`, `/controlscheme`, `/camerashake`, `/playanimation`, `/dialogue`, `/xp`
 - 🧪 `/stop`, `/setmaxplayers`, `/changesetting` and `/save hold|query|resume`. `allow-cheats` (server.properties) and `/changesetting allow-cheats` leave players the commands BDS leaves them. `/save hold` copies a snapshot of the world into `worlds/.save-hold/` and `/save query` lists that copy, as Helix's world files cannot be held still in place
 - 🧪 `/loot` (spawn, give, insert, replace; from a loot table, a mob's death or a block's drops; tested with bots against BDS 1.26.70's answers, not in game yet)
-- 🧪 `/music` and `/mobevent`. The ender dragon's event holds back the End's first dragon; the pillager patrol and wandering trader events are only stored: Helix has neither yet
+- 🧪 `/music` and `/mobevent`. The ender dragon's event holds back the End's first dragon; the other two hold back pillager patrols and the wandering trader
 - 🧪 `/setblock`, `/fill`, `/clone`, `/testfor`, `/testforblock`, `/testforblocks` (block states, every mode; answers match a running BDS 1.26.70, tested with bots in `test/debug/sim/commands_test.go`, not tested in game). A command reaches the blocks of the region it runs on, and not from the console
 - ⬜ The other vanilla commands (/gamemode and the rest; test stand-ins with `-testcmds`)
 - 🧪 Forms, titles, the action bar, toasts, boss bars, sidebars and sounds (see below)

@@ -327,6 +327,13 @@ func (d *Dimension) runOrdersAt(pos mcdb.ChunkPos, id int64, o *orders, tries in
 	})
 }
 
+// LiveEntity is the entity with the unique ID id, whichever region has it, nil for one that is not
+// loaded. Runs: anywhere.
+func (d *Dimension) LiveEntity(id int64) *Entity {
+	e, _, _ := d.whereIs(id)
+	return e
+}
+
 // whereIs is the live entity with the unique ID id, or the released chunk it is saved in.
 func (d *Dimension) whereIs(id int64) (e *Entity, pos mcdb.ChunkPos, ok bool) {
 	d.roll.mu.Lock()

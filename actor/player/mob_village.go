@@ -56,7 +56,11 @@ func (v *villages) Manager(r *world.Region) *village.Manager {
 	if r == nil {
 		return nil
 	}
-	d := r.Dimension()
+	return v.manager(r.Dimension())
+}
+
+// manager is the village manager of d. Safe from any goroutine.
+func (v *villages) manager(d *world.Dimension) *village.Manager {
 	if m, ok := v.managers.Load(d); ok {
 		mgr, _ := m.(*village.Manager)
 		return mgr

@@ -501,6 +501,45 @@ func (m *Manager) Nearest(p behavior.Vec3, limit float32) (*Village, bool) {
 	return v, v != nil
 }
 
+// NearestBell is the bell nearest p of the village p is in, or else of the nearest one within
+// margin blocks of p; false without a village there or for one without a bell. Runs: anywhere but
+// where mobs think, since it takes the lock.
+func (m *Manager) NearestBell(p behavior.Vec3, margin float32) (cube.Pos, bool) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	var home *Village
+	var best float64
+	for _, v := range m.villages {
+		b := v.Bounds()
+		if !Within(grown(b, margin), p) {
+			continue
+		}
+		if d := outside(b, p); home == nil || d < best {
+			home, best = v, d
+		}
+	}
+	if home == nil {
+		return cube.Pos{}, false
+	}
+	var bell cube.Pos
+	found := false
+	for _, poi := range home.pois[Meeting] {
+		at := behavior.Vec3{X: float32(poi.Pos[0]), Y: float32(poi.Pos[1]), Z: float32(poi.Pos[2])}
+		if d := distSq(at, p); !found || d < best {
+			bell, best, found = poi.Pos, d, true
+		}
+	}
+	return bell, found
+}
+
+// outside is how far p is from b, squared: 0 inside it.
+func outside(b behavior.Box, p behavior.Vec3) float64 {
+	near := behavior.Vec3{
+		X: min(max(p.X, b.Min.X), b.Max.X), Y: min(max(p.Y, b.Min.Y), b.Max.Y), Z: min(max(p.Z, b.Min.Z), b.Max.Z),
+	}
+	return distSq(near, p)
+}
+
 // tickVillage is one tick of a village: the POIs still there, then every
 // 30 ticks the dwellers that left, and the claims. It reports a village to remove.
 func (m *Manager) tickVillage(r *world.Region, v *Village, now int64) bool {

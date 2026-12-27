@@ -50,7 +50,7 @@ func (s *Host) inRain(r *world.Region, top mgl32.Vec3) bool {
 }
 
 // globalTick is what the global owner runs each tick: sleeping, plugin tasks, the
-// weather, then the functions that are due and what aim assist aims at. While the world's
+// weather, then the functions that are due, the wandering trader and what aim assist aims at. While the world's
 // ticks are frozen (FreezeTicks) sleeping and the weather stand still; plugin tasks run on. During a sprint the ticks the global loop owes run here in one
 // go, since the loop itself keeps the tick rate.
 func (s *Host) globalTick() {
@@ -72,6 +72,7 @@ func (s *Host) globalTick() {
 	}
 	s.weatherTick()
 	s.functionTick()
+	s.traderTick()
 	if pk := s.aimAssist.Changes(); pk != nil {
 		s.Broadcast(pk)
 	}
@@ -79,6 +80,7 @@ func (s *Host) globalTick() {
 		s.sleepTick()
 		s.weatherTick()
 		s.functionTick()
+		s.traderTick()
 	}
 }
 

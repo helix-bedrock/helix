@@ -346,6 +346,8 @@ type Host struct {
 	pois     []poiDim
 	// villages runs the villages of every dimension (mob_village.go).
 	villages *villages
+	// traders are when the wandering trader comes, by dimension (mob_trader.go). Set at boot.
+	traders []*traders
 	// raidGroups are the mobs of each wave of a raid.
 	raidGroups raid.Groups
 	// tradeTables are the trade tables by path; tradeIDs numbers trade offers for the
@@ -495,6 +497,7 @@ func NewHost(conf HostConfig, setup *Setup) (*Host, error) {
 	setup.h.owners.OnChange(h.tuning.server.Refresh)
 	setup.h.owners.OnChange(h.refreshVisibility)
 	h.setUpPOI()
+	h.setUpTraders()
 	h.hookDimensions()
 	h.hookBlockChanges()
 	h.global.run(func() {
@@ -715,6 +718,7 @@ func (h *Host) Close(reason int32) {
 	h.global.close()
 	h.maps.Save()
 	h.saveVillages()
+	h.saveTraders()
 	h.savePOIs()
 	h.held.Stop()
 }
