@@ -491,7 +491,9 @@ func (m *Mob) apply(e *world.Entity) {
 
 func (m *Mob) remove(e *world.Entity) {
 	m.closeTrade()
-	m.witherGone()
+	if m.wither != nil {
+		m.bossBarGone(&m.wither.bar) // the wither takes its boss bar from everyone
+	}
 	m.dragonGone()
 	m.m.Unlink()
 	letOffAll(m)

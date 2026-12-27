@@ -142,3 +142,21 @@ func frame(at Blocks, soul func(name string) bool, pos cube.Pos, top func(cube.P
 	}
 	return parts, 0, false
 }
+
+// EachBreak calls fn for every cell from lo to hi, x then z then y, that holds a block the wither
+// breaks ([Breaks]); name is the name of the block in a cell, "" for none. It reports a call.
+func EachBreak(lo, hi cube.Pos, name func(cube.Pos) string, obsidian bool, fn func(cube.Pos)) bool {
+	broke := false
+	for x := lo[0]; x <= hi[0]; x++ {
+		for z := lo[2]; z <= hi[2]; z++ {
+			for y := lo[1]; y <= hi[1]; y++ {
+				at := cube.Pos{x, y, z}
+				if n := name(at); n != "" && n != blockname.Air && Breaks(n, obsidian) {
+					fn(at)
+					broke = true
+				}
+			}
+		}
+	}
+	return broke
+}

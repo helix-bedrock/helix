@@ -62,7 +62,9 @@ func (o *Mob) saveEntity(e *world.Entity) (chunk.Entity, bool) {
 	for k, v := range o.bucketData() {
 		data[k] = v
 	}
-	o.witherSave(data)
+	if o.wither != nil {
+		o.wither.Save(data)
+	}
 	o.saveActor(e, data)
 	o.saveLinks(data)
 	o.saveFields(data)

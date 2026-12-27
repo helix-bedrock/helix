@@ -21,6 +21,17 @@ import (
 	"github.com/helix-bedrock/world/nbtkey"
 )
 
+// blockNames returns the name of the block at a place in r, "" where r has none.
+func (s *Host) blockNames(r *world.Region) func(cube.Pos) string {
+	return func(p cube.Pos) string {
+		b, ok := r.Block(p, 0)
+		if !ok {
+			return ""
+		}
+		return s.reg.Blocks.Name(b)
+	}
+}
+
 // entityByID is the owner of the entity with the unique ID in r, nil when there is none. It
 // scans the region: a per-region index is still to come.
 func (s *Host) entityByID(r *world.Region, id behavior.ID) any {

@@ -80,18 +80,12 @@ func (m *Mob) golemCracked(dealt float32) {
 
 // buildGolem builds a golem if the pumpkin placed at head completes one.
 func (s *Host) buildGolem(r *world.Region, head cube.Pos) {
-	name := func(p cube.Pos) string {
-		b, ok := r.Block(p, 0)
-		if !ok {
-			return ""
-		}
-		return s.reg.Blocks.Name(b)
-	}
+	name := s.blockNames(r)
 	if !golem.Head(name(head)) {
 		return
 	}
 	if parts, ok := golem.SnowParts(name, head); ok {
-		s.buildSnowGolem(r, parts)
+		s.buildPattern(r, parts[:], entityname.SnowGolem, golem.SnowLift, 0, definition.InitSpawned, "")
 		return
 	}
 	body := head.Side(cube.FaceDown)
@@ -102,30 +96,22 @@ func (s *Host) buildGolem(r *world.Region, head cube.Pos) {
 	if !ok {
 		return
 	}
-	feet := parts[len(parts)-1]
-	pos := mgl32.Vec3{float32(feet[0]) + 0.5, float32(feet[1]), float32(feet[2]) + 0.5}
-	o, ok := s.newMob(entityname.IronGolem, pos, 0, definition.InitEvent, golem.EventFromPlayer)
-	if !ok || !o.spawnAllowed(r, SpawnBuilt) {
-		return
-	}
-	for _, p := range parts {
-		s.breakForGolem(r, p)
-	}
-	o.add(r)
+	s.buildPattern(r, parts[:], entityname.IronGolem, 0, 0, definition.InitEvent, golem.EventFromPlayer)
 }
 
-// buildSnowGolem spawns a snow golem for the pattern and breaks its blocks.
-func (s *Host) buildSnowGolem(r *world.Region, parts [3]cube.Pos) {
+// buildPattern spawns the mob typ on the centre of the bottom block of a built pattern, lifted by
+// lift and turned to yaw, and breaks the pattern's blocks; nil when the mob may not appear there.
+func (s *Host) buildPattern(r *world.Region, parts []cube.Pos, typ string, lift, yaw float32, method definition.InitMethod, event string) *Mob {
 	feet := parts[len(parts)-1]
-	pos := mgl32.Vec3{float32(feet[0]) + 0.5, float32(feet[1]) + golem.SnowLift, float32(feet[2]) + 0.5}
-	o, ok := s.newMob(entityname.SnowGolem, pos, 0, definition.InitSpawned, "")
+	o, ok := s.newMob(typ, mgl32.Vec3{float32(feet[0]) + 0.5, float32(feet[1]) + lift, float32(feet[2]) + 0.5}, yaw, method, event)
 	if !ok || !o.spawnAllowed(r, SpawnBuilt) {
-		return
+		return nil
 	}
 	for _, p := range parts {
 		s.breakForGolem(r, p)
 	}
 	o.add(r)
+	return o
 }
 
 // breakForGolem turns a pattern block to air with its break particles.

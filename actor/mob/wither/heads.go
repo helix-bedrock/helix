@@ -113,3 +113,12 @@ func (b *Boss) Shoots(i int, tick, roll int64) {
 	b.next[i] = tick + sideShotTicks + roll
 	b.idle[i] = 0
 }
+
+// TargetPos is where the wither flies and aims at an actor: a player's eyes, as BDS stores a
+// player's position at eye height, and any other actor's feet.
+func TargetPos(a behavior.Actor) behavior.Vec3 {
+	if a.IsPlayer() {
+		return a.Eyes()
+	}
+	return a.Pos()
+}

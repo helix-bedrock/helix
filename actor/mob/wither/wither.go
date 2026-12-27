@@ -9,8 +9,11 @@ import (
 	"math"
 
 	"github.com/helix-bedrock/entity/behavior"
+	"github.com/helix-bedrock/entity/difficulty"
+	"github.com/helix-bedrock/helix-data/entityname"
 
 	"github.com/helix-bedrock/helix/internal/nbtnum"
+	"github.com/helix-bedrock/protocol"
 )
 
 const (
@@ -107,6 +110,10 @@ const (
 
 // Boss is a wither's own state.
 type Boss struct {
+	// sent is the actor data last shown ([Boss.ShownChanged]).
+	sent [5]int64
+	// hold is where it stays while it charges up, is stunned or dies.
+	hold *behavior.Vec3
 	// Spawn is the charge-up left and Dying the death left, in ticks.
 	Spawn, Dying int32
 	// Cooldown is the pause after a charge or dash.
@@ -384,4 +391,70 @@ func (t *Tally) Add(by behavior.ID, damage int32) {
 		}
 	}
 	*t = append(*t, behavior.Damager{ID: by, Damage: damage})
+}
+
+// roseDealers are the entities whose kill leaves a wither rose: the wither and its two skulls.
+var roseDealers = map[string]bool{
+	entityname.Wither: true, entityname.WitherSkull: true, entityname.WitherSkullDangerous: true,
+}
+
+// LeavesRose reports that a kill dealt by the entity named dealer leaves a wither rose.
+func LeavesRose(dealer string) bool { return roseDealers[dealer] }
+
+// Hold keeps the wither where it was when the hold began, as BDS skips its movement while it
+// charges up, is stunned or dies, and returns where it is at pos and its speed for vel; it still
+// falls unless height is set.
+func (b *Boss) Hold(pos, vel behavior.Vec3, height bool) (at, speed behavior.Vec3) {
+	if b.hold == nil {
+		p := pos
+		b.hold = &p
+	}
+	if height {
+		return *b.hold, behavior.Vec3{}
+	}
+	b.hold.Y = pos.Y
+	return *b.hold, behavior.Vec3{Y: vel.Y}
+}
+
+// Free ends a hold.
+func (b *Boss) Free() { b.hold = nil }
+
+// Data adds the wither's actor data, with target its main target.
+func (b *Boss) Data(md protocol.EntityMetadata, target behavior.ID) {
+	d := b.Shown(target)
+	md[protocol.EntityDataKeyInvulnerableTicks] = int32(d[0]) //nolint:gosec // a tick count
+	md[protocol.EntityDataKeyTargetA] = d[1]
+	md[protocol.EntityDataKeyTargetB] = d[2]
+	md[protocol.EntityDataKeyTargetC] = d[3]
+	md[protocol.EntityDataKeyAerialAttack] = int16(d[4]) //nolint:gosec // 0 or 1
+	// FlagsChanged leaves the key out.
+	md[protocol.EntityDataKeySpawningFrames] = b.Frames()
+}
+
+// ShownChanged reports that the actor data that changes ([Boss.Shown]) is not what it last was.
+func (b *Boss) ShownChanged(target behavior.ID) bool {
+	d := b.Shown(target)
+	if d == b.sent {
+		return false
+	}
+	b.sent = d
+	return true
+}
+
+// SpawnHealth is the most health of a wither that appears on difficulty d, out of most, its
+// definition's: less on easy and normal.
+func SpawnHealth(most float32, d difficulty.Level) float32 {
+	switch d {
+	case difficulty.Easy:
+		return most * EasyHealth
+	case difficulty.Normal:
+		return most * NormalHealth
+	}
+	return most
+}
+
+// Near reports that at is in box grown by dist every way.
+func Near(box behavior.Box, at behavior.Vec3, dist float32) bool {
+	return at.X >= box.Min.X-dist && at.X <= box.Max.X+dist && at.Y >= box.Min.Y-dist && at.Y <= box.Max.Y+dist &&
+		at.Z >= box.Min.Z-dist && at.Z <= box.Max.Z+dist
 }

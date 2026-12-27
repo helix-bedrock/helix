@@ -12,9 +12,6 @@ import (
 
 // How the wither fights: what its state (actor/mob/wither) says is due, done to the world.
 
-// witherCanShoot reports that nothing keeps the wither's heads from shooting.
-func (m *Mob) witherCanShoot() bool { return m.wither.CanShoot(m.m.WantsDash()) }
-
 // witherAttack is the fighting part of the tick.
 func (m *Mob) witherAttack(r *world.Region, target behavior.Actor) {
 	w, b := m.wither, m.m.Body()
@@ -30,12 +27,12 @@ func (m *Mob) witherAttack(r *world.Region, target behavior.Actor) {
 			}
 		}
 	}
-	if w.MiddleDue() && target != nil && m.witherCanShoot() {
-		m.witherShoot(0, witherTargetPos(target), w.Volley())
+	if w.MiddleDue() && target != nil && w.CanShoot(m.m.WantsDash()) {
+		m.witherShoot(0, mglVec(wither.TargetPos(target)), w.Volley())
 	}
 	tick := r.CurrentTick()
 	for i := range w.Heads {
-		if !w.SideDue(i, tick) || !m.witherCanShoot() {
+		if !w.SideDue(i, tick) || !w.CanShoot(m.m.WantsDash()) {
 			continue
 		}
 		if w.Looks(i, tick, int64(mobRand{}.IntN(wither.LookSpread)), hard) {
@@ -53,7 +50,7 @@ func (m *Mob) witherAttack(r *world.Region, target behavior.Actor) {
 		} else {
 			w.WindUp()
 			if target != nil {
-				w.Aim(vec(witherTargetPos(target).Sub(mglVec(b.Pos))))
+				w.Aim(vec(mglVec(wither.TargetPos(target)).Sub(mglVec(b.Pos))))
 			}
 		}
 	}
@@ -100,7 +97,7 @@ func (m *Mob) witherSideHead(r *world.Region, i int, tick int64, hard bool) {
 		return
 	}
 	if hard {
-		m.witherShoot(i+1, witherTargetPos(a), false)
+		m.witherShoot(i+1, mglVec(wither.TargetPos(a)), false)
 		w.Shoots(i, tick, int64(mobRand{}.IntN(wither.ShotSpread)))
 	}
 }
@@ -135,21 +132,9 @@ func (m *Mob) witherBreak(r *world.Region, grow int, obsidian bool) {
 		return
 	}
 	lo, hi := wither.Cells(m.m.Box(), grow)
-	blocks, air, broke := m.s.reg.Blocks, m.s.reg.Blocks.Air(), false
-	for x := lo[0]; x <= hi[0]; x++ {
-		for z := lo[2]; z <= hi[2]; z++ {
-			for y := lo[1]; y <= hi[1]; y++ {
-				at := cube.Pos{x, y, z}
-				id, ok := r.Block(at, 0)
-				if !ok || id == air || !wither.Breaks(blocks.Name(id), obsidian) {
-					continue
-				}
-				m.s.MobDestroyBlock(r, behavior.Pos{X: int32(x), Y: int32(y), Z: int32(z)}, m.m)
-				broke = true
-			}
-		}
-	}
-	if broke {
+	if wither.EachBreak(lo, hi, m.s.blockNames(r), obsidian, func(at cube.Pos) {
+		m.s.MobDestroyBlock(r, behavior.Pos{X: int32(at[0]), Y: int32(at[1]), Z: int32(at[2])}, m.m)
+	}) {
 		m.witherSound(soundWitherBreak, m.witherCentre())
 	}
 }
