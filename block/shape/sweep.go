@@ -9,9 +9,23 @@ import (
 	"github.com/helix-bedrock/world/cube"
 )
 
+// gatherReach is how many blocks around a box BDS's actor move gathers block boxes from:
+// a box can reach out of its own block, as a fence's 1.5 high one into the block above, and
+// a moving block's into the block it came from.
+const gatherReach = 1
+
+// gatherCells is the first and last block whose boxes a move of the box lo..hi meets, as
+// BDS's gatherer: the blocks it covers and gatherReach more on every side.
+func gatherCells(lo, hi mgl32.Vec3) (from, to cube.Pos) {
+	for i := range 3 {
+		from[i], to[i] = floor(lo[i])-gatherReach, floor(hi[i])+gatherReach
+	}
+	return from, to
+}
+
 // Sweep returns how far of d the box from lo to hi can move along axis before it hits
-// a block. A block not loaded stops it. It looks one block lower than the box too: a
-// fence's, wall's or fence gate's box is 1.5 high and reaches into the block above it.
+// a block. A block not loaded stops it. It looks at the blocks around the box too (see
+// gatherCells).
 func (s Shapes) Sweep(r *world.Region, lo, hi mgl32.Vec3, axis int, d float32) float32 {
 	sweepLo, sweepHi := lo, hi
 	if d < 0 {
@@ -20,9 +34,10 @@ func (s Shapes) Sweep(r *world.Region, lo, hi mgl32.Vec3, axis int, d float32) f
 		sweepHi[axis] += d
 	}
 	var cc world.ChunkCache
-	for x := floor(sweepLo[0]); x <= floor(sweepHi[0]); x++ {
-		for y := floor(sweepLo[1]) - 1; y <= floor(sweepHi[1]); y++ {
-			for z := floor(sweepLo[2]); z <= floor(sweepHi[2]); z++ {
+	from, to := gatherCells(sweepLo, sweepHi)
+	for x := from[0]; x <= to[0]; x++ {
+		for y := from[1]; y <= to[1]; y++ {
+			for z := from[2]; z <= to[2]; z++ {
 				b, ok := r.CachedBlock(&cc, cube.Pos{x, y, z}, 0)
 				if !ok {
 					return 0
@@ -88,10 +103,11 @@ const depenetrateLimit = 1.0
 func (s Shapes) Depenetrate(r *world.Region, pos mgl32.Vec3, half float32) (out mgl32.Vec3, pushed [3]bool) {
 	lo := mgl32.Vec3{pos[0] - half, pos[1] - half, pos[2] - half}
 	hi := mgl32.Vec3{pos[0] + half, pos[1] + half, pos[2] + half}
-	// One block lower too, for the 1.5 high boxes of fences and walls.
-	for x := floor(hi[0]); x >= floor(lo[0]); x-- {
-		for y := floor(hi[1]); y >= floor(lo[1])-1; y-- {
-			for z := floor(hi[2]); z >= floor(lo[2]); z-- {
+	// The blocks around it too, for boxes that reach out of their block (see gatherCells).
+	from, to := gatherCells(lo, hi)
+	for x := to[0]; x >= from[0]; x-- {
+		for y := to[1]; y >= from[1]; y-- {
+			for z := to[2]; z >= from[2]; z-- {
 				b, ok := r.Block(cube.Pos{x, y, z}, 0)
 				if !ok {
 					continue
@@ -143,9 +159,10 @@ func exitBox(lo, hi, origin mgl32.Vec3, box registry.Box) (int, float32) {
 // check before a long piston push jumps, the blocks it jumps through do not count (see
 // JumpsThrough).
 func (s Shapes) Blocked(r *world.Region, lo, hi mgl32.Vec3) bool {
-	for x := floor(lo[0]); x <= floor(hi[0]); x++ {
-		for y := floor(lo[1]); y <= floor(hi[1]); y++ {
-			for z := floor(lo[2]); z <= floor(hi[2]); z++ {
+	from, to := gatherCells(lo, hi)
+	for x := from[0]; x <= to[0]; x++ {
+		for y := from[1]; y <= to[1]; y++ {
+			for z := from[2]; z <= to[2]; z++ {
 				pos := cube.Pos{x, y, z}
 				b, ok := r.Block(pos, 0)
 				if !ok {

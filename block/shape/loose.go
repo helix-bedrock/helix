@@ -76,8 +76,8 @@ func (s Shapes) Steps(r *world.Region, pos mgl32.Vec3, half float32, vel *mgl32.
 }
 
 // BoxesAround adds to dst the collision boxes of the blocks a box moving by delta may touch: those around the box
-// stretched along delta, one block lower too for the 1.5 high boxes of fences and walls. loaded is false when one of
-// those blocks is not loaded. Runs: r's region or a think step.
+// stretched along delta and the blocks around it, for boxes that reach out of their block (see gatherCells). loaded
+// is false when one of those blocks is not loaded. Runs: r's region or a think step.
 func (s Shapes) BoxesAround(dst []physics.Box, r *world.Region, box physics.Box, delta physics.Vec3) (_ []physics.Box, loaded bool) {
 	lo, hi := mgl32.Vec3{box.Min.X, box.Min.Y, box.Min.Z}, mgl32.Vec3{box.Max.X, box.Max.Y, box.Max.Z}
 	for n, d := range [3]float32{delta.X, delta.Y, delta.Z} {
@@ -88,9 +88,10 @@ func (s Shapes) BoxesAround(dst []physics.Box, r *world.Region, box physics.Box,
 		}
 	}
 	var cc world.ChunkCache
-	for x := floor(lo[0]); x <= floor(hi[0]); x++ {
-		for y := floor(lo[1]) - 1; y <= floor(hi[1]); y++ {
-			for z := floor(lo[2]); z <= floor(hi[2]); z++ {
+	from, to := gatherCells(lo, hi)
+	for x := from[0]; x <= to[0]; x++ {
+		for y := from[1]; y <= to[1]; y++ {
+			for z := from[2]; z <= to[2]; z++ {
 				at := cube.Pos{x, y, z}
 				b, ok := r.CachedBlock(&cc, at, 0)
 				if !ok {
