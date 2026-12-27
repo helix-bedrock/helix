@@ -53,6 +53,8 @@ type class struct {
 	// landSize is the size a slime must be above to be heard landing.
 	landSize int32
 
+	// voidTakes: damage of the void removes it at once, whatever its damage sensor says.
+	voidTakes bool
 	// horns: it carries a goat's horns, and may be a screaming goat.
 	horns bool
 	// horse: it rears up when it throws its rider and when it dies.
@@ -188,7 +190,7 @@ var classes = map[string]*class{
 	entityname.Mule:        {points: animalPoints, horse: true},
 	entityname.Nautilus:    {points: nautilusPoints},
 	entityname.Ocelot:      {points: animalPoints},
-	entityname.Npc:         {points: npcPoints, start: (*Mob).startNPC},
+	entityname.Npc:         {points: npcPoints, start: (*Mob).startNPC, voidTakes: true},
 	entityname.Panda:       {points: pandaPoints, tick: (*Mob).rollTick, rolls: true},
 	entityname.Parched:     {points: basePoints, before: startVariant(parchedVariant), adultSeat: adultSeatOffset, monster: true},
 	entityname.Parrot:      {points: animalPoints, ambientInterval: bat.AmbientInterval, parrot: true, wingFlapDrag: true},
