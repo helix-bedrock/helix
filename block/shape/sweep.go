@@ -140,7 +140,8 @@ func exitBox(lo, hi, origin mgl32.Vec3, box registry.Box) (int, float32) {
 }
 
 // Blocked reports whether a block's collision box overlaps the box lo..hi. As BDS's
-// check before a long piston push jumps, moving blocks do not count.
+// check before a long piston push jumps, the blocks it jumps through do not count (see
+// JumpsThrough).
 func (s Shapes) Blocked(r *world.Region, lo, hi mgl32.Vec3) bool {
 	for x := floor(lo[0]); x <= floor(hi[0]); x++ {
 		for y := floor(lo[1]); y <= floor(hi[1]); y++ {
@@ -150,7 +151,7 @@ func (s Shapes) Blocked(r *world.Region, lo, hi mgl32.Vec3) bool {
 				if !ok {
 					return true
 				}
-				if s.IsMovingBlock(b) {
+				if s.JumpsThrough(b) {
 					continue
 				}
 				for _, box := range s.ForBox(r, pos, b, lo, hi) {
