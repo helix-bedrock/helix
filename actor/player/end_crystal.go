@@ -98,7 +98,7 @@ func (c *EndCrystal) showBottom() bool {
 func (c *EndCrystal) config(uniqueID int64, runtimeID uint64, pos mgl32.Vec3, rot world.Rotation) world.EntityConfig {
 	return world.EntityConfig{
 		UniqueID: uniqueID, RuntimeID: runtimeID, Pos: pos, Rot: rot,
-		Owner: c, Spawn: c.spawnPackets, Move: c.movePacket, Input: c.tick, Save: c.saveEntity,
+		Owner: c, Target: targetKind(c), Spawn: c.spawnPackets, Move: c.movePacket, Input: c.tick, Save: c.saveEntity,
 	}
 }
 

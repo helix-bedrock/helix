@@ -79,12 +79,11 @@ type Entity struct {
 	// entered is when the entity came into its chunk, in the world's count of such entries
 	// (Scheduler.entries): its chunk's lists are ordered by it.
 	entered uint64
-	// box is the actor's box as its owner last set it (SetActorBox). actors is the chunk
-	// list it is in and slot its place there, where a copy of box is kept with the others'
-	// for AppendActorsTouching; nil while it is in none.
-	box    actorBox
-	actors *actorList
-	slot   int
+	// box is the actor's box as its owner last set it (SetActorBox). actors and targets are
+	// its places in the region's chunk indexes of actors and of projectile targets; the
+	// actors' list keeps a copy of box with the others' for AppendActorsTouching.
+	box             actorBox
+	actors, targets listSlot
 	// past are its earlier positions (AppendPast).
 	past pastMoves
 	// keepTick is the region tick (Region.ticks) the entity ticks in although the world's
@@ -148,6 +147,10 @@ type EntityConfig struct {
 	// so those searches skip the items, clouds and projectiles around them. It is read when
 	// the entity is added.
 	Actor bool
+	// Target puts the entity in the lists [Region.AppendTargetsIn] reads: set it for every
+	// kind of thing a projectile may hit, so flights skip the stuck arrows and items around
+	// them. It is read when the entity is added.
+	Target bool
 	// Spawn returns the packets that show the entity to a player seeing it
 	// for the first time. Built once per tick and shared by every player. In a
 	// crowded region players are shown entities in parallel, so Spawn, SpawnFor,
@@ -369,8 +372,10 @@ func (e *Entity) ActorBox() (minimum, maximum mgl32.Vec3, ok bool) {
 // (which no search runs in).
 func (e *Entity) SetActorBox(minimum, maximum mgl32.Vec3) {
 	e.box = actorBox{lo: minimum, hi: maximum, set: true}
-	if e.actors != nil {
-		e.actors.boxes[e.slot] = e.box
+	for _, s := range [2]*listSlot{&e.actors, &e.targets} {
+		if s.list != nil {
+			s.list.boxes[s.at] = e.box
+		}
 	}
 }
 

@@ -261,7 +261,7 @@ func (t *Projectile) config(uniqueID int64, runtimeID uint64, pos mgl32.Vec3, ro
 	t.moves.start(pos, rot, t.spec.MoveDroppedTicks, t.spec.MoveFarDistance)
 	return world.EntityConfig{
 		UniqueID: uniqueID, RuntimeID: runtimeID, Pos: pos, Rot: rot,
-		Owner: t, Spawn: t.spawnPackets, Move: t.movePacket, Think: t.think, Flight: t.tick, Save: t.saveEntity,
+		Owner: t, Target: targetKind(t), Spawn: t.spawnPackets, Move: t.movePacket, Think: t.think, Flight: t.tick, Save: t.saveEntity,
 		TickAnywhere: t.global,
 	}
 }

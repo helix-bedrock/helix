@@ -201,7 +201,7 @@ func (s *Host) newCart(id string) *Minecart {
 func (m *Minecart) config(uniqueID int64, runtimeID uint64, pos mgl32.Vec3, rot world.Rotation) world.EntityConfig {
 	return world.EntityConfig{
 		UniqueID: uniqueID, RuntimeID: runtimeID, Pos: pos, Rot: rot,
-		Owner: m, Spawn: m.spawnPackets, Move: m.movePacket, Think: m.think, Input: m.tick, Flight: m.burnFuse, Save: m.saveEntity,
+		Owner: m, Target: targetKind(m), Spawn: m.spawnPackets, Move: m.movePacket, Think: m.think, Input: m.tick, Flight: m.burnFuse, Save: m.saveEntity,
 	}
 }
 

@@ -245,7 +245,7 @@ func (b *Boat) id() string {
 func (b *Boat) config(uniqueID int64, runtimeID uint64, pos mgl32.Vec3, rot world.Rotation) world.EntityConfig {
 	return world.EntityConfig{
 		UniqueID: uniqueID, RuntimeID: runtimeID, Pos: pos, Rot: rot,
-		Owner: b, Spawn: b.spawnPackets, Move: b.movePacket, Think: b.think, Input: b.tick, Save: b.saveEntity,
+		Owner: b, Target: targetKind(b), Spawn: b.spawnPackets, Move: b.movePacket, Think: b.think, Input: b.tick, Save: b.saveEntity,
 	}
 }
 

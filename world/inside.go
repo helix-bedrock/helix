@@ -86,7 +86,7 @@ func (e *Entity) Inside(k inside.Key) EntityInside {
 					all++
 				}
 			}
-			if l := r.actorsByChunk[pos]; l != nil {
+			if l := r.actorsByChunk.lists[pos]; l != nil {
 				actors = len(l.ents)
 			}
 			return all, actors

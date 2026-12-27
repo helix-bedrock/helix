@@ -172,7 +172,7 @@ func (f *FallingBlock) config(uniqueID int64, runtimeID uint64, pos mgl32.Vec3, 
 	f.moves.start(pos, rot, actorMoveDropped, actorMoveFar)
 	return world.EntityConfig{
 		UniqueID: uniqueID, RuntimeID: runtimeID, Pos: pos, Rot: rot,
-		Owner: f, Spawn: f.spawnPackets, Move: f.movePacket, Think: f.think, Input: f.tick, Save: f.saveEntity,
+		Owner: f, Target: targetKind(f), Spawn: f.spawnPackets, Move: f.movePacket, Think: f.think, Input: f.tick, Save: f.saveEntity,
 	}
 }
 

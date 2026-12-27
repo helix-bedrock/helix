@@ -68,7 +68,7 @@ func (r *Region) turnLoaded(pos mcdb.ChunkPos, before uint64) {
 	loaded := slices.Clone(list[n:])
 	for _, e := range loaded {
 		dropFrom(r.byChunk, pos, e)
-		r.dropActor(e)
+		r.dropListed(e)
 	}
 	for _, e := range slices.Backward(loaded) {
 		e.entered = 0

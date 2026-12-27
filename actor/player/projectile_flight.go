@@ -80,7 +80,7 @@ func (t *Projectile) planFlight(r *world.Region, from, to mgl32.Vec3) {
 		t.plan.kind, t.plan.at = projectileHitBlock, at
 	}
 	lo, hi := minVec(from, to), maxVec(from, to)
-	t.found = r.AppendEntitiesIn(t.found[:0], lo[0]-projectileScan, lo[2]-projectileScan, hi[0]+projectileScan, hi[2]+projectileScan)
+	t.found = r.AppendTargetsIn(t.found[:0], lo[0]-projectileScan, lo[2]-projectileScan, hi[0]+projectileScan, hi[2]+projectileScan)
 	near := t.found[:0]
 	for _, o := range t.found {
 		if t.mayHit(o) {
@@ -91,21 +91,35 @@ func (t *Projectile) planFlight(r *world.Region, from, to mgl32.Vec3) {
 	t.found = near
 }
 
-// mayHit reports whether it can hit a thing of o's kind at all. Measured on BDS 1.26.70: of the
-// projectiles only wind charges, ghast fireballs, wither skulls, shulker bullets and llama spit
-// are hit by others; arrows, tridents, pearls, potions, eggs, snowballs, small and dragon
-// fireballs, items, orbs, TNT and rockets are flown through.
+// mayHit reports whether it can hit o now: o is of a kind projectiles hit (targetKind, the
+// kinds planFlight's search lists) and not one this projectile flies through.
 func (t *Projectile) mayHit(o *world.Entity) bool {
 	if t.spec.SingleTarget && t.struck {
 		return false
 	}
+	if !targetKind(o.Owner()) {
+		return false
+	}
 	switch target := o.Owner().(type) {
-	case *Player, *Mob, *FallingBlock, *Boat, *Minecart:
-		return true
 	case *EndCrystal:
 		return !slices.Contains(t.spec.Ignores, entityname.EnderCrystal)
 	case *Projectile:
-		return target != t && target.spec.Hittable && !slices.Contains(t.spec.Ignores, target.spec.ID)
+		return target != t && !slices.Contains(t.spec.Ignores, target.spec.ID)
+	}
+	return true
+}
+
+// targetKind reports whether a projectile may hit things like owner at all, which sets
+// world.EntityConfig.Target. Measured on BDS 1.26.70: of the projectiles only wind charges,
+// ghast fireballs, wither skulls, shulker bullets and llama spit are hit by others; arrows,
+// tridents, pearls, potions, eggs, snowballs, small and dragon fireballs, items, orbs, TNT and
+// rockets are flown through.
+func targetKind(owner any) bool {
+	switch o := owner.(type) {
+	case *Player, *Mob, *FallingBlock, *Boat, *Minecart, *EndCrystal:
+		return true
+	case *Projectile:
+		return o.spec.Hittable
 	}
 	return false
 }

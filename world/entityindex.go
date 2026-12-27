@@ -25,16 +25,15 @@ func byRuntimeID(a, b *Entity) int { return cmp.Compare(a.conf.RuntimeID, b.conf
 // unindex takes e out of the chunk index.
 func (r *Region) unindex(e *Entity) {
 	dropFrom(r.byChunk, e.chunk, e)
-	if e.conf.Actor {
-		r.dropActor(e)
-	}
+	r.dropListed(e)
 	if e.stray {
 		r.dropStray(e)
 	}
 }
 
-// actorList is a chunk's actors in order, with each one's box (SetActorBox) kept beside it
-// in one flat slice, so a search reads boxes without visiting the entities.
+// actorList is one chunk's entities of a chunkIndex in order, with each one's box
+// (SetActorBox) kept beside it in one flat slice, so a search reads boxes without visiting
+// the entities.
 type actorList struct {
 	ents  []*Entity
 	boxes []actorBox
@@ -53,19 +52,53 @@ func (b *actorBox) misses(minimum, maximum mgl32.Vec3) bool {
 		b.lo[2] >= maximum[2] || b.hi[2] <= minimum[2])
 }
 
-// addActor puts e in its chunk's actor list, in the order they came into the chunk.
-func (r *Region) addActor(e *Entity) {
-	l := r.actorsByChunk[e.chunk]
+// chunkIndex lists, per chunk, the entities of byChunk that one EntityConfig flag picks, in
+// the same order, so a search for those few walks past none of the others.
+type chunkIndex struct {
+	lists map[mcdb.ChunkPos]*actorList
+	// picks reports whether an entity belongs in the index, from its config.
+	picks func(c *EntityConfig) bool
+	// slot is where an entity keeps its place in this index.
+	slot func(e *Entity) *listSlot
+}
+
+// listSlot is an entity's place in one chunkIndex: the list it is in and its index there,
+// list nil while it is in none.
+type listSlot struct {
+	list *actorList
+	at   int
+}
+
+// newChunkIndexes makes the region's chunk indexes, empty.
+func newChunkIndexes() (actors, targets chunkIndex) {
+	actors = chunkIndex{lists: map[mcdb.ChunkPos]*actorList{},
+		picks: func(c *EntityConfig) bool { return c.Actor }, slot: func(e *Entity) *listSlot { return &e.actors }}
+	targets = chunkIndex{lists: map[mcdb.ChunkPos]*actorList{},
+		picks: func(c *EntityConfig) bool { return c.Target }, slot: func(e *Entity) *listSlot { return &e.targets }}
+	return actors, targets
+}
+
+// indexes are the region's chunk indexes besides byChunk.
+func (r *Region) indexes() [2]*chunkIndex { return [2]*chunkIndex{&r.actorsByChunk, &r.targetsByChunk} }
+
+// add puts e in its chunk's list, in the order they came into the chunk.
+func (x *chunkIndex) add(e *Entity) {
+	l := x.lists[e.chunk]
 	if l == nil {
 		l = &actorList{}
-		r.actorsByChunk[e.chunk] = l
+		x.lists[e.chunk] = l
 	}
 	i := entrySlot(l.ents, e)
 	l.ents = slices.Insert(l.ents, i, e)
 	l.boxes = slices.Insert(l.boxes, i, e.box)
-	e.actors = l
+	*x.slot(e) = listSlot{list: l}
+	x.renumber(l, i)
+}
+
+// renumber sets the places of l's entities from i on.
+func (x *chunkIndex) renumber(l *actorList, i int) {
 	for j := i; j < len(l.ents); j++ {
-		l.ents[j].slot = j
+		x.slot(l.ents[j]).at = j
 	}
 }
 
@@ -79,22 +112,28 @@ func entrySlot(list []*Entity, e *Entity) int {
 	return i
 }
 
-// dropActor takes e out of its chunk's actor list, keeping the others' order, and deletes
-// the list once empty.
-func (r *Region) dropActor(e *Entity) {
-	l := e.actors
+// drop takes e out of its chunk's list, keeping the others' order, and deletes the list
+// once empty.
+func (x *chunkIndex) drop(e *Entity) {
+	s := x.slot(e)
+	l := s.list
 	if l == nil {
 		return
 	}
-	i := e.slot
+	i := s.at
 	l.ents = slices.Delete(l.ents, i, i+1)
 	l.boxes = slices.Delete(l.boxes, i, i+1)
-	for j := i; j < len(l.ents); j++ {
-		l.ents[j].slot = j
+	x.renumber(l, i)
+	*s = listSlot{}
+	if len(l.ents) == 0 && x.lists[e.chunk] == l {
+		delete(x.lists, e.chunk)
 	}
-	e.actors = nil
-	if len(l.ents) == 0 && r.actorsByChunk[e.chunk] == l {
-		delete(r.actorsByChunk, e.chunk)
+}
+
+// dropListed takes e out of every chunk index it is in.
+func (r *Region) dropListed(e *Entity) {
+	for _, x := range r.indexes() {
+		x.drop(e)
 	}
 }
 
@@ -106,8 +145,10 @@ func (r *Region) indexChunk(e *Entity) {
 	}
 	list := r.byChunk[e.chunk]
 	r.byChunk[e.chunk] = slices.Insert(list, entrySlot(list, e), e)
-	if e.conf.Actor {
-		r.addActor(e)
+	for _, x := range r.indexes() {
+		if x.picks(&e.conf) {
+			x.add(e)
+		}
 	}
 }
 
@@ -155,7 +196,7 @@ func (r *Region) AppendActorsTouching(dst []*Entity, minimum, maximum mgl32.Vec3
 	hi := chunkOf(mgl32.Vec3{maximum[0] + grow, 0, maximum[2] + grow})
 	for x := lo[0]; x <= hi[0]; x++ {
 		for z := lo[1]; z <= hi[1]; z++ {
-			l := r.actorsByChunk[mcdb.ChunkPos{x, z}]
+			l := r.actorsByChunk.lists[mcdb.ChunkPos{x, z}]
 			if l == nil {
 				continue
 			}
@@ -173,10 +214,23 @@ func (r *Region) AppendActorsTouching(dst []*Entity, minimum, maximum mgl32.Vec3
 // in the same order, so a search for living things near thousands of items or clouds
 // walks only the living. Runs: owner, or a phase that runs entities in parallel.
 func (r *Region) AppendActorsIn(dst []*Entity, minX, minZ, maxX, maxZ float32) []*Entity {
+	return r.actorsByChunk.appendIn(dst, minX, minZ, maxX, maxZ)
+}
+
+// AppendTargetsIn is AppendEntitiesIn for the entities added with EntityConfig.Target alone,
+// in the same order, so a flight past thousands of stuck arrows or items walks only what it
+// may hit. Runs: owner, or a phase that runs entities in parallel.
+func (r *Region) AppendTargetsIn(dst []*Entity, minX, minZ, maxX, maxZ float32) []*Entity {
+	return r.targetsByChunk.appendIn(dst, minX, minZ, maxX, maxZ)
+}
+
+// appendIn appends the index's entities in the chunks the area touches to dst, chunk by
+// chunk as AppendEntitiesIn does.
+func (x *chunkIndex) appendIn(dst []*Entity, minX, minZ, maxX, maxZ float32) []*Entity {
 	lo, hi := chunkOf(mgl32.Vec3{minX, 0, minZ}), chunkOf(mgl32.Vec3{maxX, 0, maxZ})
-	for x := lo[0]; x <= hi[0]; x++ {
-		for z := lo[1]; z <= hi[1]; z++ {
-			if l := r.actorsByChunk[mcdb.ChunkPos{x, z}]; l != nil {
+	for cx := lo[0]; cx <= hi[0]; cx++ {
+		for cz := lo[1]; cz <= hi[1]; cz++ {
+			if l := x.lists[mcdb.ChunkPos{cx, cz}]; l != nil {
 				dst = append(dst, l.ents...)
 			}
 		}
