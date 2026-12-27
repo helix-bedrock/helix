@@ -14,6 +14,19 @@ const (
 	heroPerLevel = 0.0625
 )
 
+// What a trade gives besides its item.
+const (
+	// OrbsBase and OrbsRandom are the experience of a trade: OrbsBase + random(OrbsRandom);
+	// LevelUpOrbs is added when the trader reaches a new tier.
+	OrbsBase    = 3
+	OrbsRandom  = 4
+	LevelUpOrbs = 5
+	// LevelUpTicks is how long after a new tier, and with nobody trading, the trader gets
+	// its reward, LevelUpRegeneration how many ticks of Regeneration that is.
+	LevelUpTicks        = 10
+	LevelUpRegeneration = 200
+)
+
 // Offer is one trade a trader offers.
 type Offer struct {
 	// BuyA and BuyB are what it asks for, BuyB empty for nothing; Sell is what it gives. BuyA's

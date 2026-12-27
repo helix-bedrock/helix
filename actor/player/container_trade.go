@@ -32,15 +32,6 @@ const (
 	tradeOpenSound  = 121
 	tradeSound      = 122
 	tradeSoundAlone = 124
-	// tradeOrbsBase and tradeOrbsRandom are the experience a trade gives (3 + random(4));
-	// levelUpOrbs is added on a level up.
-	tradeOrbsBase   = 3
-	tradeOrbsRandom = 4
-	levelUpOrbs     = 5
-	// levelUpTicks is the wait before a level up's reward.
-	levelUpTicks = 10
-	// levelUpRegeneration is how many ticks of Regeneration the reward is.
-	levelUpRegeneration = 200
 	// tradeSlotA and tradeSlotB are the trade window's two ingredient slots in the UI.
 	tradeSlotA = 4
 	tradeSlotB = 5
@@ -103,7 +94,7 @@ func (o *Mob) tickTrades(r *world.Region) {
 			if t.levelPlayer != behavior.NoID && o.m.HasVillage() {
 				o.m.ActorEvent(packet.ActorEventVillagerHappy, 0)
 			}
-			o.m.AddEffect(int(EffectRegeneration), levelUpRegeneration, 0)
+			o.m.AddEffect(int(EffectRegeneration), trade.LevelUpRegeneration, 0)
 			t.levelPlayer = behavior.NoID
 		}
 	}
@@ -437,13 +428,13 @@ func (p *Player) afterTrade(index int, times uint8) {
 		if o.m.Baby() {
 			continue
 		}
-		orbs := tradeOrbsBase + o.m.Rand().NextInt(tradeOrbsRandom)
+		orbs := trade.OrbsBase + o.m.Rand().NextInt(trade.OrbsRandom)
 		if tier := o.m.TradeTier(); tier < o.m.MaxTradeTier() {
 			exp := o.m.TradeExperience() + off.TraderExp
 			o.m.SetTradeExperience(exp)
 			if next := t.TierFor(exp); next > tier {
-				t.levelTimer, t.levelPlayer = levelUpTicks, behavior.ID(p.entity.UniqueID())
-				orbs += levelUpOrbs
+				t.levelTimer, t.levelPlayer = trade.LevelUpTicks, behavior.ID(p.entity.UniqueID())
+				orbs += trade.LevelUpOrbs
 				o.m.SetTradeTier(next)
 			}
 		}
