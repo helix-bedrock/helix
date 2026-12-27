@@ -155,3 +155,17 @@ func (t *Projectile) homeSelect(r *world.Region, pos mgl32.Vec3, axis int32) {
 	}
 	h.steps = homingStepTick * int32(rand.IntN(homingStepMax)+1) //nolint:gosec // gameplay randomness
 }
+
+// Homing, as BDS's projectile homing: the bullet flies at homingSpeed along one axis at a time
+// towards its target, easing homingTurn of the way to that each tick; it picks the next way
+// when the steps run out, it reaches the target's row on that axis, or the way is blocked.
+const (
+	homingTurn     = 0.2
+	homingSpeed    = 0.15
+	homingGrow     = 1.025
+	homingFall     = 0.04
+	homingNear     = 4
+	homingRetries  = 5
+	homingStepTick = 10
+	homingStepMax  = 5
+)
