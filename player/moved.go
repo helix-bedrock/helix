@@ -3013,6 +3013,9 @@ type SculkSensor = moved.SculkSensor
 // SculkShrieker is player.SculkShrieker.
 type SculkShrieker = moved.SculkShrieker
 
+// Server is player.Server.
+type Server = moved.Server
+
 // SetBannerAt is player.SetBannerAt.
 func SetBannerAt(a0 *world.Region, a1 cube.Pos, a2 moved.Banner) bool {
 	return moved.SetBannerAt(a0, a1, a2)

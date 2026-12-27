@@ -11,7 +11,7 @@ import (
 // TestSharedRawEncodesOnce checks a shared packet is encoded once, gives the same bytes
 // as encoding it directly, and is encoded again once the server swaps it.
 func TestSharedRawEncodesOnce(t *testing.T) {
-	s := &Host{}
+	s := (&Host{}).putOn(&Server{})
 	pk := &packet.TrimData{Patterns: []protocol.TrimPattern{{ItemName: "minecraft:x", PatternID: "x"}}}
 	a, err := s.sharedRaw.encoded(s, pk)
 	if err != nil {

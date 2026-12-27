@@ -139,7 +139,7 @@ func (e *jukeboxEntity) updateHearing(r *world.Region, pos cube.Pos) {
 		return
 	}
 	centre := blockCenter(pos)
-	reach := float32(e.s.viewDistance*blocksInChunk + jukeboxExtraReach)
+	reach := float32(e.s.server.viewDistance*blocksInChunk + jukeboxExtraReach)
 	e.near = r.AppendEntitiesIn(e.near[:0], centre[0]-reach, centre[2]-reach, centre[0]+reach, centre[2]+reach)
 	started := e.ticks == 0
 	for _, o := range e.near {

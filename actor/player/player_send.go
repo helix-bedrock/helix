@@ -73,7 +73,7 @@ func (p *Player) addViewer(d *world.Dimension) *world.Viewer {
 // needs it as a packet instead (another version, a packet-out hook).
 func (p *Player) sendRaw(b []byte) bool {
 	// A packet trace needs the packets themselves (debug_mob.go).
-	if p.conn == nil || !p.conn.RawOK() || len(p.s.trace) > 0 {
+	if p.conn == nil || !p.conn.RawOK() || len(p.s.server.trace) > 0 {
 		return false
 	}
 	if err := p.conn.WriteRaw(b); err != nil {
@@ -215,7 +215,7 @@ func (c *sharedRaw) encoded(s *Host, pk packet.Packet) ([]byte, error) {
 // where the client takes them raw, else as send does. A failed send is logged, as by send.
 func (p *Player) sendShared(pks ...packet.Packet) {
 	for _, pk := range pks {
-		if p.conn == nil || !p.conn.RawOK() || len(p.s.trace) > 0 || p.traceSends.Load() > 0 {
+		if p.conn == nil || !p.conn.RawOK() || len(p.s.server.trace) > 0 || p.traceSends.Load() > 0 {
 			if !p.send(pk) {
 				return
 			}

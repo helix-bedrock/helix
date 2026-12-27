@@ -28,7 +28,7 @@ func teachTrials(t testing.TB, h *Host) {
 // trialHost is a host that knows the trial spawner configs and nothing else.
 func trialHost(t testing.TB) *Host {
 	t.Helper()
-	h := &Host{}
+	h := (&Host{}).putOn(&Server{})
 	teachTrials(t, h)
 	return h
 }

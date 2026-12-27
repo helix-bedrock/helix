@@ -171,7 +171,7 @@ func (e *jukeboxEntity) report(r *world.Region, pos cube.Pos) {
 		return
 	}
 	centre := blockCenter(pos)
-	reach := float32(e.s.viewDistance*blocksInChunk + jukeboxExtraReach)
+	reach := float32(e.s.server.viewDistance*blocksInChunk + jukeboxExtraReach)
 	e.near = r.AppendEntitiesIn(e.near[:0], centre[0]-reach, centre[2]-reach, centre[0]+reach, centre[2]+reach)
 	for _, o := range e.near {
 		if p, ok := o.Owner().(*Player); ok && p.hearsAt(centre) {

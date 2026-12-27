@@ -350,7 +350,7 @@ func (p *Player) readLoop(done <-chan struct{}) {
 				continue
 			}
 			lastRadius = now
-			radius := max(min(pk.ChunkRadius, s.viewDistance), 1)
+			radius := max(min(pk.ChunkRadius, s.server.viewDistance), 1)
 			p.send(&packet.ChunkRadiusUpdated{ChunkRadius: radius})
 			p.setRadius(radius)
 			if !spawned {

@@ -411,7 +411,7 @@ func packetName(pk packet.Packet) string {
 // traceIn logs a traced packet the player sent. PlayerAuthInput, sent every client tick,
 // is logged only when its input flags change. Runs: the player's read loop.
 func (p *Player) traceIn(pk packet.Packet) {
-	if !p.s.trace.traced(pk) {
+	if !p.s.server.trace.traced(pk) {
 		return
 	}
 	if in, ok := pk.(*packet.PlayerAuthInput); ok {
@@ -426,7 +426,7 @@ func (p *Player) traceIn(pk packet.Packet) {
 
 // traceOut logs a traced packet sent to the player. Runs: anywhere.
 func (p *Player) traceOut(pk packet.Packet) {
-	if p.s.trace.traced(pk) {
+	if p.s.server.trace.traced(pk) {
 		p.s.log.Info("packet out", "name", p.name, "type", packetName(pk), "packet", fmt.Sprintf("%+v", pk))
 	}
 }

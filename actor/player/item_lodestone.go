@@ -71,9 +71,31 @@ type trackDB struct {
 	store mcdb.WorldStore
 	// records are those read or made this session; a removed one stays as removed.
 	records map[int32]*trackRecord
-	// last is the last ID handed out; lastRead says it was read from the store.
-	last     int32
-	lastRead bool
+}
+
+// trackCounter is the last tracking ID handed out, for every world: a compass keeps its ID wherever it is taken.
+type trackCounter struct {
+	mu   sync.Mutex
+	last int32
+}
+
+// seen has the counter go on after id, which a world handed out before.
+func (c *trackCounter) seen(id int32) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if uint32(id) > uint32(c.last) { //nolint:gosec // the ID's bits
+		c.last = id
+	}
+}
+
+// next is an ID no world handed out.
+func (c *trackCounter) next() int32 {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.last++; c.last == trackInvalid {
+		c.last++
+	}
+	return c.last
 }
 
 // newTrackDB returns the tracking records of a world store.
@@ -109,12 +131,8 @@ func parseTrackID(v any) (int32, bool) {
 	return int32(uint32(n)), true //nolint:gosec // the ID's bits
 }
 
-// readLast reads the last ID handed out from the store, once. Holds mu.
-func (db *trackDB) readLast(s *Host) {
-	if db.lastRead {
-		return
-	}
-	db.lastRead = true
+// countOn has the server's IDs go on after the last one the world handed out, which its store has.
+func (db *trackDB) countOn(s *Host) {
 	if db.store == nil {
 		return
 	}
@@ -131,7 +149,7 @@ func (db *trackDB) readLast(s *Host) {
 		return
 	}
 	if id, ok := parseTrackID(m[trackKeyID]); ok {
-		db.last = id
+		s.lodestoneIDs.seen(id)
 	}
 }
 
@@ -157,12 +175,7 @@ func (s *Host) createTracker(dim int32, pos cube.Pos) int32 {
 		return trackInvalid
 	}
 	db.mu.Lock()
-	db.readLast(s)
-	id := db.last + 1
-	if id == trackInvalid {
-		id++
-	}
-	db.last = id
+	id := s.lodestoneIDs.next()
 	rec := &trackRecord{dim: dim, pos: pos, status: trackStatusValid}
 	db.records[id] = rec
 	db.write(s, dbkey.PositionTrackLastID, map[string]any{trackKeyVersion: trackVersion, trackKeyID: trackIDString(id)})

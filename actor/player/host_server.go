@@ -10,9 +10,12 @@ import (
 // maxConnections is the most players BDS lets /setmaxplayers allow.
 const maxConnections = 40
 
-// server is what a Host has of the whole server instead of its own world: its settings and lists
-// that change while it runs. State of one world never goes in here.
-type server struct {
+// Server is what a Host has of the whole server instead of its own world: who is online anywhere, and
+// the settings and lists that change while it runs. State of one world never goes in here.
+type Server struct {
+	counters
+	// roll is who is on the server, in every world.
+	roll roll
 	// maxPlayers is how many players may be online at once; maxPlayersCap is the most
 	// SetMaxPlayers allows.
 	maxPlayers    atomic.Int32
@@ -27,13 +30,43 @@ type server struct {
 	reloadPacketLimits func() error
 	// defaultLevel is the permission level of players joining for the first time.
 	defaultLevel atomic.Uint32
+	// onPanic and onPlayerPanic are HostConfig's; nil for none.
+	onPanic       func(v any, stack []byte)
+	onPlayerPanic func(p *Player, v any, stack []byte) bool
+	// trace is the packet types logged whole (HostConfig.TracePackets).
+	trace packetTrace
+	// viewDistance is the largest view radius in chunks a player gets.
+	viewDistance int32
+}
+
+// counters number what a client or an item knows by a number of its own. There is one of each for the whole server,
+// so that nothing in one world has the number of something in another.
+type counters struct {
+	// runtimeIDs numbers players' entities; stackIDs numbers item stacks
+	// for the network, as BDS does with one counter for the whole server.
+	runtimeIDs atomic.Uint64
+	stackIDs   atomic.Int32
+	// storageIDs numbers storage items (bundles) for the network, BDS's dynamic
+	// container IDs: one counter for the level, the first being 0.
+	storageIDs atomic.Int32
+	// tradeIDs numbers trade offers for the network (container_trade.go).
+	tradeIDs atomic.Int32
+	// enchantIDs numbers enchanting tables' options.
+	enchantIDs atomic.Uint32
+	// soundHandles numbers the sounds that are stopped later.
+	soundHandles atomic.Uint64
+	// lodestoneIDs numbers the tracking records lodestone compasses keep (item_lodestone.go).
+	lodestoneIDs trackCounter
+	// sharedRaw caches the encoding of the packets every joiner gets alike.
+	sharedRaw sharedRaw
 }
 
 // newServer returns the server's part of conf.
-func newServer(conf HostConfig) *server {
-	s := &server{
+func newServer(conf HostConfig) *Server {
+	s := &Server{
 		maxPlayersCap: max(conf.MaxPlayers, maxConnections), onMaxPlayers: conf.OnMaxPlayers, stop: conf.Stop,
 		operators: conf.Operators, allowlist: conf.Allowlist, reloadPacketLimits: conf.ReloadPacketLimits,
+		onPanic: conf.OnPanic, onPlayerPanic: conf.OnPlayerPanic, trace: newPacketTrace(conf.TracePackets), viewDistance: conf.ViewDistance,
 	}
 	s.maxPlayers.Store(int32(conf.MaxPlayers)) //nolint:gosec // a player count
 	s.defaultLevel.Store(uint32(PermissionMember))
@@ -41,6 +74,12 @@ func newServer(conf HostConfig) *server {
 		s.defaultLevel.Store(uint32(*conf.DefaultPermission))
 	}
 	return s
+}
+
+// putOn makes h a world of s, and returns it.
+func (h *Host) putOn(s *Server) *Host {
+	h.server, h.counters = s, &s.counters
+	return h
 }
 
 // StopServer shuts the server down as it does normally: everyone is disconnected and the world
@@ -62,18 +101,11 @@ func (h *Host) MaxPlayers() int { return int(h.server.maxPlayers.Load()) }
 // setting when that is higher). It returns the number set, and which bound changed it: -1 the
 // players online, 1 the most allowed, 0 neither. Runs: anywhere.
 func (h *Host) SetMaxPlayers(n int) (set, bound int) {
-	online := len(h.Online())
-	switch {
-	case n < online || n < 0:
-		n, bound = online, -1
-	case n > h.server.maxPlayersCap:
-		n, bound = h.server.maxPlayersCap, 1
-	}
-	h.server.maxPlayers.Store(int32(n)) //nolint:gosec // at most maxPlayersCap
+	set, bound = h.server.setMaxPlayers(n)
 	if h.server.onMaxPlayers != nil {
 		h.server.onMaxPlayers()
 	}
-	return n, bound
+	return set, bound
 }
 
 // Operators is the server's operator list (permissions.json), nil when the Host was made
@@ -82,15 +114,6 @@ func (h *Host) Operators() *ops.List { return h.server.operators }
 
 // Allowlist is the server's allowlist, nil when the Host was made without one. Runs: anywhere.
 func (h *Host) Allowlist() *allowlist.List { return h.server.allowlist }
-
-// joinsFull reports whether the allowlist lets p in even when the server is full. Runs: anywhere.
-func (h *Host) joinsFull(p *Player) bool {
-	if h.server.allowlist == nil {
-		return false
-	}
-	_, pastLimit := h.server.allowlist.Admits(p)
-	return pastLimit
-}
 
 // ReloadPacketLimits reads the file of the packet limits again; on an error the last good ones
 // stay. Runs: anywhere.

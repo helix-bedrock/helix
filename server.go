@@ -234,7 +234,7 @@ func (s *Server) Run(ctx context.Context) (err error) {
 	// Players are told first: closing the listener closes the transports, and with them the
 	// sockets the players' connections run over, so a disconnect sent after it never arrives.
 	stop := context.AfterFunc(ctx, func() {
-		host.Kick(packet.DisconnectReasonShutdown)
+		host.Server().Shut(packet.DisconnectReasonShutdown)
 		_ = s.listener.Close()
 	})
 	defer stop()
@@ -429,7 +429,12 @@ func (s *Server) Players() []*player.Player {
 }
 
 // PlayerCount returns how many players are online.
-func (s *Server) PlayerCount() int { return len(s.Players()) }
+func (s *Server) PlayerCount() int {
+	if host := s.players.Load(); host != nil {
+		return len(host.Server().Online())
+	}
+	return 0
+}
 
 // SetBorderBlocks turns the walls of border blocks on or off in every dimension (see
 // world.Dimension.SetBorderBlocks; BDS has no such switch). A restart turns them on again.
@@ -453,7 +458,7 @@ func (s *Server) panicked(v any, stack []byte) {
 	s.crashOnce.Do(func() {
 		s.crash.Store(&crashError{v: v})
 		if h := s.players.Load(); h != nil {
-			h.Kick(packet.DisconnectReasonShutdown)
+			h.Server().Shut(packet.DisconnectReasonShutdown)
 		}
 		if s.listener != nil {
 			_ = s.listener.Close()
@@ -547,7 +552,7 @@ func (g serverGuests) IsOnline(id uuid.UUID) bool {
 	if host == nil {
 		return false
 	}
-	_, ok := host.Find(id)
+	_, ok := host.Server().Find(id)
 	return ok
 }
 

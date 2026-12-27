@@ -11,7 +11,7 @@ import (
 // keys load, the powered flag follows the circuit strength (none keeps it), only a flip is
 // reported, and the mouth counts powered ticks only, never going back.
 func TestSkullMouth(t *testing.T) {
-	s := &Host{}
+	s := (&Host{}).putOn(&Server{})
 	e := s.loadSkull(map[string]any{skullTypeTag: uint8(5), skullOldRotTag: uint8(4), skullOldMouthTag: uint8(1), skullAnimTag: uint8(0)})
 	if e.rotation != 90 || !e.animating || e.skullType != 5 {
 		t.Fatalf("loaded %+v, want rotation 90, animating, type 5", *e)

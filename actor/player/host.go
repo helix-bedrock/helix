@@ -183,28 +183,23 @@ type HostConfig struct {
 	Schedule *function.Schedule
 }
 
-// Host runs the players of one server: it admits them, owns the player
+// Host runs the players of one world: it admits them, owns the player
 // list (on the global owner) and holds the frozen handlers and gameplay
 // they run on.
 type Host struct {
-	// enchantIDs numbers enchanting tables' options.
-	enchantIDs atomic.Uint32
-	// soundHandles numbers the sounds that are stopped later.
-	soundHandles atomic.Uint64
+	// counters are the server's, here as well because so much numbers something.
+	*counters
 	// consoleHold is taken by the console command that holds dimensions (host_console.go).
 	consoleHold sync.Mutex
 	log         *slog.Logger
-	onPanic     func(v any, stack []byte)
 	onTick      func()
 	// ticks is the Host's part in freezing and stepping the world's ticks (host_tickstate.go).
-	ticks tickGate
-	// onPlayerPanic is HostConfig.OnPlayerPanic.
-	onPlayerPanic func(p *Player, v any, stack []byte) bool
-	reg           *registry.Registry
-	recipes       crafting.Book
-	overworld     *world.Dimension
-	nether, end   *world.Dimension
-	portals       *portal.Portals
+	ticks       tickGate
+	reg         *registry.Registry
+	recipes     crafting.Book
+	overworld   *world.Dimension
+	nether, end *world.Dimension
+	portals     *portal.Portals
 	// blocks is Config.Blocks.
 	blocks     world.BlockTicker
 	farm       *farm.Ticker
@@ -220,11 +215,12 @@ type Host struct {
 	endLand     func(chunkX, chunkZ int32) bool
 	playerStore mcdb.PlayerStore
 	// held moves big contents of items to disk; nil without HostConfig.Items.
-	held         *item.Writer
-	level        Level
-	viewDistance int32
+	held  *item.Writer
+	level Level
 	// server is what does not belong to the world but to the whole server.
-	server *server
+	server *Server
+	// closed is set once the world lets nobody in any more. server.roll.mu guards it.
+	closed bool
 	// saves is HostConfig.Saves.
 	saves WorldSaver
 	// mobEvents are the world's mob event switches, never nil.
@@ -241,8 +237,6 @@ type Host struct {
 	redstone *circuit.Settings
 
 	handlers handlers
-	// trace is the packet types logged whole (HostConfig.TracePackets).
-	trace packetTrace
 	// commands are the server's commands, shared with the Setup they were registered on.
 	commands *command.Manager
 	game     *gameplay
@@ -306,15 +300,8 @@ type Host struct {
 	foods map[string]FoodItem
 	// mobFoods are the foods as mobs eat them (mob.FoodEnv).
 	mobFoods map[string]mob.Food
-	// runtimeIDs numbers players' entities; stackIDs numbers item stacks
-	// for the network, as BDS does with one counter for the whole server.
-	runtimeIDs atomic.Uint64
-	stackIDs   atomic.Int32
 	// uniqueIDs is the last entity unique ID handed out (newUniqueID).
 	uniqueIDs atomic.Uint64
-	// storageIDs numbers storage items (bundles) for the network, BDS's dynamic
-	// container IDs: one counter for the level, the first being 0.
-	storageIDs atomic.Int32
 	// mobs runs every mob from its entity definition.
 	mobs *mob.Runtime
 	// playerEvents is the events of the player's entity file (BDS's raid omen events), read
@@ -327,8 +314,6 @@ type Host struct {
 	// propertySync is a SyncActorProperty for each mob type with client-synced properties,
 	// sent on join (mob_props.go).
 	propertySync []packet.Packet
-	// sharedRaw caches the encoding of the packets every joiner gets alike.
-	sharedRaw sharedRaw
 	// poiTypes are the types of points of interest, pois the points of every open dimension
 	// (host_poi.go). Set at boot.
 	poiTypes *poi.Types
@@ -339,10 +324,8 @@ type Host struct {
 	traders []*traders
 	// raidGroups are the mobs of each wave of a raid.
 	raidGroups raid.Groups
-	// tradeTables are the trade tables by path; tradeIDs numbers trade offers for the
-	// network (container_trade.go).
+	// tradeTables are the trade tables by path.
 	tradeTables map[string]*trade.Table
-	tradeIDs    atomic.Int32
 	// spawning is the natural mob spawner; nil when its data did not load.
 	spawning *spawning
 	// mobScratch holds the mob runtime's entity scan buffers (mobScratch).
@@ -390,12 +373,8 @@ func NewHost(conf HostConfig, setup *Setup) (*Host, error) {
 		conf.Redstone = circuit.NewSettings(circuit.DefaultConfig())
 	}
 	h := &Host{
-		log:     conf.Log,
-		trace:   newPacketTrace(conf.TracePackets),
-		onPanic: conf.OnPanic,
-		onTick:  conf.OnTick,
-
-		onPlayerPanic:      conf.OnPlayerPanic,
+		log:                conf.Log,
+		onTick:             conf.OnTick,
 		reg:                conf.Registry,
 		aimAssist:          aimassist.NewTable(conf.Registry.CameraAimAssist),
 		overworld:          conf.Overworld,
@@ -410,8 +389,6 @@ func NewHost(conf HostConfig, setup *Setup) (*Host, error) {
 		endLand:            conf.EndLand,
 		playerStore:        conf.Store,
 		level:              conf.Level,
-		viewDistance:       conf.ViewDistance,
-		server:             newServer(conf),
 		saves:              conf.Saves,
 		redstone:           conf.Redstone,
 		blocks:             conf.Blocks,
@@ -435,12 +412,14 @@ func NewHost(conf HostConfig, setup *Setup) (*Host, error) {
 		foods:              item.Foods(conf.Registry.Items),
 		packs:              conf.Packs,
 	}
+	h.putOn(newServer(conf))
 	h.mobFoods = mobFoodTable(h.foods)
 	if h.mapPalette, err = worldmap.LoadPalette(conf.Registry); err != nil {
 		return nil, err
 	}
 	h.maps = worldmap.NewStore(conf.WorldStore, h.log)
 	h.trackers = newTrackDB(conf.WorldStore)
+	h.trackers.countOn(h)
 	h.structures = newStructureStore(conf.WorldStore)
 	if conf.Items != nil {
 		h.held = item.NewWriter(conf.Items, h.log)
@@ -539,9 +518,8 @@ func (h *Host) hookDimensions() {
 }
 
 // Admit takes a connection that finished the login and plays it until it
-// leaves, on its own goroutine. The duplicate and full checks run again on
-// the global owner, which owns the player list, because two logins of the
-// same player, or for the last free slot, may pass the login at once.
+// leaves, on its own goroutine. The checks of the login run again
+// (Server.admit), because two logins of the same player, or for the last free slot, may pass it at once.
 // changed runs when the player count changed. Runs: anywhere.
 func (h *Host) Admit(c *network.Conn, changed func()) {
 	id, err := uuid.Parse(c.Identity().Identity)
@@ -552,19 +530,19 @@ func (h *Host) Admit(c *network.Conn, changed func()) {
 		return
 	}
 	p := h.newPlayer(c, id)
-	var dup, full bool
-	h.global.call(func() { dup, full = h.admit(p) })
-	switch {
-	case dup:
-		go h.refuse(c, packet.DisconnectReasonServerIdConflict)
-		return
-	case full:
-		go h.refuse(c, packet.DisconnectReasonServerFull)
+	// A world that has closed runs nothing more.
+	reason, ok := packet.DisconnectReasonShutdown, false
+	h.global.call(func() {
+		if reason, ok = h.server.admit(h, p); ok {
+			h.global.add(p)
+		}
+	})
+	if !ok {
+		go h.refuse(c, reason)
 		return
 	}
 	h.log.Info("Player connected", "name", p.name, "xuid", p.xuid, "addr", c.RemoteAddr())
 	changed()
-	h.wg.Add(1)
 	go h.run(p, changed)
 }
 
@@ -574,7 +552,10 @@ func (h *Host) run(p *Player, changed func()) {
 	defer h.playerDone()
 	h.playOne(p)
 	p.left.Store(true)
-	h.global.call(func() { h.global.leave(p) })
+	h.global.call(func() {
+		h.server.leave(p)
+		h.global.leave(p)
+	})
 	if err := p.conn.Close(); err != nil && !isClosed(err) {
 		h.log.Debug("close connection", "name", p.name, "err", err)
 	}
@@ -597,7 +578,7 @@ func (p *Player) guard() {
 		return
 	}
 	stack := debug.Stack()
-	if p.s.onPlayerPanic != nil && p.s.onPlayerPanic(p, v, stack) {
+	if p.s.server.onPlayerPanic != nil && p.s.server.onPlayerPanic(p, v, stack) {
 		p.s.panicked(v, stack)
 		return
 	}
@@ -621,17 +602,6 @@ func (h *Host) playerDone() {
 	h.wg.Done()
 }
 
-// admit puts p on the player list unless a player with its identity is already
-// online or the server is full, and says which. Global owner only.
-func (h *Host) admit(p *Player) (dup, full bool) {
-	_, dup = h.global.players[p.uuid]
-	full = len(h.global.players) >= h.MaxPlayers() && !h.joinsFull(p)
-	if !dup && !full {
-		h.global.add(p)
-	}
-	return dup, full
-}
-
 // refuse disconnects a connection that is not let in.
 func (h *Host) refuse(c *network.Conn, reason int32) {
 	if err := c.Disconnect(reason, ""); err != nil && !isClosed(err) {
@@ -646,12 +616,7 @@ func (h *Host) Online() []*Player { return h.global.online() }
 // Find returns the online player with the identity UUID id. Runs:
 // anywhere.
 func (h *Host) Find(id uuid.UUID) (*Player, bool) {
-	for _, p := range h.global.online() {
-		if p.uuid == id {
-			return p, true
-		}
-	}
-	return nil, false
+	return findPlayer(h.Online(), id)
 }
 
 // MobEvents are the world's mob events, which /mobevent turns off and on. Runs: anywhere.
@@ -669,17 +634,13 @@ func (h *Host) Broadcast(pk packet.Packet) {
 // connection gave up waiting (a NetherNet close waits for the client to acknowledge it), all
 // players at the same time. Runs: anywhere.
 func (h *Host) Kick(reason int32) {
-	var wg sync.WaitGroup
-	for _, p := range h.global.online() {
-		wg.Go(func() { h.refuse(p.conn, reason) })
-	}
-	wg.Wait()
+	disconnect(h.Online(), reason)
 }
 
 // panicked passes a recovered panic to OnPanic, or logs it.
 func (h *Host) panicked(v any, stack []byte) {
-	if h.onPanic != nil {
-		h.onPanic(v, stack)
+	if h.server.onPanic != nil {
+		h.server.onPanic(v, stack)
 		return
 	}
 	h.log.Error("Player goroutine panicked", "panic", v, "stack", string(stack))
@@ -688,6 +649,7 @@ func (h *Host) panicked(v any, stack []byte) {
 // Close disconnects every player with reason, waits for them to be saved
 // and stops the global owner.
 func (h *Host) Close(reason int32) {
+	h.server.close(h)
 	h.Kick(reason)
 	h.wg.Wait()
 	h.functions.close()

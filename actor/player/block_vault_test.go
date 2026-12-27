@@ -9,7 +9,7 @@ import (
 
 // TestVaultKeyFits checks the key rules: same item and aux, at least the key's count.
 func TestVaultKeyFits(t *testing.T) {
-	v := (&Host{}).newVault()
+	v := (&Host{}).putOn(&Server{}).newVault()
 	v.key = ItemStack{Name: itemname.OminousTrialKey, Count: 2}
 	for _, tc := range []struct {
 		held ItemStack
@@ -31,7 +31,7 @@ func TestVaultKeyFits(t *testing.T) {
 // TestVaultOpen checks an open: an empty roll changes nothing; a roll sets the items, the
 // 14-tick unlock and the rewarded player, and items come out last first with the progress.
 func TestVaultOpen(t *testing.T) {
-	v := (&Host{}).newVault()
+	v := (&Host{}).putOn(&Server{}).newVault()
 	if v.open(9, 100, nil) || len(v.rewarded) != 0 || v.resumeAt != 0 {
 		t.Fatal("empty roll opened the vault")
 	}
@@ -54,7 +54,7 @@ func TestVaultOpen(t *testing.T) {
 
 // TestVaultRewardedCap checks the rewarded list keeps the newest 128.
 func TestVaultRewardedCap(t *testing.T) {
-	v := (&Host{}).newVault()
+	v := (&Host{}).putOn(&Server{}).newVault()
 	for id := int64(1); id <= vaultMaxRewarded+3; id++ {
 		v.addRewarded(id)
 	}
@@ -66,7 +66,7 @@ func TestVaultRewardedCap(t *testing.T) {
 // TestVaultSaveLoad checks a vault survives a save and load, and that a template's config
 // (as worldgen places it) gives its key and loot table.
 func TestVaultSaveLoad(t *testing.T) {
-	h := &Host{}
+	h := (&Host{}).putOn(&Server{})
 	v := h.loadVault(map[string]any{"config": map[string]any{
 		"key_item":   map[string]any{"Name": itemname.OminousTrialKey, "Count": uint8(1), "Damage": int16(0)},
 		"loot_table": "loot_tables/chests/trial_chambers/reward_ominous.json",
@@ -101,7 +101,7 @@ func TestVaultSaveLoad(t *testing.T) {
 // TestVaultNetworkData checks clients get only the shown item, the connected players and
 // the particle range.
 func TestVaultNetworkData(t *testing.T) {
-	v := (&Host{}).newVault()
+	v := (&Host{}).putOn(&Server{}).newVault()
 	v.connected = []int64{4}
 	d := v.NetworkData(cube.Pos{})
 	if _, ok := d["display_item"]; ok || d["config"] != nil || d["connected_particle_range"] != vaultParticleRange {
@@ -115,7 +115,7 @@ func TestVaultNetworkData(t *testing.T) {
 // TestVaultRejectThrottle checks a reject plays 15 ticks past the stored time, which moves
 // 15 ticks ahead: once per 30 ticks.
 func TestVaultRejectThrottle(t *testing.T) {
-	v := (&Host{}).newVault()
+	v := (&Host{}).putOn(&Server{}).newVault()
 	if !v.rejectAllowed(100) || v.rejectAllowed(129) || !v.rejectAllowed(130) {
 		t.Fatal("reject throttle")
 	}

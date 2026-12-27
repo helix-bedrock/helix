@@ -21,7 +21,7 @@ type levelStore = regiontest.LevelStore
 // its handle only once it has one.
 func TestLodestoneTracking(t *testing.T) {
 	store := &levelStore{Keys: map[string][]byte{}}
-	h := &Host{log: slog.New(slog.DiscardHandler), global: newGlobal(nil), trackers: newTrackDB(store)}
+	h := (&Host{log: slog.New(slog.DiscardHandler), global: newGlobal(nil), trackers: newTrackDB(store)}).putOn(&Server{})
 	defer h.global.close()
 	if a, b := h.createTracker(0, cube.Pos{1, 64, -2}), h.createTracker(1, cube.Pos{8, 30, 8}); a != 1 || b != 2 {
 		t.Fatalf("ids %d %d, want 1 2", a, b)
@@ -33,7 +33,9 @@ func TestLodestoneTracking(t *testing.T) {
 	if rec["id"] != "0x00000001" || rec["dim"] != int32(0) || rec["status"] != uint8(0) || len(nbtnum.Ints(rec["pos"])) != 3 {
 		t.Fatalf("record %v", rec)
 	}
-	h.trackers = newTrackDB(store)
+	// Another start of the server.
+	h.putOn(&Server{}).trackers = newTrackDB(store)
+	h.trackers.countOn(h)
 	if got := h.trackers.lookup(h, 2); got == nil || got.dim != 1 || got.pos != (cube.Pos{8, 30, 8}) {
 		t.Fatalf("read back %+v", got)
 	}

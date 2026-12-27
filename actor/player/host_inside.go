@@ -158,8 +158,14 @@ func InsideHost(k inside.Key, s *Host) *HostInside {
 			}
 			return s.global.close
 		},
-		SetOnline: func(ps ...*Player) { s.global.list.Store(&ps) },
-		Adopt:     func(p *Player) { p.s = s }, LoadEntity: s.loadEntity, QueueGlobal: s.queueGlobalForTest,
+		SetOnline: func(ps ...*Player) {
+			s.global.list.Store(&ps)
+			s.server.roll = roll{}
+			for _, p := range ps {
+				s.server.roll.add(p)
+			}
+		},
+		Adopt: func(p *Player) { p.s = s }, LoadEntity: s.loadEntity, QueueGlobal: s.queueGlobalForTest,
 		Enter: s.enterForTest, FreeMoves: func() { s.handlers.movement = applyMovement }, Rules: s.ruleSet.Load,
 		Coppers: func() *copper.Table { return s.coppers }, TuneCount: tuneCount, HoverName: hoverName, EquipSound: equipSound, Charged: crossbowCharged,
 		StacksWith: ItemStack.StacksWith, FromNBT: item.FromNBT, LoadedItem: s.loadedItem,

@@ -55,7 +55,7 @@ func TestPlayerSculkCharge(t *testing.T) {
 // TestCatalystSaveLoad checks cursors survive a save and load with BDS's keys, and that a
 // catalyst with no cursors saves no cursor list.
 func TestCatalystSaveLoad(t *testing.T) {
-	h := &Host{}
+	h := (&Host{}).putOn(&Server{})
 	e := h.newSculkCatalyst()
 	if _, ok := e.SaveData(cube.Pos{})[catalystCursorsTag]; ok {
 		t.Fatal("empty catalyst saved a cursor list")
