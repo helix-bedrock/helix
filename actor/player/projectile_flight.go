@@ -70,7 +70,7 @@ type projectileHit struct {
 // same while entities tick, never where they are.
 func (t *Projectile) planFlight(r *world.Region, from, to mgl32.Vec3) {
 	t.plan = flightPlan{from: from, to: to, writes: r.BlockWrites(), at: 2}
-	shapes := t.s.shapes().At
+	shapes := t.s.shapes().ForRay
 	if t.spec.ID == nameEnderPearl {
 		shapes = t.s.shapes().ForPearl
 	}

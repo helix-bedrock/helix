@@ -43,6 +43,19 @@ func (s Shapes) At(r *world.Region, pos cube.Pos, b uint32) []registry.Box {
 	return s.ForMover(r, pos, b, nil)
 }
 
+// ForRay is At for a projectile's flight, as BDS's ray: a moving block has its box only in
+// the whole block it was in at the start of the tick (see circuit.MovingBlockRayBox).
+func (s Shapes) ForRay(r *world.Region, pos cube.Pos, b uint32) []registry.Box {
+	if s.IsMovingBlock(b) {
+		lo, hi, ok := circuit.MovingBlockRayBox(r, pos)
+		if !ok {
+			return nil
+		}
+		return []registry.Box{{lo[0], lo[1], lo[2], hi[0], hi[1], hi[2]}}
+	}
+	return s.At(r, pos, b)
+}
+
 // ForPearl is what a thrown ender pearl hits: the blocks' own boxes, and an end
 // gateway with its block entity as a whole block. A pearl thrown into a gateway on BDS
 // sends its thrower through it (seen in game; the gateway itself never takes the pearl),
@@ -56,7 +69,7 @@ func (s Shapes) ForPearl(r *world.Region, pos cube.Pos, b uint32) []registry.Box
 		}
 		return nil
 	}
-	return s.At(r, pos, b)
+	return s.ForRay(r, pos, b)
 }
 
 // ForBox is At for an entity whose box is lo..hi and of which nothing else is known.
@@ -124,6 +137,29 @@ func movingBlockBoxes(r *world.Region, pos cube.Pos) []registry.Box {
 func (s Shapes) IsMovingBlock(b uint32) bool {
 	blocks := s.Blocks
 	return blocks.Properties(b).CollisionComputed && blocks.Name(b) == blockname.MovingBlock
+}
+
+// jumpThroughRods are the blocks other than moving blocks and piston bases that carry the
+// block property with which BDS lets a long piston push jump into them (see JumpsThrough).
+var jumpThroughRods = [...]string{blockname.EndRod}
+
+// JumpsThrough reports whether BDS's check before a long piston push jumps passes over b:
+// moving blocks, and the blocks with one block property, which are the bases of pistons and
+// sticky pistons and the end rod. Their boxes still stop the push's last part.
+func (s Shapes) JumpsThrough(b uint32) bool {
+	if s.IsMovingBlock(b) {
+		return true
+	}
+	name := s.Blocks.Name(b)
+	if circuit.IsPiston(name) {
+		return true
+	}
+	for _, rod := range jumpThroughRods {
+		if name == rod {
+			return true
+		}
+	}
+	return false
 }
 
 // scaffoldingBoxes: BDS asks scaffolding with the entity: it has a box only for one wholly

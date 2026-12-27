@@ -150,6 +150,11 @@ func MovingBlockBox(a0 *world.Region, a1 cube.Pos) (lo mgl32.Vec3, hi mgl32.Vec3
 	return moved.MovingBlockBox(a0, a1)
 }
 
+// MovingBlockRayBox is circuit.MovingBlockRayBox.
+func MovingBlockRayBox(a0 *world.Region, a1 cube.Pos) (lo mgl32.Vec3, hi mgl32.Vec3, ok bool) {
+	return moved.MovingBlockRayBox(a0, a1)
+}
+
 // NewSettings is circuit.NewSettings.
 func NewSettings(a0 moved.Config) *moved.Settings { return moved.NewSettings(a0) }
 

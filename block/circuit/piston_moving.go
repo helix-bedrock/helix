@@ -216,33 +216,58 @@ func PistonProgress(be world.BlockEntity) (progress float32, ok bool) {
 // the block stood. lo and hi are relative to pos; ok is false when pos holds no moving
 // block, its piston is gone, or the block has no shape. Runs: owner of pos's region.
 func MovingBlockBox(r *world.Region, pos cube.Pos) (lo, hi mgl32.Vec3, ok bool) {
+	sLo, sHi, now, was, ok := movingBlockCells(r, pos)
+	if !ok {
+		return lo, hi, false
+	}
+	for i := range 3 {
+		lo[i], hi[i] = min(now[i], was[i])+sLo[i], max(now[i], was[i])+sHi[i]
+	}
+	return lo, hi, true
+}
+
+// MovingBlockRayBox is the box a ray meets in the moving block at pos, as BDS: the shape of
+// the block it carries only in the whole block it was in at the start of the tick, so a
+// projectile lying where a block is just moving in flies on to the block behind. lo, hi
+// and ok are as MovingBlockBox's. Runs: owner of pos's region.
+func MovingBlockRayBox(r *world.Region, pos cube.Pos) (lo, hi mgl32.Vec3, ok bool) {
+	sLo, sHi, _, was, ok := movingBlockCells(r, pos)
+	if !ok {
+		return lo, hi, false
+	}
+	return was.Add(sLo), was.Add(sHi), true
+}
+
+// movingBlockCells is the shape sLo..sHi of the block the moving block at pos carries, in
+// its own space, and the low corners of the whole blocks it is in now and was in at the start
+// of the tick, relative to pos; ok as MovingBlockBox's.
+func movingBlockCells(r *world.Region, pos cube.Pos) (sLo, sHi, now, was mgl32.Vec3, ok bool) {
 	be, found := r.BlockEntity(pos)
 	if !found {
-		return lo, hi, false
+		return sLo, sHi, now, was, false
 	}
 	m, isMoving := be.(*movingEntity)
 	if !isMoving {
-		return lo, hi, false
+		return sLo, sHi, now, was, false
 	}
 	pbe, found := r.BlockEntity(m.piston)
 	if !found {
-		return lo, hi, false
+		return sLo, sHi, now, was, false
 	}
 	e, isPiston := pbe.(*pistonEntity)
 	if !isPiston {
-		return lo, hi, false
+		return sLo, sHi, now, was, false
 	}
 	block, loaded := r.Block(m.piston, 0)
 	if !loaded || m.t.kind(block) != kindPiston {
-		return lo, hi, false
+		return sLo, sHi, now, was, false
 	}
 	shape := m.t.movedShape.get()
 	if shape == nil {
-		return lo, hi, false
+		return sLo, sHi, now, was, false
 	}
-	sLo, sHi, ok := shape(r, pos, m.block)
-	if !ok {
-		return lo, hi, false
+	if sLo, sHi, ok = shape(r, pos, m.block); !ok {
+		return sLo, sHi, now, was, false
 	}
 	front := m.piston.Side(pistonFaces[m.t.facingOf(block)])
 	travel := mgl32.Vec3{float32(front[0] - m.piston[0]), float32(front[1] - m.piston[1]), float32(front[2] - m.piston[2])}
@@ -252,9 +277,6 @@ func MovingBlockBox(r *world.Region, pos cube.Pos) (lo, hi mgl32.Vec3, ok bool) 
 	}
 	at := mgl32.Vec3{float32(pos[0]), float32(pos[1]), float32(pos[2])}
 	base := at.Sub(travel)
-	now, was := wholeBlock(base.Add(travel.Mul(gone))), wholeBlock(base.Add(travel.Mul(gone-moved)))
-	for i := range 3 {
-		lo[i], hi[i] = min(now[i], was[i])-at[i]+sLo[i], max(now[i], was[i])-at[i]+sHi[i]
-	}
-	return lo, hi, true
+	now, was = wholeBlock(base.Add(travel.Mul(gone))).Sub(at), wholeBlock(base.Add(travel.Mul(gone-moved))).Sub(at)
+	return sLo, sHi, now, was, true
 }
