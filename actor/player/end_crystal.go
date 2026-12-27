@@ -5,6 +5,7 @@ import (
 	"math/rand/v2"
 
 	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/entity/physics"
 	"github.com/helix-bedrock/helix/game/gameevent"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
@@ -53,10 +54,15 @@ type EndCrystal struct {
 	// invulnerable is set on the pillar crystals the dragon's respawn builds, until the
 	// dragon is back: no damage sets them off.
 	invulnerable bool
+	// depen is its depenetration state; an end crystal has always one-way collision.
+	depen physics.Depenetration
 }
 
 // Entity returns the crystal's entity.
 func (c *EndCrystal) Entity() *world.Entity { return c.entity }
+
+// depenetration returns its depenetration state (see depenKeeper).
+func (c *EndCrystal) depenetration() *physics.Depenetration { return &c.depen }
 
 // SpawnEndCrystal adds an end crystal to w with its feet at feet.
 func (s *Host) SpawnEndCrystal(w world.Place, feet mgl32.Vec3) *EndCrystal {
@@ -66,7 +72,7 @@ func (s *Host) SpawnEndCrystal(w world.Place, feet mgl32.Vec3) *EndCrystal {
 // spawnEndCrystal adds an end crystal to w with its feet at feet, turned by rot, keeping saved
 // (nil for none) as the data it saves with.
 func (s *Host) spawnEndCrystal(w world.Place, feet mgl32.Vec3, rot world.Rotation, saved map[string]any) *EndCrystal {
-	c := &EndCrystal{s: s, saved: saved}
+	c := &EndCrystal{s: s, saved: saved, depen: alwaysOneWay()}
 	// Set before the entity goes live: its region may tick it before Add returns.
 	c.entity = w.NewEntity(c.config(s.newUniqueID(), s.runtimeIDs.Add(1), feet, rot))
 	w.Add(c.entity)
@@ -215,7 +221,7 @@ func (s *Host) loadEndCrystal(r *world.Region, at mcdb.ChunkPos, saved chunk.Ent
 	if !ok || len(pos) != 3 {
 		return false
 	}
-	c := &EndCrystal{s: s, saved: saved.Data}
+	c := &EndCrystal{s: s, saved: saved.Data, depen: alwaysOneWay()}
 	var rot world.Rotation
 	if v, isList := floats(saved.Data[nbtkey.Rotation]); isList && len(v) == 2 {
 		rot = world.Rotation{Yaw: v[0], Pitch: v[1], HeadYaw: v[0]}

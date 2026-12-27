@@ -5,6 +5,7 @@ import (
 	"math"
 
 	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/entity/physics"
 
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix/actor/mob"
@@ -102,6 +103,8 @@ type Minecart struct {
 	moved              mgl32.Vec3
 	hurtTime, hurtSide int32
 	integrity          int32
+	// depen is its depenetration state; a minecart has always one-way collision.
+	depen physics.Depenetration
 
 	// chest is its slots, a [Chest] with no block behind it.
 	chest *Chest
@@ -133,6 +136,9 @@ type Minecart struct {
 
 // Entity returns the cart's entity.
 func (m *Minecart) Entity() *world.Entity { return m.entity }
+
+// depenetration returns its depenetration state (see depenKeeper).
+func (m *Minecart) depenetration() *physics.Depenetration { return &m.depen }
 
 // Velocity returns its speed in blocks a tick.
 func (m *Minecart) Velocity() mgl32.Vec3 { return m.cart.Vel }
@@ -182,7 +188,7 @@ func (s *Host) newCart(id string) *Minecart {
 	if !ok {
 		return nil
 	}
-	m := &Minecart{s: s, spec: spec, cart: vehicle.Cart{MaxSpeed: vehicle.CartMaxSpeed}, integrity: cartNewIntegrity}
+	m := &Minecart{s: s, spec: spec, cart: vehicle.Cart{MaxSpeed: vehicle.CartMaxSpeed}, integrity: cartNewIntegrity, depen: alwaysOneWay()}
 	if spec.rides {
 		m.seats = ride.New(cartRideRules())
 	}

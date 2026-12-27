@@ -2,6 +2,7 @@ package shape
 
 import (
 	"math"
+	"slices"
 
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/entity/physics"
@@ -82,6 +83,33 @@ const InsideShrink = 0.001
 func CellsIn(lo, hi mgl32.Vec3) (from, to cube.Pos) {
 	shrink := mgl32.Vec3{InsideShrink, InsideShrink, InsideShrink}
 	return world.BlockAt(lo.Add(shrink)), world.BlockAt(hi.Sub(shrink))
+}
+
+// TagOneWayCollidable is the block tag of the blocks with one-way collision (doors and trapdoors, in helix-data's
+// block tags): an actor inside one is not pushed out of blocks until it leaves it.
+const TagOneWayCollidable = "one_way_collidable"
+
+// OneWayIn is BDS's entity inside step for one-way blocks: each block with TagOneWayCollidable the box lo..hi is in
+// (see [CellsIn]) gives d the box around its collision shape, in world space, unless that is flat. Runs: r's region.
+func (s Shapes) OneWayIn(r *world.Region, lo, hi mgl32.Vec3, d *physics.Depenetration) {
+	from, to := CellsIn(lo, hi)
+	for x := from[0]; x <= to[0]; x++ {
+		for y := from[1]; y <= to[1]; y++ {
+			for z := from[2]; z <= to[2]; z++ {
+				at := cube.Pos{x, y, z}
+				b, ok := r.Block(at, 0)
+				if !ok || !slices.Contains(s.Blocks.Tags(b), TagOneWayCollidable) {
+					continue
+				}
+				bLo, bHi, ok := s.Bounds(r, at, b)
+				if !ok || bLo[0] >= bHi[0] || bLo[1] >= bHi[1] || bLo[2] >= bHi[2] {
+					continue
+				}
+				corner := mgl32.Vec3{float32(x), float32(y), float32(z)}
+				d.InOneWay(PhysicsBox(bLo.Add(corner), bHi.Add(corner)))
+			}
+		}
+	}
 }
 
 // HoldsFeet reports whether BDS counts moving with the feet in the block called name as moving on

@@ -110,6 +110,30 @@ func (s Shapes) BoxesAround(dst []physics.Box, r *world.Region, box physics.Box,
 	return dst, true
 }
 
+// Push moves the box lo..hi by through the blocks' collision boxes as BDS's actor move does when a piston pushes
+// something, with the actor's depenetration state d: y, then x, then z, pushed first out of a box it is less than a
+// block deep in, the shortest way, while d allows it (a trident stuck in the side of a pushed block leaves it sideways
+// before the block's push; a minecart, or a trident inside a trapdoor, is not pushed out). It returns how far the box
+// went; loaded is false, and nothing moved, when a block around it is not loaded. Runs: r's region.
+func (s Shapes) Push(r *world.Region, lo, hi, by mgl32.Vec3, d *physics.Depenetration) (_ mgl32.Vec3, loaded bool) {
+	box := PhysicsBox(lo, hi)
+	delta := physics.Vec3{X: by[0], Y: by[1], Z: by[2]}
+	boxes, loaded := s.BoxesAround(nil, r, box, delta)
+	if !loaded {
+		return mgl32.Vec3{}, false
+	}
+	done, _ := d.Move(box, delta, boxes)
+	return mgl32.Vec3{done.X, done.Y, done.Z}, true
+}
+
+// PhysicsBox is the box lo..hi as entity physics holds it.
+func PhysicsBox(lo, hi mgl32.Vec3) physics.Box {
+	return physics.Box{Min: physics.Vec3{X: lo[0], Y: lo[1], Z: lo[2]}, Max: physics.Vec3{X: hi[0], Y: hi[1], Z: hi[2]}}
+}
+
+// Depen returns the thing's depenetration state, which its moves use and change, and so does a piston's push.
+func (l *Loose) Depen() *physics.Depenetration { return &l.depen }
+
 // Loaded marks a thing loaded from a save: it was in the world before, so its first move does not push it out of
 // blocks first.
 func (l *Loose) Loaded() { l.entered = true }

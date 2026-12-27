@@ -5,6 +5,7 @@ import (
 	"math"
 
 	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/entity/physics"
 	"github.com/helix-bedrock/helix/block/fall"
 	"github.com/helix-bedrock/helix/block/shape"
 	"github.com/helix-bedrock/helix/game/loot"
@@ -93,6 +94,9 @@ type FallingBlock struct {
 
 // Entity returns its entity.
 func (f *FallingBlock) Entity() *world.Entity { return f.entity }
+
+// depenetration returns its depenetration state (see depenKeeper).
+func (f *FallingBlock) depenetration() *physics.Depenetration { return f.mover.Depen() }
 
 // Block returns the block it carries.
 func (f *FallingBlock) Block() uint32 { return f.block }

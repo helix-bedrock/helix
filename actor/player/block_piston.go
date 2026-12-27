@@ -2,6 +2,7 @@ package player
 
 import (
 	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/entity/physics"
 	"github.com/helix-bedrock/helix/actor/vehicle"
 	"github.com/helix-bedrock/helix/block/circuit"
 	"github.com/helix-bedrock/helix/world"
@@ -86,17 +87,7 @@ func (s *Host) PistonBox(e *world.Entity) (lo, hi mgl32.Vec3, mob, ok bool) {
 // block's own space; false for a block with no shape, which pushes nothing. Runs: owner of
 // the block's region.
 func (s *Host) MovedShape(r *world.Region, pos cube.Pos, block uint32) (lo, hi mgl32.Vec3, ok bool) {
-	for i, b := range s.shapes().At(r, pos, block) {
-		bLo, bHi := mgl32.Vec3{b[0], b[1], b[2]}, mgl32.Vec3{b[3], b[4], b[5]}
-		if i == 0 {
-			lo, hi = bLo, bHi
-			continue
-		}
-		for a := range 3 {
-			lo[a], hi[a] = min(lo[a], bLo[a]), max(hi[a], bHi[a])
-		}
-	}
-	return lo, hi, lo != hi
+	return s.shapes().Bounds(r, pos, block)
 }
 
 // PistonPush moves an entity a piston runs into, stopped by blocks as BDS's actor move is,
@@ -173,8 +164,9 @@ func (m *Mob) pistonPush(r *world.Region, e *world.Entity, by, throw mgl32.Vec3,
 	}
 }
 
-// clipBoxMove is how far an entity's box gets along by before blocks stop it, axis by axis;
-// false when it does not move.
+// clipBoxMove is how far an entity's box gets along by before blocks stop it, as BDS's actor
+// move (shape.Push, with the entity's depenetration state, see depenOf); false when it does
+// not move.
 func (s *Host) clipBoxMove(r *world.Region, e *world.Entity, by mgl32.Vec3) (mgl32.Vec3, bool) {
 	moved, _, ok := s.clipBoxMoveGround(r, e, by, false)
 	return moved, ok
@@ -202,16 +194,37 @@ func (s *Host) clipBoxMoveGround(r *world.Region, e *world.Entity, by mgl32.Vec3
 			moved, lo, hi, by = jump, jLo, jHi, by.Sub(jump)
 		}
 	}
-	for axis := range 3 {
-		d := s.shapes().Sweep(r, lo, hi, axis, by[axis])
-		moved[axis] += d
-		lo[axis] += d
-		hi[axis] += d
-		if axis == 1 {
-			ground = by[1] < 0 && d != by[1] || by[1] == 0 && d == 0 && onGround
-		}
+	done, loaded := s.shapes().Push(r, lo, hi, by, depenOf(e))
+	if !loaded {
+		return moved, onGround, moved != (mgl32.Vec3{})
 	}
+	ground = by[1] < 0 && done[1] != by[1] || by[1] == 0 && done[1] == 0 && onGround
+	moved = moved.Add(done)
 	return moved, ground, moved != (mgl32.Vec3{})
+}
+
+// depenKeeper is an actor that keeps its own depenetration state (BDS's depenetration
+// component), which its moves and a piston's push use and change.
+type depenKeeper interface {
+	depenetration() *physics.Depenetration
+}
+
+// depenOf is the depenetration state a piston's push of e uses, as BDS: the actor's own, or a
+// new actor's for one that keeps none, such as a player, whose moves are its client's.
+func depenOf(e *world.Entity) *physics.Depenetration {
+	if k, ok := e.Owner().(depenKeeper); ok {
+		return k.depenetration()
+	}
+	return new(physics.Depenetration)
+}
+
+// alwaysOneWay is the depenetration state of a new actor whose kind has always one-way
+// collision, as BDS gives minecarts, end crystals and armour stands: no move pushes it out
+// of a block it is in.
+func alwaysOneWay() physics.Depenetration {
+	var d physics.Depenetration
+	d.AlwaysOneWay()
+	return d
 }
 
 // pistonPushTail is how much of a long piston push still runs into blocks, as BDS.

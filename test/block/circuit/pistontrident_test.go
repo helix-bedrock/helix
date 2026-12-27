@@ -43,9 +43,9 @@ var pistonTridentLanes = []tridentLane{
 	{z: 4, piston: blockname.StickyPiston, from: mgl32.Vec3{1.5, 4, 0.5}, dir: mgl32.Vec3{0, -1, 0}, speed: 1.5, fired: mgl32.Vec3{0, 1, 0.5}, pulled: mgl32.Vec3{1.5, 1, 0.5}},
 	{z: 8, piston: blockname.Piston, from: mgl32.Vec3{1.25, 4, 0.5}, dir: mgl32.Vec3{0, -1, 0}, speed: 1.5, fired: mgl32.Vec3{0.25, 1, 0.5}},
 	{z: 12, piston: blockname.Piston, from: mgl32.Vec3{-1.5, 0.6, 0.5}, dir: mgl32.Vec3{1, 0, 0}, speed: 2, fired: mgl32.Vec3{-0.125, 0, 0.5}, hangs: 1},
-	// Stuck in the side: BDS ends it at x 0.875, z 1.125 (out of the block sideways the
-	// shortest way, then 0.625 along); Helix does not push it out yet: logged, not checked.
-	{z: 16, piston: blockname.Piston, from: mgl32.Vec3{1.5, 0.6, 2.5}, dir: mgl32.Vec3{0, 0, -1}, speed: 2},
+	// Stuck in the side: out of the block sideways the shortest way, then 0.625 along, as BDS
+	// (helix-bedrock/helix#70).
+	{z: 16, piston: blockname.Piston, from: mgl32.Vec3{1.5, 0.6, 2.5}, dir: mgl32.Vec3{0, 0, -1}, speed: 2, fired: mgl32.Vec3{0.875, 0, 1.125}, hangs: 1},
 }
 
 // TestPistonMovesStuckTrident pushes and pulls packed ice with tridents stuck in it and

@@ -7,6 +7,7 @@ import (
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/entity/definition"
+	"github.com/helix-bedrock/entity/physics"
 	files "github.com/helix-bedrock/helix-data/data/files"
 	"github.com/helix-bedrock/helix-data/entityname"
 	"github.com/helix-bedrock/helix/actor/mob"
@@ -207,6 +208,9 @@ type Mob struct {
 // Entity returns the mob's entity.
 func (m *Mob) Entity() *world.Entity { return m.entity }
 
+// depenetration returns its body's depenetration state (see depenKeeper).
+func (m *Mob) depenetration() *physics.Depenetration { return m.m.Body().Depen() }
+
 // Type is the mob's entity type.
 func (m *Mob) Type() string { return m.m.Type() }
 
@@ -268,6 +272,8 @@ func (s *Host) newMobID(uid int64, typ string, pos mgl32.Vec3, yaw float32, meth
 	}
 	if typ == armorStandID {
 		o.stand = &armorStand{}
+		// An armour stand has always one-way collision, as BDS.
+		m.Body().Depen().AlwaysOneWay()
 	}
 	return o, true
 }

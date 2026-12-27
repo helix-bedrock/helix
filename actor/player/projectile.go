@@ -5,6 +5,7 @@ import (
 
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/entity/behavior"
+	"github.com/helix-bedrock/entity/physics"
 	"github.com/helix-bedrock/helix-data/entityname"
 	"github.com/helix-bedrock/helix/actor/projectile"
 	"github.com/helix-bedrock/helix/block/attach"
@@ -147,7 +148,10 @@ type Projectile struct {
 	// place: the block at the world origin and its corner (see heldBy).
 	stuckPoint mgl32.Vec3
 	pointKnown bool
-	shake      int32
+	// depen is its depenetration state, which a piston's push uses: the one-way blocks it
+	// was found inside keep it from being pushed out of blocks (helix-bedrock/helix#70).
+	depen physics.Depenetration
+	shake int32
 	// loose is set for the one tick a stuck one flies after a piston pushed it or knocked it
 	// loose: it hits what it is in, then lies down again where a block holds it, with no
 	// landing (no shake or sound), as BDS's move puts its on ground flag back.
@@ -330,10 +334,18 @@ func (t *Projectile) tick(e *world.Entity) {
 	if t.s.checkVoid(e); t.gone {
 		return
 	}
+	if !t.stuck {
+		// Only an actor that moves leaves the one-way blocks it was inside, as BDS: a stuck
+		// one keeps them.
+		lo, hi := t.box(e)
+		t.depen.DropOneWay(shape.PhysicsBox(lo, hi))
+	}
 	t.fly(r, e)
 	if t.gone {
 		return
 	}
+	lo, hi := t.box(e)
+	t.s.shapes().OneWayIn(r, lo, hi, &t.depen)
 	t.tickFire(r, e)
 	if !t.ticked {
 		t.ticked = true
@@ -342,6 +354,9 @@ func (t *Projectile) tick(e *world.Entity) {
 		t.sendFlags(e)
 	}
 }
+
+// depenetration returns its depenetration state (see depenKeeper).
+func (t *Projectile) depenetration() *physics.Depenetration { return &t.depen }
 
 // tickFire is BDS's burning for a projectile other than the fireballs (which burn all the
 // way): fire, soul fire or lava where it is lights it for burnSeconds unless it is in water

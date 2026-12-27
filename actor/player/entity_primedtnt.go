@@ -6,6 +6,7 @@ import (
 	"math/rand/v2"
 
 	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/entity/physics"
 	"github.com/helix-bedrock/helix-data/itemname"
 	"github.com/helix-bedrock/helix-data/statename"
 	"github.com/helix-bedrock/helix/block/shape"
@@ -73,6 +74,9 @@ type PrimedTNT struct {
 
 // Entity returns the TNT's entity.
 func (t *PrimedTNT) Entity() *world.Entity { return t.entity }
+
+// depenetration returns its depenetration state (see depenKeeper).
+func (t *PrimedTNT) depenetration() *physics.Depenetration { return t.mover.Depen() }
 
 // Fuse returns the ticks left.
 func (t *PrimedTNT) Fuse() int32 { return t.fuse }

@@ -43,6 +43,22 @@ func (s Shapes) At(r *world.Region, pos cube.Pos, b uint32) []registry.Box {
 	return s.ForMover(r, pos, b, nil)
 }
 
+// Bounds is the box around the collision boxes of block b at pos (see At), in the block's own space; false for a
+// block with no shape.
+func (s Shapes) Bounds(r *world.Region, pos cube.Pos, b uint32) (lo, hi mgl32.Vec3, ok bool) {
+	for i, bx := range s.At(r, pos, b) {
+		bLo, bHi := mgl32.Vec3{bx[0], bx[1], bx[2]}, mgl32.Vec3{bx[3], bx[4], bx[5]}
+		if i == 0 {
+			lo, hi = bLo, bHi
+			continue
+		}
+		for a := range 3 {
+			lo[a], hi[a] = min(lo[a], bLo[a]), max(hi[a], bHi[a])
+		}
+	}
+	return lo, hi, lo != hi
+}
+
 // ForRay is At for a projectile's flight, as BDS's ray: a moving block has its box only in
 // the whole block its drawn place is in now (see circuit.MovingBlockRayBox).
 func (s Shapes) ForRay(r *world.Region, pos cube.Pos, b uint32) []registry.Box {
