@@ -11,6 +11,7 @@ import (
 	"github.com/helix-bedrock/helix/command"
 	"github.com/helix-bedrock/helix/game/dialogue"
 	"github.com/helix-bedrock/helix/world"
+	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
 )
 
@@ -33,6 +34,9 @@ type dialogueState struct {
 	// closes is the NPC whose dialogue closes in closeIn ticks, 0 for none.
 	closes  int64
 	closeIn int
+	// offered is what the player was told a click on the NPC under their crosshair does. Runs: the
+	// player's region.
+	offered string
 }
 
 // dialogues are the scenes of the world's behaviour packs.
@@ -68,14 +72,61 @@ func (t EntityTarget) NPC() *npc.State {
 // OpenDialogue shows the player the dialogue of an NPC: a scene, or for nil what the NPC says by itself.
 // Runs: anywhere.
 func (p *Player) OpenDialogue(t EntityTarget, sc *dialogue.Scene) {
-	pk := &packet.NPCDialogue{EntityUniqueID: uint64(t.UniqueID()), ActionType: packet.NPCDialogueActionOpen} //nolint:gosec // the ID's bits
-	if sc != nil {
-		pk.Dialogue, pk.SceneName, pk.NPCName, pk.ActionJSON = string(sc.Text), sc.Tag, string(sc.NPCName), sc.Actions.Packet()
-	}
+	pk := npcDialogue(t.UniqueID(), sc)
 	p.talk.mu.Lock()
 	p.talk.opened, p.talk.closeIn = &t, 0
 	p.talk.mu.Unlock()
 	p.Send(pk)
+}
+
+// talkToNPC shows the player what an NPC says when they click it, false for a mob that is none: the scene it
+// has for the player alone, or else what it says by itself. A scene no pack has any more shows nothing.
+// Runs: the mob's region.
+func (p *Player) talkToNPC(o *Mob) bool {
+	st := o.m.NPC()
+	if st == nil {
+		return false
+	}
+	tag := st.PlayerScene(p.uniqueID)
+	if tag == "" {
+		tag = st.Saved().Scene
+	}
+	pk := npcDialogue(o.entity.UniqueID(), nil)
+	if tag != "" {
+		sc, ok := p.s.DialogueScene(tag)
+		if !ok {
+			return true
+		}
+		pk = npcDialogue(o.entity.UniqueID(), sc)
+	}
+	p.Send(pk)
+	return true
+}
+
+// npcDialogue is the packet that opens an NPC's dialogue: a scene, or for nil what the NPC says by itself.
+func npcDialogue(npc int64, sc *dialogue.Scene) *packet.NPCDialogue {
+	pk := &packet.NPCDialogue{EntityUniqueID: uint64(npc), ActionType: packet.NPCDialogueActionOpen} //nolint:gosec // the ID's bits
+	if sc != nil {
+		pk.Dialogue, pk.SceneName, pk.NPCName, pk.ActionJSON = string(sc.Text), sc.Tag, string(sc.NPCName), sc.Actions.Packet()
+	}
+	return pk
+}
+
+// lookAtNPC tells the player what a click on the entity under their crosshair does if it is an NPC: change it
+// or talk to it. Looking away takes the words back.
+func (p *Player) lookAtNPC(id uint64) {
+	var text string
+	if o := p.mobNear(id); o != nil && o.m.NPC() != nil {
+		text = npc.KeyTalk
+		if p.worldBuilder() {
+			text = npc.KeyEdit
+		}
+	}
+	if text == p.talk.offered {
+		return
+	}
+	p.talk.offered = text
+	p.Send(&packet.SetActorData{EntityRuntimeID: p.runtimeID, EntityMetadata: map[uint32]any{protocol.EntityDataKeyInteractText: text}})
 }
 
 // tickDialogue closes the dialogue whose button was pressed, once its time has come. Runs: the player's

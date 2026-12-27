@@ -31,6 +31,14 @@ const (
 	dataVariant = protocol.EntityDataKeyVariant
 )
 
+// What the player is told a click on an NPC does.
+const (
+	// KeyTalk is for those who may only talk to it.
+	KeyTalk = "action.interact.talk"
+	// KeyEdit is for those who may change it.
+	KeyEdit = "action.interact.edit"
+)
+
 // component is minecraft:npc as a definition writes it.
 type component struct {
 	// Data is what clients are sent as it stands.

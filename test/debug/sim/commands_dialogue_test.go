@@ -145,3 +145,71 @@ func TestDialogueButtons(t *testing.T) {
 		}
 	}
 }
+
+// TestClickNPC clicks an NPC as a client does: its dialogue opens, and while the crosshair is on it the player
+// is told what a click does. Damage of the void takes it away.
+func TestClickNPC(t *testing.T) {
+	t.Parallel()
+	ctx, cancel := context.WithTimeout(t.Context(), 3*time.Minute)
+	defer cancel()
+	w := functionServer(ctx, t, functionWorld(t))
+	defer func() { _ = w.Close() }()
+	var lat sim.Latencies
+	b, err := sim.NewBot(ctx, w.Memory, "Probe", 1, &lat, packet.IDAddActor, packet.IDNPCDialogue, packet.IDSetActorData, packet.IDRemoveActor)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = b.Close() }()
+	eventually(t, "the player to be online", func() bool { return len(w.Server.Players()) == 1 })
+	console(w, "execute as Probe at @s run summon npc ~2 ~ ~2")
+	var npc *packet.AddActor
+	eventually(t, "the NPC", func() bool {
+		for _, pk := range b.Received(packet.IDAddActor) {
+			if a, ok := pk.(*packet.AddActor); ok && a.EntityType == entityname.Npc {
+				npc = a
+			}
+		}
+		return npc != nil
+	})
+	// told waits until the player is told what a click does.
+	told := func(want string) {
+		t.Helper()
+		eventually(t, "the words "+want, func() bool {
+			for _, pk := range b.Received(packet.IDSetActorData) {
+				if d, ok := pk.(*packet.SetActorData); ok && d.EntityRuntimeID != npc.EntityRuntimeID && d.EntityMetadata[protocol.EntityDataKeyInteractText] == want {
+					return true
+				}
+			}
+			return false
+		})
+	}
+	send := func(pk packet.Packet) {
+		t.Helper()
+		if err := b.Send(pk); err != nil {
+			t.Fatal(err)
+		}
+	}
+	console(w, "gamemode survival Probe")
+	send(&packet.Interact{ActionType: packet.InteractActionMouseOverEntity, TargetEntityRuntimeID: npc.EntityRuntimeID})
+	told("action.interact.talk")
+	send(&packet.InventoryTransaction{TransactionData: &protocol.UseItemOnEntityTransactionData{
+		TargetEntityRuntimeID: npc.EntityRuntimeID, ActionType: protocol.UseItemOnEntityActionInteract, Position: npc.Position,
+	}})
+	eventually(t, "the dialogue", func() bool {
+		for _, pk := range b.Received(packet.IDNPCDialogue) {
+			if d, ok := pk.(*packet.NPCDialogue); ok && d.ActionType == packet.NPCDialogueActionOpen && d.EntityUniqueID == uint64(npc.EntityUniqueID) { //nolint:gosec // the ID's bits
+				return true
+			}
+		}
+		return false
+	})
+	console(w, "damage @e[type=npc] 1 void")
+	eventually(t, "the NPC to be gone", func() bool {
+		for _, pk := range b.Received(packet.IDRemoveActor) {
+			if r, ok := pk.(*packet.RemoveActor); ok && r.EntityUniqueID == npc.EntityUniqueID {
+				return true
+			}
+		}
+		return false
+	})
+}

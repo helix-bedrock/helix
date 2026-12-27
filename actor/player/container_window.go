@@ -267,6 +267,10 @@ func handleInteract(p *Player, pk *packet.Interact) {
 		p.getOff()
 		return
 	}
+	if pk.ActionType == packet.InteractActionMouseOverEntity && p.entity != nil {
+		p.lookAtNPC(pk.TargetEntityRuntimeID)
+		return
+	}
 	if pk.ActionType != packet.InteractActionOpenInventory || p.entity == nil {
 		return
 	}
