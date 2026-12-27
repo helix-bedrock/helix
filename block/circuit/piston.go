@@ -51,6 +51,9 @@ const (
 // table has the sides the other way round from other blocks.
 var pistonFaces = [6]cube.Face{cube.FaceDown, cube.FaceUp, cube.FaceSouth, cube.FaceNorth, cube.FaceEast, cube.FaceWest}
 
+// pistonHorizontal is the first of the four sideways facings in pistonFaces.
+const pistonHorizontal = 2
+
 // pistonFacing is one of those states, which is how BDS walks the blocks.
 type pistonFacing uint8
 
@@ -473,9 +476,7 @@ func (e *pistonEntity) change(r *world.Region, pos cube.Pos, block uint32, dir p
 		if r.SetBlock(front, 0, arm) {
 			r.UpdateNeighbours(front)
 		}
-		if b, ok := r.Block(front, 1); ok && b != t.blocks.Air() && r.SetBlock(front, 1, t.blocks.Air()) {
-			r.UpdateNeighbours(front)
-		}
+		t.dropLiquid(r, front)
 	case pistonRetracting:
 		e.state = pistonRetracting
 		// What a sticky piston pulls is found with its arm still out, which the walk passes
@@ -624,7 +625,7 @@ func (e *pistonEntity) spawnMoving(r *world.Region, pos cube.Pos, move pistonFac
 	}
 	sortAlong(e.attached, pos, move)
 	for _, at := range e.attached {
-		e.moveOne(r, pos, at, at.Side(pistonFaces[move]), expanding)
+		e.moveOne(r, pos, at, move, expanding)
 	}
 }
 
@@ -640,28 +641,45 @@ func sortAlong(l []cube.Pos, pos cube.Pos, move pistonFacing) {
 	})
 }
 
-// moveOne turns the block at at into a moving block at to. A piston's arm is never
-// moved (BDS skips it).
-func (e *pistonEntity) moveOne(r *world.Region, pos, at, to cube.Pos, expanding bool) {
+// moveOne turns the block at at into a moving block one on along move. A piston's arm
+// is never moved (BDS skips it). As BDS, the moving block keeps the liquid layer only
+// when pistons do not break that liquid, so water stays behind as nothing: the liquid
+// layer is emptied before the block leaves, so no water is left where it stood.
+func (e *pistonEntity) moveOne(r *world.Region, pos, at cube.Pos, move pistonFacing, expanding bool) {
 	t := e.t
+	air := t.blocks.Air()
 	block, ok := r.Block(at, 0)
 	if !ok || t.IsArm(block) {
 		return
 	}
+	liquid, _ := r.Block(at, 1)
+	if t.pistons.breaks[t.blocks.Name(liquid)] {
+		liquid = air
+	}
 	e.markPushed(r, pos, at, block)
 	r.ItemsMovedAt(at)
 	carried := takeCarried(r, at)
+	to := at.Side(pistonFaces[move])
 	if r.SetBlock(to, 0, t.moving) {
 		if be, ok := r.BlockEntity(to); ok {
 			if m, ok := be.(*movingEntity); ok {
-				m.block, m.carried, m.piston, m.expanding = block, carried, pos, expanding
+				m.block, m.liquid, m.carried, m.piston, m.expanding = block, liquid, carried, pos, expanding
 				r.SendBlockEntity(to)
 			}
 		}
 		r.UpdateNeighbours(to)
 	}
-	if r.SetBlock(at, 0, t.blocks.Air()) {
+	t.dropLiquid(r, at)
+	if r.SetBlock(at, 0, air) {
 		r.UpdateNeighbours(at)
+	}
+}
+
+// dropLiquid empties the liquid layer at pos, telling the neighbours, as BDS does where a
+// piston's arm or a moved block takes or leaves a cell.
+func (t *Ticker) dropLiquid(r *world.Region, pos cube.Pos) {
+	if b, ok := r.Block(pos, 1); ok && b != t.blocks.Air() && r.SetBlock(pos, 1, t.blocks.Air()) {
+		r.UpdateNeighbours(pos)
 	}
 }
 
@@ -672,7 +690,7 @@ func (e *pistonEntity) finish(r *world.Region, move pistonFacing) {
 		to := at.Side(pistonFaces[move])
 		if be, ok := r.BlockEntity(to); ok {
 			if m, ok := be.(*movingEntity); ok {
-				m.place(r, to)
+				m.arrive(r, to)
 			}
 		}
 	}

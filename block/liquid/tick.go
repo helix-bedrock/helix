@@ -49,6 +49,9 @@ func (l *Liquids) tick(r *world.Region, pos cube.Pos, k Kind) {
 	l.flow(r, pos, k, depth, drop)
 }
 
+// InfiniteSources is how many water sources beside a cell make it a source, as BDS.
+const InfiniteSources = 2
+
 // settle is the depth the liquid at pos should have: one more than its
 // shallowest neighbour, falling under liquid above, and a source where
 // water has two sources beside it and something solid or a source under
@@ -77,9 +80,9 @@ func (l *Liquids) settle(r *world.Region, pos cube.Pos, k Kind, drop int) int {
 		}
 	}
 	if sources == 1 && aboveDepth == 0 {
-		sources = 2
+		sources = InfiniteSources
 	}
-	if sources < 2 || k != Water {
+	if sources < InfiniteSources || k != Water {
 		return depth
 	}
 	below := pos.Add(cube.Pos{0, -1, 0})

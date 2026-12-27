@@ -98,6 +98,8 @@ type Ticker struct {
 	// pistons is what pistons do with each block, moving the moving block's state.
 	pistons pistonRules
 	moving  uint32
+	// water is the water source BDS puts into a moved block that arrives between water sources.
+	water uint32
 	// wireStates holds, for each block state, the state wireState gives for each of
 	// its 81 sets of connections, filled the first time the state is asked about.
 	wireStates []atomic.Pointer[[WireCombos]uint32]
@@ -211,6 +213,10 @@ func NewTicker(reg *registry.Registry, attached *attach.Table, fall FallFunc, ne
 	}
 	if id, ok := blocks.Block(blockname.MovingBlock); ok {
 		t.moving = id
+	}
+	t.water = blocks.Air()
+	if id, ok := blocks.StateID(blockname.FlowingWater, map[string]any{statename.LiquidDepth: int32(0)}); ok {
+		t.water = id
 	}
 	n := blocks.Count()
 	if err := t.loadInstruments(n); err != nil {

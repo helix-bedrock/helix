@@ -6,6 +6,7 @@ import (
 
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix-data/statename"
+	"github.com/helix-bedrock/helix/block/liquid"
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
@@ -26,8 +27,10 @@ const (
 // movingEntity is a block on its way, standing where it is going. It is drawn by its
 // piston and set down when that piston is done, or as soon as the piston is gone.
 type movingEntity struct {
-	t         *Ticker
-	block     uint32
+	t     *Ticker
+	block uint32
+	// liquid is the carried liquid layer: air unless pistons move that liquid.
+	liquid    uint32
 	carried   carriedEntity
 	piston    cube.Pos
 	expanding bool
@@ -94,7 +97,7 @@ func (m *movingEntity) fields(pos cube.Pos) map[string]any {
 		nbtkey.ID: nbtkey.BlockEntityMovingBlock, nbtkey.IsMovable: uint8(0), tagExpanding: flag(m.expanding),
 		nbtkey.X: int32(pos[0]), nbtkey.Y: int32(pos[1]), nbtkey.Z: int32(pos[2]), //nolint:gosec // block coordinates fit int32
 		tagMovingBlock: blockCompound(blocks, m.block),
-		tagMovingExtra: blockCompound(blocks, blocks.Air()),
+		tagMovingExtra: blockCompound(blocks, m.liquid),
 		tagPistonX:     int32(m.piston[0]), tagPistonY: int32(m.piston[1]), tagPistonZ: int32(m.piston[2]), //nolint:gosec // block coordinates fit int32
 	}
 }
@@ -119,7 +122,7 @@ func (m *movingEntity) TickBlockEntity(r *world.Region, pos cube.Pos) {
 		return
 	}
 	if m.t.kind(b) != kindPiston {
-		m.place(r, pos)
+		m.settleAlone(r, pos)
 		return
 	}
 	if !m.loaded {
@@ -128,9 +131,51 @@ func (m *movingEntity) TickBlockEntity(r *world.Region, pos cube.Pos) {
 	m.loaded = false
 	if be, ok := r.BlockEntity(m.piston); ok {
 		if e, ok := be.(*pistonEntity); ok && !e.carries(pos, m.t.facingOf(b)) {
-			m.place(r, pos)
+			m.settleAlone(r, pos)
 		}
 	}
+}
+
+// arrive sets the block down where its piston's move ends: the liquid layer first, then
+// the block, as BDS. A block that holds water, carrying none, between two or more water
+// sources beside it comes in waterlogged.
+func (m *movingEntity) arrive(r *world.Region, pos cube.Pos) {
+	extra := m.liquid
+	if extra == m.t.blocks.Air() && m.t.water != m.t.blocks.Air() && m.waterBeside(r, pos) >= liquid.InfiniteSources {
+		extra = m.t.water
+	}
+	m.setLiquid(r, pos, extra)
+	m.place(r, pos)
+}
+
+// settleAlone sets the block down where it stands when its piston is gone: the block first,
+// then its liquid layer, the other way round from arrive, as BDS.
+func (m *movingEntity) settleAlone(r *world.Region, pos cube.Pos) {
+	m.place(r, pos)
+	m.setLiquid(r, pos, m.liquid)
+}
+
+// setLiquid puts extra in the liquid layer at pos, telling the neighbours; air does nothing.
+func (m *movingEntity) setLiquid(r *world.Region, pos cube.Pos, extra uint32) {
+	if extra != m.t.blocks.Air() && r.SetBlock(pos, 1, extra) {
+		r.UpdateNeighbours(pos)
+	}
+}
+
+// waterBeside counts the water sources the carried block could hold on the four sides of pos,
+// in either layer.
+func (m *movingEntity) waterBeside(r *world.Region, pos cube.Pos) int {
+	n := 0
+	for _, f := range pistonFaces[pistonHorizontal:] {
+		side := pos.Side(f)
+		for layer := range uint8(2) {
+			if b, ok := r.Block(side, layer); ok && r.HoldsLiquid(m.block, b) {
+				n++
+				break
+			}
+		}
+	}
+	return n
 }
 
 // place sets the block down with its block entity, and tells its neighbours.
@@ -180,14 +225,7 @@ func blockCompound(blocks *registry.Blocks, block uint32) map[string]any {
 
 // loadMoving brings back a saved moving block.
 func (t *Ticker) loadMoving(saved map[string]any) *movingEntity {
-	m := &movingEntity{t: t, block: t.blocks.Air(), loaded: true}
-	if c, ok := saved[tagMovingBlock].(map[string]any); ok {
-		name, _ := c[nbtkey.BlockName].(string)
-		states, _ := c[nbtkey.States].(map[string]any)
-		if id, ok := t.blocks.StateID(name, states); ok {
-			m.block = id
-		}
-	}
+	m := &movingEntity{t: t, block: t.savedBlock(saved[tagMovingBlock]), liquid: t.savedBlock(saved[tagMovingExtra]), loaded: true}
 	m.carried.saved, _ = saved[tagMovingEntity].(map[string]any)
 	x, _ := saved[tagPistonX].(int32)
 	y, _ := saved[tagPistonY].(int32)
@@ -196,6 +234,18 @@ func (t *Ticker) loadMoving(saved map[string]any) *movingEntity {
 	expanding, _ := saved[tagExpanding].(uint8)
 	m.expanding = expanding != 0
 	return m
+}
+
+// savedBlock is the block saved as blockCompound writes one, or air.
+func (t *Ticker) savedBlock(v any) uint32 {
+	if c, ok := v.(map[string]any); ok {
+		name, _ := c[nbtkey.BlockName].(string)
+		states, _ := c[nbtkey.States].(map[string]any)
+		if id, ok := t.blocks.StateID(name, states); ok {
+			return id
+		}
+	}
+	return t.blocks.Air()
 }
 
 // PistonProgress is how far out the arm of the piston whose block entity is be is, 0

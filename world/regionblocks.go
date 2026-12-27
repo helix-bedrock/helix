@@ -212,21 +212,21 @@ func (r *Region) keepWater(c *Chunk, pos cube.Pos, old, block uint32) {
 	air := r.d.conf.Blocks.Air()
 	extra, _ := r.Block(pos, 1)
 	switch {
-	case r.holdsLiquid(block, old):
+	case r.HoldsLiquid(block, old):
 		if extra != old {
 			r.set(c, pos, 1, old)
 			if t := r.d.conf.Ticker; t != nil {
 				t.Placed(r, pos, old, 1)
 			}
 		}
-	case extra != air && !r.holdsLiquid(block, extra):
+	case extra != air && !r.HoldsLiquid(block, extra):
 		r.set(c, pos, 1, air)
 	}
 }
 
-// holdsLiquid is BDS's test of block keeping liquid in its second layer: a block that
-// can contain liquid, and a water source.
-func (r *Region) holdsLiquid(block, liquid uint32) bool {
+// HoldsLiquid is BDS's test of block keeping liquid in its second layer: a block that
+// can contain liquid, and a water source. Runs: any.
+func (r *Region) HoldsLiquid(block, liquid uint32) bool {
 	blocks := r.d.conf.Blocks
 	if !blocks.Properties(block).CanContainLiquid || blocks.Properties(liquid).Material != registry.MaterialWater {
 		return false
