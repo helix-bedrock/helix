@@ -41,20 +41,20 @@ func TestCommandItem(t *testing.T) {
 		{"music_disc_cat", 0, "Music Disc"},
 		{"vex_armor_trim_smithing_template", 0, "Vex Armor Trim"},
 	} {
-		item, _, aux := commandItem(c.name, c.data, 1)
-		if got := ItemShownName(ItemStack{Name: item, Count: 1, Meta: aux}); got != c.shown {
-			t.Errorf("%s %d is %s %d, shown as %q, want %q", c.name, c.data, item, aux, got, c.shown)
+		name, _, aux := item.FromCommand(c.name, c.data, 1)
+		if got := ItemShownName(ItemStack{Name: name, Count: 1, Meta: aux}); got != c.shown {
+			t.Errorf("%s %d is %s %d, shown as %q, want %q", c.name, c.data, name, aux, got, c.shown)
 		}
 	}
-	if item, n, aux := commandItem("diamond_sword", 5, 3); item != "diamond_sword" && item != "minecraft:diamond_sword" || n != 3 || aux != 5 {
-		t.Errorf("a sword's damage became %s x%d %d", item, n, aux)
+	if name, n, aux := item.FromCommand("diamond_sword", 5, 3); name != "diamond_sword" && name != "minecraft:diamond_sword" || n != 3 || aux != 5 {
+		t.Errorf("a sword's damage became %s x%d %d", name, n, aux)
 	}
 }
 
 // TestOldItemNames makes an item of every old name in the item list.
 func TestOldItemNames(t *testing.T) {
 	h := craftTestPlayer(t, nil).s
-	names := commandItemNames()
+	names := item.CommandNames()
 	if names == nil {
 		t.Fatal("no old names")
 	}

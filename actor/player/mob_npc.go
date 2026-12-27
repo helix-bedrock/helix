@@ -73,7 +73,7 @@ func (t EntityTarget) NPC() *npc.State {
 // OpenDialogue shows the player the dialogue of an NPC: a scene, or for nil what the NPC says by itself.
 // Runs: anywhere.
 func (p *Player) OpenDialogue(t EntityTarget, sc *dialogue.Scene) {
-	pk := npcDialogue(t.UniqueID(), sc)
+	pk := dialogue.OpenPacket(t.UniqueID(), sc)
 	p.talk.mu.Lock()
 	p.talk.opened, p.talk.closeIn = &t, 0
 	p.talk.mu.Unlock()
@@ -88,25 +88,16 @@ func (p *Player) talkToNPC(o *Mob) bool {
 	if st == nil {
 		return false
 	}
-	pk := npcDialogue(o.entity.UniqueID(), nil)
+	pk := dialogue.OpenPacket(o.entity.UniqueID(), nil)
 	if tag := st.PlayerScene(p.uniqueID); tag != "" {
 		sc, ok := p.s.DialogueScene(tag)
 		if !ok {
 			return true
 		}
-		pk = npcDialogue(o.entity.UniqueID(), sc)
+		pk = dialogue.OpenPacket(o.entity.UniqueID(), sc)
 	}
 	p.Send(pk)
 	return true
-}
-
-// npcDialogue is the packet that opens an NPC's dialogue: a scene, or for nil what the NPC says by itself.
-func npcDialogue(npc int64, sc *dialogue.Scene) *packet.NPCDialogue {
-	pk := &packet.NPCDialogue{EntityUniqueID: uint64(npc), ActionType: packet.NPCDialogueActionOpen} //nolint:gosec // the ID's bits
-	if sc != nil {
-		pk.Dialogue, pk.SceneName, pk.NPCName, pk.ActionJSON = string(sc.Text), sc.Tag, string(sc.NPCName), sc.Actions.Packet()
-	}
-	return pk
 }
 
 // lookAtNPC tells the player what a click on the entity under their crosshair does if it is an NPC: change it
@@ -289,87 +280,11 @@ func (p *Player) InDialogueRange(t EntityTarget, d *world.Dimension) bool {
 	return math.Hypot(float64(off[0]), float64(off[2])) <= float64(d.SimulationDistance()*blocksInChunk)
 }
 
-// The keys an NPC saves its state under. BDS spells the text's so.
-const (
-	mobKeyNPCName    = "RawtextName"
-	mobKeyNPCText    = "InterativeText"
-	mobKeyNPCActions = "Actions"
-	mobKeyNPCScene   = "SceneName"
-	// mobKeyNPCPlayerScenes is a list with the scene of each player given one of their own.
-	mobKeyNPCPlayerScenes = "PlayerSceneMapping"
-	mobKeyNPCPlayer       = "PlayerID"
-	// mobKeyNPCOldSkin and mobKeyNPCOldPage are what old worlds have: the name of its skin, and the page
-	// its one button opened.
-	mobKeyNPCOldSkin = "SkinId"
-	mobKeyNPCOldPage = "Url"
-)
-
 // npcFields are the values an NPC saves.
-var npcFields = []mobField{
-	npcText(mobKeyNPCName, func(v *npc.Saved) *dialogue.Text { return &v.Name }),
-	npcText(mobKeyNPCText, func(v *npc.Saved) *dialogue.Text { return &v.Text }),
-	{mobKeyNPCActions, func(o *Mob) any { return o.m.NPC().Saved().Actions.Data() }, func(o *Mob, v any) {
-		text, _ := v.(string)
-		o.changeNPC(func(s *npc.Saved) { s.Actions = dialogue.SavedActions(text) })
-	}},
-	{mobKeyNPCScene, func(o *Mob) any {
-		if tag := o.m.NPC().Saved().Scene; tag != "" {
-			return tag
-		}
-		return nil
-	}, func(o *Mob, v any) {
-		tag, _ := v.(string)
-		o.changeNPC(func(s *npc.Saved) { s.Scene = tag })
-	}},
-	{mobKeyNPCPlayerScenes, func(o *Mob) any {
-		scenes := o.m.NPC().Saved().PlayerScenes
-		list := make([]any, 0, len(scenes))
-		for id, tag := range scenes {
-			list = append(list, map[string]any{mobKeyNPCPlayer: id, mobKeyNPCScene: tag})
-		}
-		return list
-	}, func(o *Mob, v any) {
-		list, _ := v.([]any)
-		scenes := map[int64]string{}
-		for _, e := range list {
-			m, _ := e.(map[string]any)
-			id, ok := m[mobKeyNPCPlayer].(int64)
-			if tag, _ := m[mobKeyNPCScene].(string); ok {
-				scenes[id] = tag
-			}
-		}
-		o.changeNPC(func(s *npc.Saved) { s.PlayerScenes = scenes })
-	}},
-	{mobKeyNPCOldSkin, unsaved, func(o *Mob, v any) {
-		name, _ := v.(string)
-		if i, ok := npc.OldSkin(name); ok {
-			o.m.NPC().SetSkin(i)
-		}
-	}},
-	{mobKeyNPCOldPage, unsaved, func(o *Mob, v any) {
-		if page, ok := v.(string); ok {
-			o.changeNPC(func(s *npc.Saved) { s.Actions = append(s.Actions, dialogue.OldPage(page)) })
-		}
-	}},
-}
-
-// unsaved is the value of a key that is only read, from old worlds.
-func unsaved(*Mob) any { return nil }
-
-// npcText is one of an NPC's texts, empty for a save without it.
-func npcText(key string, of func(v *npc.Saved) *dialogue.Text) mobField {
-	return mobField{key: key, save: func(o *Mob) any {
-		v := o.m.NPC().Saved()
-		return string(*of(&v))
-	}, load: func(o *Mob, v any) {
-		text, _ := v.(string)
-		o.changeNPC(func(s *npc.Saved) { *of(s) = dialogue.Text(text) })
-	}}
-}
-
-// changeNPC changes what is saved of an NPC being loaded.
-func (o *Mob) changeNPC(change func(v *npc.Saved)) {
-	v := o.m.NPC().Saved()
-	change(&v)
-	o.m.NPC().Restore(v)
-}
+var npcFields = func() []mobField {
+	list := make([]mobField, 0, len(npc.Fields))
+	for _, f := range npc.Fields {
+		list = append(list, mobField{f.Key, func(o *Mob) any { return f.Save(o.m.NPC()) }, func(o *Mob, v any) { f.Load(o.m.NPC(), v) }})
+	}
+	return list
+}()

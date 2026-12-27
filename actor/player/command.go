@@ -9,18 +9,19 @@ import (
 	"time"
 
 	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix-data/commandword"
+	"github.com/helix-bedrock/helix-data/data"
+	"github.com/helix-bedrock/helix-data/entityname"
+	"github.com/helix-bedrock/helix-data/identifier"
 	"github.com/helix-bedrock/helix/command"
 	"github.com/helix-bedrock/helix/game/gamerule"
+	"github.com/helix-bedrock/helix/game/item"
 	"github.com/helix-bedrock/helix/game/scoreboard"
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
-
-	"github.com/helix-bedrock/helix-data/commandword"
-	"github.com/helix-bedrock/helix-data/data"
-	"github.com/helix-bedrock/helix-data/entityname"
-	"github.com/helix-bedrock/helix-data/identifier"
 )
 
 // Commands is the server's command manager, for registering commands at boot. Vanilla
@@ -601,3 +602,35 @@ func handleCommandRequest(p *Player, pk *packet.CommandRequest) {
 	p.send(res)
 	p.flush()
 }
+
+// CommandItem is NewItem with the item a command names by name and data value. Runs: anywhere.
+func (s *Host) CommandItem(name string, count int, data int16) (ItemStack, bool) {
+	return s.NewItem(item.FromCommand(name, data, count))
+}
+
+// commandItemList is the item names clients are offered, as BDS's Item list has them: every item,
+// then the old names commands still take.
+func (h *Host) commandItemList() []string {
+	var items []string
+	// Block-only entries (MaxStack 0: double slabs, wall signs...) are not items, and
+	// BDS's Item list leaves them out. It leaves hidden items out too.
+	h.reg.Items.Each(func(t registry.ItemType) {
+		if t.MaxStack > 0 && !t.Hidden {
+			items = appendCommandNames(items, t.Name)
+		}
+	})
+	items = appendCommandNames(items, blockname.Air) // no item, but /replaceitem empties a slot with it
+	if old := item.CommandNames(); old != nil {
+		for _, name := range old.Listed {
+			items = appendCommandNames(items, name)
+		}
+		for _, name := range old.ListedShort {
+			items = append(items, identifier.Short(name))
+		}
+	}
+	return items
+}
+
+// ItemShownName is the name shown for an item nobody has renamed. Potions are all shown as
+// their water bottle. Runs: anywhere.
+func ItemShownName(s ItemStack) string { return registry.ShownItemName(s.Name, s.Meta) }

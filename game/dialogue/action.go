@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"regexp"
 	"strings"
+
+	"github.com/helix-bedrock/protocol/packet"
 )
 
 // Mode is when an action runs.
@@ -224,4 +226,13 @@ func (l Actions) write(indent string) string {
 		return ""
 	}
 	return b.String()
+}
+
+// OpenPacket is the packet that opens an NPC's dialogue: a scene, or for nil what the NPC says by itself.
+func OpenPacket(npc int64, sc *Scene) *packet.NPCDialogue {
+	pk := &packet.NPCDialogue{EntityUniqueID: uint64(npc), ActionType: packet.NPCDialogueActionOpen} //nolint:gosec // the ID's bits
+	if sc != nil {
+		pk.Dialogue, pk.SceneName, pk.NPCName, pk.ActionJSON = string(sc.Text), sc.Tag, string(sc.NPCName), sc.Actions.Packet()
+	}
+	return pk
 }
