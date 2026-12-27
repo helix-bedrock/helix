@@ -241,6 +241,8 @@ type Chunk struct {
 	// settleTries counts the ticks they were asked about.
 	settle      []chunk.ScheduledBlockUpdate
 	settleTries int
+	// settleSeen is the chunks beside it as they were when they were asked about last.
+	settleSeen settleSides
 }
 
 // New opens a dimension. Call Close to save and stop it.

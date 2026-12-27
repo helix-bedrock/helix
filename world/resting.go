@@ -435,7 +435,8 @@ type Settler interface {
 	Settle(pos mcdb.ChunkPos, col *chunk.Column, edge []chunk.ScheduledBlockUpdate) []chunk.ScheduledBlockUpdate
 	// SettleEdges runs on the chunk's ticks with the edge blocks Settle returned. It
 	// returns, in edge's array, those it cannot decide yet because the next chunk is not
-	// loaded; they are passed again on the chunk's next tick, for up to settleTicks ticks.
+	// loaded; they are passed again once a chunk beside it loaded or changed, for up to
+	// settleTicks ticks.
 	// Runs: owner of the region.
 	SettleEdges(r *Region, edge []chunk.ScheduledBlockUpdate) []chunk.ScheduledBlockUpdate
 }
@@ -472,7 +473,22 @@ var settleBufs = sync.Pool{New: func() any { return new([]chunk.ScheduledBlockUp
 // another region, and a block change there still wakes the liquid).
 const settleTicks = 200
 
-// settleEdges passes a chunk's waiting edge blocks to the Settler.
+// settleSides is a chunk's four side chunks as an answer of the Settler saw them: for each, its
+// version plus 1, or 0 while it is not loaded.
+type settleSides [4]uint64
+
+// settleSides returns the chunks beside pos as they are now. Runs: owner.
+func (r *Region) settleSides(pos mcdb.ChunkPos) (s settleSides) {
+	for i, side := range [len(s)]mcdb.ChunkPos{{-1, 0}, {1, 0}, {0, -1}, {0, 1}} {
+		if c, ok := r.chunks[mcdb.ChunkPos{pos[0] + side[0], pos[1] + side[1]}]; ok {
+			s[i] = c.version + 1
+		}
+	}
+	return s
+}
+
+// settleEdges passes a chunk's waiting edge blocks to the Settler. The answer depends only on
+// the chunks beside it, so while those stay as they were nothing is asked again.
 func (r *Region) settleEdges(c *Chunk) {
 	st := r.d.conf.Settler
 	if st == nil || c.settleTries >= settleTicks {
@@ -480,6 +496,11 @@ func (r *Region) settleEdges(c *Chunk) {
 		return
 	}
 	c.settleTries++
+	sides := r.settleSides(c.pos)
+	if c.settleTries > 1 && sides == c.settleSeen {
+		return
+	}
+	c.settleSeen = sides
 	c.settle = st.SettleEdges(r, c.settle)
 	if len(c.settle) == 0 {
 		c.settle = nil
