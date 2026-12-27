@@ -176,3 +176,20 @@ func TestClickWakesVillager(t *testing.T) {
 		}
 	})
 }
+
+// TestLooksAtTrader turns a player to a villager's face and away from it.
+func TestLooksAtTrader(t *testing.T) {
+	p, d, o := tradeScene(t)
+	runIn(t, d, func(r *world.Region) {
+		id := behavior.ID(p.entity.UniqueID())
+		face := o.m.AttachPos(1)
+		p.LookAt(mgl32.Vec3{face.X, face.Y + 0.343, face.Z})
+		if !o.m.LooksAtMe(id) {
+			t.Error("the player looks at the villager's face, not seen")
+		}
+		p.LookAt(p.entity.Position().Add(mgl32.Vec3{5, 0, 0}))
+		if o.m.LooksAtMe(id) {
+			t.Error("the player looks away, taken as looking")
+		}
+	})
+}

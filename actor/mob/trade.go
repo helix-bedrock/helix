@@ -3,6 +3,7 @@ package mob
 import (
 	"slices"
 
+	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/entity/componentname"
 	"github.com/helix-bedrock/entity/definition"
@@ -193,8 +194,35 @@ func (m *Mob) SetCarriedItem(it behavior.Item) {
 	m.do(op{kind: opCarried})
 }
 
-// LooksAtMe reports the player looking at the mob; the view test is not ported, so never.
-func (m *Mob) LooksAtMe(behavior.ID) bool { return false }
+// The view test of trade_interest.
+const (
+	// lookedAtRise is how far over the middle of the mob's box a player's view must meet it,
+	// about the face of a villager.
+	lookedAtRise = 0.343
+	// lookedAtSlack is how far off the view may be, for a player one block away; it shrinks
+	// with the distance.
+	lookedAtSlack = 0.02
+)
+
+// LooksAtMe reports the player looking at the mob's face with nothing in between.
+func (m *Mob) LooksAtMe(player behavior.ID) bool {
+	p := m.actor(player)
+	if p == nil || !p.Interacts() {
+		return false
+	}
+	head, face := p.AttachPos(attachHead), m.AttachPos(attachBody)
+	face.Y += lookedAtRise
+	to := mgl32.Vec3{face.X - head.X, face.Y - head.Y, face.Z - head.Z}
+	d := to.Len()
+	if d == 0 {
+		return false
+	}
+	view := behavior.ViewVector(p.HeadRotation())
+	if (mgl32.Vec3{view.X, view.Y, view.Z}).Dot(to.Mul(1/d)) <= 1-lookedAtSlack/d {
+		return false
+	}
+	return goalWorld{&m.v}.ClearLine(m.AttachPos(attachHead), head)
+}
 
 var _ behavior.TradeInterested = (*Mob)(nil)
 
