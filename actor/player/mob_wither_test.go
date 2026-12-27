@@ -241,10 +241,10 @@ func TestWitherSkullHitGivesWither(t *testing.T) {
 	for _, c := range []struct {
 		difficulty int32
 		ticks      int32
-	}{{2, 200}, {1, 0}} {
+	}{{DifficultyNormal, 200}, {DifficultyEasy, 0}, {DifficultyHard, 800}} {
 		onRegion(d, func(r *world.Region) {
 			cow.m.Effects().Remove(EffectWither)
-			p.s.level.Difficulty = c.difficulty
+			p.s.difficulty.Store(c.difficulty)
 			s := p.s.newProjectile(spec, cow.entity.Position(), mgl32.Vec3{1, 0, 0}, spec.Power, p)
 			s.entity = cow.entity
 			s.hitMob(cow, cow.entity.Position())

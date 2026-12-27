@@ -138,10 +138,10 @@ func (t *Projectile) giveHitEffects(give func(ActiveEffect)) {
 			continue
 		}
 		d := h.Normal
-		switch t.s.level.Difficulty {
-		case 1: // easy
+		switch t.s.Difficulty() {
+		case DifficultyEasy:
 			d = h.Easy
-		case 3: // hard
+		case DifficultyHard:
 			d = h.Hard
 		}
 		if d <= hitEffectMinTicks {
