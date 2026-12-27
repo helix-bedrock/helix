@@ -143,7 +143,8 @@ type Projectile struct {
 	// stuckPoint is where it was when it stuck, set while pointKnown. As BDS, it stays stuck
 	// while the block at stuckAt has a box there, even after a piston pushed it away from
 	// that block (helix-bedrock/helix#10). pointKnown is false for one loaded from disk until
-	// its first stuck tick, which takes where it is.
+	// its first stuck tick, which takes where it is. One that never stuck has BDS's default
+	// place: the block at the world origin and its corner (see heldBy).
 	stuckPoint mgl32.Vec3
 	pointKnown bool
 	shake      int32
@@ -239,7 +240,7 @@ func (s *Host) SpawnProjectile(w world.Place, spec ProjectileSpec, pos, dir mgl3
 // reaches its first AddActor (a thrown potion's type, its shooter).
 func (s *Host) newProjectile(spec ProjectileSpec, pos, dir mgl32.Vec3, speed float32, owner *Player) *Projectile {
 	uncertainty := max(spec.UncertaintyBase-spec.UncertaintyPerDifficulty*float32(s.Difficulty()), 0)
-	t := &Projectile{s: s, spec: spec, owner: owner, ownerID: behavior.NoID, slot: tridentNoSlot, global: owner != nil, vel: projectile.Aim(dir, speed, uncertainty), start: pos}
+	t := &Projectile{s: s, spec: spec, owner: owner, ownerID: behavior.NoID, slot: tridentNoSlot, global: owner != nil, pointKnown: true, vel: projectile.Aim(dir, speed, uncertainty), start: pos}
 	t.rot = projectile.Facing(t.vel)
 	return t
 }
@@ -489,6 +490,11 @@ func (t *Projectile) fly(r *world.Region, e *world.Entity) {
 	t.insideHoney(r, e)
 	if t.loose {
 		t.loose = false
+		if !t.spec.Stick {
+			// Lying down again is a hit that sticks it; any other one meets the block with
+			// its next ray (helix-bedrock/helix#71).
+			return
+		}
 		// As BDS, it lies down again only where the ray of its next move meets a block right
 		// where it is, as on the top of the block it lay on; one a piston lifted into a block
 		// flies on and falls out of it (helix-bedrock/helix#70).

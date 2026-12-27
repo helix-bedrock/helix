@@ -27,6 +27,12 @@ func (t *Projectile) lie(at cube.Pos, pos mgl32.Vec3) {
 	t.stuckPoint, t.pointKnown = pos, true
 }
 
+// ground stops it on the ground as BDS's piston does: unlike lie it keeps the place it last
+// stuck in, which only a hit that sticks it writes.
+func (t *Projectile) ground() {
+	t.stuck, t.vel, t.planned, t.struck = true, mgl32.Vec3{}, false, false
+}
+
 // tickStuck is a stuck one's tick: its block may fall away under it (stuckIn), it falls again
 // when its block no longer holds it, is gone after projectileLife (see staysStuck), and a
 // player touching it may pick it up.
@@ -136,29 +142,13 @@ func (t *Projectile) restsOn(r *world.Region, pos mgl32.Vec3) (cube.Pos, bool) {
 	return block, hit && at == 0
 }
 
-// holderAt finds a block whose collision box holds pos (faces count), looking first at the
-// block it is stuck in, then at the one pos is in and those around it.
-func (t *Projectile) holderAt(r *world.Region, pos mgl32.Vec3) (cube.Pos, bool) {
-	if t.heldIn(r, t.stuckAt, pos) {
-		return t.stuckAt, true
-	}
-	in := world.BlockAt(pos)
-	for _, d := range holderOrder {
-		if at := in.Add(d); t.heldIn(r, at, pos) {
-			return at, true
-		}
-	}
-	return cube.Pos{}, false
-}
-
 // heldBy reports whether the block it is stuck in still has a collision box where it
 // stuck, as BDS: not where it is now, which a piston may have moved it from.
 func (t *Projectile) heldBy(r *world.Region) bool {
-	pos := t.stuckPoint
-	if _, ok := r.Block(t.stuckAt, 0); !ok {
-		return true
-	}
-	return t.heldIn(r, t.stuckAt, pos)
+	// One never stuck in a block has BDS's default place, the block at the world origin and
+	// its corner. A place not loaded holds nothing, as BDS reads air there; the chunk is
+	// never loaded for it.
+	return t.heldIn(r, t.stuckAt, t.stuckPoint)
 }
 
 // heldIn reports whether the block at at has a collision box holding pos, as the block
@@ -212,16 +202,11 @@ func (s *Host) stuckIn(r *world.Region, pos cube.Pos) {
 	}
 }
 
-// holderOrder is where holderAt looks around the block a point is in: that block, the one
-// below (a projectile lying on the floor), then the sides and the one above.
-var holderOrder = [...]cube.Pos{{0, 0, 0}, {0, -1, 0}, {-1, 0, 0}, {1, 0, 0}, {0, 0, -1}, {0, 0, 1}, {0, 1, 0}}
-
 // PistonGround sets e on or off the ground if it is a projectile whose box touches lo..hi
 // (faces count), as BDS's piston sets its on ground flag. Off (a piston starting to retract):
 // a stuck one flies this tick, so one lying in a mob hits it. On (a piston staying
-// extended): a flying one stops, stuck where a block holds it, else it falls again on its
-// next tick, as BDS's next ground check finds nothing under it. Runs: owner of the entity's
-// region.
+// extended): a flying one stops and stays where its stuck place still holds it (see heldBy),
+// else it falls again on its next tick, as BDS. Runs: owner of the entity's region.
 func (s *Host) PistonGround(r *world.Region, e *world.Entity, lo, hi mgl32.Vec3, onGround bool) {
 	t, ok := e.Owner().(*Projectile)
 	if !ok || t.gone || t.stuck == onGround {
@@ -233,11 +218,7 @@ func (s *Host) PistonGround(r *world.Region, e *world.Entity, lo, hi mgl32.Vec3,
 	}
 	pos := e.Position()
 	if onGround {
-		at, held := t.holderAt(r, pos)
-		if !held {
-			at = world.BlockAt(pos)
-		}
-		t.lie(at, pos)
+		t.ground()
 	} else {
 		t.loosen()
 	}
