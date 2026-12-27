@@ -568,6 +568,9 @@ func (m *Mob) ActorEvent(_ *mob.Mob, id int) {
 // does nothing yet. False if it was not aimed at a mob.
 func (p *Player) useOnMob(d *protocol.UseItemOnEntityTransactionData) bool {
 	o := p.mobNear(d.TargetEntityRuntimeID)
+	if o == nil && d.ActionType == protocol.UseItemOnEntityActionInteract {
+		o = p.dyingOrLiveNPC(d.TargetEntityRuntimeID)
+	}
 	if o == nil {
 		return false
 	}

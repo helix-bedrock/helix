@@ -34,8 +34,9 @@ type dialogueState struct {
 	// closes is the NPC whose dialogue closes in closeIn ticks, 0 for none.
 	closes  int64
 	closeIn int
-	// offered is what the player was told a click on the NPC under their crosshair does. Runs: the
-	// player's region.
+	// over is the runtime ID of the NPC under the player's crosshair, 0 for none, and offered what the player
+	// was told a click on it does. Runs: the player's region.
+	over    uint64
 	offered string
 }
 
@@ -80,19 +81,15 @@ func (p *Player) OpenDialogue(t EntityTarget, sc *dialogue.Scene) {
 }
 
 // talkToNPC shows the player what an NPC says when they click it, false for a mob that is none: the scene it
-// has for the player alone, or else what it says by itself. A scene no pack has any more shows nothing.
-// Runs: the mob's region.
+// has for the player alone, or else what it says by itself, which is what a scene given for everybody left it
+// with. A scene no pack has any more shows nothing. Runs: the mob's region.
 func (p *Player) talkToNPC(o *Mob) bool {
 	st := o.m.NPC()
 	if st == nil {
 		return false
 	}
-	tag := st.PlayerScene(p.uniqueID)
-	if tag == "" {
-		tag = st.Saved().Scene
-	}
 	pk := npcDialogue(o.entity.UniqueID(), nil)
-	if tag != "" {
+	if tag := st.PlayerScene(p.uniqueID); tag != "" {
 		sc, ok := p.s.DialogueScene(tag)
 		if !ok {
 			return true
@@ -113,11 +110,12 @@ func npcDialogue(npc int64, sc *dialogue.Scene) *packet.NPCDialogue {
 }
 
 // lookAtNPC tells the player what a click on the entity under their crosshair does if it is an NPC: change it
-// or talk to it. Looking away takes the words back.
+// or talk to it. Looking away takes the words back, and so does the NPC when it goes.
 func (p *Player) lookAtNPC(id uint64) {
 	var text string
-	if o := p.mobNear(id); o != nil && o.m.NPC() != nil {
-		text = npc.KeyTalk
+	p.talk.over = 0
+	if p.dyingOrLiveNPC(id) != nil {
+		p.talk.over, text = id, npc.KeyTalk
 		if p.worldBuilder() {
 			text = npc.KeyEdit
 		}
@@ -129,10 +127,22 @@ func (p *Player) lookAtNPC(id uint64) {
 	p.Send(&packet.SetActorData{EntityRuntimeID: p.runtimeID, EntityMetadata: map[uint32]any{protocol.EntityDataKeyInteractText: text}})
 }
 
-// tickDialogue closes the dialogue whose button was pressed, once its time has come. Runs: the player's
-// region.
+// dyingOrLiveNPC is the NPC with a runtime ID near the player, nil for none. One that dies still talks until
+// it is gone.
+func (p *Player) dyingOrLiveNPC(id uint64) *Mob {
+	if o := p.mobIn(id, attackScan); o != nil && o.m.NPC() != nil {
+		return o
+	}
+	return nil
+}
+
+// tickDialogue closes the dialogue whose button was pressed, once its time has come, and tells the player when
+// a click on the NPC under their crosshair does something else than before. Runs: the player's region.
 func (p *Player) tickDialogue() {
 	d := &p.talk
+	if d.over != 0 {
+		p.lookAtNPC(d.over)
+	}
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	if d.closeIn == 0 {
