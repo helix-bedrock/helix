@@ -34,10 +34,10 @@ func (m *Mob) AfterArmor(_ *mob.Mob, v float32, cause int, by behavior.ID) float
 	return m.absorb(m.effectResist(v, c), c)
 }
 
-// An evoker's own armour points, and the most its worn armour adds to them.
+// An evoker's own armour points, and the most worn armour adds to a mob's own points.
 const (
-	evokerArmor    = 2
-	evokerArmorCap = 18
+	evokerArmor = 2
+	ownArmorCap = 18
 )
 
 // armourShare takes the helmet and the worn armour points off v.
@@ -55,8 +55,8 @@ func (m *Mob) armourShare(v float32, c DamageCause) float32 {
 			}
 		}
 	}
-	if m.class().thickSkin {
-		armor = min(armor, evokerArmorCap) + evokerArmor
+	if own := m.class().ownArmor; own > 0 {
+		armor = min(armor, ownArmorCap) + own
 	}
 	if a, ok := m.m.ShulkerArmor(); ok {
 		// A shulker's shell is its armour, whatever it wears.

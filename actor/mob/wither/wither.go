@@ -94,6 +94,10 @@ const (
 	sideShotTicks = 40
 )
 
+// Armor is the wither's own armour points: every hit that armour stops is cut by them, in both
+// halves of the fight, as measured on BDS 1.26.70 (320 leaves 309.76, 5 leaves 4.7).
+const Armor = 4
+
 // The wither's save tags, BDS's.
 const (
 	// TagSpawn is the charge-up left.

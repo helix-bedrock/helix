@@ -2,6 +2,7 @@ package player
 
 import (
 	"fmt"
+	"math"
 	"testing"
 
 	"github.com/go-gl/mathgl/mgl32"
@@ -257,4 +258,27 @@ func TestWitherSkullHitGivesWither(t *testing.T) {
 			}
 		})
 	}
+}
+
+// TestWitherOwnArmour checks the wither's own armour points as measured on BDS 1.26.70: a hit
+// of 5 leaves 4.7, one of 320 leaves 309.76, magic passes it whole.
+func TestWitherOwnArmour(t *testing.T) {
+	t.Parallel()
+	p, d, y := cartWorld(t, blockname.Stone, nil)
+	p.s.setUpMobs()
+	o, ok := p.s.SpawnMob(d, entityname.Wither, mgl32.Vec3{4.5, float32(y + 1), 4.5}, 0)
+	if !ok {
+		t.Fatal("no wither")
+	}
+	waitRegion(t, d, func(*world.Region) bool { return o.entity.Region() != nil })
+	onRegion(d, func(*world.Region) {
+		for _, c := range []struct {
+			hit, want float32
+			cause     DamageCause
+		}{{5, 4.7, DamageEntityAttack}, {320, 309.76, DamageEntityAttack}, {5, 5, DamageMagic}} {
+			if got := o.AfterArmor(o.m, c.hit, int(c.cause), behavior.NoID); math.Abs(float64(got-c.want)) > 1e-3 {
+				t.Errorf("hit %v of cause %d leaves %v, want %v", c.hit, c.cause, got, c.want)
+			}
+		}
+	})
 }

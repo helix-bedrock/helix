@@ -5,6 +5,7 @@ import (
 
 	"github.com/helix-bedrock/helix-data/entityname"
 	"github.com/helix-bedrock/helix/actor/mob"
+	"github.com/helix-bedrock/helix/actor/mob/wither"
 )
 
 // mobClass is what one mob type does by itself, beside what its definition file says. The zero
@@ -20,8 +21,9 @@ type mobClass struct {
 	refusesArrowEffects bool
 	// stopsShields makes every hit put a shield on cooldown, as an axe's does.
 	stopsShields bool
-	// thickSkin adds evokerArmor to the armour worn, which counts up to evokerArmorCap.
-	thickSkin bool
+	// ownArmor is armour points of its own, added to the armour worn, which then counts up
+	// to ownArmorCap.
+	ownArmor float32
 	// witchArmour replaces the protection enchantments' share by the witch's own reduction.
 	witchArmour bool
 	// componentsOnly leaves a right click to the components: no trade, gift or container.
@@ -69,7 +71,8 @@ var mobClasses = map[string]mobClass{
 	entityname.Enderman:         {dropChances: &endermanDrops, refusesArrowEffects: true},
 	entityname.Vex:              {dropChances: &vexDrops},
 	entityname.Witch:            {firesFromDrop: true, witchArmour: true},
-	entityname.EvocationIllager: {thickSkin: true},
+	entityname.EvocationIllager: {ownArmor: evokerArmor},
+	entityname.Wither:           {ownArmor: wither.Armor},
 	entityname.Warden:           {stopsShields: true},
 	entityname.Piglin:           {componentsOnly: true},
 	entityname.PiglinBrute:      {componentsOnly: true},
