@@ -129,12 +129,16 @@ func TestClusterNeedsAHolder(t *testing.T) {
 		if held.MayPlace(r, at, crystal("east"), cube.FaceEast) {
 			t.Error("an ice crystal was allowed above a dirt path")
 		}
-		// Losing the block it grows from breaks it.
+		// Losing the block it grows from breaks it, a queued tick later.
 		fell := false
-		ticker := attach.NewTicker(held, func(*world.Region, cube.Pos, uint32) { fell = true }, nil)
+		ticker := attach.NewTicker(held, func(*world.Region, cube.Pos, uint32) { fell = true }, w.circuits)
 		place(r, at, crystal("east"))
 		place(r, holder, w.state(t, "minecraft:air", nil))
 		ticker.NeighbourChanged(r, at, holder, crystal("east"), 0)
+		if fell {
+			t.Error("an ice crystal broke before its queued tick")
+		}
+		ticker.QueuedTick(r, at, crystal("east"))
 		if !fell {
 			t.Error("an ice crystal stayed without its holder")
 		}

@@ -587,15 +587,12 @@ func NewTicker(table *Table, fall FallFunc, next world.BlockTicker) *Ticker {
 	return &Ticker{BlockTicker: next, table: table, fall: fall}
 }
 
-// NeighbourChanged breaks a block whose holder is gone: at once when another block changed, a tick
-// later when from is its own place, as for one that was copied there.
+// NeighbourChanged has a block whose holder is gone break a tick later, as BDS queues it, so a
+// holder that is only moving away (a slime block a piston pushes, with a carpet on it) is back in
+// place by then: the block looks again in QueuedTick.
 func (t *Ticker) NeighbourChanged(r *world.Region, pos, from cube.Pos, block uint32, layer uint8) {
 	if layer == 0 {
 		survives := t.table.Survives(r, pos, from, block)
-		if !survives && from != pos {
-			t.fall(r, pos, block)
-			return
-		}
 		// The circuit has a lever look when its holder changed; one that was copied looks as well.
 		if !survives || from == pos && t.table.isLever(block) && !t.table.LeverHeld(r, pos, block) {
 			r.ScheduleTick(pos, block, settleDelay, 0)
@@ -683,8 +680,7 @@ func (t *Table) notAir(r *world.Region, pos cube.Pos) bool {
 
 // isCake reports whether name is a cake or a candle cake. A cake's and a candle
 // cake's canSurvive need a solid material below; both
-// mayPlace and neighborChanged ask it. BDS breaks the block on a tick it schedules then
-// (one tick); Helix breaks it at once.
+// mayPlace and neighborChanged ask it; the break waits a queued tick, as for every block here.
 func isCake(name string) bool {
 	return name == blockname.Cake || blockfamily.CandleCake.Has(name)
 }
