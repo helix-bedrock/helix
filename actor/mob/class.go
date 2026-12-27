@@ -53,7 +53,8 @@ type class struct {
 	// landSize is the size a slime must be above to be heard landing.
 	landSize int32
 
-	// voidTakes: damage of the void removes it at once, whatever its damage sensor says.
+	// voidTakes: damage of the void, and self destruction that would not kill it, removes it at once,
+	// whatever its damage sensor says.
 	voidTakes bool
 	// horns: it carries a goat's horns, and may be a screaming goat.
 	horns bool

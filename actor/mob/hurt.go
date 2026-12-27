@@ -46,7 +46,7 @@ func (m *Mob) hurt(amount float32, by behavior.ID, cause int, tick uint64, mode 
 	if m.Dead() || amount <= 0 && !harmless || m.parrotShielded(cause) {
 		return 0
 	}
-	if m.class.voidTakes && cause == CauseVoid {
+	if m.class.voidTakes && (cause == CauseVoid || cause == CauseSelfDestruct && amount < m.hp.Value()) {
 		m.Remove()
 		return 0
 	}
