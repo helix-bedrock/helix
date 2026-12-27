@@ -57,9 +57,10 @@ var (
 // healthBoostName is the Health Boost modifier's name, as BDS labels it.
 const healthBoostName = "HealthBoost"
 
-// newHealth is the health attribute at full health hp: free (hurts and heals set it).
-func newHealth(hp float32) attribute.Instance {
-	return attribute.New(attribute.Health, 0, hp, hp, true)
+// newHealth is the health attribute before the mob's component is read, free (hurts and heals set it): a mob
+// without the component, such as an NPC, keeps it.
+func newHealth() attribute.Instance {
+	return attribute.New(attribute.Health, 0, defaultHealth, math.MaxFloat32, true)
 }
 
 // newMovement is the movement attribute before the mob's component is read: BDS's base of

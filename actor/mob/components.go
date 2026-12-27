@@ -110,7 +110,7 @@ func (m *Mob) readJump(comps definition.Group) {
 
 // presetHealth gives a new mob its definition's fixed health before its components are
 // first read on its first tick: BDS builds an actor's components as it is made, so its
-// health is its own from the start (a creeper reads 20, never the default 10). A rolled
+// health is its own from the start (a creeper reads 20, never the default of a mob without one). A rolled
 // range is left to that first read, which draws it once.
 func (m *Mob) presetHealth(def *definition.Definition) {
 	l, ok := limits(def.Components[attribute.Health])
