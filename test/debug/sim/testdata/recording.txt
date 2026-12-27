@@ -1,0 +1,289 @@
+alpha -- chat
+  Text 1
+    1 "alpha" "hello" []
+alpha -- say, me, tell
+  Text 2
+    8 "Server" "[Server] all" []
+    1 "" "* Server waves" []
+alpha -- titles
+  SetTitle 1
+    2 "big"
+  Text 1
+    10 "" "{\"rawtext\":[{\"text\":\"raw\"}]}" []
+alpha -- join
+  AddPlayer 1
+    charlie
+  MobArmourEquipment 1
+  MobEquipment 1
+  PlayerList 1
+    charlie
+  Text 1
+    2 "" "§e%multiplayer.player.joined" ["charlie"]
+  UpdateAbilities 1
+  UpdateAdventureSettings 1
+alpha -- join and leave
+  PlayerList 1
+  RemoveActor 1
+  Text 1
+    2 "" "§e%multiplayer.player.left" ["charlie"]
+alpha -- time
+  SyncWorldClocks 1
+alpha -- weather
+  LevelEvent 2
+    3001
+    3002
+alpha -- weather ends
+  LevelEvent 2
+    3003
+    3004
+alpha -- game rules
+  GameRulesChanged 2
+    showCoordinates=true
+    keepInventory=true
+alpha -- difficulty
+  SetDifficulty 2
+    3
+    1
+alpha -- scoreboard
+  RemoveObjective 1
+  SetDisplayObjective 1
+    sidebar points Points
+  SetScore 5
+    points=3
+    points=5
+    points=2
+    points=0
+    points=0
+  UpdateSoftEnum 2
+alpha -- world spawn
+  SetSpawnPosition 1
+    1 [4 -60 4]
+alpha -- operator
+  UpdateAbilities 2
+alpha -- game mode
+  Text 2
+    10 "" "{\"rawtext\":[{\"translate\":\"gameMode.changed\",\"with\":{\"rawtext\":[{\"text\":\"%createWorldScreen.gameMode.creative\"}]}}]}\n" []
+    10 "" "{\"rawtext\":[{\"translate\":\"gameMode.changed\",\"with\":{\"rawtext\":[{\"text\":\"%createWorldScreen.gameMode.survival\"}]}}]}\n" []
+  UpdateAbilities 2
+  UpdatePlayerGameType 2
+alpha -- effect, experience
+  MobEffect 1
+alpha -- sounds
+  PlaySound 1
+    random.orb
+alpha -- blocks
+  UpdateBlock 10
+alpha -- redstone
+  UpdateBlock 2
+alpha -- redstone off
+  UpdateBlock 2
+alpha -- stand
+  AddActor 1
+    minecraft:armor_stand
+alpha -- stand dies
+  MobArmourEquipment 1
+  MobEquipment 2
+  RemoveActor 1
+alpha -- arrow
+  ActorEvent 1
+    39
+  AddActor 1
+    minecraft:arrow
+  LevelSoundEvent 1
+    bow.hit minecraft:arrow
+alpha -- explosion
+  ActorEvent
+  AddActor
+  GameRulesChanged
+  LevelEvent
+  LevelEventGeneric
+  LevelSoundEvent
+  RemoveActor
+  UpdateBlock
+alpha -- boss bar
+  AddActor 1
+    minecraft:wither
+  BossEvent 1
+    0 "entity.wither.name"
+  LevelSoundEvent 1
+    spawn minecraft:wither
+alpha -- boss bar ends
+  ActorEvent 2
+    2
+    3
+  BossEvent 10
+    0 "entity.wither.name"
+    0 "entity.wither.name"
+    0 "entity.wither.name"
+    0 "entity.wither.name"
+    0 "entity.wither.name"
+    0 "entity.wither.name"
+    0 "entity.wither.name"
+    0 "entity.wither.name"
+    0 "entity.wither.name"
+    0 "entity.wither.name"
+  GameRulesChanged 1
+    doMobLoot=false
+  LevelEvent 1
+    2025
+  LevelEventGeneric 1
+  LevelSoundEvent 2
+    death minecraft:wither
+    explode 
+  RemoveActor 1
+alpha -- death
+  ActorEvent 2
+    2
+    3
+  Text 1
+    2 "" "death.attack.generic" ["bravo"]
+alpha -- selectors
+  RemoveActor 1
+  Text 1
+    7 "Server" "found" []
+bravo -- chat
+  Text 1
+    1 "alpha" "hello" []
+bravo -- say, me, tell
+  Text 3
+    8 "Server" "[Server] all" []
+    1 "" "* Server waves" []
+    7 "Server" "only you" []
+bravo -- titles
+  SetTitle 2
+    2 "big"
+    4 "small"
+  Text 1
+    10 "" "{\"rawtext\":[{\"text\":\"raw\"}]}" []
+bravo -- join
+  AddPlayer 1
+    charlie
+  MobArmourEquipment 1
+  MobEquipment 1
+  PlayerList 1
+    charlie
+  Text 1
+    2 "" "§e%multiplayer.player.joined" ["charlie"]
+  UpdateAbilities 1
+  UpdateAdventureSettings 1
+bravo -- join and leave
+  PlayerList 1
+  RemoveActor 1
+  Text 1
+    2 "" "§e%multiplayer.player.left" ["charlie"]
+bravo -- time
+  SyncWorldClocks 1
+bravo -- weather
+  LevelEvent 2
+    3001
+    3002
+bravo -- weather ends
+  LevelEvent 2
+    3003
+    3004
+bravo -- game rules
+  GameRulesChanged 2
+    showCoordinates=true
+    keepInventory=true
+bravo -- difficulty
+  SetDifficulty 2
+    3
+    1
+bravo -- scoreboard
+  RemoveObjective 1
+  SetDisplayObjective 1
+    sidebar points Points
+  SetScore 5
+    points=3
+    points=5
+    points=2
+    points=0
+    points=0
+  UpdateSoftEnum 2
+bravo -- world spawn
+  SetSpawnPosition 1
+    1 [4 -60 4]
+bravo -- operator
+  Text 2
+    10 "" "{\"rawtext\":[{\"translate\":\"commands.op.message\",\"with\":{\"rawtext\":null}}]}\n" []
+    10 "" "{\"rawtext\":[{\"translate\":\"commands.deop.message\",\"with\":{\"rawtext\":null}}]}\n" []
+  UpdateAbilities 2
+bravo -- game mode
+  UpdateAbilities 2
+  UpdatePlayerGameType 2
+bravo -- effect, experience
+bravo -- sounds
+  PlaySound 2
+    random.orb
+    note.pling
+bravo -- blocks
+  UpdateBlock 10
+bravo -- redstone
+  UpdateBlock 2
+bravo -- redstone off
+  UpdateBlock 2
+bravo -- stand
+  AddActor 1
+    minecraft:armor_stand
+bravo -- stand dies
+  MobArmourEquipment 1
+  MobEquipment 2
+  RemoveActor 1
+bravo -- arrow
+  ActorEvent 1
+    39
+  AddActor 1
+    minecraft:arrow
+  LevelSoundEvent 1
+    bow.hit minecraft:arrow
+bravo -- explosion
+  ActorEvent
+  AddActor
+  GameRulesChanged
+  LevelEvent
+  LevelEventGeneric
+  LevelSoundEvent
+  RemoveActor
+  UpdateBlock
+bravo -- boss bar
+  AddActor 1
+    minecraft:wither
+  BossEvent 1
+    0 "entity.wither.name"
+  LevelSoundEvent 1
+    spawn minecraft:wither
+bravo -- boss bar ends
+  ActorEvent 2
+    2
+    3
+  BossEvent 10
+    0 "entity.wither.name"
+    0 "entity.wither.name"
+    0 "entity.wither.name"
+    0 "entity.wither.name"
+    0 "entity.wither.name"
+    0 "entity.wither.name"
+    0 "entity.wither.name"
+    0 "entity.wither.name"
+    0 "entity.wither.name"
+    0 "entity.wither.name"
+  GameRulesChanged 1
+    doMobLoot=false
+  LevelEvent 1
+    2025
+  LevelEventGeneric 1
+  LevelSoundEvent 2
+    death minecraft:wither
+    explode 
+  RemoveActor 1
+bravo -- death
+  ActorEvent 2
+    2
+    3
+  DeathInfo 1
+  Event 1
+  Respawn 1
+  Text 1
+    2 "" "death.attack.generic" ["bravo"]
+bravo -- selectors
+  RemoveActor 1
