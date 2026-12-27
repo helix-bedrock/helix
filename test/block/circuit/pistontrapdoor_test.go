@@ -94,12 +94,89 @@ type trapdoorWant struct {
 	along, y float32
 	// fell is set when the trident has fallen out of the scene.
 	fell bool
+	// straight is set when it fell straight down at along.
+	straight bool
+}
+
+// trapdoorStep is one step of the scene: a piston powered or unpowered, and where BDS has
+// the tridents 30 ticks later.
+type trapdoorStep struct {
+	what string
+	// first is set when the step powers the first piston, not the second.
+	first bool
+	// block is what is put at the piston's power: a redstone block or air.
+	block string
+	want  func(l trapdoorLane) trapdoorWant
+	// fresh is where BDS has the trident put on the trapdoor after the first pull, nil
+	// before it is there.
+	fresh func(l trapdoorLane) trapdoorWant
 }
 
 // TestPistonTridentOnTrapdoor checks the setup of helix-bedrock/helix#70 against BDS 1.26.70
 // (script add-on, every tick logged): a trident stuck in a trapdoor, which the second piston's
 // slime column pulls over to the concrete and the first piston lifts.
 func TestPistonTridentOnTrapdoor(t *testing.T) {
+	runTrapdoorScene(t, append(trapdoorPull(), []trapdoorStep{
+		{"first piston lifts the concrete", true, blockname.Air, func(l trapdoorLane) trapdoorWant {
+			if l.back {
+				return trapdoorWant{along: 0, y: 1}
+			}
+			return trapdoorWant{along: 0.375, y: trapdoorStuck}
+		}, func(trapdoorLane) trapdoorWant { return trapdoorWant{along: trapdoorOff, y: trapdoorStuck} }},
+		{"second piston pushes the slime", false, blockname.RedstoneBlock, func(l trapdoorLane) trapdoorWant {
+			if l.back {
+				return trapdoorWant{along: 0, y: 1}
+			}
+			return trapdoorWant{fell: true}
+		}, func(trapdoorLane) trapdoorWant { return trapdoorWant{fell: true} }},
+		{"second piston pulls the slime again", false, blockname.Air, func(l trapdoorLane) trapdoorWant {
+			if l.back {
+				return trapdoorWant{along: 1.125, y: 1}
+			}
+			return trapdoorWant{fell: true}
+		}, func(trapdoorLane) trapdoorWant { return trapdoorWant{fell: true} }},
+		{"second piston pushes the slime again", false, blockname.RedstoneBlock, func(l trapdoorLane) trapdoorWant {
+			if l.back {
+				return trapdoorWant{along: 3.125, y: 1}
+			}
+			return trapdoorWant{fell: true}
+		}, func(trapdoorLane) trapdoorWant { return trapdoorWant{fell: true} }},
+	}...))
+}
+
+// TestPistonTridentPushedBack is helix-bedrock/helix#70's third report against BDS 1.26.70:
+// the second piston pulls the slime and trapdoor, a new trident goes onto the trapdoor, and
+// the second piston pushes them back with the first piston never moved. The moving slime
+// block stops every trident at its back face, so none is thrown: all fall straight down.
+func TestPistonTridentPushedBack(t *testing.T) {
+	// slimeBack is where BDS has every trident: its box against the moving slime's back face.
+	const slimeBack = 0.875
+	fall := func(trapdoorLane) trapdoorWant { return trapdoorWant{along: slimeBack, fell: true, straight: true} }
+	runTrapdoorScene(t, append(trapdoorPull(), trapdoorStep{"second piston pushes the slime back", false, blockname.RedstoneBlock, fall, fall}))
+}
+
+// trapdoorStuck is the height of a trident stuck in the trapdoor's top.
+const trapdoorStuck = 0.183
+
+// trapdoorPull is the start of every scene: the second piston extends, then pulls the slime
+// and trapdoor over to the concrete. A new trident goes onto the trapdoor after it.
+func trapdoorPull() []trapdoorStep {
+	return []trapdoorStep{
+		{"second piston extends", false, blockname.RedstoneBlock, func(trapdoorLane) trapdoorWant {
+			return trapdoorWant{along: 1 + trapdoorOff, y: trapdoorStuck}
+		}, nil},
+		{"second piston pulls the slime", false, blockname.Air, func(l trapdoorLane) trapdoorWant {
+			if l.back {
+				return trapdoorWant{along: 0, y: trapdoorStuck}
+			}
+			return trapdoorWant{along: 0.375, y: trapdoorStuck}
+		}, nil},
+	}
+}
+
+// runTrapdoorScene builds the scene in all four directions, throws the tridents and runs
+// steps, checking each against BDS.
+func runTrapdoorScene(t *testing.T, steps []trapdoorStep) {
 	s, _ := servertest.Run(t, servertest.Config(t))
 	d := s.Host().Overworld()
 	ticket := d.KeepLoaded(world.Radius(16, 8, 16), true)
@@ -228,13 +305,13 @@ func TestPistonTridentOnTrapdoor(t *testing.T) {
 			run(func(*world.Region) { p = set[i].Position() })
 			w := want(l)
 			fell := p[1] < oy-1
-			if fell != w.fell || !w.fell && (math.Abs(float64(l.along(p)-w.along)) > 1e-3 || math.Abs(float64(p[1]-oy-w.y)) > 1e-2) {
+			miss := math.Abs(float64(l.along(p) - w.along))
+			if fell != w.fell || (!w.fell || w.straight) && miss > 1e-3 || !w.fell && math.Abs(float64(p[1]-oy-w.y)) > 1e-2 {
 				t.Errorf("%s: %s trident at %.3f, y %.3f; want %+v\n%s", what, l.name, l.along(p), p[1]-oy, w, strings.Join(trace[max(len(trace)-30, 0):], "\n"))
 			}
 		}
 	}
-	// stuck is the trident stuck in the trapdoor's top.
-	const stuck = 0.183
+	const stuck = trapdoorStuck
 	// sideOpenAcross and sideUnderAcross are where across the lane BDS has the side throws
 	// stuck.
 	const sideOpenAcross, sideUnderAcross = 0.563, 0.590
@@ -242,52 +319,15 @@ func TestPistonTridentOnTrapdoor(t *testing.T) {
 	check("stuck", tridents, func(trapdoorLane) trapdoorWant { return trapdoorWant{along: 1 + off, y: stuck} })
 	check("stuck (side throw)", sideFirst, func(trapdoorLane) trapdoorWant { return trapdoorWant{along: 1 + off, y: stuck} })
 	checkAcross("stuck (side throw)", sideFirst, sideOpenAcross)
-	steps := []struct {
-		what  string
-		power func(trapdoorLane) cube.Pos
-		block string
-		want  func(l trapdoorLane) trapdoorWant
-		// fresh is where BDS has the trident put on the trapdoor after the first pull, nil
-		// before it is there.
-		fresh func(l trapdoorLane) trapdoorWant
-	}{
-		{"second piston extends", secondPower, blockname.RedstoneBlock, func(trapdoorLane) trapdoorWant { return trapdoorWant{along: 1 + off, y: stuck} }, nil},
-		{"second piston pulls the slime", secondPower, blockname.Air, func(l trapdoorLane) trapdoorWant {
-			if l.back {
-				return trapdoorWant{along: 0, y: stuck}
-			}
-			return trapdoorWant{along: 0.375, y: stuck}
-		}, nil},
-		{"first piston lifts the concrete", firstPower, blockname.Air, func(l trapdoorLane) trapdoorWant {
-			if l.back {
-				return trapdoorWant{along: 0, y: 1}
-			}
-			return trapdoorWant{along: 0.375, y: stuck}
-		}, func(trapdoorLane) trapdoorWant { return trapdoorWant{along: off, y: stuck} }},
-		{"second piston pushes the slime", secondPower, blockname.RedstoneBlock, func(l trapdoorLane) trapdoorWant {
-			if l.back {
-				return trapdoorWant{along: 0, y: 1}
-			}
-			return trapdoorWant{fell: true}
-		}, func(trapdoorLane) trapdoorWant { return trapdoorWant{fell: true} }},
-		{"second piston pulls the slime again", secondPower, blockname.Air, func(l trapdoorLane) trapdoorWant {
-			if l.back {
-				return trapdoorWant{along: 1.125, y: 1}
-			}
-			return trapdoorWant{fell: true}
-		}, func(trapdoorLane) trapdoorWant { return trapdoorWant{fell: true} }},
-		{"second piston pushes the slime again", secondPower, blockname.RedstoneBlock, func(l trapdoorLane) trapdoorWant {
-			if l.back {
-				return trapdoorWant{along: 3.125, y: 1}
-			}
-			return trapdoorWant{fell: true}
-		}, func(trapdoorLane) trapdoorWant { return trapdoorWant{fell: true} }},
-	}
 	// firstPull is the step after which the new trident goes onto the trapdoor, now under the
 	// second piston; freshHeight is where it is thrown from, below that piston.
 	const firstPull, freshHeight = 1, 0.6
 	for i, st := range steps {
-		setPower(st.power, st.block)
+		power := secondPower
+		if st.first {
+			power = firstPower
+		}
+		setPower(power, st.block)
 		wait(30)
 		check(st.what, tridents, st.want)
 		check(st.what+" (side throw)", sideFirst, st.want)
