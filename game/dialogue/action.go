@@ -125,6 +125,14 @@ func SavedActions(text string) Actions {
 	return list
 }
 
+// oldPageButton is the button of an NPC from an old world, in the server's language.
+const oldPageButton = "Learn More"
+
+// OldPage is the action of an NPC from an old world, which had one button that opened a page.
+func OldPage(url string) Action {
+	return Action{ButtonName: oldPageButton, Mode: ModeButton, Kind: KindURL, Text: url}
+}
+
 // lineSpace is what is cut off both ends of a typed command.
 const lineSpace = " \t\r\n"
 

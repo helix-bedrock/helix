@@ -298,6 +298,10 @@ const (
 	// mobKeyNPCPlayerScenes is a list with the scene of each player given one of their own.
 	mobKeyNPCPlayerScenes = "PlayerSceneMapping"
 	mobKeyNPCPlayer       = "PlayerID"
+	// mobKeyNPCOldSkin and mobKeyNPCOldPage are what old worlds have: the name of its skin, and the page
+	// its one button opened.
+	mobKeyNPCOldSkin = "SkinId"
+	mobKeyNPCOldPage = "Url"
 )
 
 // npcFields are the values an NPC saves.
@@ -336,17 +340,30 @@ var npcFields = []mobField{
 		}
 		o.changeNPC(func(s *npc.Saved) { s.PlayerScenes = scenes })
 	}},
+	{mobKeyNPCOldSkin, unsaved, func(o *Mob, v any) {
+		name, _ := v.(string)
+		if i, ok := npc.OldSkin(name); ok {
+			o.m.NPC().SetSkin(i)
+		}
+	}},
+	{mobKeyNPCOldPage, unsaved, func(o *Mob, v any) {
+		if page, ok := v.(string); ok {
+			o.changeNPC(func(s *npc.Saved) { s.Actions = append(s.Actions, dialogue.OldPage(page)) })
+		}
+	}},
 }
 
-// npcText is one of an NPC's texts; a save without it leaves what a new NPC has.
+// unsaved is the value of a key that is only read, from old worlds.
+func unsaved(*Mob) any { return nil }
+
+// npcText is one of an NPC's texts, empty for a save without it.
 func npcText(key string, of func(v *npc.Saved) *dialogue.Text) mobField {
 	return mobField{key: key, save: func(o *Mob) any {
 		v := o.m.NPC().Saved()
 		return string(*of(&v))
 	}, load: func(o *Mob, v any) {
-		if text, ok := v.(string); ok {
-			o.changeNPC(func(s *npc.Saved) { *of(s) = dialogue.Text(text) })
-		}
+		text, _ := v.(string)
+		o.changeNPC(func(s *npc.Saved) { *of(s) = dialogue.Text(text) })
 	}}
 }
 

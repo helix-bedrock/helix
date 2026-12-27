@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"maps"
 	"regexp"
+	"strconv"
 	"sync"
 
 	"github.com/helix-bedrock/helix/game/dialogue"
@@ -193,4 +194,41 @@ func (s *State) Actions(l *dialogue.Library, tag string) dialogue.Actions {
 		return sc.Actions
 	}
 	return s.saved.Actions
+}
+
+// The families of skins, as old worlds name them.
+const (
+	skinVillagers    = "npc"
+	skinScientists   = "npc_scientist"
+	skinBeekeepers   = "npc_apiary"
+	skinTeachers     = "npc_teacher"
+	skinConstruction = "npc_construction"
+	skinAgriculture  = "npc_Agriculture"
+	skinBusiness     = "npc_EverydayBusiness"
+	skinBusinessMobs = "npc_BusinessMobs"
+	skinKiosk        = "npc_Kiosk"
+)
+
+// oldSkins are the families of skins in the order of the skin list, with how many each has. A skin's name in
+// an old world is its family's and its number in it, from 1.
+var oldSkins = []struct {
+	family string
+	count  int
+}{
+	{skinVillagers, 10}, {skinScientists, 10}, {skinBeekeepers, 5}, {skinTeachers, 5}, {skinConstruction, 5},
+	{skinAgriculture, 10}, {skinBusiness, 5}, {skinBusinessMobs, 5}, {skinKiosk, 5},
+}
+
+// OldSkin is the index in the skin list of a skin by the name old worlds have, false for no such name.
+func OldSkin(name string) (int, bool) {
+	first := 0
+	for _, f := range oldSkins {
+		for n := range f.count {
+			if name == f.family+"_"+strconv.Itoa(n+1) {
+				return first + n, true
+			}
+		}
+		first += f.count
+	}
+	return 0, false
 }
