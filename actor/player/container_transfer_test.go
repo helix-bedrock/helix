@@ -13,7 +13,7 @@ import (
 func BenchmarkContainerTransfer(b *testing.B) {
 	for _, plugins := range []int{0, 50} {
 		b.Run("plugins="+strconv.Itoa(plugins), func(b *testing.B) {
-			s := &Host{game: &gameplay{}}
+			s := &Host{game: &gameplay{gameTables: &gameTables{}}}
 			owners := plugin.NewOwners(nil)
 			for i := range plugins {
 				s.game.containerTransferEv.add(owners.Get(strconv.Itoa(i)), Normal, func(e *ContainerTransferEvent) {

@@ -64,7 +64,7 @@ func TestOffhandShown(t *testing.T) {
 // enough, not while swinging or on cooldown, and starts over when it comes down.
 func TestShieldRaise(t *testing.T) {
 	p := testPlayer(t)
-	p.s.game = &gameplay{tuning: plugin.Value(vanillaTuning(exhaustionValues{}))}
+	p.s.game = &gameplay{gameTables: &gameTables{}, tuning: plugin.Value(vanillaTuning(exhaustionValues{}))}
 	p.s.game.sys.ShieldUp = vanillaShieldUp
 	p.attributes = DefaultAttributes()
 	p.inventory.offhand[0] = ItemStack{Name: itemname.Shield, Count: 1, NetID: 3}

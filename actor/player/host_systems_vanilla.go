@@ -329,10 +329,7 @@ type eventLists struct {
 // gameplay is the frozen gameplay setup.
 type gameplay struct {
 	eventLists
-	// blockUses and itemUses are what clicking a vanilla block and using a vanilla item do, by
-	// name.
-	blockUses map[string]blockUse
-	itemUses  map[string]itemUse
+	*gameTables
 	// events are the events something listens to.
 	events []refresher
 	// toGlobal carries events to Global listeners; the Host starts it.
@@ -348,7 +345,29 @@ type gameplay struct {
 	effects      *tableChanges[int32, Effect]
 	potions      *tableChanges[int32, Potion]
 	blocks       *plugin.Changes[map[string]BlockBehaviour]
-	mining       *mining
+	// tuning is the default of every Tune, which clearing goes back to.
+	tuning *plugin.Changes[tuneTable]
+	// breathable is every player's minecraft:breathable.
+	breathable *plugin.Changes[state.BreathableConfig]
+	// shoulderRules are every player's minecraft:rideable: the shoulder seats.
+	shoulderRules ride.Rules
+	// banners is what banners and looms read.
+	banners *plugin.Changes[BannerTable]
+	// motives are the paintings there are, in BDS's order.
+	motives *plugin.Changes[motiveList]
+	// dropRules replace blocks' drop rules; a nil rule drops nothing.
+	dropRules *plugin.Changes[map[string]loot.Rule]
+}
+
+// gameTables is what gameplay reads from the game's data. Loaded once, by the first world, and never changed:
+// the worlds share it.
+type gameTables struct {
+	// blockUses and itemUses are what clicking a vanilla block and using a vanilla item do, by
+	// name.
+	blockUses map[string]blockUse
+	itemUses  map[string]itemUse
+	// mining is how fast tools break blocks.
+	mining *mining
 	// durability, replaceables and notReplacedBy are helix-data's
 	// the break_place table of items.json.
 	durability map[string]data.Durability
@@ -377,27 +396,13 @@ type gameplay struct {
 	piercing       map[string]piercingWeapon
 	swing          map[string]swingSounds
 	attackCooldown map[string]attackCooldown
-	// tuning is the default of every Tune, which clearing goes back to.
-	tuning *plugin.Changes[tuneTable]
-	// breathable is every player's minecraft:breathable.
-	breathable *plugin.Changes[state.BreathableConfig]
-	// shoulderRules are every player's minecraft:rideable: the shoulder seats.
-	shoulderRules ride.Rules
-	// banners is what banners and looms read.
-	banners *plugin.Changes[BannerTable]
-	// motives are the paintings there are, in BDS's order.
-	motives *plugin.Changes[motiveList]
-	// dropRules replace blocks' drop rules; a nil rule drops nothing.
-	dropRules *plugin.Changes[map[string]loot.Rule]
 }
 
 // gameState is the gameplay part of the Setup while it is open.
 type gameState struct {
 	eventLists
-	// sets are the events something listens to, frozen with the gameplay.
-	sets []eventSet
 	// custom are the listeners of the events declared with NewEvent, by their ids.
-	custom map[int]any
+	custom map[int]eventList
 	sys    Systems
 	// draft is the Systems of the owner setting up now.
 	draft *systemsDraft
@@ -421,13 +426,13 @@ type gameState struct {
 	breathable *plugin.Changes[state.BreathableConfig]
 	// shoulderRules are every player's minecraft:rideable.
 	shoulderRules ride.Rules
-	// out is the gameplay freeze fills; vanilla's steps read its tables,
+	// tables are what freeze loads for every world; vanilla's steps read them,
 	// so they can be wrapped before the freeze.
-	out *gameplay
+	tables *gameTables
 }
 
 func newGameState() *gameState {
-	return &gameState{itemLifetime: plugin.Value[int32](itemLifetime), enchantRules: rulesChanges(newEnchanting()), enchants: plugin.Map[int16, *Enchantment](nil), effects: plugin.Map[int32, *Effect](nil), potions: plugin.Map[int32, *Potion](nil), blocks: plugin.Map(map[string]BlockBehaviour{nameTNT: tntBlock{}, blockname.RespawnAnchor: &respawnAnchorBlock{}}), dropRules: plugin.Map[string, loot.Rule](nil), breathable: plugin.Value(state.BreathableConfig{}), tuning: plugin.Value(vanillaTuning(exhaustionValues{})), motives: plugin.Value(motiveList{}), out: &gameplay{}}
+	return &gameState{itemLifetime: plugin.Value[int32](itemLifetime), enchantRules: rulesChanges(newEnchanting()), enchants: plugin.Map[int16, *Enchantment](nil), effects: plugin.Map[int32, *Effect](nil), potions: plugin.Map[int32, *Potion](nil), blocks: plugin.Map(map[string]BlockBehaviour{nameTNT: tntBlock{}, blockname.RespawnAnchor: &respawnAnchorBlock{}}), dropRules: plugin.Map[string, loot.Rule](nil), breathable: plugin.Value(state.BreathableConfig{}), tuning: plugin.Value(vanillaTuning(exhaustionValues{})), motives: plugin.Value(motiveList{}), tables: &gameTables{}}
 }
 
 // RegisterEnchantment adds an enchantment or replaces the one with its ID.
@@ -556,11 +561,7 @@ func addListener[E any](s *Setup, l *listeners[E], fn func(e *E), p Priority, op
 	if s.h.frozen {
 		return registry.ErrFrozen
 	}
-	fresh := l.set == nil
 	l.add(s.ownerState(), p, fn, opts...)
-	if fresh {
-		s.h.game.sets = append(s.h.game.sets, l.set)
-	}
 	return nil
 }
 
@@ -590,7 +591,7 @@ func vanillaGameplay(s *Setup) error {
 	if err := s.SetMotives(motives); err != nil {
 		return err
 	}
-	sys, g := s.Systems(), s.h.game.out
+	sys, tables := s.Systems(), s.h.game.tables
 	sys.EnchantOptions = vanillaEnchantOptions
 	sys.EnchantRequire = vanillaEnchantRequire
 	sys.Bookshelves = vanillaBookshelves
@@ -605,9 +606,9 @@ func vanillaGameplay(s *Setup) error {
 	sys.BreakStart = func(p *Player, pos cube.Pos, face int32) bool {
 		return p.s.game.sys.BlockPermission(p, pos, face, true)
 	}
-	sys.ToolSpeed = func(b *BreakInfo) float32 { return g.mining.toolSpeed(b) }
-	sys.BreakTime = g.vanillaBreakTime
-	sys.Wear = func(b *BreakInfo) int32 { return g.wear(b) }
+	sys.ToolSpeed = func(b *BreakInfo) float32 { return tables.mining.toolSpeed(b) }
+	sys.BreakTime = func(b *BreakInfo) float32 { return b.Player.s.game.vanillaBreakTime(b) }
+	sys.Wear = func(b *BreakInfo) int32 { return tables.wear(b) }
 	sys.BreakTick = vanillaBreakTick
 	sys.BreakFinish = vanillaBreakFinish
 	sys.Drops = vanillaDrops
@@ -670,99 +671,4 @@ func vanillaGameplay(s *Setup) error {
 		return err
 	}
 	return nil
-}
-
-// freezeGameplay ends the gameplay part of the Setup.
-func (s *Setup) freezeGameplay() (*gameplay, error) {
-	m, err := loadMining()
-	if err != nil {
-		return nil, err
-	}
-	bp, err := data.BreakPlaceData()
-	if err != nil {
-		return nil, err
-	}
-	explorers, err := data.ReadExplorerMaps()
-	if err != nil {
-		return nil, err
-	}
-	signs, err := newSignTable()
-	if err != nil {
-		return nil, err
-	}
-	trials, err := spawner.LoadConfigs()
-	if err != nil {
-		return nil, err
-	}
-	placement, err := data.PlacementData()
-	if err != nil {
-		return nil, err
-	}
-	spears, err := loadKinetic()
-	if err != nil {
-		return nil, err
-	}
-	combat, err := loadCombat()
-	if err != nil {
-		return nil, err
-	}
-	flags, err := data.AllItemFlags()
-	if err != nil {
-		return nil, err
-	}
-	gs := s.h.game
-	gs.commitSystems()
-	if err := gs.loadBanners(); err != nil {
-		return nil, err
-	}
-	g := gs.out
-	*g = gameplay{
-		eventLists:     gs.eventLists,
-		tuning:         gs.tuning,
-		breathable:     gs.breathable,
-		shoulderRules:  gs.shoulderRules,
-		combat:         combat,
-		kinetic:        spears.kinetic,
-		piercing:       spears.piercing,
-		swing:          spears.swing,
-		attackCooldown: spears.cooldown,
-		sys:            gs.sys,
-		itemLifetime:   gs.itemLifetime,
-		enchants:       gs.enchants,
-		enchantRules:   gs.enchantRules,
-		effects:        gs.effects,
-		potions:        gs.potions,
-		blocks:         gs.blocks,
-		mining:         m,
-		durability:     bp.Items,
-		fireResistant:  set(flags.FireResistant),
-		handEquipped:   set(flags.HandEquipped),
-		replaceables:   set(bp.Replaceable),
-		notReplacedBy:  map[string]map[string]bool{},
-		placement:      placement,
-		explorers:      explorers,
-		signs:          signs,
-		trials:         trials,
-		banners:        gs.banners,
-		motives:        gs.motives,
-		dropRules:      gs.dropRules,
-		blockUses:      vanillaBlockUses(),
-		itemUses:       vanillaItemUses(),
-	}
-	for name, by := range bp.NotReplacedBy {
-		g.notReplacedBy[name] = set(by)
-	}
-	g.freezeEvents(gs.sets)
-	g.freezeCustom(gs.custom)
-	return g, nil
-}
-
-// freezeEvents puts every event's listeners in the order they run, once registration ends,
-// their Global listeners' copies going through one queue.
-func (g *gameplay) freezeEvents(sets []eventSet) {
-	g.toGlobal = newGlobalQueue()
-	for _, set := range sets {
-		set.freeze(g.toGlobal)
-		g.events = append(g.events, set)
-	}
 }

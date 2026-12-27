@@ -38,7 +38,7 @@ func TestHiddenItemNotPickedUp(t *testing.T) {
 	defer func() { _ = d.Close() }()
 
 	var touched atomic.Pointer[ItemActor]
-	p.s.game = &gameplay{}
+	p.s.game = &gameplay{gameTables: &gameTables{}}
 	p.s.game.sys.PickUp = func(_ *Player, i *ItemActor) { touched.Store(i) }
 	p.attributes = DefaultAttributes()
 	feetY := float32(-60)

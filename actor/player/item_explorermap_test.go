@@ -42,7 +42,7 @@ func TestExplorerMapMatchesBDS(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	p.s.maps, p.s.overworld, p.s.game = worldmap.NewStore(db, p.s.log), d, &gameplay{explorers: kinds}
+	p.s.maps, p.s.overworld, p.s.game = worldmap.NewStore(db, p.s.log), d, &gameplay{gameTables: &gameTables{explorers: kinds}}
 	for _, want := range []struct {
 		destination string
 		meta        int16

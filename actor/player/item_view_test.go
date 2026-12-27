@@ -123,7 +123,7 @@ func TestItemHiddenFromOthers(t *testing.T) {
 // wins over vanilla's.
 func TestItemLifetime(t *testing.T) {
 	p := testPlayer(t)
-	p.s.game = &gameplay{itemLifetime: plugin.Value[int32](itemLifetime)}
+	p.s.game = &gameplay{gameTables: &gameTables{}, itemLifetime: plugin.Value[int32](itemLifetime)}
 	i := p.s.newItem(ItemStack{Name: "minecraft:emerald", Count: 1}, mgl32.Vec3{}, 0, 0)
 	i.age = 100
 	if got := i.TicksLeft(); got != itemLifetime-100 {

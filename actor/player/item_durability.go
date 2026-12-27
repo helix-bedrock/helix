@@ -25,8 +25,8 @@ func unbreakingChance(level int16) int32 { return 100 / (int32(level) + 1) }
 // wear is BDS's rule for the held item breaking a block: weapons take 2
 // and diggers 1 on a block with a destroy time above 0, shears 1 on any
 // block.
-func (g *gameplay) wear(b *BreakInfo) int32 {
-	d, ok := g.durability[b.Item.Name]
+func (t *gameTables) wear(b *BreakInfo) int32 {
+	d, ok := t.durability[b.Item.Name]
 	if !ok {
 		return 0
 	}

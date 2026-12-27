@@ -47,6 +47,16 @@ func NewChanges[T any](base *T, clone func(*T) *T) *Changes[T] {
 	return c
 }
 
+// Fork returns a value of its own that starts with the edits c has: a change of one is not seen in the other. What
+// OnSwap set stays with c. Call it before Run.
+func (c *Changes[T]) Fork() *Changes[T] {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	f := &Changes[T]{clone: c.clone, base: c.base, edits: slices.Clone(c.edits)}
+	f.cur.Store(c.cur.Load())
+	return f
+}
+
 // OnSwap sets what runs after the value was replaced, on the goroutine that did it. Set it
 // before Run.
 func (c *Changes[T]) OnSwap(fn func(old, next *T)) { c.changed = fn }

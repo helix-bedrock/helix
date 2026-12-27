@@ -39,7 +39,7 @@ func TestItemFallsAndIsTouched(t *testing.T) {
 	defer func() { _ = d.Close() }()
 
 	var touched atomic.Pointer[ItemActor]
-	p.s.game = &gameplay{}
+	p.s.game = &gameplay{gameTables: &gameTables{}}
 	p.s.game.sys.PickUp = func(_ *Player, i *ItemActor) { touched.Store(i) }
 	p.attributes = DefaultAttributes()
 	feetY := float32(-60)
@@ -198,7 +198,7 @@ func TestItemsMergeInRegion(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = d.Close() }()
-	p.s.game = &gameplay{}
+	p.s.game = &gameplay{gameTables: &gameTables{}}
 	v := d.AddViewer(func(packet.Packet) {}, func() {})
 	defer v.Close()
 	v.Move(world.ChunkPos(8, 8), 2)
@@ -250,7 +250,7 @@ func TestItemMergeScanAllocs(t *testing.T) {
 	// item never comes back as the same entity.
 	ticket := d.KeepLoaded(world.Radius(0, 0, 1), true)
 	defer ticket.Release()
-	p.s.game = &gameplay{}
+	p.s.game = &gameplay{gameTables: &gameTables{}}
 	at := mgl32.Vec3{8.5, -59.875, 8.5}
 	names := []string{"minecraft:coal", "minecraft:stone", "minecraft:dirt", "minecraft:diamond"}
 	items := make([]*ItemActor, 0, 40)

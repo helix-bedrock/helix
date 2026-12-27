@@ -47,7 +47,7 @@ func Listen[E any](s *Setup, ev *Event[E], fn func(e *E), p Priority, opts ...Li
 	if !ok {
 		l = &listeners[E]{}
 		if gs.custom == nil {
-			gs.custom = map[int]any{}
+			gs.custom = map[int]eventList{}
 		}
 		gs.custom[ev.id] = l
 	}
@@ -80,14 +80,16 @@ func (ev *Event[E]) on(h *Host) *listeners[E] {
 	return l
 }
 
-// freezeCustom gives the frozen gameplay the custom events' listeners, by their ids.
-func (g *gameplay) freezeCustom(custom map[int]any) {
+// freezeCustom gives the world listeners of its own for the custom events, by their ids.
+func (g *gameplay) freezeCustom(custom map[int]eventList) {
 	top := -1
 	for id := range custom {
 		top = max(top, id)
 	}
 	g.custom = make([]any, top+1)
 	for id, l := range custom {
+		l = l.copied()
+		g.freezeEvent(l)
 		g.custom[id] = l
 	}
 }

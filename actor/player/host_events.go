@@ -221,11 +221,17 @@ type globalEvent[E any] struct {
 // listener's copy gets slices of its own.
 type detacher interface{ detach() }
 
+// newListenerSet returns a set with the listeners all.
+func newListenerSet[E any](all []listener[E]) *listenerSet[E] {
+	s := &listenerSet[E]{all: all}
+	s.boxes.New = func() any { return new(E) }
+	return s
+}
+
 // add registers fn.
 func (l *listeners[E]) add(owner *plugin.Owner, p Priority, fn func(e *E), opts ...ListenOption) {
 	if l.set == nil {
-		l.set = &listenerSet[E]{}
-		l.set.boxes.New = func() any { return new(E) }
+		l.set = newListenerSet[E](nil)
 	}
 	var o listenOptions
 	for _, opt := range opts {
@@ -243,10 +249,27 @@ func (l *listeners[E]) add(owner *plugin.Owner, p Priority, fn func(e *E), opts 
 // refresher is an event's listeners of any type.
 type refresher interface{ refresh() }
 
-// eventSet is an event's listeners of any type, as the Setup keeps them until it is frozen.
-type eventSet interface {
-	refresher
-	freeze(q *globalQueue)
+// eventList is a listeners of any event.
+type eventList interface {
+	own(q *globalQueue) refresher
+	copied() eventList
+}
+
+// own gives l a set of its own with the listeners it has now, ready to fire, their copies for Global listeners going
+// through q. It returns nil if there are none.
+func (l *listeners[E]) own(q *globalQueue) refresher {
+	if l.set == nil {
+		return nil
+	}
+	l.set = newListenerSet(slices.Clone(l.set.all))
+	l.set.freeze(q)
+	return l.set
+}
+
+// copied is another list with the same set.
+func (l *listeners[E]) copied() eventList {
+	c := *l
+	return &c
 }
 
 // freeze makes the listeners ready to fire and adds them to out, for plugins turning on and

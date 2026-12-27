@@ -20,7 +20,7 @@ func teachTrials(t testing.TB, h *Host) {
 		t.Fatal(err)
 	}
 	if h.game == nil {
-		h.game = &gameplay{}
+		h.game = &gameplay{gameTables: &gameTables{}}
 	}
 	h.game.trials = trials
 }
