@@ -179,6 +179,14 @@ func (n *navigator) PathToPoint(p behavior.Vec3) (behavior.Pos, bool) {
 	return lastNode(m.nv.CreatePath(&nm, pathfinder{m}, path.Pos{X: floor32(p.X), Y: floor32(p.Y), Z: floor32(p.Z)}))
 }
 
+// PathReaches implements behavior.Navigator.
+func (n *navigator) PathReaches(p behavior.Vec3) bool {
+	m := n.m
+	nm := m.navMob()
+	to := m.nv.CreatePath(&nm, pathfinder{m}, path.Pos{X: floor32(p.X), Y: floor32(p.Y), Z: floor32(p.Z)})
+	return to != nil && len(to.Points) != 0 && to.Status == path.StatusComplete
+}
+
 func lastNode(p *path.Path) (behavior.Pos, bool) {
 	if p == nil || len(p.Points) == 0 {
 		return behavior.Pos{}, false
