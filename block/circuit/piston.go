@@ -659,6 +659,11 @@ func (e *pistonEntity) moveOne(r *world.Region, pos, at cube.Pos, move pistonFac
 	e.markPushed(r, pos, at, block)
 	r.ItemsMovedAt(at)
 	carried := takeCarried(r, at)
+	// As an extend starts, BDS first empties a cell that no other block of the move goes
+	// into, before the moving block is set where it goes.
+	if back := at.Side(pistonFaces[move.opposite()]); expanding && back != pos && !slices.Contains(e.attached, back) && r.SetBlock(at, 0, air) {
+		r.UpdateNeighbours(at)
+	}
 	to := at.Side(pistonFaces[move])
 	if r.SetBlock(to, 0, t.moving) {
 		if be, ok := r.BlockEntity(to); ok {
