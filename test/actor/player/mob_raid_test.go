@@ -264,17 +264,22 @@ func TestSoundTheAlarm(t *testing.T) {
 			}
 		}
 	})
+	// ringLimit is well past the wait for a first wave and a villager's time in hiding, in ticks.
+	const ringLimit = 2400
 	// ring rings until the villager looked up from hiding ticks times.
 	ring := func(ticks int, enough func() bool) {
 		w.waitVillage(t, func(r *world.Region) bool {
 			for _, e := range r.AppendEntities(nil) {
 				if m, ok := e.Owner().(*player.Mob); ok && playertest.Mob(m).Brain.Type() == entityname.VillagerV2 {
 					playertest.Mob(m).Brain.SetHide(false, false) // no raid sent it in before the bell
+					m.SetHealth(m.MaxHealth())                    // and no raider ends it before it hears one
 				}
 			}
 			w.Host.BellHeard(r, world.BlockAt(w.Player.Position()))
 			w.In.RunQueued()
-			ticks--
+			if ticks--; ticks < -ringLimit {
+				t.Fatalf("told %d times after %d ticks of ringing", told, ringLimit)
+			}
 			return ticks <= 0 && enough()
 		})
 	}
@@ -283,7 +288,8 @@ func TestSoundTheAlarm(t *testing.T) {
 	if told != 0 {
 		t.Fatalf("told %d times without a raid", told)
 	}
-	w.fightingRaid(t, firstWave)
+	// The bell rings on from before the first wave: a villager the raid sent in no longer minds it.
+	w.Run(func(r *world.Region) { w.startRaid(r) })
 	ring(0, func() bool { return told > 0 })
 	ring(40, always)
 	if told != 1 {
