@@ -151,12 +151,14 @@ func (p *Player) requestNPC(t EntityTarget, pk *packet.NPCRequest) {
 		st.SetText(pk.CommandString)
 	case packet.NPCRequestActionExecuteAction:
 		list, i := actions(), int(pk.ActionType)
-		if i >= len(list) || len(list[i].Commands) == 0 {
+		if i >= len(list) {
 			return
 		}
-		p.talk.mu.Lock()
-		p.talk.closes, p.talk.closeIn = t.UniqueID(), dialogueCloseTicks
-		p.talk.mu.Unlock()
+		if list[i].Mode == dialogue.ModeButton && list[i].Kind == dialogue.KindCommand {
+			p.talk.mu.Lock()
+			p.talk.closes, p.talk.closeIn = t.UniqueID(), dialogueCloseTicks
+			p.talk.mu.Unlock()
+		}
 		p.runNPCAction(t, list[i])
 	case packet.NPCRequestActionExecuteOpeningCommands:
 		p.runNPCActions(t, actions(), dialogue.ModeOpen)
