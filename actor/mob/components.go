@@ -110,15 +110,33 @@ func (m *Mob) readJump(comps definition.Group) {
 
 // presetHealth gives a new mob its definition's fixed health before its components are
 // first read on its first tick: BDS builds an actor's components as it is made, so its
-// health is its own from the start (a creeper reads 20, never the default of a mob without one). A rolled
-// range is left to that first read, which draws it once.
+// health is its own from the start (a creeper reads 20, never the default 10). A rolled
+// range is left to that first read, which draws it once, and so is a component that only a
+// component group has. A definition with neither makes a mob without a maximum.
 func (m *Mob) presetHealth(def *definition.Definition) {
+	if !listed(def, attribute.Health) {
+		m.hp = newBoundlessHealth()
+		return
+	}
 	l, ok := limits(def.Components[attribute.Health])
 	if !ok || l.lo != l.hi {
 		return
 	}
 	v := min(max(l.lo, l.min), l.max)
 	m.setHealthRange(v)
+}
+
+// listed reports whether a definition has a component, by itself or in a component group.
+func listed(def *definition.Definition, component string) bool {
+	if _, ok := def.Components[component]; ok {
+		return true
+	}
+	for _, g := range def.Groups {
+		if _, ok := g[component]; ok {
+			return true
+		}
+	}
+	return false
 }
 
 // readAttributes reads the attribute components the minimal hookup uses.

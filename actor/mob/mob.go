@@ -58,7 +58,11 @@ const (
 	defaultLiquidSpeed = 0.02
 	// DefaultFollowRange is follow_range's base in blocks.
 	DefaultFollowRange = 16
-	defaultHealth      = 20
+	// defaultHealth is the health and maximum until the health component is read.
+	defaultHealth = 10
+	// boundlessHealth is the health of a mob whose definition has no health component, which has no
+	// maximum.
+	boundlessHealth = 20
 	// hurtTicks is how long a mob only takes damage above its last hurt.
 	hurtTicks = 10
 	// DeathTicks is how long a dead mob stays before it is removed and drops its experience.
@@ -433,7 +437,7 @@ func (rt *Runtime) NewWithEvent(typ string, uniqueID int64, runtimeID uint64, po
 		targetLeader: behavior.NoID, caravanHead: behavior.NoID, caravanTail: behavior.NoID, ride: riding{vehicle: behavior.NoID, left: behavior.NoID},
 		yaw: yaw, headYaw: yaw, bodyYaw: yaw, prevYaw: yaw,
 		finder: path.NewFinder(),
-		hp:     newHealth(), speedAttr: newMovement(), followRange: newFollowRange(), knockback: newKnockback(), luck: newLuck(), attack: newAttack(),
+		hp:     newHealth(defaultHealth), speedAttr: newMovement(), followRange: newFollowRange(), knockback: newKnockback(), luck: newLuck(), attack: newAttack(),
 		underwaterSpeed: defaultLiquidSpeed, lavaSpeed: defaultLiquidSpeed,
 	}
 	m.rnd = NewRandom(uint64(uniqueID)) //nolint:gosec // the bits of the ID seed the random
