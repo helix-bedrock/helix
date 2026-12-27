@@ -250,8 +250,8 @@ func (o *Mob) price(p *Player, off *trade.Offer) uint8 {
 
 // openTrade opens the villager's trade window for the player (the interaction):
 // it records the player, prices the offers for it, sends UpdateTrade and plays the haggle
-// sound. False when the villager does not trade now: no table, a baby, or another player
-// trading.
+// sound. False when the villager does not trade now: no table, a baby, or a player trading
+// already, be it the same one. One that was just hit trades.
 func (p *Player) openTrade(r *world.Region, o *Mob) bool {
 	if !o.m.HasTradeTable() || o.m.Baby() || o.m.Dead() {
 		return false
@@ -260,7 +260,7 @@ func (p *Player) openTrade(r *world.Region, o *Mob) bool {
 		o.tickTrades(r)
 	}
 	t := o.trades
-	if t == nil || t.player != nil && t.player != p || len(t.List) == 0 {
+	if t == nil || t.player != nil || len(t.List) == 0 {
 		return false
 	}
 	if p.window.open {
@@ -298,7 +298,7 @@ func (p *Player) sendTrade(o *Mob) {
 		name = cfg.DisplayName
 	}
 	p.send(&packet.UpdateTrade{
-		WindowID: p.window.id, WindowType: tradeWindowType, Size: int32(len(t.List)), //nolint:gosec // few offers
+		WindowID: p.window.id, WindowType: tradeWindowType,
 		TradeTier: o.m.TradeTier(), VillagerUniqueID: o.entity.UniqueID(), EntityUniqueID: p.entity.UniqueID(),
 		DisplayName: name, NewTradeUI: true, DemandBasedPrices: true, SerialisedOffers: data,
 	})
@@ -430,7 +430,6 @@ func (p *Player) afterTrade(index int, times uint8) {
 		return
 	}
 	t := o.trades
-	tierBefore := o.m.TradeTier()
 	for range times {
 		off := &t.List[index]
 		off.Uses++
@@ -462,10 +461,8 @@ func (p *Player) afterTrade(index int, times uint8) {
 			p.awardAchievement(protocol.AchievementBuyLowSellHigh)
 		}
 	}
+	// A new tier is not sent again: the client opens it by the experience the offers came with.
 	o.syncTradeWants()
-	if o.m.TradeTier() != tierBefore {
-		p.sendTrade(o)
-	}
 }
 
 // Carried shows the item trade_interest holds up (mob.ShowHooks): only those who see the

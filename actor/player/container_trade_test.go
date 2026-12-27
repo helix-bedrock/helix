@@ -130,9 +130,9 @@ func tradeScene(t *testing.T) (p *Player, d *world.Dimension, o *Mob) {
 	return p, d, o
 }
 
-// TestHurtTraderClosesWindow hits a villager that trades: the window closes and none opens
-// while the villager remembers who hit it.
-func TestHurtTraderClosesWindow(t *testing.T) {
+// TestHurtTraderKeepsWindow hits a villager that trades: the window stays open. A second click of the
+// player that trades does nothing.
+func TestHurtTraderKeepsWindow(t *testing.T) {
 	p, d, o := tradeScene(t)
 	runIn(t, d, func(r *world.Region) {
 		if !p.openTrade(r, o) {
@@ -144,8 +144,11 @@ func TestHurtTraderClosesWindow(t *testing.T) {
 			return
 		}
 		o.m.Hurt(1, behavior.ID(p.entity.UniqueID()), mob.CauseEntityAttack, 1)
-		if p.tickStation(); p.window.open || o.trades.player != nil {
-			t.Error("the window stayed open after the villager was hit")
+		if p.tickStation(); !p.window.open || o.trades.player != p {
+			t.Error("the window closed when the villager was hit")
+		}
+		if p.openTrade(r, o) {
+			t.Error("the window opened a second time")
 		}
 	})
 }
