@@ -338,7 +338,7 @@ func NewHost(conf HostConfig, setup *Setup) (*Host, error) {
 	if err != nil {
 		return nil, fmt.Errorf("player: gameplay: %w", err)
 	}
-	t, err := loadHostTables(conf.Registry)
+	t, err := conf.Server.tables(conf.Registry)
 	if err != nil {
 		return nil, err
 	}
@@ -373,23 +373,21 @@ func NewHost(conf HostConfig, setup *Setup) (*Host, error) {
 		game:               g,
 		connections:        t.connections,
 		attach:             t.attach,
-		sculk:              sculk.NewBlocks(conf.Registry.Blocks),
+		sculk:              t.sculk,
 		chests:             t.chests,
-		doubleSlabs:        newDoubleSlabs(conf.Registry.Blocks),
-		coppers:            copper.NewTable(conf.Registry.Blocks),
-		ores:               blockuse.OresOf(conf.Registry.Blocks),
+		doubleSlabs:        t.doubleSlabs,
+		coppers:            t.coppers,
+		ores:               t.ores,
 		furnaces:           t.furnaces,
 		discs:              t.discs,
 		drops:              t.drops,
 		entityLoot:         t.entityLoot,
-		foods:              item.Foods(conf.Registry.Items),
+		foods:              t.foods,
+		mobFoods:           t.mobFoods,
+		mapPalette:         t.mapPalette,
 		packs:              conf.Packs,
 	}
 	h.putOn(conf.Server)
-	h.mobFoods = mobFoodTable(h.foods)
-	if h.mapPalette, err = worldmap.LoadPalette(conf.Registry); err != nil {
-		return nil, err
-	}
 	h.maps = worldmap.NewStore(conf.WorldStore, h.log)
 	h.trackers = newTrackDB(conf.WorldStore)
 	h.trackers.countOn(h)
@@ -434,43 +432,6 @@ func NewHost(conf HostConfig, setup *Setup) (*Host, error) {
 	})
 	h.server.open(h)
 	return h, nil
-}
-
-// hostTables are the block and item tables a Host loads from data when it is made.
-type hostTables struct {
-	connections *connect.Table
-	attach      *attach.Table
-	chests      *chestTable
-	furnaces    *container.FurnaceFacts
-	discs       map[string]data.MusicDisc
-	drops       *loot.Table
-	entityLoot  *loot.EntityTables
-}
-
-// loadHostTables loads the tables a Host reads its blocks' and items' behaviour from.
-func loadHostTables(reg *registry.Registry) (t hostTables, err error) {
-	if t.connections, err = connect.New(reg.Blocks); err != nil {
-		return t, fmt.Errorf("player: connections: %w", err)
-	}
-	if t.attach, err = attach.New(reg.Blocks); err != nil {
-		return t, fmt.Errorf("player: attached blocks: %w", err)
-	}
-	if t.discs, err = loadDiscs(); err != nil {
-		return t, err
-	}
-	if t.chests, err = newChestTable(reg.Blocks); err != nil {
-		return t, fmt.Errorf("player: chests: %w", err)
-	}
-	if t.drops, err = loot.New(); err != nil {
-		return t, fmt.Errorf("player: drops: %w", err)
-	}
-	if t.entityLoot, err = loot.NewEntityTables(); err != nil {
-		return t, fmt.Errorf("player: entity loot: %w", err)
-	}
-	if t.furnaces, err = container.LoadFurnaceFacts(); err != nil {
-		return t, fmt.Errorf("player: furnaces: %w", err)
-	}
-	return t, nil
 }
 
 // hookDimensions has every open dimension load its saved entities and run its block

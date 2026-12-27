@@ -40,6 +40,9 @@ type Server struct {
 	onPlayerPanic func(p *Player, v any, stack []byte) bool
 	// trace is the packet types logged whole (ServerConfig.TracePackets).
 	trace packetTrace
+	// shared are the tables of blocks and items, for one registry; tablesMu guards it.
+	shared   *hostTables
+	tablesMu sync.Mutex
 	// commandLists fills the commands' lists of names, once for all worlds.
 	commandLists sync.Once
 	// viewDistance is the largest view radius in chunks a player gets.
