@@ -85,9 +85,9 @@ func commandItem(name string, data int16, count int) (current string, n int, aux
 func (h *Host) commandItemList() []string {
 	var items []string
 	// Block-only entries (MaxStack 0: double slabs, wall signs...) are not items, and
-	// BDS's Item list leaves them out.
+	// BDS's Item list leaves them out. It leaves hidden items out too.
 	h.reg.Items.Each(func(t registry.ItemType) {
-		if t.MaxStack > 0 {
+		if t.MaxStack > 0 && !t.Hidden {
 			items = appendCommandNames(items, t.Name)
 		}
 	})

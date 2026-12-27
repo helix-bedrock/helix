@@ -181,6 +181,7 @@ func vanillaItems(s *Setup) error {
 		t := ItemType{Name: e.Name, ID: e.RuntimeID, Version: e.Version, ComponentBased: e.ComponentBased, Components: e.Data}
 		if i, ok := info[e.Name]; ok {
 			t.MaxStack, t.Tags = uint8(min(max(list[i].MaxStack, 0), 255)), list[i].Tags //nolint:gosec // clamped
+			t.Hidden = list[i].Hidden
 		}
 		t.ArmorSlot, t.Wearable = armorSlots[e.Name]
 		t.Offhand = offhand[e.Name]

@@ -85,3 +85,17 @@ func TestCommandItemDamage(t *testing.T) {
 		}
 	}
 }
+
+// TestHiddenItems checks that commands make the spawn eggs they do not list by their old name and data value.
+func TestHiddenItems(t *testing.T) {
+	h := craftTestPlayer(t, nil).s
+	for data, want := range map[int16]string{51: "minecraft:npc_spawn_egg", 56: "minecraft:agent_spawn_egg"} {
+		it, ok := h.CommandItem("spawn_egg", 1, data)
+		if !ok || it.Name != want || it.Meta != 0 || h.MaxStack(it.Name) != 64 {
+			t.Errorf("spawn_egg %d is %+v, want %s", data, it, want)
+		}
+		if slices.Contains(h.commandItemList(), want) {
+			t.Errorf("commands list %s", want)
+		}
+	}
+}

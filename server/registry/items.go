@@ -33,6 +33,8 @@ type ItemType struct {
 	// BDS lists without an item type (lit furnaces, double slabs, ...),
 	// which never appear in inventories.
 	MaxStack uint8
+	// Hidden marks items commands do not know by this name, such as the NPC's spawn egg.
+	Hidden bool
 	// Tags are the item's tags, such as "minecraft:boats".
 	Tags []string
 	// Wearable marks items a player may wear, in ArmorSlot (0 head, 1

@@ -57,7 +57,14 @@ func (c clearOverload) Run(src command.Source, out *command.Output) {
 		return
 	}
 	if c.ItemName.Set {
-		item, ok := targets[0].Host().NewItem(string(c.ItemName.Value), 1, 0)
+		h := targets[0].Host()
+		item, ok := h.NewItem(string(c.ItemName.Value), 1, 0)
+		if !ok && c.Data.Set {
+			// An old name whose data value says which item is meant: spawn_egg 51.
+			if item, ok = h.CommandItem(string(c.ItemName.Value), 1, int16(max(rule.data, 0))); ok { //nolint:gosec // checked above
+				rule.data = item.Data()
+			}
+		}
 		if !ok {
 			out.Fail(messagekey.CommandsGiveItemNotFound, string(c.ItemName.Value))
 			return
