@@ -20,6 +20,9 @@ const (
 	queryLimit = 64
 	// scanPerTick is how many blocks the scan reads in one tick.
 	scanPerTick = 1024
+	// scanPatience is how many ticks a scan waits for its place to tick. The region of a scan ticks
+	// at its own time, so one tick without a step says nothing yet.
+	scanPatience = 20
 	// scanXZ and scanBelow/scanAbove are the scan box around the dweller: x and z from -16
 	// to, y from -4 to +3.
 	scanXZ, scanBelow, scanAbove = 16, 4, 3
@@ -414,10 +417,27 @@ func (m *Manager) current() (query, bool) {
 func (m *Manager) Submit(id behavior.ID, p behavior.Vec3) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	m.dropStuck()
 	if len(m.queue) >= queryLimit || m.scanning && m.scan.id == id || slices.ContainsFunc(m.queue, func(q query) bool { return q.id == id }) {
 		return
 	}
+	if len(m.queue) == 0 && !m.scanning {
+		m.tick = m.now
+	}
 	m.queue = append(m.queue, query{id: id, pos: blockOf(p)})
+	m.reindex()
+}
+
+// dropStuck gives up the scan under way once its place has not ticked for scanPatience ticks: its
+// dweller left the ticking area, and every other scan waits behind it.
+func (m *Manager) dropStuck() {
+	if _, ok := m.current(); !ok || m.now-m.tick <= scanPatience {
+		return
+	}
+	if !m.scanning {
+		m.queue = m.queue[1:]
+	}
+	m.scanning, m.tick = false, m.now
 	m.reindex()
 }
 
@@ -437,6 +457,7 @@ func (m *Manager) ChunkTick(r *world.Region, pos mcdb.ChunkPos) {
 	m.mu.Lock()
 	now := r.CurrentTick()
 	m.now = now
+	m.dropStuck()
 	if q, ok := m.current(); ok && q.pos[0]>>4 == int(pos[0]) && q.pos[2]>>4 == int(pos[1]) && m.tick != now {
 		m.tick = now
 		m.scanStep(r)
