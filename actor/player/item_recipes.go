@@ -107,7 +107,7 @@ func (p *Player) recipesPacket() *packet.CraftingData {
 	return p.s.reg.Crafting.Packet()
 }
 
-// SendRecipes sends every player online its recipes, after the server's changed.
+// SendRecipes sends every player online in the world its recipes, after the server's changed.
 // Runs: anywhere.
 func (h *Host) SendRecipes() {
 	h.setRecipeOptions()

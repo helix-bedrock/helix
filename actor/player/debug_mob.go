@@ -373,7 +373,7 @@ func writePathAhead(s *strings.Builder, o *Mob) {
 }
 
 // packetTrace names the packet types logged whole, both ways, at info level
-// (HostConfig.TracePackets): a look at chosen packets for in-game testing, without the
+// (ServerConfig.TracePackets): a look at chosen packets for in-game testing, without the
 // debug level's mob thinking and every other packet. Empty traces nothing and costs one
 // length check per packet.
 type packetTrace map[string]bool

@@ -58,9 +58,11 @@ type Server struct {
 	operators *ops.List
 	// allowlist is who may join while it is on (Config.AllowlistFile).
 	allowlist *allowlist.List
-	listener  *network.Listener
-	serverID  int64
-	reg       *registry.Registry
+	// shared is what the worlds share: who is online in any of them, and the settings that change while they run.
+	shared   *player.Server
+	listener *network.Listener
+	serverID int64
+	reg      *registry.Registry
 	// redstone is every number redstone runs by, now.
 	redstone *circuit.Settings
 	// world is the world: made by New, opened and closed by Run.
@@ -105,6 +107,11 @@ func New(conf Config) (*Server, error) {
 	s := &Server{conf: conf, log: conf.Log, serverID: int64(binary.LittleEndian.Uint64(id[:])), redstone: circuit.NewSettings(conf.Redstone)}
 	s.operators = ops.New(ops.Config{Path: conf.OperatorsFile, Log: conf.Log.With("part", "operators"), Trusted: conf.OnlineMode})
 	s.allowlist = allowlist.New(allowlist.Config{Path: conf.AllowlistFile, Log: conf.Log.With("part", "allowlist"), Trusted: conf.OnlineMode, On: conf.Allowlist})
+	s.shared = player.NewServer(player.ServerConfig{
+		ViewDistance: conf.ViewDistance, MaxPlayers: conf.MaxPlayers, OnMaxPlayers: s.updateStatus, Stop: s.Stop,
+		OnPanic: s.panicked, TracePackets: conf.TracePackets, Operators: s.operators, Allowlist: s.allowlist,
+		ReloadPacketLimits: s.ReloadPacketLimits, DefaultPermission: conf.DefaultPermission,
+	})
 	if err := s.buildRegistry(); err != nil {
 		return nil, err
 	}
@@ -234,7 +241,7 @@ func (s *Server) Run(ctx context.Context) (err error) {
 	// Players are told first: closing the listener closes the transports, and with them the
 	// sockets the players' connections run over, so a disconnect sent after it never arrives.
 	stop := context.AfterFunc(ctx, func() {
-		host.Server().Shut(packet.DisconnectReasonShutdown)
+		s.shared.Shut(packet.DisconnectReasonShutdown)
 		_ = s.listener.Close()
 	})
 	defer stop()
@@ -288,6 +295,7 @@ func (f structureFolder) Open(name string) (fs.File, error) {
 // systems.
 func (s *Server) newHost() (*player.Host, error) {
 	host, err := player.NewHost(player.HostConfig{
+		Server:             s.shared,
 		Log:                s.log.With("part", "players"),
 		Registry:           s.reg,
 		Overworld:          s.world.Overworld,
@@ -304,25 +312,15 @@ func (s *Server) newHost() (*player.Host, error) {
 		Store:              s.world.PlayerSaves,
 		WorldStore:         s.world.Store,
 		Level:              s.world.Level,
-		ViewDistance:       s.conf.ViewDistance,
-		MaxPlayers:         s.conf.MaxPlayers,
-		OnMaxPlayers:       s.updateStatus,
-		Stop:               s.Stop,
 		Saves:              s.world.Saves,
 		Redstone:           s.redstone,
 		Blocks:             s.world.Blocks,
 		Farm:               s.world.Farm,
 		Fire:               s.world.Fire,
 		Liquids:            s.world.Liquids,
-		OnPanic:            s.panicked,
 		OnTick:             s.globalTick,
 		Items:              s.itemContents(),
-		TracePackets:       s.conf.TracePackets,
-		Operators:          s.operators,
-		Allowlist:          s.allowlist,
-		ReloadPacketLimits: s.ReloadPacketLimits,
 		Packs:              s.world.Packs,
-		DefaultPermission:  s.conf.DefaultPermission,
 		Scoreboard:         s.world.Scoreboard,
 		MobEvents:          s.world.MobEvents,
 		TickingAreas:       s.world.TickingAreas,
@@ -393,24 +391,15 @@ func (s *Server) buildRegistry() error {
 	// Changes to the creative inventory or recipes reach players already
 	// online at once. Whether BDS re-sends these packets the same way is
 	// still to be checked per packet.
-	r.Creative.OnChange(func(p *packet.CreativeContent) { s.broadcast(p) })
+	r.Creative.OnChange(func(p *packet.CreativeContent) { s.shared.Broadcast(p) })
 	r.Crafting.OnChange(func(*packet.CraftingData) {
 		// Each player gets its own list: some have recipes taken away.
-		if host := s.players.Load(); host != nil {
-			host.SendRecipes()
-		}
+		s.shared.SendRecipes()
 	})
-	r.Trims.OnChange(func(p *packet.TrimData) { s.broadcast(p) })
+	r.Trims.OnChange(func(p *packet.TrimData) { s.shared.Broadcast(p) })
 	s.log.Info("Registry frozen", "block states", r.Blocks.Count(), "items", r.Items.Count(),
 		"biomes", r.Biomes.Count(), "entity types", r.EntityTypes.Count())
 	return nil
-}
-
-// broadcast sends a packet to every player online.
-func (s *Server) broadcast(pk packet.Packet) {
-	if host := s.players.Load(); host != nil {
-		host.Broadcast(pk)
-	}
 }
 
 // Registry is everything built at boot: blocks, items, biomes and entity
@@ -420,21 +409,11 @@ func (s *Server) Registry() *registry.Registry { return s.reg }
 // Host returns what runs the players, nil until Run started.
 func (s *Server) Host() *player.Host { return s.players.Load() }
 
-// Players returns the players online. Empty until Run started.
-func (s *Server) Players() []*player.Player {
-	if host := s.players.Load(); host != nil {
-		return host.Online()
-	}
-	return nil
-}
+// Players returns the players online in every world. Empty until Run started.
+func (s *Server) Players() []*player.Player { return s.shared.Online() }
 
 // PlayerCount returns how many players are online.
-func (s *Server) PlayerCount() int {
-	if host := s.players.Load(); host != nil {
-		return len(host.Server().Online())
-	}
-	return 0
-}
+func (s *Server) PlayerCount() int { return len(s.shared.Online()) }
 
 // SetBorderBlocks turns the walls of border blocks on or off in every dimension (see
 // world.Dimension.SetBorderBlocks; BDS has no such switch). A restart turns them on again.
@@ -457,9 +436,7 @@ func (s *Server) panicked(v any, stack []byte) {
 	s.log.Error("Server crashed; stopping", "panic", v, "stack", string(stack))
 	s.crashOnce.Do(func() {
 		s.crash.Store(&crashError{v: v})
-		if h := s.players.Load(); h != nil {
-			h.Server().Shut(packet.DisconnectReasonShutdown)
-		}
+		s.shared.Shut(packet.DisconnectReasonShutdown)
 		if s.listener != nil {
 			_ = s.listener.Close()
 		}
@@ -548,16 +525,12 @@ type serverGuests struct{ s *Server }
 
 // IsOnline implements network.Guests.
 func (g serverGuests) IsOnline(id uuid.UUID) bool {
-	host := g.s.players.Load()
-	if host == nil {
-		return false
-	}
-	_, ok := host.Server().Find(id)
+	_, ok := g.s.shared.Find(id)
 	return ok
 }
 
 // IsFull implements network.Guests.
-func (g serverGuests) IsFull() bool { return g.s.PlayerCount() >= g.s.maxPlayers() }
+func (g serverGuests) IsFull() bool { return g.s.PlayerCount() >= g.s.shared.MaxPlayers() }
 
 // Admits implements network.Guests.
 func (g serverGuests) Admits(lg *network.Login) (allowed, pastLimit bool) {
@@ -585,19 +558,10 @@ func (g serverGuests) Refuses(lg *network.Login) (refused bool, message string) 
 	return host.Login(lg)
 }
 
-// maxPlayers is how many players may be online at once: the configuration's number until
-// /setmaxplayers changes it.
-func (s *Server) maxPlayers() int {
-	if h := s.Host(); h != nil {
-		return h.MaxPlayers()
-	}
-	return s.conf.MaxPlayers
-}
-
 // updateStatus tells the server lists what the server is like now. Runs: anywhere.
 func (s *Server) updateStatus() {
 	st := network.Status{
-		Name: s.conf.Name, LevelName: s.conf.LevelName, Players: s.PlayerCount(), MaxPlayers: s.maxPlayers(),
+		Name: s.conf.Name, LevelName: s.conf.LevelName, Players: s.PlayerCount(), MaxPlayers: s.shared.MaxPlayers(),
 		ServerID: s.serverID, Port: network.PortOf(s.conf.NetherNet.Address), PortV6: network.PortOf(s.conf.NetherNet.Address),
 		OnlineAuth: s.conf.OnlineMode, SelfSignedAuth: !s.conf.OnlineMode,
 	}

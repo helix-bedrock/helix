@@ -2040,6 +2040,9 @@ func NewHit(a0 *moved.Player, a1 float32, a2 moved.DamageSource) *moved.Hit {
 // NewHost is player.NewHost.
 func NewHost(a0 moved.HostConfig, a1 *moved.Setup) (*moved.Host, error) { return moved.NewHost(a0, a1) }
 
+// NewServer is player.NewServer.
+func NewServer(a0 moved.ServerConfig) *moved.Server { return moved.NewServer(a0) }
+
 // NewSetup is player.NewSetup.
 func NewSetup(a0 *slog.Logger) (*moved.Setup, error) { return moved.NewSetup(a0) }
 
@@ -3015,6 +3018,9 @@ type SculkShrieker = moved.SculkShrieker
 
 // Server is player.Server.
 type Server = moved.Server
+
+// ServerConfig is player.ServerConfig.
+type ServerConfig = moved.ServerConfig
 
 // SetBannerAt is player.SetBannerAt.
 func SetBannerAt(a0 *world.Region, a1 cube.Pos, a2 moved.Banner) bool {

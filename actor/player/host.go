@@ -42,9 +42,7 @@ import (
 	"github.com/helix-bedrock/helix/game/scoreboard"
 	"github.com/helix-bedrock/helix/game/tickingarea"
 	"github.com/helix-bedrock/helix/game/weather"
-	"github.com/helix-bedrock/helix/server/allowlist"
 	"github.com/helix-bedrock/helix/server/network"
-	"github.com/helix-bedrock/helix/server/ops"
 	"github.com/helix-bedrock/helix/server/pack"
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/helix/world"
@@ -85,6 +83,8 @@ type Level struct {
 
 // HostConfig is what the server gives the players.
 type HostConfig struct {
+	// Server is the server the world is one of; it is needed.
+	Server    *Server
 	Log       *slog.Logger
 	Registry  *registry.Registry
 	Overworld *world.Dimension
@@ -122,15 +122,6 @@ type HostConfig struct {
 	// memory only.
 	WorldStore mcdb.WorldStore
 	Level      Level
-	// ViewDistance is the largest view radius in chunks a player gets.
-	ViewDistance int32
-	// MaxPlayers is how many players may be online at once. Host.SetMaxPlayers changes it.
-	MaxPlayers int
-	// OnMaxPlayers runs after each change of the player limit, for the server list. Nil: none.
-	OnMaxPlayers func()
-	// Stop asks the server to shut down as it does normally, without waiting for it. Nil: it
-	// cannot be stopped from here.
-	Stop func()
 	// Saves holds the world's files still for a backup (/save). Nil: there is no /save.
 	Saves WorldSaver
 	// Redstone is the numbers redstone runs by. Nil means BDS's.
@@ -144,31 +135,11 @@ type HostConfig struct {
 	Fire *fire.Ticker
 	// Liquids is water and lava, which the plugins hear flow and form. Nil: they hear none.
 	Liquids *liquid.Liquids
-	// OnPanic is told of a panic in a player's or the global goroutine, recovered so the
-	// server can tell everyone and stop. Nil only logs it.
-	OnPanic func(v any, stack []byte)
 	// OnTick runs every server tick on the global goroutine, and must be quick.
 	OnTick func()
-	// OnPlayerPanic, if not nil, is told of a panic in one player's own work; true stops the server
-	// as OnPanic does, instead of only disconnecting the player.
-	OnPlayerPanic func(p *Player, v any, stack []byte) (stop bool)
 	// Items stores big contents of items (shulker boxes of books) on their own, so items
 	// keep only a reference (game/item). Nil keeps them in the items.
 	Items ItemContents
-	// TracePackets names packet types logged whole, both ways, at info level, such as
-	// "Interact" (actor/player/debug_mob.go). Empty logs none.
-	TracePackets []string
-	// Operators is the server's operator list (permissions.json), which gives each joining
-	// player its permission level; online players get a new level when it changes. Nil leaves
-	// players at the level they were saved with.
-	Operators *ops.List
-	// Allowlist is the server's allowlist, for /allowlist and who may join a full server. Nil: none.
-	Allowlist *allowlist.List
-	// ReloadPacketLimits reads the packet limits' file again. Nil: there is none.
-	ReloadPacketLimits func() error
-	// DefaultPermission is the permission level of players joining for the first time: visitor,
-	// member or operator. Nil means member.
-	DefaultPermission *ops.Level
 	// Scoreboard is the world's scoreboard, loaded from the world; nil starts an empty one
 	// that is not saved.
 	Scoreboard *scoreboard.Board
@@ -412,7 +383,7 @@ func NewHost(conf HostConfig, setup *Setup) (*Host, error) {
 		foods:              item.Foods(conf.Registry.Items),
 		packs:              conf.Packs,
 	}
-	h.putOn(newServer(conf))
+	h.putOn(conf.Server)
 	h.mobFoods = mobFoodTable(h.foods)
 	if h.mapPalette, err = worldmap.LoadPalette(conf.Registry); err != nil {
 		return nil, err
@@ -464,6 +435,7 @@ func NewHost(conf HostConfig, setup *Setup) (*Host, error) {
 			h.global.length = h.overworld.TickLength
 		}
 	})
+	h.server.open(h)
 	return h, nil
 }
 

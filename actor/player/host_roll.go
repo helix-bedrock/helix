@@ -138,10 +138,12 @@ func (s *Server) setMaxPlayers(n int) (set, bound int) {
 	return n, bound
 }
 
-// close has the server let nobody into h any more, and returns once those let in before are on h's list.
+// close takes h off the open worlds and has the server let nobody into it any more, and returns once those let in before are on h's list.
 func (s *Server) close(h *Host) {
 	s.roll.mu.Lock()
 	h.closed = true
+	list := slices.DeleteFunc(slices.Clone(s.Worlds()), func(o *Host) bool { return o == h })
+	s.worlds.Store(&list)
 	s.roll.mu.Unlock()
 	h.global.call(func() {})
 }

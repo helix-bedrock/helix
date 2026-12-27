@@ -1,6 +1,7 @@
 package player
 
 import (
+	"slices"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -11,7 +12,7 @@ import (
 
 // twoWorlds is a server for limit players with two worlds.
 func twoWorlds(limit int) (*Server, [2]*Host) {
-	s := newServer(HostConfig{MaxPlayers: limit})
+	s := NewServer(ServerConfig{MaxPlayers: limit})
 	return s, [2]*Host{(&Host{}).putOn(s), (&Host{}).putOn(s)}
 }
 
@@ -108,5 +109,24 @@ func TestClosedWorldLetsNobodyIn(t *testing.T) {
 	s.Shut(packet.DisconnectReasonShutdown)
 	if _, ok := s.admit(worlds[1], &Player{uuid: uuid.New()}); ok {
 		t.Fatal("a stopped server let a player in")
+	}
+}
+
+// TestWorldsOfAServer checks that what goes to every world goes to the open ones, in the order they opened.
+func TestWorldsOfAServer(t *testing.T) {
+	s, worlds := twoWorlds(maxConnections)
+	for _, h := range worlds {
+		h.global = newGlobal(nil)
+		s.open(h)
+	}
+	if got := s.Worlds(); !slices.Equal(got, worlds[:]) {
+		t.Fatalf("%d worlds open, want both in order", len(got))
+	}
+	s.close(worlds[0])
+	if got := s.Worlds(); !slices.Equal(got, worlds[1:]) {
+		t.Fatalf("%d worlds open after one closed, want the other", len(got))
+	}
+	for _, h := range worlds {
+		h.global.close()
 	}
 }

@@ -1,10 +1,12 @@
 package player
 
 import (
+	"slices"
 	"sync/atomic"
 
 	"github.com/helix-bedrock/helix/server/allowlist"
 	"github.com/helix-bedrock/helix/server/ops"
+	"github.com/helix-bedrock/protocol/packet"
 )
 
 // maxConnections is the most players BDS lets /setmaxplayers allow.
@@ -16,24 +18,26 @@ type Server struct {
 	counters
 	// roll is who is on the server, in every world.
 	roll roll
+	// worlds are the open worlds, the first one opened first. A copy made after every change; roll.mu orders the changes.
+	worlds atomic.Pointer[[]*Host]
 	// maxPlayers is how many players may be online at once; maxPlayersCap is the most
 	// SetMaxPlayers allows.
 	maxPlayers    atomic.Int32
 	maxPlayersCap int
-	// onMaxPlayers and stop are HostConfig's OnMaxPlayers and Stop.
+	// onMaxPlayers and stop are ServerConfig's OnMaxPlayers and Stop.
 	onMaxPlayers func()
 	stop         func()
-	// operators is HostConfig.Operators: the operator list; nil for none.
+	// operators is ServerConfig.Operators: the operator list; nil for none.
 	operators *ops.List
-	// allowlist and reloadPacketLimits are HostConfig's; nil for none.
+	// allowlist and reloadPacketLimits are ServerConfig's; nil for none.
 	allowlist          *allowlist.List
 	reloadPacketLimits func() error
 	// defaultLevel is the permission level of players joining for the first time.
 	defaultLevel atomic.Uint32
-	// onPanic and onPlayerPanic are HostConfig's; nil for none.
+	// onPanic and onPlayerPanic are ServerConfig's; nil for none.
 	onPanic       func(v any, stack []byte)
 	onPlayerPanic func(p *Player, v any, stack []byte) bool
-	// trace is the packet types logged whole (HostConfig.TracePackets).
+	// trace is the packet types logged whole (ServerConfig.TracePackets).
 	trace packetTrace
 	// viewDistance is the largest view radius in chunks a player gets.
 	viewDistance int32
@@ -61,8 +65,41 @@ type counters struct {
 	sharedRaw sharedRaw
 }
 
-// newServer returns the server's part of conf.
-func newServer(conf HostConfig) *Server {
+// ServerConfig says how a Server is made.
+type ServerConfig struct {
+	// ViewDistance is the largest view radius in chunks a player gets.
+	ViewDistance int32
+	// MaxPlayers is how many players may be online at once. SetMaxPlayers changes it.
+	MaxPlayers int
+	// OnMaxPlayers runs after each change of the player limit, for the server list. Nil: none.
+	OnMaxPlayers func()
+	// Stop asks the server to shut down as it does normally, without waiting for it. Nil: it
+	// cannot be stopped from here.
+	Stop func()
+	// OnPanic is told of a panic in a player's or a world's global goroutine, recovered so the
+	// server can tell everyone and stop. Nil only logs it.
+	OnPanic func(v any, stack []byte)
+	// OnPlayerPanic, if not nil, is told of a panic in one player's own work; true stops the server
+	// as OnPanic does, instead of only disconnecting the player.
+	OnPlayerPanic func(p *Player, v any, stack []byte) (stop bool)
+	// TracePackets names packet types logged whole, both ways, at info level, such as
+	// "Interact" (actor/player/debug_mob.go). Empty logs none.
+	TracePackets []string
+	// Operators is the operator list (permissions.json), which gives each joining
+	// player its permission level; online players get a new level when it changes. Nil leaves
+	// players at the level they were saved with.
+	Operators *ops.List
+	// Allowlist is for /allowlist and who may join a full server. Nil: none.
+	Allowlist *allowlist.List
+	// ReloadPacketLimits reads the packet limits' file again. Nil: there is none.
+	ReloadPacketLimits func() error
+	// DefaultPermission is the permission level of players joining for the first time: visitor,
+	// member or operator. Nil means member.
+	DefaultPermission *ops.Level
+}
+
+// NewServer returns a Server without a world; NewHost adds one, and Host.Close takes it away.
+func NewServer(conf ServerConfig) *Server {
 	s := &Server{
 		maxPlayersCap: max(conf.MaxPlayers, maxConnections), onMaxPlayers: conf.OnMaxPlayers, stop: conf.Stop,
 		operators: conf.Operators, allowlist: conf.Allowlist, reloadPacketLimits: conf.ReloadPacketLimits,
@@ -82,6 +119,36 @@ func (h *Host) putOn(s *Server) *Host {
 	return h
 }
 
+// Worlds returns the open worlds, the first one opened first. Runs: anywhere.
+func (s *Server) Worlds() []*Host {
+	if l := s.worlds.Load(); l != nil {
+		return *l
+	}
+	return nil
+}
+
+// open adds h to the open worlds.
+func (s *Server) open(h *Host) {
+	s.roll.mu.Lock()
+	defer s.roll.mu.Unlock()
+	list := append(slices.Clone(s.Worlds()), h)
+	s.worlds.Store(&list)
+}
+
+// Broadcast sends a packet to every player online in every world; Host.Broadcast is for one world. Runs: anywhere.
+func (s *Server) Broadcast(pk packet.Packet) {
+	for _, h := range s.Worlds() {
+		h.Broadcast(pk)
+	}
+}
+
+// SendRecipes is Host.SendRecipes for every world. Runs: anywhere.
+func (s *Server) SendRecipes() {
+	for _, h := range s.Worlds() {
+		h.SendRecipes()
+	}
+}
+
 // StopServer shuts the server down as it does normally: everyone is disconnected and the world
 // saved. It does not wait for that; false when the server cannot be stopped from here. Runs:
 // anywhere.
@@ -94,7 +161,10 @@ func (h *Host) StopServer() bool {
 }
 
 // MaxPlayers is how many players may be online at once. Runs: anywhere.
-func (h *Host) MaxPlayers() int { return int(h.server.maxPlayers.Load()) }
+func (s *Server) MaxPlayers() int { return int(s.maxPlayers.Load()) }
+
+// MaxPlayers is Server.MaxPlayers. Runs: anywhere.
+func (h *Host) MaxPlayers() int { return h.server.MaxPlayers() }
 
 // SetMaxPlayers changes how many players may be online at once until the server stops, as BDS's
 // /setmaxplayers: never below the players online now, never above BDS's 40 (or the server's own
