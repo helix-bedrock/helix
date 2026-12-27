@@ -134,7 +134,7 @@ func InsidePlayer(k inside.Key, st Start) (*Player, error) {
 	st.Dimension.SetBlockEntities(chestEntities{s: s})
 	c := world.EntityConfig{UniqueID: s.newUniqueID(), RuntimeID: 1, Pos: mgl32.Vec3{4, 0, 5}}
 	if st.Owned {
-		c.Owner = p
+		c.Owner, c.Target = p, targetKind(p)
 	}
 	p.entity = st.Dimension.NewEntity(c)
 	return p, nil
