@@ -321,6 +321,13 @@ commits.
   health) and may set it up or refuse it: a refused spawn egg is kept, a refused golem leaves its
   blocks, a refused transformation leaves the mob as it was. `SpawnMob`, `SpawnMobEvent` and a
   saved mob loading with its chunk fire none (`test/debug/sim/mobspawn_test.go`).
+- **A village's own mobs (measured on BDS 1.26.70, not tested in game):** iron golems come to a
+  village with 20 beds and a bed for every villager, once three in four villagers worked in the last
+  day, up to one for every ten villagers; cats come up to one for every four, five at most. Places,
+  ground, rate (about 100 golems an hour) and the village's box match, so iron farms work as there. A
+  village ticks only with a player near (`game/village/spawn.go`).
+- **Wandering trader (measured on BDS 1.26.70, not tested in game):** he comes on his own, with two
+  llamas, to the bell of the village a player is at (`game/trader`).
 - **Structure spawn areas (written from BDS 1.21.3's code, not tested in game):** pillager
   outposts (pillagers, captains), swamp huts (witches), ocean monuments (guardians) and nether
   fortresses (blazes, wither skeletons, zombified piglins, magma cubes, skeletons) keep

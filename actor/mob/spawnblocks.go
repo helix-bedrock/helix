@@ -16,6 +16,8 @@ import (
 // the registry and BDS's material table. Runs: read from any goroutine once built.
 type SpawnBlocks struct {
 	blocks []spawn.Block
+	// footing are the states a village's mobs may come on.
+	footing []bool
 }
 
 // NewSpawnBlocks builds the table for every state in reg.
@@ -36,8 +38,11 @@ func NewSpawnBlocks(reg *registry.Blocks) (*SpawnBlocks, error) {
 		mats[m.Type] = m
 	}
 	n := reg.Count()
-	b := &SpawnBlocks{blocks: make([]spawn.Block, n)}
+	b := &SpawnBlocks{blocks: make([]spawn.Block, n), footing: make([]bool, n)}
 	for id := range n {
+		props := reg.Properties(uint32(id)) //nolint:gosec // n is a state count
+		top, _ := shapeTop(props.Collision)
+		b.footing[id] = solidBlocking(props.MaterialFlags) && top == 1
 		b.blocks[id] = spawnBlock(reg, uint32(id), &mats) //nolint:gosec // n is a state count
 	}
 	return b, nil
@@ -86,6 +91,11 @@ func spawnBlock(reg *registry.Blocks, id uint32, mats *[256]data.Material) spawn
 	}
 	return spawn.Block{Name: name, Material: spawn.Material(props.Material), Flags: f}
 }
+
+// Footing reports whether a village's golem or cat may come on a state: one that blocks motion, is no
+// glass or leaves, and reaches the top of its block. On BDS they came on stone, top slabs and closed
+// upside-down trapdoors, and never on bottom slabs or farmland.
+func (b *SpawnBlocks) Footing(id uint32) bool { return int(id) < len(b.footing) && b.footing[id] }
 
 // Block returns the spawner's facts for a state.
 func (b *SpawnBlocks) Block(id uint32) spawn.Block {

@@ -292,9 +292,11 @@ func (m *Mob) PlayWorkSound(sound string) {
 	}
 }
 
-// StampWork tells the village the mob worked. Helix keeps no work stamps yet: they feed
-// the iron golem spawn, which is not built.
-func (m *Mob) StampWork() {}
+// InBlocks reports the mob's box in the shape of a block. Runs: once Ready gave it its region.
+func (m *Mob) InBlocks() bool { return goalWorld{&m.v}.BoxCollides(m.Box()) }
+
+// StampWork tells the village the mob worked: iron golems come where villagers do.
+func (m *Mob) StampWork() { m.do(op{kind: opStampWork}) }
 
 const (
 	// dimensionOverworld and dimensionNether are BDS's dimension numbers: only the

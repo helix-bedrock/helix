@@ -19,6 +19,16 @@ import (
 // DayLength is the ticks in one day.
 const DayLength = 24000
 
+// The moon goes through moonPhases phases, one a day, from FullMoon.
+const (
+	moonPhases = 8
+	// FullMoon is the phase of the first day.
+	FullMoon = 0
+)
+
+// MoonPhase is the moon's phase, 0 to 7, at a time counted from the world's first day.
+func MoonPhase(t int64) int { return int(((t/DayLength)%moonPhases + moonPhases) % moonPhases) }
+
 // OverworldClockName is the name of the clock days run on, and OverworldClockID its ID.
 const (
 	OverworldClockName        = "minecraft:overworld"

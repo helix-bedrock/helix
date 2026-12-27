@@ -13,7 +13,7 @@ require (
 	github.com/helix-bedrock/protocol v0.0.0-20261223191302-281965f87110
 	github.com/helix-bedrock/raknet v0.0.0-20261203184535-bc6f52a13018
 	github.com/helix-bedrock/redstone v0.0.0-20261226193521-236d3544029a
-	github.com/helix-bedrock/world v0.0.0-20261223190057-ae37b9c48226
+	github.com/helix-bedrock/world v0.0.0-20261227133602-979f7a261b60
 	github.com/helix-bedrock/worldgen v0.0.0-20261227075646-6940983c67e0
 	github.com/pion/ice/v4 v4.4.9
 	github.com/pion/webrtc/v4 v4.2.29

@@ -67,6 +67,8 @@ const (
 	opLaunchFirework
 	// opRaidAlarm is a bell sending the mob in while its village may be raided.
 	opRaidAlarm
+	// opStampWork tells the village the mob worked.
+	opStampWork
 	opSetVelocityOf
 	opRemoveActor
 	opMakeJump
@@ -307,6 +309,10 @@ func (m *Mob) run(o op) {
 	case opRaidAlarm:
 		if mgr := m.rt.Villages.Manager(r); mgr != nil {
 			mgr.SoundAlarm(r, m.id)
+		}
+	case opStampWork:
+		if mgr := m.rt.Villages.Manager(r); mgr != nil {
+			mgr.Worked(m.id, r.CurrentTick())
 		}
 	case opDwellerTick:
 		m.runDwellerTick(r)

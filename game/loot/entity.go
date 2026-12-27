@@ -12,6 +12,7 @@ import (
 
 	"github.com/helix-bedrock/helix-data/data"
 	"github.com/helix-bedrock/helix-data/data/files"
+	"github.com/helix-bedrock/helix/game/daytime"
 )
 
 // Entity loot tables: what mobs drop when they die and what they spawn wearing, as BDS
@@ -683,7 +684,7 @@ func SpecialMultiplier(difficulty int32, worldTick int64, dayTime int64) float32
 	if difficulty <= 0 {
 		return 0
 	}
-	moon := [8]float32{1, 0.75, 0.5, 0.25, 0, 0.25, 0.5, 0.75}[((dayTime/24000)%8+8)%8]
+	moon := [8]float32{1, 0.75, 0.5, 0.25, 0, 0.25, 0.5, 0.75}[daytime.MoonPhase(dayTime)]
 	t := float32(worldTick) - 0.5
 	timePart := max(t, 0) * 0.25
 	if t > 1 {

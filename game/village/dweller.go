@@ -29,7 +29,7 @@ func (m *Manager) DwellerTick(r *world.Region, d Dweller, findPOI, migrate bool)
 			v = m.village(id)
 		}
 		if v == nil && migrate {
-			v, _ = m.closest(d.Pos(), joinRange)
+			v, _ = m.within(d.Pos(), joinRange)
 		}
 		if v != nil {
 			if v.member(d.ID()) == nil {

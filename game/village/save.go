@@ -153,14 +153,14 @@ func (m *Manager) Save(store Store, dim mcdb.Dimension) error {
 // infoTag is INFO: the ticks, the POI box and the raid box as ints, Initialized and
 // Version.
 func (m *Manager) infoTag(v *Village) map[string]any {
-	x0, y0, z0 := int32(v.min[0]), int32(v.min[1]), int32(v.min[2])       //nolint:gosec // world positions fit
-	x1, y1, z1 := int32(v.max[0]+1), int32(v.max[1]+1), int32(v.max[2]+1) //nolint:gosec // world positions fit
+	x0, y0, z0 := int32(v.min[0]), int32(v.min[1]), int32(v.min[2]) //nolint:gosec // world positions fit
+	x1, y1, z1 := int32(v.max[0]), int32(v.max[1]), int32(v.max[2]) //nolint:gosec // world positions fit
 	raided := v.raidArea
 	if v.raid == nil {
 		raided = v.Bounds()
 	}
 	return map[string]any{
-		nbtkey.VillageTick: m.now, nbtkey.VillageMTick: int64(0), nbtkey.VillagePDTick: int64(0), nbtkey.VillageBDTime: int64(0), nbtkey.VillageGDTime: int64(0),
+		nbtkey.VillageTick: m.now, nbtkey.VillageMTick: int64(0), nbtkey.VillagePDTick: v.nextCat, nbtkey.VillageBDTime: int64(0), nbtkey.VillageGDTime: int64(0),
 		nbtkey.VillageInitialized: uint8(1),
 		nbtkey.VillageMinX:        x0, nbtkey.VillageMinY: y0, nbtkey.VillageMinZ: z0, nbtkey.VillageMaxX: x1, nbtkey.VillageMaxY: y1, nbtkey.VillageMaxZ: z1,
 		nbtkey.VillageRaidMinX: int32(raided.Min.X), nbtkey.VillageRaidMinY: int32(raided.Min.Y), nbtkey.VillageRaidMinZ: int32(raided.Min.Z),
@@ -187,10 +187,14 @@ func dwellersTag(v *Village) map[string]any {
 			if int(mem.role) != r {
 				continue
 			}
-			actors = append(actors, map[string]any{
+			actor := map[string]any{
 				nbtkey.VillageActorID: int64(mem.id), nbtkey.VillageActorSeen: mem.seen,
 				nbtkey.VillageActorPos: []int32{int32(mem.pos[0]), int32(mem.pos[1]), int32(mem.pos[2])}, //nolint:gosec // world positions fit
-			})
+			}
+			if mem.hasWorked {
+				actor[nbtkey.VillageActorWorked] = mem.worked
+			}
+			actors = append(actors, actor)
 		}
 		lists[r] = map[string]any{nbtkey.VillageActors: actors}
 	}
@@ -312,9 +316,9 @@ func (m *Manager) village(id uuid.UUID) *Village {
 
 // restore builds a village from its saved keys. Call with the lock held.
 func (m *Manager) restore(id uuid.UUID, s *saved) *Village {
-	v := &Village{ID: id}
+	v := &Village{ID: id, nextCat: nbtnum.Long(s.info[nbtkey.VillagePDTick])}
 	v.min = cube.Pos{int(nbtnum.Long(s.info[nbtkey.VillageMinX])), int(nbtnum.Long(s.info[nbtkey.VillageMinY])), int(nbtnum.Long(s.info[nbtkey.VillageMinZ]))}
-	v.max = cube.Pos{int(nbtnum.Long(s.info[nbtkey.VillageMaxX])) - 1, int(nbtnum.Long(s.info[nbtkey.VillageMaxY])) - 1, int(nbtnum.Long(s.info[nbtkey.VillageMaxZ])) - 1}
+	v.max = cube.Pos{int(nbtnum.Long(s.info[nbtkey.VillageMaxX])), int(nbtnum.Long(s.info[nbtkey.VillageMaxY])), int(nbtnum.Long(s.info[nbtkey.VillageMaxZ]))}
 	lists, _ := s.dwellers[nbtkey.VillageDwellers].([]any)
 	for r, l := range lists {
 		c, _ := l.(map[string]any)
@@ -327,6 +331,9 @@ func (m *Manager) restore(id uuid.UUID, s *saved) *Village {
 			mem := &member{id: behavior.ID(nbtnum.Long(t[nbtkey.VillageActorID])), seen: nbtnum.Long(t[nbtkey.VillageActorSeen]), role: uint8(min(r, roles-1))} //nolint:gosec // 0 to 3
 			if p := nbtnum.Ints(t[nbtkey.VillageActorPos]); len(p) == 3 {
 				mem.pos = cube.Pos{int(p[0]), int(p[1]), int(p[2])}
+			}
+			if worked, ok := t[nbtkey.VillageActorWorked].(int64); ok {
+				mem.worked, mem.hasWorked = worked, true
 			}
 			if v.member(mem.id) == nil {
 				v.members = append(v.members, mem)
@@ -342,7 +349,7 @@ func (m *Manager) restore(id uuid.UUID, s *saved) *Village {
 		}
 		m.restoreClaims(v, behavior.ID(nbtnum.Long(t[nbtkey.VillagePOIOwner])), t[nbtkey.VillagePOIInstances])
 	}
-	v.grow()
+	v.measure()
 	v.publish()
 	if v.raid = raid.Load(s.raid); v.raid != nil {
 		v.raidArea = behavior.Box{
