@@ -1,10 +1,10 @@
-package player
+package view
 
 import "github.com/helix-bedrock/protocol"
 
-// mobInfoFlagNames are the actor flags' names the mob info view's flags tab shows, by flag
+// ActorFlagNames are the names of the actor flags the mob info view shows on its flags tab, by flag
 // number (protocol.EntityDataFlag*), as words.
-var mobInfoFlagNames = [...]string{
+var ActorFlagNames = [...]string{
 	protocol.EntityDataFlagOnFire:                        "on fire",
 	protocol.EntityDataFlagSneaking:                      "sneaking",
 	protocol.EntityDataFlagRiding:                        "riding",

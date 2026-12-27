@@ -250,7 +250,7 @@ func (v *mobInfoView) effects(o *Mob) {
 func (v *mobInfoView) flagList(o *Mob) {
 	f := o.m.Flags()
 	v.flags = v.flags[:0]
-	for n, name := range mobInfoFlagNames {
+	for n, name := range view.ActorFlagNames {
 		if name != "" && f.Has(n) {
 			v.flags = append(v.flags, name)
 		}
