@@ -15,17 +15,25 @@ import (
 // BoxesFunc gives the boxes, inside its block, a ray meets in block b at pos.
 type BoxesFunc func(r *world.Region, pos cube.Pos, b uint32) []registry.Box
 
-// FromEndFunc reports whether block b keeps, of its boxes' hits, the one farthest from the
-// ray's end (see registry.Properties.RayFromEnd).
-type FromEndFunc func(b uint32) bool
+// RayClip is what a block's own clip does with a ray besides testing the boxes a BoxesFunc
+// gives: Shapes answers it from the block table.
+type RayClip interface {
+	// FromEnd reports whether block b keeps, of its boxes' hits, the one farthest from the
+	// ray's end (see registry.Properties.RayFromEnd).
+	FromEnd(b uint32) bool
+	// Outline returns the one box block b tests every ray against in place of its boxes
+	// (see registry.Properties.RayOutline); false for a block that tests its boxes.
+	Outline(b uint32) ([]registry.Box, bool)
+}
 
 // Ray walks at most limit blocks from from to to, and says how far along it first
 // crosses a face of one of the boxes shapes gives (see RayHits), which block and which box. A
-// block not loaded stops it. Of a block's boxes the nearest hit wins, or for a block fromEnd
-// names the hit farthest from to, where one exactly at to never counts, as BDS. A step that
+// block not loaded stops it. A block clip gives an outline for is tested against that, when
+// shapes gives it any box. Of a block's boxes the nearest hit wins, or for a block clip's
+// FromEnd names the hit farthest from to, where one exactly at to never counts, as BDS. A step that
 // reaches to exactly ends the walk, as BDS's walk has nothing left to move: a line ending on a
 // corner two blocks share never enters the end block.
-func Ray(r *world.Region, from, to mgl32.Vec3, limit int, shapes BoxesFunc, fromEnd FromEndFunc) (float64, cube.Pos, mgl32.Vec3, mgl32.Vec3, bool) {
+func Ray(r *world.Region, from, to mgl32.Vec3, limit int, shapes BoxesFunc, clip RayClip) (float64, cube.Pos, mgl32.Vec3, mgl32.Vec3, bool) {
 	var pos, end, step [3]int
 	var next, delta [3]float64
 	for n := range 3 {
@@ -47,7 +55,7 @@ func Ray(r *world.Region, from, to mgl32.Vec3, limit int, shapes BoxesFunc, from
 		if !ok {
 			return 0, at, mgl32.Vec3{}, mgl32.Vec3{}, false
 		}
-		if best, lo, hi, found := blockHit(r, at, b, from, to, shapes, fromEnd(b)); found {
+		if best, lo, hi, found := blockHit(at, from, to, RayBoxes(r, at, b, shapes, clip), clip.FromEnd(b)); found {
 			return best, at, lo, hi, true
 		}
 		if pos == end || spent {
@@ -64,12 +72,25 @@ func Ray(r *world.Region, from, to mgl32.Vec3, limit int, shapes BoxesFunc, from
 	return 0, cube.Pos{}, mgl32.Vec3{}, mgl32.Vec3{}, false
 }
 
-// blockHit is the hit of the line from from to to on block b's boxes at at: how far along,
-// and the box. farthest picks as Ray says for a block fromEnd names.
-func blockHit(r *world.Region, at cube.Pos, b uint32, from, to mgl32.Vec3, shapes BoxesFunc, farthest bool) (float64, mgl32.Vec3, mgl32.Vec3, bool) {
+// RayBoxes are the boxes Ray tests in block b at at: the outline clip gives for it in place of
+// the boxes shapes gives, when shapes gives any.
+func RayBoxes(r *world.Region, at cube.Pos, b uint32, shapes BoxesFunc, clip RayClip) []registry.Box {
+	boxes := shapes(r, at, b)
+	if len(boxes) == 0 {
+		return nil
+	}
+	if outline, ok := clip.Outline(b); ok {
+		return outline
+	}
+	return boxes
+}
+
+// blockHit is the hit of the line from from to to on boxes, of the block at at: how far along,
+// and the box. farthest picks as Ray says for a block clip's FromEnd names.
+func blockHit(at cube.Pos, from, to mgl32.Vec3, boxes []registry.Box, farthest bool) (float64, mgl32.Vec3, mgl32.Vec3, bool) {
 	best, far, found := 2.0, float32(0), false
 	var bestLo, bestHi mgl32.Vec3
-	for _, box := range shapes(r, at, b) {
+	for _, box := range boxes {
 		lo := mgl32.Vec3{float32(at[0]) + box[0], float32(at[1]) + box[1], float32(at[2]) + box[2]}
 		hi := mgl32.Vec3{float32(at[0]) + box[3], float32(at[1]) + box[4], float32(at[2]) + box[5]}
 		v, hits := RayHits(from, to, lo, hi)

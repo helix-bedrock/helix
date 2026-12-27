@@ -110,5 +110,5 @@ func (s *Host) cameraClip(r *world.Region, from, to mgl32.Vec3) (float64, cube.P
 		}
 		one[0] = box
 		return one[:]
-	}, s.shapes().FromEnd)
+	}, s.shapes())
 }

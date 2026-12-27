@@ -74,7 +74,7 @@ func (t *Projectile) planFlight(r *world.Region, from, to mgl32.Vec3) {
 	if t.spec.ID == nameEnderPearl {
 		shapes = t.s.shapes().ForPearl
 	}
-	if at, block, lo, hi, ok := shape.Ray(r, from, to, projectileClipLimit, shapes, t.s.shapes().FromEnd); ok {
+	if at, block, lo, hi, ok := shape.Ray(r, from, to, projectileClipLimit, shapes, t.s.shapes()); ok {
 		pos := shape.Clamp(from.Add(to.Sub(from).Mul(float32(at))), lo, hi)
 		t.plan.hit = projectileHit{pos: pos, block: block, normal: shape.Side(pos, lo, hi, to.Sub(from))}
 		t.plan.kind, t.plan.at = projectileHitBlock, at
@@ -219,5 +219,5 @@ func leaves(from, to, lo, hi mgl32.Vec3) bool {
 // clipBlocks walks the blocks from from to to, and says how far along it first enters a
 // block's collision box, which block and which box. A block not loaded stops it.
 func (s *Host) clipBlocks(r *world.Region, from, to mgl32.Vec3) (float64, cube.Pos, mgl32.Vec3, mgl32.Vec3, bool) {
-	return shape.Ray(r, from, to, projectileClipLimit, s.shapes().At, s.shapes().FromEnd)
+	return shape.Ray(r, from, to, projectileClipLimit, s.shapes().At, s.shapes())
 }

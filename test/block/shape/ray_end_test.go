@@ -56,7 +56,7 @@ func TestRayEndOnFace(t *testing.T) {
 		r.SetBlock(stairsAt, 0, stairs)
 		r.SetBlock(stoneAt, 0, stone)
 		for _, c := range cases {
-			at, block, _, _, hit := shape.Ray(r, c.from, c.to, 200, shapes.ForRay, shapes.FromEnd)
+			at, block, _, _, hit := shape.Ray(r, c.from, c.to, 200, shapes.ForRay, shapes)
 			if hit != c.hit || hit && (at != c.at || block != c.block) {
 				t.Errorf("%s: hit %v at %v in %v, want %v at %v in %v", c.name, hit, at, block, c.hit, c.at, c.block)
 			}

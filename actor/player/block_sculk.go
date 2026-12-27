@@ -414,7 +414,7 @@ func (s *Host) vibrationOccluded(r *world.Region, from, to cube.Pos) bool {
 	}
 	for _, f := range sculkFaces {
 		start := blockCenter(from).Add(blockVec(cube.Pos{}.Side(f)).Mul(0.001))
-		if _, _, _, _, hit := shape.Ray(r, start, end, vibrationSight, occluders, s.shapes().FromEnd); !hit {
+		if _, _, _, _, hit := shape.Ray(r, start, end, vibrationSight, occluders, s.shapes()); !hit {
 			return false
 		}
 	}

@@ -2,6 +2,7 @@ package player
 
 import (
 	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/helix/block/shape"
 	"github.com/helix-bedrock/helix/debug/view"
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/helix/world"
@@ -38,7 +39,8 @@ func (s *Host) lookBlock(r *world.Region, from, dir mgl32.Vec3, reach float32) (
 			continue
 		}
 		base := mgl32.Vec3{float32(pos[0]), float32(pos[1]), float32(pos[2])}
-		boxes := s.shapes().At(r, pos, b)
+		// A look goes through the block's own clip, as a projectile's flight (shape.RayBoxes).
+		boxes := shape.RayBoxes(r, pos, b, s.shapes().At, s.shapes())
 		if d, ok := nearestBox(from, dir, base, boxes, reach); ok {
 			return pos, b, d, true
 		}

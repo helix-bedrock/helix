@@ -64,8 +64,9 @@ type Properties struct {
 	Shifted *ShiftedBoxes
 	// Selection is the state's selection (outline) boxes inside its block, for a block with
 	// no collision box: what a player's look meets and the client outlines (item frames,
-	// signs, banners, buttons, levers, torches...; selection.go). Nil where none is known
-	// or the collision boxes are the shape. Shared between states: never change the slice.
+	// signs, banners, buttons, levers, torches...; selection.go), and the outline of a block
+	// with RayOutline (fences, walls; selection.go). Nil where none is known or the collision
+	// boxes are the shape. Shared between states: never change the slice.
 	Selection []Box
 	// SelectionRule is how Selection is placed in the world: at the block (most), left at
 	// the origin (fire's BDS quirk), or worked out from the neighbours (a vine with no side).
@@ -89,6 +90,10 @@ type Properties struct {
 	// boxes and keeps the hit farthest from the ray's end, so a hit exactly at the end
 	// never counts (stairs, hoppers). Other blocks keep the nearest hit.
 	RayFromEnd bool
+	// RayOutline is set for a block whose own BDS clip tests every ray, whatever shape it
+	// asks for, against one outline box, Selection, in place of its collision boxes (fences,
+	// walls). A block with no collision box is still passed through.
+	RayOutline bool
 	// HalfSlab is BDS's half slab flag (its slab block sets it for single slabs only).
 	// It stops full sunlight in a column like a block that dampens light.
 	HalfSlab bool

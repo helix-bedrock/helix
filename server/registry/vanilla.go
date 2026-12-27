@@ -340,6 +340,9 @@ func vanillaBlocks(s *Setup) error {
 		t.States[i].Properties.RayFromEnd = rayFromEnd(coll, st.Name)
 		t.States[i].Properties.Shifted = shiftBoxes(st.Name, boxes)
 		t.States[i].Properties.Selection = SelectionOf(st.Name, st.Properties)
+		if outline, ok := rayOutline(coll, st.Name, st.Properties, boxes); ok {
+			t.States[i].Properties.Selection, t.States[i].Properties.RayOutline = outline, true
+		}
 		t.States[i].Properties.SelectionRule = SelectionRuleOf(st.Name, st.Properties)
 	}
 	return flush()

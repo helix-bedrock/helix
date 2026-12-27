@@ -88,6 +88,13 @@ func (s Shapes) FromEnd(b uint32) bool {
 	return s.Blocks.Properties(b).RayFromEnd
 }
 
+// Outline returns the one box block b's own clip tests every ray against (see
+// registry.Properties.RayOutline); false for a block that tests its boxes.
+func (s Shapes) Outline(b uint32) ([]registry.Box, bool) {
+	p := s.Blocks.Properties(b)
+	return p.Selection, p.RayOutline
+}
+
 // IsPistonArm reports whether b is a piston's or a sticky piston's arm.
 func (s Shapes) IsPistonArm(b uint32) bool {
 	name := s.Blocks.Name(b)

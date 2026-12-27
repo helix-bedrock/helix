@@ -3,6 +3,7 @@ package registry
 import (
 	"github.com/helix-bedrock/helix-data/blockfamily"
 	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix-data/data"
 	"github.com/helix-bedrock/helix-data/statename"
 	"github.com/helix-bedrock/helix/game/direction"
 	"github.com/helix-bedrock/world/cube"
@@ -453,3 +454,64 @@ func tripwireHookSelection(s map[string]any) []Box {
 
 // cropSelection is a crop's whole-block-wide box h high.
 func cropSelection(h float32) []Box { return []Box{{0, 0, 0, 1, h, 1}} }
+
+// The outline BDS 1.26.70's fences and walls clip every ray against, whatever shape the ray
+// asks for (a projectile's collision, the camera's, a look's outline): one box, around their
+// collision boxes on x and z, lower than those (helix-memory research note
+// aabb-clip-1.26.70, outline of fences and walls).
+const (
+	// fenceOutlineTop is the top of a fence's outline.
+	fenceOutlineTop = 1
+	// wallOutlineTop is the top of a wall's outline with a post or a tall arm.
+	wallOutlineTop = 0.9999
+	// wallOutlineLow is the top of a wall's outline with neither.
+	wallOutlineLow = 0.8125
+)
+
+// wallArmStates are a wall's four arm states.
+var wallArmStates = [...]string{
+	statename.WallConnectionTypeNorth, statename.WallConnectionTypeEast,
+	statename.WallConnectionTypeSouth, statename.WallConnectionTypeWest,
+}
+
+// outlineTop returns the top of the one outline box the block's own clip tests every ray
+// against, for the shape rule and state; false for a rule whose clip tests its shape.
+func outlineTop(rule data.ShapeRule, s map[string]any) (float32, bool) {
+	switch rule {
+	case data.ShapeFence:
+		return fenceOutlineTop, true
+	case data.ShapeWall:
+		if num(s, statename.WallPostBit) != 0 {
+			return wallOutlineTop, true
+		}
+		for _, arm := range wallArmStates {
+			if s[arm] == statename.ValueTall {
+				return wallOutlineTop, true
+			}
+		}
+		return wallOutlineLow, true
+	}
+	return 0, false
+}
+
+// rayOutline returns the one box the named block's own clip tests every ray against: the
+// box around its collision boxes, from its foot to the rule's outline top; false for a block
+// whose clip tests its shape (see Properties.RayOutline).
+func rayOutline(c *data.Collision, name string, s map[string]any, collision []Box) ([]Box, bool) {
+	comp, ok := c.Computed[name]
+	if !ok || len(collision) == 0 {
+		return nil, false
+	}
+	top, ok := outlineTop(comp.Rule, s)
+	if !ok {
+		return nil, false
+	}
+	out := collision[0]
+	for _, b := range collision[1:] {
+		for k := range 3 {
+			out[k], out[k+3] = min(out[k], b[k]), max(out[k+3], b[k+3])
+		}
+	}
+	out[1], out[4] = 0, top
+	return []Box{out}, true
+}
