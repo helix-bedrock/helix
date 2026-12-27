@@ -61,7 +61,7 @@ func InsidePlayer(k inside.Key, st Start) (*Player, error) {
 	if !k.Valid() {
 		return nil, inside.ErrClosed
 	}
-	s := &Host{redstone: circuit.NewSettings(circuit.DefaultConfig()), reg: st.Registry, log: slog.New(slog.DiscardHandler), level: Level{GameMode: GameModeCreative}}
+	s := &Host{server: &server{}, redstone: circuit.NewSettings(circuit.DefaultConfig()), reg: st.Registry, log: slog.New(slog.DiscardHandler), level: Level{GameMode: GameModeCreative}}
 	s.ruleSet.Store(&gamerule.Rules{DrowningDamage: true, FallDamage: true, FireDamage: true, FreezeDamage: true, DoMobLoot: true, DoTileDrops: true, SendCommandFeedback: true})
 	// A world with monsters: a peaceful one, which the zero value is, holds none.
 	s.difficulty.Store(DifficultyNormal)

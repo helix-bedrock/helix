@@ -9,9 +9,6 @@ import (
 	"github.com/helix-bedrock/protocol/packet"
 )
 
-// maxConnections is the most players BDS lets /setmaxplayers allow.
-const maxConnections = 40
-
 // ErrSaveHeld is what WorldSaver.Hold returns when the world is held already.
 var ErrSaveHeld = errors.New("player: the world is held already")
 
@@ -33,17 +30,6 @@ type WorldSaver interface {
 // that does. Runs: anywhere.
 func (h *Host) Saves() WorldSaver { return h.saves }
 
-// StopServer shuts the server down as it does normally: everyone is disconnected and the world
-// saved. It does not wait for that; false when the server cannot be stopped from here. Runs:
-// anywhere.
-func (h *Host) StopServer() bool {
-	if h.stopServer == nil {
-		return false
-	}
-	h.stopServer()
-	return true
-}
-
 // Cheats is whether players may run cheat commands. Runs: anywhere.
 func (h *Host) Cheats() bool { return !h.noCheats.Load() }
 
@@ -53,25 +39,6 @@ func (h *Host) Cheats() bool { return !h.noCheats.Load() }
 func (h *Host) SetCheats(on bool) {
 	h.noCheats.Store(!on)
 	h.Broadcast(&packet.SetCommandsEnabled{Enabled: on})
-}
-
-// SetMaxPlayers changes how many players may be online at once until the server stops, as BDS's
-// /setmaxplayers: never below the players online now, never above BDS's 40 (or the server's own
-// setting when that is higher). It returns the number set, and which bound changed it: -1 the
-// players online, 1 the most allowed, 0 neither. Runs: anywhere.
-func (h *Host) SetMaxPlayers(n int) (set, bound int) {
-	online := len(h.Online())
-	switch {
-	case n < online || n < 0:
-		n, bound = online, -1
-	case n > h.maxPlayersCap:
-		n, bound = h.maxPlayersCap, 1
-	}
-	h.maxPlayers.Store(int32(n)) //nolint:gosec // at most maxPlayersCap
-	if h.onMaxPlayers != nil {
-		h.onMaxPlayers()
-	}
-	return n, bound
 }
 
 // leftCheckEvery is how often SaveAll looks whether a player it waits for has left.

@@ -169,7 +169,7 @@ func InsideHost(k inside.Key, s *Host) *HostInside {
 			it, ok := s.reg.Items.ByName(st.Name)
 			return int32(it.ID), ok
 		},
-		Level: &s.level, Operators: &s.operators, Commands: &s.commands,
+		Level: &s.level, Operators: &s.server.operators, Commands: &s.commands,
 		CommandSource: func(r *world.Region, pos cube.Pos) *CommandBlockSource {
 			return &CommandBlockSource{h: s, r: r, d: r.Dimension(), pos: pos}
 		},

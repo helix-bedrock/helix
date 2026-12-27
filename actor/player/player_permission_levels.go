@@ -174,7 +174,7 @@ func (p *Player) applyPermission(req permissionRequest) {
 // keepPermission writes the player's level to the operator list. A member needs no entry, its
 // level is in its saved data, unless new players are operators: then it gets one. Runs: the player's region.
 func (p *Player) keepPermission() {
-	list := p.s.operators
+	list := p.s.server.operators
 	if list == nil {
 		return
 	}
@@ -230,22 +230,6 @@ func (r permissionRequest) apply(a *Abilities) {
 // defaultPermissionsID is the unique ID the permission screen gives instead of a player's to
 // change the level of players joining for the first time.
 const defaultPermissionsID = -1
-
-// DefaultPermission is the permission level of players joining for the first time:
-// PermissionVisitor, PermissionMember or PermissionOperator. Runs: anywhere.
-func (h *Host) DefaultPermission() uint8 { return uint8(h.defaultLevel.Load()) } //nolint:gosec // a permission level
-
-// SetDefaultPermission sets the permission level of players joining for the first time until
-// the server stops; the server's settings decide it again at the next start. False says it is not
-// PermissionVisitor, PermissionMember or PermissionOperator. Players who joined before keep
-// their level. Runs: anywhere.
-func (h *Host) SetDefaultPermission(level uint8) bool {
-	if level > PermissionOperator {
-		return false
-	}
-	h.defaultLevel.Store(uint32(level))
-	return true
-}
 
 // handleRequestPermissions answers the player permission screen as BDS does: a target that is
 // not online is ignored, then the sender's own right is checked, then the target gets the

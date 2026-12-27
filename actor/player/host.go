@@ -223,22 +223,16 @@ type Host struct {
 	held         *item.Writer
 	level        Level
 	viewDistance int32
-	// maxPlayers is how many players may be online at once; maxPlayersCap is the most
-	// SetMaxPlayers allows.
-	maxPlayers    atomic.Int32
-	maxPlayersCap int
-	// onMaxPlayers, stopServer and saves are HostConfig's OnMaxPlayers, Stop and Saves.
-	onMaxPlayers func()
-	stopServer   func()
-	saves        WorldSaver
+	// server is what does not belong to the world but to the whole server.
+	server *server
+	// saves is HostConfig.Saves.
+	saves WorldSaver
 	// mobEvents are the world's mob event switches, never nil.
 	mobEvents *gamerule.MobEvents
 	// ticking holds the world's ticking areas and their chunks.
 	ticking tickingAreas
 	// achievementsLost is whether the world lost its achievements while it was open.
 	achievementsLost atomic.Bool
-	// defaultLevel is the permission level of players joining for the first time.
-	defaultLevel atomic.Uint32
 	// noCheats is whether the world's cheats are off.
 	noCheats atomic.Bool
 	// projectileSpecs are what each kind of projectile does, read when first needed.
@@ -261,11 +255,6 @@ type Host struct {
 	sculk *sculk.Blocks
 	// circuits is what redstone answers for. Set before any player joins.
 	circuits CircuitHooks
-	// operators is HostConfig.Operators: the operator list; nil for none.
-	operators *ops.List
-	// allowlist and reloadPacketLimits are HostConfig's; nil for none.
-	allowlist          *allowlist.List
-	reloadPacketLimits func() error
 	// packs is HostConfig.Packs. Never changed.
 	packs pack.Stack
 	// board is the world's scoreboard; its changes are sent to the players (host_scoreboard.go).
@@ -422,9 +411,7 @@ func NewHost(conf HostConfig, setup *Setup) (*Host, error) {
 		playerStore:        conf.Store,
 		level:              conf.Level,
 		viewDistance:       conf.ViewDistance,
-		maxPlayersCap:      max(conf.MaxPlayers, maxConnections),
-		onMaxPlayers:       conf.OnMaxPlayers,
-		stopServer:         conf.Stop,
+		server:             newServer(conf),
 		saves:              conf.Saves,
 		redstone:           conf.Redstone,
 		blocks:             conf.Blocks,
@@ -446,9 +433,6 @@ func NewHost(conf HostConfig, setup *Setup) (*Host, error) {
 		drops:              t.drops,
 		entityLoot:         t.entityLoot,
 		foods:              item.Foods(conf.Registry.Items),
-		operators:          conf.Operators,
-		allowlist:          conf.Allowlist,
-		reloadPacketLimits: conf.ReloadPacketLimits,
 		packs:              conf.Packs,
 	}
 	h.mobFoods = mobFoodTable(h.foods)
@@ -461,12 +445,7 @@ func NewHost(conf HostConfig, setup *Setup) (*Host, error) {
 	if conf.Items != nil {
 		h.held = item.NewWriter(conf.Items, h.log)
 	}
-	h.maxPlayers.Store(int32(conf.MaxPlayers)) //nolint:gosec // a player count
 	h.noCheats.Store(conf.Level.NoCheats)
-	h.defaultLevel.Store(uint32(PermissionMember))
-	if conf.DefaultPermission != nil {
-		h.defaultLevel.Store(uint32(*conf.DefaultPermission))
-	}
 	h.global = newGlobal(h.panicked)
 	if g.toGlobal != nil {
 		g.toGlobal.start(h.global.run)
@@ -479,8 +458,8 @@ func NewHost(conf HostConfig, setup *Setup) (*Host, error) {
 	h.startStructureQueue()
 	h.setUpFunctions(conf.Schedule)
 	h.setUpCommands()
-	if h.operators != nil {
-		h.operators.OnChange(h.operatorsChanged)
+	if h.server.operators != nil {
+		h.server.operators.OnChange(h.operatorsChanged)
 	}
 	for _, c := range g.changes() {
 		c.Run()
@@ -674,9 +653,6 @@ func (h *Host) Find(id uuid.UUID) (*Player, bool) {
 	}
 	return nil, false
 }
-
-// MaxPlayers is how many players may be online at once. Runs: anywhere.
-func (h *Host) MaxPlayers() int { return int(h.maxPlayers.Load()) }
 
 // MobEvents are the world's mob events, which /mobevent turns off and on. Runs: anywhere.
 func (h *Host) MobEvents() *gamerule.MobEvents { return h.mobEvents }
