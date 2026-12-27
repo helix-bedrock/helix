@@ -87,8 +87,9 @@ type Config struct {
 	TickDistance, EntityViewRadius2 int32
 	// MobSpawning, Achievements and AllowCheats are the settings of those names.
 	MobSpawning, Achievements, AllowCheats bool
-	// TickCores is how many goroutines tick the regions, 0 for one per CPU.
-	TickCores int
+	// Workers tick the regions, together with those of the server's other worlds; nil for
+	// goroutines of the world's own, one per CPU.
+	Workers *world.Workers
 	// SaveAllTimeout is how long /save hold waits for the loaded chunks to be saved. 0 is
 	// DefaultSaveAllTimeout.
 	SaveAllTimeout time.Duration
@@ -211,7 +212,7 @@ func (w *World) Open() error {
 	w.Level.NoMobSpawning = !w.conf.MobSpawning
 	w.openAchievements(ldat, dir, isNew)
 	w.Level.NoCheats = !w.conf.AllowCheats || w.Level.Achievements
-	w.Scheduler = world.NewScheduler(w.conf.TickCores)
+	w.Scheduler = w.newScheduler()
 	w.Scheduler.SetPanicHandler(w.conf.OnPanic)
 	w.Scheduler.SetSprintTimeout(w.conf.SprintTimeout)
 	w.Scheduler.SetCurrentTick(ldat.CurrentTick)
@@ -229,6 +230,14 @@ func (w *World) Open() error {
 	}
 	w.conf.Log.Info("World opened", "dir", dir, "name", w.Level.Name, "new", isNew, "type", worldType, "seed", ldat.RandomSeed, "spawn", [2]int32{ldat.SpawnX, ldat.SpawnZ})
 	return nil
+}
+
+// newScheduler is the world's scheduler, on the workers it was given.
+func (w *World) newScheduler() *world.Scheduler {
+	if w.conf.Workers == nil {
+		return world.NewScheduler(0)
+	}
+	return w.conf.Workers.NewScheduler()
 }
 
 // newLevel fills in a new world's level.dat: its name, the configured seed and the

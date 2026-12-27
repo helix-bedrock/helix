@@ -67,6 +67,8 @@ type Server struct {
 	redstone *circuit.Settings
 	// world is the world: made by New, opened and closed by Run.
 	world *open.World
+	// workers tick the regions of every world.
+	workers *world.Workers
 
 	// setup is the frozen-at-Run player setup; players runs them once the
 	// world is open.
@@ -104,7 +106,7 @@ func New(conf Config) (*Server, error) {
 	if conf.Redstone == (circuit.Config{}) {
 		conf.Redstone = circuit.DefaultConfig()
 	}
-	s := &Server{conf: conf, log: conf.Log, serverID: int64(binary.LittleEndian.Uint64(id[:])), redstone: circuit.NewSettings(conf.Redstone)}
+	s := &Server{conf: conf, log: conf.Log, serverID: int64(binary.LittleEndian.Uint64(id[:])), redstone: circuit.NewSettings(conf.Redstone), workers: world.NewWorkers(conf.TickCores)}
 	s.operators = ops.New(ops.Config{Path: conf.OperatorsFile, Log: conf.Log.With("part", "operators"), Trusted: conf.OnlineMode})
 	s.allowlist = allowlist.New(allowlist.Config{Path: conf.AllowlistFile, Log: conf.Log.With("part", "allowlist"), Trusted: conf.OnlineMode, On: conf.Allowlist})
 	s.shared = player.NewServer(player.ServerConfig{
@@ -122,7 +124,7 @@ func New(conf Config) (*Server, error) {
 		Seed: conf.Seed, Generator: conf.Generator, BlockTicker: conf.BlockTicker,
 		TickDistance: conf.TickDistance, EntityViewRadius2: conf.EntityViewRadius2,
 		MobSpawning: conf.MobSpawning, Achievements: conf.Achievements, AllowCheats: conf.AllowCheats,
-		TickCores: conf.TickCores, SaveAllTimeout: conf.SaveAllTimeout, SprintTimeout: conf.SprintTimeout,
+		Workers: s.workers, SaveAllTimeout: conf.SaveAllTimeout, SprintTimeout: conf.SprintTimeout,
 		OverrunLogInterval: conf.OverrunLogInterval, SubChunkRate: conf.SubChunkRate,
 	})
 
@@ -206,6 +208,7 @@ func (s *Server) Run(ctx context.Context) (err error) {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	s.cancel.Store(&cancel)
+	defer s.workers.Close()
 	if err := s.world.Open(); err != nil {
 		_ = s.listener.Close()
 		return err

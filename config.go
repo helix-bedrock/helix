@@ -97,8 +97,8 @@ type Config struct {
 	// permission each needs. server.properties' allow-cheats; /changesetting changes it while
 	// the server runs. The console runs every command either way.
 	AllowCheats bool
-	// TickCores is how many goroutines tick the world's regions, shared by
-	// every dimension. 0 means one per CPU; 1 ticks regions one after
+	// TickCores is how many goroutines tick the regions, shared by every world and
+	// dimension. 0 means one per CPU; 1 ticks regions one after
 	// another in a fixed order, for debugging and exact reproduction.
 	TickCores int
 	// LevelSaveInterval is how often level.dat (the world's time, rules and the like) is written
