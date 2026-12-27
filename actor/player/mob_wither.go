@@ -128,6 +128,7 @@ func (m *Mob) witherStep(r *world.Region) {
 	}
 	if w.Stunned() {
 		m.witherHold(false)
+		m.witherHealAlone(r)
 		return
 	}
 	if w.Dying > 0 {

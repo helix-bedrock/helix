@@ -59,7 +59,13 @@ func (m *Mob) witherAttack(r *world.Region, target behavior.Actor) {
 		m.witherRam(r)
 	}
 	w.WoundUp(target != nil)
-	if w.HealsAlone() && !m.witherPlayersNear(r, wither.Lonely) {
+	m.witherHealAlone(r)
+}
+
+// witherHealAlone heals the wither by one on its healing ticks while no player is near, also
+// while a landing stuns it, as on BDS 1.26.70.
+func (m *Mob) witherHealAlone(r *world.Region) {
+	if m.wither.HealsAlone() && !m.witherPlayersNear(r, wither.Lonely) {
 		m.m.SetHealth(m.m.HealthValue() + 1)
 	}
 }

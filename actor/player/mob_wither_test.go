@@ -283,3 +283,29 @@ func TestWitherOwnArmour(t *testing.T) {
 		}
 	})
 }
+
+// TestWitherHealsWhileStunned checks that a lonely wither stunned by its landing still heals
+// one every 20 ticks, as measured on BDS 1.26.70.
+func TestWitherHealsWhileStunned(t *testing.T) {
+	t.Parallel()
+	p, d, y := cartWorld(t, blockname.Stone, nil)
+	p.s.setUpMobs()
+	o, ok := p.s.SpawnMob(d, entityname.Wither, mgl32.Vec3{4.5, float32(y + 1), 4.5}, 0)
+	if !ok {
+		t.Fatal("no wither")
+	}
+	waitRegion(t, d, func(*world.Region) bool { return o.entity.Region() != nil && o.wither != nil })
+	onRegion(d, func(r *world.Region) {
+		w := o.wither
+		w.Spawn = 0
+		o.m.SetHealth(100)
+		w.Lands()
+		for range 20 {
+			w.Age++
+			o.witherStep(r)
+		}
+		if h := o.m.HealthValue(); h != 101 {
+			t.Errorf("health %v after 20 stunned ticks, want 101", h)
+		}
+	})
+}
