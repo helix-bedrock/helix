@@ -196,6 +196,13 @@ type Projectile struct {
 	// plain arrow. BDS keeps it as actor data 36 and saves it as auxValue.
 	aux uint8
 
+	// playerHit is a hit on a player that waits playerHitTicks of projectilePlayerHitDelay
+	// before it lands, for one a player may turn back (ProjectileSpec.ReflectOnHurt, as BDS);
+	// its entity is nil when none waits.
+	// Like BDS, it is not saved.
+	playerHit      projectileHit
+	playerHitTicks int32
+
 	// moves is what those who see it were last told of its movement.
 	moves actorMoves
 	// stuckMoveDue is the move BDS always sends on the tick after it sticks.
@@ -423,6 +430,9 @@ func (t *Projectile) fly(r *world.Region, e *world.Entity) {
 		t.tickStuck(r, e)
 		return
 	}
+	if t.waitsOnPlayerHit(r, e) {
+		return
+	}
 	t.age++
 	from := e.Position()
 	// A cobweb or powder snow it is in leaves its slowdown before it moves, so the one it is
@@ -439,6 +449,10 @@ func (t *Projectile) fly(r *world.Region, e *world.Entity) {
 	hit, kind := t.nearestHit()
 	t.planned = false
 	pos := to
+	if kind == projectileHitEntity && hit.player != nil && t.spec.ReflectOnHurt {
+		// It flies its whole step on and the hit lands later (waitsOnPlayerHit).
+		t.playerHit, t.playerHitTicks, kind = hit, 0, projectileHitNone
+	}
 	if kind != projectileHitNone {
 		pos = hit.pos
 		took := t.apply(r, e, hit, kind)
@@ -449,6 +463,10 @@ func (t *Projectile) fly(r *world.Region, e *world.Entity) {
 		if !took || kind == projectileHitEntity && t.wasPierced(hit.entity) {
 			pos = to
 		}
+	}
+	if t.gone {
+		// A hit on a player that landed this tick ended it (waitsOnPlayerHit).
+		return
 	}
 	rot := t.rot
 	t.turn()
@@ -484,6 +502,32 @@ func (t *Projectile) fly(r *world.Region, e *world.Entity) {
 			e.Apply(world.Movement{Pos: pos, Rot: t.rot, OnGround: true, Tick: e.Tick()})
 		}
 	}
+}
+
+// projectilePlayerHitDelay is how many ticks after a hit on a player one with
+// ProjectileSpec.ReflectOnHurt stands still; the hit lands in the tick after them, as BDS.
+const projectilePlayerHitDelay = 5
+
+// waitsOnPlayerHit is the tick of one whose hit on a player waits (playerHit): it stands
+// still, true, for projectilePlayerHitDelay ticks. In the next the hit lands if the
+// player is still in the world, and the tick goes on with its flight from where it stands
+// even when that hit ended it, as BDS's: so a wind charge that hits a player bursts a
+// second time on a block within its next step (helix-bedrock/helix#71).
+func (t *Projectile) waitsOnPlayerHit(r *world.Region, e *world.Entity) bool {
+	if t.playerHit.entity == nil {
+		return false
+	}
+	if t.playerHitTicks < projectilePlayerHitDelay {
+		t.playerHitTicks++
+		t.planned = false
+		return true
+	}
+	hit := t.playerHit
+	t.playerHit, t.playerHitTicks = projectileHit{}, 0
+	if !hit.entity.Removed() && hit.entity.Region() != nil {
+		t.apply(r, e, hit, projectileHitEntity)
+	}
+	return false
 }
 
 // sendFlags tells those who see it its flags.
