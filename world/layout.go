@@ -383,11 +383,16 @@ func (d *Dimension) absorbNear(p *Region) bool {
 }
 
 // split gives each group of r's sections that no longer touches the rest
-// its own region; the largest group stays in r. Under d.mu, with r not
+// its own region; the largest group stays in r. What is tied has to be saved from one
+// region: r then stays whole for one more tick, which saves it (handOff). Under d.mu, with r not
 // ticking.
 func (d *Dimension) split(r *Region) {
 	groups := d.sectionGroups(r.sections)
 	if len(groups) < 2 {
+		return
+	}
+	if r.anyTied() {
+		r.reshaped = true
 		return
 	}
 	for _, g := range groups[1:] {

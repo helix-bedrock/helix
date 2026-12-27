@@ -358,6 +358,16 @@ func (r *Region) saveAllTied() {
 	}
 }
 
+// anyTied reports whether a chunk or player here is still to be saved with others.
+func (r *Region) anyTied() bool {
+	for _, c := range r.chunks {
+		if c.tied != nil {
+			return true
+		}
+	}
+	return slices.ContainsFunc(r.players, func(e *Entity) bool { return e.tied != nil })
+}
+
 // saveTied saves a group's chunks and players as they are now, in one commit, and ends it. A
 // chunk that is not saved, or that the region does not hold any more, is left out.
 func (r *Region) saveTied(g *tieGroup) {
