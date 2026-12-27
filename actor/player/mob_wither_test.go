@@ -59,8 +59,8 @@ func TestWitherLife(t *testing.T) {
 			fail = "the wither took no damage"
 		case w.Aerial || !w.Landing || !o.m.Flag(behavior.FlagPowered):
 			fail = fmt.Sprintf("the wither did not turn armoured at half health: health %v of %v", o.m.HealthValue(), o.m.MaxHealth())
-		case arrowHurt(o) != 0:
-			fail = "an arrow hurt the armoured wither"
+		case arrowHurt(o, nameArrow) != 0 || arrowHurt(o, entityname.LlamaSpit) != 0 || arrowHurt(o, "") != 0:
+			fail = "a projectile hurt the armoured wither"
 		}
 	})
 	if fail != "" {
@@ -80,9 +80,10 @@ func TestWitherLife(t *testing.T) {
 	waitRegion(t, d, func(*world.Region) bool { return o.gone })
 }
 
-// arrowHurt hurts the mob as an arrow does and reports the damage it took.
-func arrowHurt(o *Mob) float32 {
-	o.struckBy = nameArrow
+// arrowHurt hurts the mob as projectile by does ("" for a projectile hurt with no projectile, as
+// /damage gives) and reports the damage it took.
+func arrowHurt(o *Mob, by string) float32 {
+	o.struckBy = by
 	defer func() { o.struckBy = "" }()
 	return o.hurtBy(10, behavior.NoID, causeProjectile)
 }

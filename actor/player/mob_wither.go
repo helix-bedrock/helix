@@ -263,7 +263,7 @@ func (m *Mob) witherPlayersNear(r *world.Region, dist float32) bool {
 
 // witherHurting is whether a hurt gets through to the wither: never falling or drowning,
 // another wither's, anything but the void and /kill while it charges up, anything once it
-// is dying, or an arrow or trident in its armoured half. A black skull that hits it stuns it.
+// is dying, or any hurt of the projectile cause in its armoured half, with or without a projectile. A black skull that hits it stuns it.
 func (m *Mob) witherHurting(cause DamageCause, by behavior.ID) bool {
 	w := m.wither
 	if w == nil {
@@ -291,7 +291,7 @@ func (m *Mob) witherHurting(cause DamageCause, by behavior.ID) bool {
 	if w.Spawn > 0 && !out {
 		return false
 	}
-	if !w.Aerial && cause == causeProjectile && (m.struckBy == nameArrow || m.struckBy == entityname.ThrownTrident) {
+	if !w.Aerial && cause == causeProjectile {
 		return false
 	}
 	if m.struckBy == entityname.WitherSkull {
