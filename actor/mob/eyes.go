@@ -32,6 +32,7 @@ type bodyPoints struct {
 // animal class ahead of it, toward the head; a few classes set their own (classes).
 var (
 	basePoints       = bodyPoints{eye: bodyPoint{up: 0.9}, head: bodyPoint{up: 0.85}, breath: bodyPoint{up: 0.9}}
+	npcPoints        = bodyPoints{eye: bodyPoint{up: 1.62, fixed: true}, head: bodyPoint{up: 0.85}, breath: bodyPoint{up: 1.62, fixed: true}}
 	animalPoints     = bodyPoints{eye: bodyPoint{up: 0.9, forward: 0.85}, head: bodyPoint{up: 0.85, forward: 0.85}, breath: bodyPoint{up: 0.85}}
 	pandaPoints      = bodyPoints{eye: bodyPoint{up: 0.98, forward: 0.9}, head: bodyPoint{up: 0.95, forward: 0.85}, breath: bodyPoint{up: 0.85}}
 	armadilloPoints  = bodyPoints{eye: bodyPoint{up: 0.4, forward: 0.7}, head: bodyPoint{up: 0.84, forward: 0.6}, breath: bodyPoint{up: 0.84}}
