@@ -36,11 +36,13 @@ type gatedStore struct {
 	*hxdb.DB
 	column, player, linked atomic.Int32
 	stores                 atomic.Int32
+	// stored, if set, is told of all the store took, before a copy of the files can show it.
+	stored func(columns []mcdb.LinkedColumn, players []mcdb.LinkedPlayer)
 	// mu is held to copy the files while nothing writes them.
 	mu sync.RWMutex
 }
 
-func (s *gatedStore) gate(mode *atomic.Int32, store func() error) error {
+func (s *gatedStore) gate(mode *atomic.Int32, columns []mcdb.LinkedColumn, players []mcdb.LinkedPlayer, store func() error) error {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	s.stores.Add(1)
@@ -48,8 +50,14 @@ func (s *gatedStore) gate(mode *atomic.Int32, store func() error) error {
 	if m == gateRefuses {
 		return errors.New("disk full")
 	}
-	if err := store(); err != nil || m == gateOpen {
+	if err := store(); err != nil {
 		return err
+	}
+	if s.stored != nil {
+		s.stored(columns, players)
+	}
+	if m == gateOpen {
+		return nil
 	}
 	return errors.New("disk full afterwards")
 }
@@ -61,15 +69,15 @@ func (s *gatedStore) all(mode int32) {
 }
 
 func (s *gatedStore) StoreColumn(pos mcdb.ChunkPos, dim mcdb.Dimension, col *chunk.Column) error {
-	return s.gate(&s.column, func() error { return s.DB.StoreColumn(pos, dim, col) })
+	return s.gate(&s.column, []mcdb.LinkedColumn{{Pos: pos, Dim: dim, Column: col}}, nil, func() error { return s.DB.StoreColumn(pos, dim, col) })
 }
 
 func (s *gatedStore) StorePlayer(ids mcdb.PlayerIDs, data map[string]any) error {
-	return s.gate(&s.player, func() error { return s.DB.StorePlayer(ids, data) })
+	return s.gate(&s.player, nil, []mcdb.LinkedPlayer{{IDs: ids, Data: data}}, func() error { return s.DB.StorePlayer(ids, data) })
 }
 
 func (s *gatedStore) StoreLinked(columns []mcdb.LinkedColumn, players []mcdb.LinkedPlayer) error {
-	return s.gate(&s.linked, func() error { return s.DB.StoreLinked(columns, players) })
+	return s.gate(&s.linked, columns, players, func() error { return s.DB.StoreLinked(columns, players) })
 }
 
 // Reads may commit what waits first, so they wait for a copy too.
@@ -595,6 +603,39 @@ func TestMadeChunkNotStoredOverSave(t *testing.T) {
 		t.Errorf("the store has %d of the chest's 7 diamonds", n)
 	}
 	w.store.all(gateOpen)
+	if err := w.close(); err != nil {
+		t.Error(err)
+	}
+}
+
+// TestOlderSaveNotStoredOverRefusedOne has the store take a chunk's save and answer an error all the
+// same, and a worker come with an older save of the chunk only then: it must not go over the newer.
+func TestOlderSaveNotStoredOverRefusedOne(t *testing.T) {
+	const gems = 7
+	w := newGemWorld(t)
+	d, at := w.dims[0], gemPlaces[0]
+	defer d.KeepLoaded(Radius(16, 3, 1), true).Release()
+	// All in one turn of the region, which would save the chunk again meanwhile.
+	runAt(t, d, at.chunk(), func(r *Region) {
+		c, chest := r.chunks[at.chunk()], &gemBox{}
+		r.SetBlockEntity(at.pos, chest)
+		older := r.snapshot(c, false)
+		chest.n = gems
+		c.itemsMoved = true
+		newer := r.snapshot(c, false)
+		w.store.all(gateLies)
+		d.storeChunk(newer)
+		w.store.all(gateOpen)
+		d.storeChunk(older)
+		col, err := w.store.DB.LoadColumn(at.chunk(), mcdb.Overworld)
+		if err != nil {
+			t.Error(err)
+			return
+		}
+		if n := gemsIn(col.BlockEntities[0].Data); n != gems {
+			t.Errorf("the store has %d of the chest's %d diamonds", n, gems)
+		}
+	})
 	if err := w.close(); err != nil {
 		t.Error(err)
 	}

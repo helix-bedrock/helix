@@ -44,7 +44,15 @@ type storeOrder struct {
 	mu sync.Mutex
 	// stored is the last save the store took (chunkSave.seq). Guarded by mu.
 	stored uint64
+	// refused is the last save the store answered with an error. It may have it all the same, as when
+	// only the work after a commit failed, with everything that save was tied to: an older one
+	// must not go over it. Guarded by mu.
+	refused uint64
 }
+
+// outdated reports whether the store has, or may have, a newer save than s, or s itself. A refused one
+// is kept to be tried again, so nothing is lost by leaving older ones out. mu must be held.
+func (o *storeOrder) outdated(s *chunkSave) bool { return s.seq <= o.stored || s.seq < o.refused }
 
 // unsavedChunk is an unloaded chunk the store did not take.
 type unsavedChunk struct {
@@ -91,7 +99,7 @@ func (d *Dimension) storeChunk(s *chunkSave) {
 	}
 	s.finish()
 	c.order.mu.Lock()
-	if s.seq > c.order.stored {
+	if !c.order.outdated(s) {
 		c.noteStored(s, d.storeColumn(s))
 	}
 	c.order.mu.Unlock()
@@ -109,6 +117,7 @@ func (d *Dimension) storeColumn(s *chunkSave) error {
 // noteStored notes that the store took s, or refused it with err. c.order.mu must be held.
 func (c *Chunk) noteStored(s *chunkSave, err error) {
 	if err != nil {
+		c.order.refused = max(c.order.refused, s.seq)
 		c.unstored = s
 		c.saveFailed.Store(true)
 		if c.saveFails.Add(1) == 1 {
@@ -226,10 +235,11 @@ func (d *Dimension) storeUnsaved(u *unsavedChunk) error {
 	o := u.save.c.order
 	o.mu.Lock()
 	defer o.mu.Unlock()
-	if u.save.seq <= o.stored {
+	if o.outdated(u.save) {
 		return nil
 	}
 	if err := d.storeColumn(u.save); err != nil {
+		o.refused = max(o.refused, u.save.seq)
 		return err
 	}
 	o.stored = u.save.seq
