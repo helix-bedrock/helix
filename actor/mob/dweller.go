@@ -388,9 +388,19 @@ func (m *Mob) CanReach(p behavior.Vec3) bool {
 // TradingPlayer is the player in the mob's trade window, NoID for none.
 func (m *Mob) TradingPlayer() behavior.ID { return m.dw.trading }
 
-// TradeInterrupted reports the entity that cut the trade short still being there; nothing
-// does yet.
-func (m *Mob) TradeInterrupted() bool { return false }
+// TradeInterrupted reports that what last hurt the mob is still remembered: a hurt villager
+// stops trading and its window closes.
+func (m *Mob) TradeInterrupted() bool { return m.actor(m.lastHurtBy) != nil }
+
+// AskToWake asks a sleeping dweller to get up, as a player's click does; false when it does
+// not sleep. Runs: the mob's region, outside its think.
+func (m *Mob) AskToWake() bool {
+	if !m.IsDweller() || !m.Sleeping() {
+		return false
+	}
+	m.SetFlag(behavior.FlagWantsToWake, true)
+	return true
+}
 
 // --- behavior.DoorUser ---
 

@@ -44,12 +44,12 @@ func (p *Player) tickStation() {
 	p.flush()
 }
 
-// stationLive reports whether the open station's block is still there, or its trader alive,
+// stationLive reports whether the open station's block is still there, or its trader alive and unhurt,
 // and near enough. A block in a chunk the region does not have counts as there.
 func (p *Player) stationLive(r *world.Region) bool {
 	w := &p.window
 	if o := w.trader; o != nil {
-		if o.entity == nil || o.entity.Region() != r || o.m.Dead() {
+		if o.entity == nil || o.entity.Region() != r || o.m.Dead() || o.m.TradeInterrupted() {
 			return false
 		}
 		return p.within(o.entity.Position(), chestViewRange)

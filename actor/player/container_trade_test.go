@@ -5,14 +5,17 @@ import (
 	"testing"
 
 	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/entity/definition"
 	"github.com/helix-bedrock/helix-data/data/files"
 	"github.com/helix-bedrock/helix-data/entityname"
 	"github.com/helix-bedrock/helix-data/itemname"
+	"github.com/helix-bedrock/helix/actor/mob"
 	"github.com/helix-bedrock/helix/game/item"
 	"github.com/helix-bedrock/helix/game/trade"
 	"github.com/helix-bedrock/helix/internal/regiontest"
 	"github.com/helix-bedrock/helix/world"
+	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/mcdb"
 )
 
@@ -101,4 +104,48 @@ func TestTradeItems(t *testing.T) {
 			t.Errorf("%s is %s %d, want %s %d", old, name, aux, want.Name, want.Meta)
 		}
 	}
+}
+
+// tradeScene is a farmer two blocks in front of the player, with its offers made.
+func tradeScene(t *testing.T) (p *Player, d *world.Dimension, o *Mob) {
+	t.Helper()
+	p, d = machineWorld(t)
+	p.s.setUpMobs()
+	p.flush, p.unsent = func() {}, func(packet.Packet) {}
+	p.entity = d.NewEntity(world.EntityConfig{UniqueID: 2, RuntimeID: p.s.runtimeIDs.Add(1), Pos: mgl32.Vec3{4, 0, 5}, Owner: p})
+	d.Add(p.entity)
+	runIn(t, d, func(r *world.Region) {
+		var ok bool
+		at := p.entity.Position().Add(mgl32.Vec3{0, 0, 2})
+		if o, ok = p.s.newMob(entityname.VillagerV2, at, 0, definition.InitSpawned, "minecraft:become_farmer"); !ok || !o.spawn(r, SpawnCommand) {
+			t.Error("no villager")
+			return
+		}
+		o.m.SetRegion(r)
+		o.tickTrades(r)
+	})
+	if t.Failed() {
+		t.FailNow()
+	}
+	return p, d, o
+}
+
+// TestHurtTraderClosesWindow hits a villager that trades: the window closes and none opens
+// while the villager remembers who hit it.
+func TestHurtTraderClosesWindow(t *testing.T) {
+	p, d, o := tradeScene(t)
+	runIn(t, d, func(r *world.Region) {
+		if !p.openTrade(r, o) {
+			t.Error("the villager does not trade")
+			return
+		}
+		if p.tickStation(); !p.window.open {
+			t.Error("the window closed on its own")
+			return
+		}
+		o.m.Hurt(1, behavior.ID(p.entity.UniqueID()), mob.CauseEntityAttack, 1)
+		if p.tickStation(); p.window.open || o.trades.player != nil {
+			t.Error("the window stayed open after the villager was hit")
+		}
+	})
 }
