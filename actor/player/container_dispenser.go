@@ -154,7 +154,7 @@ func (d dispense) click() {
 }
 
 // dispenseSpecial runs what a dispenser does with an item that has a behaviour of its
-// own: buckets, carts, bone meal, armour (block_dispense_armour.go), fireworks and projectiles. False if the item has none
+// own: buckets, carts, bone meal, wither skulls, armour (block_dispense_armour.go), fireworks and projectiles. False if the item has none
 // here, so it is thrown out.
 func (s *Host) dispenseSpecial(d dispense) bool {
 	r, c, it := d.r, d.c, d.c.items[d.slot]
@@ -169,6 +169,7 @@ func (s *Host) dispenseSpecial(d dispense) bool {
 	case s.dispenseShears(d):
 	case s.bottleHive(d):
 	case s.dispenseBottle(d):
+	case s.dispenseWitherSkull(d):
 	case s.dispenseArmour(d):
 	case s.dispenseFirework(r, d.pos, d.face, d.at, it):
 		d.takeOne()

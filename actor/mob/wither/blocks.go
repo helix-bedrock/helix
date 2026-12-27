@@ -91,7 +91,25 @@ func SkullBuilds(name string, y, floor int) bool {
 // with ^ the skulls, # blocks soul names and ~ air, standing or lying any way round. The skull may be
 // any of the three.
 func Parts(at Blocks, soul func(name string) bool, pos cube.Pos) (parts [7]cube.Pos, yaw float32, ok bool) {
-	skull := func(p cube.Pos) bool { return at(p) == blockname.WitherSkeletonSkull }
+	return frame(at, soul, pos, func(p cube.Pos) bool { return at(p) == blockname.WitherSkeletonSkull }, skullRows)
+}
+
+// Body reports whether pos is one of the nine places of a wither's body, the frame of [Parts] with
+// anything where its skulls go: where a dispenser may put a wither skull.
+func Body(at Blocks, soul func(name string) bool, pos cube.Pos) bool {
+	_, _, ok := frame(at, soul, pos, func(cube.Pos) bool { return true }, frameRows)
+	return ok
+}
+
+// The rows of the frame pos may be in, counted from its skulls' row.
+const (
+	skullRows = 1
+	frameRows = 3
+)
+
+// frame finds the wither's frame of [Parts] with pos in one of its first rows, top saying what may
+// stand where its skulls go.
+func frame(at Blocks, soul func(name string) bool, pos cube.Pos, top func(cube.Pos) bool, rows int) (parts [7]cube.Pos, yaw float32, ok bool) {
 	ground := func(p cube.Pos) bool { return soul(at(p)) }
 	for _, up := range [6]cube.Face{cube.FaceUp, cube.FaceDown, cube.FaceNorth, cube.FaceSouth, cube.FaceWest, cube.FaceEast} {
 		down := up.Opposite()
@@ -99,22 +117,26 @@ func Parts(at Blocks, soul func(name string) bool, pos cube.Pos) (parts [7]cube.
 			if arm == up || arm == down {
 				continue
 			}
-			for _, mid := range [3]cube.Pos{pos, pos.Side(arm), pos.Side(arm.Opposite())} {
-				a, b := mid.Side(arm), mid.Side(arm.Opposite())
-				if !skull(mid) || !skull(a) || !skull(b) {
-					continue
+			row := pos
+			for range rows {
+				for _, mid := range [3]cube.Pos{row, row.Side(arm), row.Side(arm.Opposite())} {
+					a, b := mid.Side(arm), mid.Side(arm.Opposite())
+					if !top(mid) || !top(a) || !top(b) {
+						continue
+					}
+					body := mid.Side(down)
+					feet := body.Side(down)
+					armA, armB := body.Side(arm), body.Side(arm.Opposite())
+					if !ground(body) || !ground(feet) || !ground(armA) || !ground(armB) ||
+						at(feet.Side(arm)) != blockname.Air || at(feet.Side(arm.Opposite())) != blockname.Air {
+						continue
+					}
+					if arm == cube.FaceSouth {
+						yaw = quarter
+					}
+					return [7]cube.Pos{mid, a, b, body, armA, armB, feet}, yaw, true
 				}
-				body := mid.Side(down)
-				feet := body.Side(down)
-				armA, armB := body.Side(arm), body.Side(arm.Opposite())
-				if !ground(body) || !ground(feet) || !ground(armA) || !ground(armB) ||
-					at(feet.Side(arm)) != blockname.Air || at(feet.Side(arm.Opposite())) != blockname.Air {
-					continue
-				}
-				if arm == cube.FaceSouth {
-					yaw = quarter
-				}
-				return [7]cube.Pos{mid, a, b, body, armA, armB, feet}, yaw, true
+				row = row.Side(up)
 			}
 		}
 	}
