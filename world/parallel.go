@@ -113,15 +113,14 @@ func (j *parallelJob) help() {
 	j.run()
 }
 
-// startHelpers starts n goroutines that help regions with their parallel phases. A helper
+// startHelpers starts the goroutines that help regions with their parallel phases. A helper
 // only joins a phase when it is idle, so a busy server never queues behind one.
-func (s *Scheduler) startHelpers(n int) {
-	s.help = make(chan *parallelJob)
-	s.helpWG.Add(n)
-	for range n {
+func (w *Workers) startHelpers() {
+	w.helpWG.Add(w.n)
+	for range w.n {
 		go func() {
-			defer s.helpWG.Done()
-			for j := range s.help {
+			defer w.helpWG.Done()
+			for j := range w.help {
 				j.help()
 			}
 		}()
@@ -129,9 +128,9 @@ func (s *Scheduler) startHelpers(n int) {
 }
 
 // stopHelpers ends the helpers once no region ticks any more.
-func (s *Scheduler) stopHelpers() {
-	close(s.help)
-	s.helpWG.Wait()
+func (w *Workers) stopHelpers() {
+	close(w.help)
+	w.helpWG.Wait()
 }
 
 // SetParallel sets how many items a phase of Region.Parallel needs before it spreads over more
@@ -184,7 +183,7 @@ func (r *Region) Parallel(n int, fn func(i int)) {
 hand:
 	for range helpers {
 		select {
-		case r.d.sched.help <- j:
+		case r.d.sched.workers.help <- j:
 		default:
 			// No helper is idle: the cores are busy with other regions anyway.
 			break hand

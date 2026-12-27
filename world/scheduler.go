@@ -1,44 +1,40 @@
 package world
 
 import (
-	"container/heap"
 	"log/slog"
-	"runtime"
 	"runtime/debug"
 	"sync"
 	"sync/atomic"
 	"time"
 )
 
-// Scheduler ticks regions on a pool of goroutines (RFC 0002, "Scheduling").
-// Every region has its own 20 TPS schedule; the region whose tick is due
-// earliest runs first, so a slow region never slows the others. One
-// Scheduler is shared by every dimension of a server.
+// Scheduler is the clock and the schedule of one world, shared by its dimensions (RFC 0002,
+// "Scheduling"): the world's tick, how long a tick is, freezing, stepping and sprinting. Every
+// region has its own 20 TPS schedule and ticks on the Workers, which several worlds may share.
 type Scheduler struct {
+	// workers tick the regions; ownWorkers says they are closed with the scheduler.
+	workers    *Workers
+	ownWorkers bool
+	// handed counts the regions the workers took out of the queue and did not finish with yet.
+	handed sync.WaitGroup
+	// left is set once the scheduler closed and none of its regions is queued. Under workers.mu.
+	left bool
 	// regions counts the regions of every dimension of the world.
 	regions atomic.Int32
 	// seenOutside is set once something on no region, such as a plugin's command, looked
 	// through the entities (Dimension.AppendSeen).
 	seenOutside atomic.Bool
 
-	mu    sync.Mutex
-	queue regionQueue
-	wake  chan struct{}
-	work  chan *Region
-	stop  chan struct{}
-	wg    sync.WaitGroup
-	once  sync.Once
-	seq   atomic.Uint64
+	mu sync.Mutex
+	// stop is closed, under mu, when the scheduler closes.
+	stop chan struct{}
+	once sync.Once
 	// clock is the world's tick clock: a tick count and when it was set.
 	clock atomic.Pointer[tickClock]
 	// length is a tick's length in nanoseconds, 0 for TickDuration (SetTickLength).
 	length atomic.Int64
 	// panicked is told of a panic in a tick or a chunk job (SetPanicHandler).
 	panicked atomic.Pointer[PanicHandler]
-	// help hands a region's parallel phase to idle helpers (Region.Parallel).
-	help     chan *parallelJob
-	helpWG   sync.WaitGroup
-	helpOnce sync.Once
 	// gates are the simulating parts a sprint waits for (Register). Under mu.
 	gates []*SimGate
 	// sprint is the sprint in progress, nil for none. Under mu.
@@ -155,116 +151,27 @@ func (s *Scheduler) CurrentTick() int64 {
 	return s.clock.Load().now(time.Now())
 }
 
-// NewScheduler starts a scheduler with n tick goroutines; 0 means one per
-// CPU. With 1, regions tick one after another in a fixed order. Call Close
-// after closing every dimension that uses it.
+// NewScheduler returns a scheduler with n tick goroutines of its own (NewWorkers), for a world that
+// shares them with no other. Call Close after closing every dimension that uses it.
 func NewScheduler(n int) *Scheduler {
-	if n <= 0 {
-		n = runtime.GOMAXPROCS(0)
-	}
-	s := &Scheduler{wake: make(chan struct{}, 1), work: make(chan *Region), stop: make(chan struct{})}
-	s.SetCurrentTick(0)
-	s.startHelpers(n)
-	s.wg.Add(n + 1)
-	go s.dispatch()
-	for range n {
-		go s.tickRegions()
-	}
+	s := NewWorkers(n).NewScheduler()
+	s.ownWorkers = true
 	return s
 }
 
-// tickRegions ticks the regions dispatch hands out until the scheduler closes. A tick that ends
-// the goroutine is reported as a panic, and another goroutine takes this one's place.
-func (s *Scheduler) tickRegions() {
-	var r *Region
-	defer func() {
-		if r == nil {
-			s.wg.Done()
-			return
-		}
-		go s.tickRegions()
-		s.report(r.d.log, errTickExit, debug.Stack())
-	}()
-	for next := range s.work {
-		r = next
-		r.d.tickSafely(r)
-		r = nil
-	}
-}
-
-// Close stops the scheduler. Regions still scheduled are not ticked again.
+// Close ends the world's sprint and waits for its regions' ticks; those still scheduled are not
+// ticked again. The workers and the other worlds on them go on, unless they are the scheduler's
+// own. Closing again does nothing. Runs: anywhere but a region.
 func (s *Scheduler) Close() {
-	s.once.Do(func() { close(s.stop) })
-	s.wg.Wait()
-	s.sprintWG.Wait()
-	s.helpOnce.Do(s.stopHelpers)
-}
-
-// schedule queues r for its tick at r.next.
-func (s *Scheduler) schedule(r *Region) {
-	s.mu.Lock()
-	heap.Push(&s.queue, r)
-	s.mu.Unlock()
-	select {
-	case s.wake <- struct{}{}:
-	default:
-	}
-}
-
-// dispatch hands each region to a tick goroutine when its tick is due.
-func (s *Scheduler) dispatch() {
-	defer s.wg.Done()
-	defer close(s.work)
-	timer := time.NewTimer(time.Hour)
-	defer timer.Stop()
-	for {
+	s.once.Do(func() {
+		// Under mu, so that no sprint begins after it.
 		s.mu.Lock()
-		wait := time.Hour
-		if len(s.queue) > 0 {
-			r := s.queue[0]
-			if wait = time.Until(r.next); wait <= 0 {
-				heap.Pop(&s.queue)
-				s.mu.Unlock()
-				select {
-				case s.work <- r:
-				case <-s.stop:
-					return
-				}
-				continue
-			}
-		}
+		close(s.stop)
 		s.mu.Unlock()
-		timer.Reset(wait)
-		select {
-		case <-s.stop:
-			return
-		case <-s.wake:
-		case <-timer.C:
+		s.workers.leave(s)
+		s.sprintWG.Wait()
+		if s.ownWorkers {
+			s.workers.Close()
 		}
-	}
-}
-
-// regionQueue orders regions by their next tick, then by when they were
-// made, so the order is fixed for equal deadlines.
-type regionQueue []*Region
-
-func (q regionQueue) Len() int { return len(q) }
-func (q regionQueue) Less(i, j int) bool {
-	if !q[i].next.Equal(q[j].next) {
-		return q[i].next.Before(q[j].next)
-	}
-	return q[i].seq < q[j].seq
-}
-func (q regionQueue) Swap(i, j int) { q[i], q[j] = q[j], q[i] }
-func (q *regionQueue) Push(x any) {
-	if r, ok := x.(*Region); ok {
-		*q = append(*q, r)
-	}
-}
-func (q *regionQueue) Pop() any {
-	old := *q
-	r := old[len(old)-1]
-	old[len(old)-1] = nil
-	*q = old[:len(old)-1]
-	return r
+	})
 }

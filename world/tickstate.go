@@ -2,7 +2,6 @@ package world
 
 import (
 	"cmp"
-	"container/heap"
 	"errors"
 	"slices"
 	"sync/atomic"
@@ -451,16 +450,9 @@ func (s *Scheduler) Sprint(n int64, done func(SprintResult)) error {
 	s.clock.Store(&tickClock{tick: from + n, start: t, length: c.length, gated: true, floor: from})
 	s.sprinting.Store(true)
 	// Regions waiting for their next tick at the old pace are due now.
-	for _, r := range s.queue {
-		r.next = t
-	}
-	heap.Init(&s.queue)
+	s.workers.hurry(s, t)
 	s.sprintWG.Add(1)
 	go s.watchSprint(run)
-	select {
-	case s.wake <- struct{}{}:
-	default:
-	}
 	return nil
 }
 

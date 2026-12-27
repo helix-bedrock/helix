@@ -13,11 +13,11 @@ func TestParallelLateHelper(t *testing.T) {
 	const items = 4
 	r, _, _ := cacheRegion(t)
 	r.light = &lightWork{}
-	r.d.sched = &Scheduler{help: make(chan *parallelJob)}
+	r.d.sched = &Scheduler{workers: &Workers{help: make(chan *parallelJob)}}
 	r.d.SetParallel(1, 1)
 
 	taken := make(chan *parallelJob)
-	receive := func() { taken <- <-r.d.sched.help }
+	receive := func() { taken <- <-r.d.sched.workers.help }
 	// A phase only asks helpers that are idle at that moment, so ask until this one is.
 	ask := func(fn func(i int)) *parallelJob {
 		go receive()

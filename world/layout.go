@@ -22,7 +22,7 @@ const DefaultOverrunLogInterval = 5 * time.Second
 func (d *Dimension) newRegion(next time.Time) *Region {
 	d.nextID++
 	r := &Region{
-		d: d, id: d.nextID, seq: d.sched.seq.Add(1), next: next,
+		d: d, id: d.nextID, seq: d.sched.workers.seq.Add(1), next: next,
 		sections: map[sectionPos]struct{}{}, chunks: map[mcdb.ChunkPos]*Chunk{}, holds: map[mcdb.ChunkPos]int{},
 		sectionHolds: map[sectionPos]int{}, loading: map[mcdb.ChunkPos]*chunkLoad{}, awaiting: map[mcdb.ChunkPos][]func(*Region){},
 		byChunk: map[mcdb.ChunkPos][]*Entity{}, lcg: randomTickSeed, light: &lightWork{},
@@ -38,7 +38,7 @@ func (d *Dimension) newRegion(next time.Time) *Region {
 // schedule queues a ready region's next tick. Under d.mu.
 func (d *Dimension) schedule(r *Region) {
 	if !d.closing {
-		d.sched.schedule(r)
+		d.sched.workers.schedule(r)
 	}
 }
 
@@ -127,7 +127,7 @@ func (d *Dimension) runTick(r *Region) {
 		return
 	}
 	if reschedule && r.state == stateReady {
-		d.sched.schedule(r)
+		d.sched.workers.schedule(r)
 	}
 }
 
