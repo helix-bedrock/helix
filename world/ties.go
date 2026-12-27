@@ -349,6 +349,13 @@ func (r *Region) saveAllTied() {
 			r.saveTied(c.tied)
 		}
 	}
+	// Players may be tied to each other and to nothing here, as when one had another drop everything
+	// where no chunk is loaded.
+	for _, e := range r.players {
+		if e.tied != nil {
+			r.saveTied(e.tied)
+		}
+	}
 }
 
 // saveTied saves a group's chunks and players as they are now, in one commit, and ends it. A

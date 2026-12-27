@@ -83,3 +83,42 @@ func TestTiedPlayersWithoutChunks(t *testing.T) {
 		t.Error("players are still kept")
 	}
 }
+
+// TestTiedPlayersSavedBeforeSplit has one player take another's items where no chunk is loaded, and the
+// region about to split between them: both must be saved by then, as each may be in a region of its own after it.
+func TestTiedPlayersSavedBeforeSplit(t *testing.T) {
+	d, db := openDim(t, vanillaRegistry(t), t.TempDir())
+	defer func() { _ = db.Close() }()
+	defer func() { _ = d.Close() }()
+	n := [2]int32{0, 60}
+	r := &Region{d: d, chunks: map[mcdb.ChunkPos]*Chunk{}, reshaped: true}
+	for i := range n {
+		v := d.AddViewer(func(packet.Packet) {}, func() {})
+		defer v.Close()
+		e := d.NewEntity(EntityConfig{
+			UniqueID: int64(i + 1), RuntimeID: uint64(i + 1), Viewer: v, //nolint:gosec // small
+			Spawn: func(*Entity) []packet.Packet { return nil },
+			SavePlayer: func(*Entity) (mcdb.LinkedPlayer, bool) {
+				return mcdb.LinkedPlayer{IDs: gemPlayer(i), Data: map[string]any{"diamonds": n[i]}}, true
+			},
+		})
+		e.region = r
+		r.players = append(r.players, e)
+	}
+	n = [2]int32{60, 0}
+	r.source = tieSource{e: r.players[0]}
+	r.players[1].ItemsMoved()
+	r.source = tieSource{}
+	r.handOff()
+	for i, e := range r.players {
+		if e.tied != nil {
+			t.Errorf("player %d is still tied when the region splits", i)
+		}
+		waitFor(t, "the player in the store", func() bool {
+			data, ok, err := db.LoadPlayer(gemPlayer(i))
+			got, _ := data["diamonds"].(int32)
+			return err == nil && ok && got == n[i]
+		})
+		e.region = nil
+	}
+}
