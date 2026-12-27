@@ -660,10 +660,10 @@ const (
 	hardScale = 1.5
 )
 
-// difficultyScaled reports a hurt the difficulty changes: one from a mob, not a projectile.
-// An evoker's fangs count as its hurts, so they scale too (matches BDS 1.26.70).
+// difficultyScaled reports a hurt the difficulty changes: one from a mob, its arrows and fireballs too. An
+// evoker's fangs count as its hurts; what a potion does does not (matches BDS 1.26.70).
 func difficultyScaled(src DamageSource) bool {
-	return src.Mob != "" && src.Attacker == nil && src.Cause != causeProjectile
+	return src.Mob != "" && src.Attacker == nil && !src.Potion
 }
 
 // difficultyDamage is v at the difficulty: Peaceful none, Easy half plus one above 2,

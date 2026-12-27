@@ -9,7 +9,8 @@ import (
 )
 
 // TestDifficultyScaledFangs checks an evoker's fangs, dealt as the evoker's, scale with the
-// difficulty as other mob hurts do (BDS 1.26.70); projectiles and owner-less fangs do not.
+// difficulty as other mob hurts do (BDS 1.26.70); a mob's projectiles do too, potions and
+// owner-less fangs do not.
 func TestDifficultyScaledFangs(t *testing.T) {
 	cases := []struct {
 		src  DamageSource
@@ -17,7 +18,8 @@ func TestDifficultyScaledFangs(t *testing.T) {
 	}{
 		{DamageSource{Cause: DamageMagic, Mob: entityname.EvocationIllager}, true},
 		{DamageSource{Cause: DamageEntityAttack, Mob: "minecraft:zombie"}, true},
-		{DamageSource{Cause: causeProjectile, Mob: "minecraft:skeleton"}, false},
+		{DamageSource{Cause: causeProjectile, Mob: "minecraft:skeleton"}, true},
+		{DamageSource{Cause: DamageMagic, Mob: entityname.Witch, Potion: true}, false},
 		{DamageSource{Cause: DamageMagic, Name: "entity.evocation_fang.name"}, false},
 	}
 	for _, c := range cases {

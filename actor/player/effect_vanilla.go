@@ -361,7 +361,7 @@ func instantHealth(p *Player, amplifier int32, scale float32) {
 // instantDamage is BDS's Instant Damage ("Harm" buff): magic damage.
 func instantDamage(p *Player, amplifier int32, scale float32) {
 	src := p.effectBy
-	src.Cause = DamageMagic
+	src.Cause, src.Potion = DamageMagic, true
 	p.TakeDamage(instantAmount(instantDamageBase, amplifier, scale), src)
 }
 
