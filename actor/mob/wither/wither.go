@@ -69,8 +69,9 @@ const (
 	breakTicks = 20
 	// healEvery is how many ticks pass between two healings while it is lonely.
 	healEvery = 20
-	// idleLooks is how many looks without a target a side head takes before the blue skull.
-	idleLooks = 15
+	// idleLooks is how many looks without a target a side head takes before the blue skull, hurtLooks
+	// how many such looks a hurt counts for.
+	idleLooks, hurtLooks = 15, 3
 	// healthSteps is how many parts of its health speed its shots up as they are lost.
 	healthSteps = 6
 	// fillShare is the share of its health each tick of the charge-up fills.

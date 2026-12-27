@@ -108,6 +108,14 @@ func (b *Boss) Looks(i int, tick, roll int64, counts bool) (blue bool) {
 	return i == 0
 }
 
+// Hurting counts a hurt it does not refuse as looks without a target for each side head, which brings
+// the blue skull of a side head nearer.
+func (b *Boss) Hurting() {
+	for i := range b.idle {
+		b.idle[i] += hurtLooks
+	}
+}
+
 // Shoots sets when side head i acts again after a shot, roll a random number below [ShotSpread].
 func (b *Boss) Shoots(i int, tick, roll int64) {
 	b.next[i] = tick + sideShotTicks + roll
