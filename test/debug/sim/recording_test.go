@@ -170,7 +170,8 @@ func recordedScene() []recordedStep {
 		{name: "redstone off", lines: []string{"setblock 3 -56 3 air"}, ticks: 8},
 		{name: "stand", lines: []string{"summon armor_stand 5 -60 5"}, ticks: 4},
 		{name: "stand dies", lines: []string{"kill @e[type=armor_stand]"}, ticks: 25},
-		{name: "arrow", lines: []string{"summon arrow 6 -55 6"}, ticks: 30},
+		// Out of reach of the blasts: they break the block an arrow is stuck in only now and then, and it shakes again then.
+		{name: "arrow", lines: []string{"summon arrow -12 -55 -12"}, ticks: 30},
 		{name: "explosion", lines: []string{"gamerule dotiledrops false", "summon tnt 8 -40 8"}, ticks: 100, loose: true},
 		{name: "boss bar", lines: []string{"summon wither 8 -35 8"}, ticks: 20},
 		{name: "boss bar ends", lines: []string{"gamerule domobloot false", "kill @e[type=wither]"}, ticks: 250},

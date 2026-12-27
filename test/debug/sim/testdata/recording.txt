@@ -92,7 +92,6 @@ alpha -- arrow
   LevelSoundEvent 1
     bow.hit minecraft:arrow
 alpha -- explosion
-  ActorEvent
   AddActor
   GameRulesChanged
   LevelEvent
@@ -273,7 +272,6 @@ bravo -- arrow
   LevelSoundEvent 1
     bow.hit minecraft:arrow
 bravo -- explosion
-  ActorEvent
   AddActor
   GameRulesChanged
   LevelEvent
