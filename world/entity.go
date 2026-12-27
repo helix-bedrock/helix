@@ -401,6 +401,10 @@ func (e *Entity) OnGround() bool { return e.onGround }
 // Tick returns the client tick of a player's last movement. Runs: owner.
 func (e *Entity) Tick() uint64 { return e.tick }
 
+// MoveAgain asks for the entity's Move once more at the end of the next tick, also when it
+// keeps still until then: its Move held back what it had to send. Runs: owner, from Move.
+func (e *Entity) MoveAgain() { e.moved = true }
+
 // Apply moves the entity; the players who see it get the movement at the
 // end of the tick. An entity that is not a player's stays where it is, and
 // Apply returns false, if the new chunk is neither loaded here nor in a

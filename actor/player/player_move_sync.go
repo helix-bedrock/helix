@@ -40,7 +40,9 @@ type actorMoves struct {
 	// changed since the last one sent to anyone, so their next one carries every field.
 	missed map[*world.Entity]bool
 	// seers is scratch for the players a move went over, to forget the ones gone.
-	seers   []*world.Entity
+	seers []*world.Entity
+	// held is scratch for those of them a move was held back from.
+	held    []*world.Entity
 	dropped int32
 	far     float32
 	// head is set for mobs, whose moves carry the head yaw.
@@ -112,13 +114,13 @@ func (m *actorMoves) sendMove(e *world.Entity, now bool) {
 		pk.RotationYHead = protocol.Option(rot.HeadYaw)
 	}
 	same := ground == m.ground && !now
-	m.pos, m.rot, m.ground = pos, rot, ground
 	r := e.Region()
 	if r == nil {
+		m.pos, m.rot, m.ground = pos, rot, ground
 		return
 	}
 	tick := r.CurrentTick()
-	m.seers = m.seers[:0]
+	m.seers, m.held = m.seers[:0], m.held[:0]
 	var shared *packet.MoveActorDelta
 	e.EachSeer(func(p *world.Entity) {
 		m.seers = append(m.seers, p)
@@ -127,10 +129,7 @@ func (m *actorMoves) sendMove(e *world.Entity, now bool) {
 			ticks = moveTicks(m.dropped, m.far, pos.Sub(p.Position()).Len())
 		}
 		if last, ok := m.sentTo[p]; ok && tick < last+ticks {
-			if m.missed == nil {
-				m.missed = make(map[*world.Entity]bool)
-			}
-			m.missed[p] = true
+			m.held = append(m.held, p)
 			return
 		}
 		if m.sentTo == nil {
@@ -154,13 +153,32 @@ func (m *actorMoves) sendMove(e *world.Entity, now bool) {
 		moved.Ticks = uint64(ticks) //nolint:gosec // never negative
 		p.SendTo(&moved)
 	})
+	if len(m.held) != 0 && len(m.held) == len(m.seers) {
+		// Nobody got it: what they know stays as it was and the next tick looks again, also
+		// when the actor keeps still from here on, such as a mob that only turned its head.
+		e.MoveAgain()
+	} else {
+		m.pos, m.rot, m.ground = pos, rot, ground
+		m.miss()
+	}
 	m.forgetGone()
+}
+
+// miss notes the players a move that others got was held back from.
+func (m *actorMoves) miss() {
+	if len(m.held) != 0 && m.missed == nil {
+		m.missed = make(map[*world.Entity]bool)
+	}
+	for _, p := range m.held {
+		m.missed[p] = true
+	}
 }
 
 // forgetGone drops the players that no longer see the actor, so one that lives long does
 // not keep every player that ever saw it (and its whole entity) in its maps.
 func (m *actorMoves) forgetGone() {
 	defer clear(m.seers)
+	defer clear(m.held)
 	if len(m.sentTo) <= len(m.seers) && len(m.missed) <= len(m.seers) {
 		return
 	}
