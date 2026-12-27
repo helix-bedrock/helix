@@ -318,7 +318,7 @@ func (m *Mob) PathToActor(a behavior.Actor) (ok, complete bool) {
 		return false, false
 	}
 	nm := m.navMob()
-	p := m.nv.CreatePathToMob(&nm, pathfinder{m}, m.pathTarget(a))
+	p := m.nv.CreatePathToMob(&nm, pathfinder{m}, m.pathTarget(a), storedPos(a))
 	m.ride.mountPath = p
 	return p != nil, p != nil && p.Status == path.StatusComplete
 }

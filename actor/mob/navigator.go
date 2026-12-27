@@ -147,16 +147,24 @@ func (m *Mob) pathTarget(a behavior.Actor) behavior.Vec3 {
 	return a.Pos()
 }
 
+// storedPos is where the server keeps a: a player at its eyes, anything else at its feet.
+func storedPos(a behavior.Actor) behavior.Vec3 {
+	if a.IsPlayer() {
+		return a.Eyes()
+	}
+	return a.Pos()
+}
+
 func (n *navigator) MoveToActor(a behavior.Actor, speed float32) bool {
 	m := n.m
 	nm := m.navMob()
-	return m.nv.MoveToMob(pathWorld{&m.v}, &nm, pathfinder{m}, m.pathTarget(a), speed)
+	return m.nv.MoveToMob(pathWorld{&m.v}, &nm, pathfinder{m}, m.pathTarget(a), storedPos(a), speed)
 }
 
 func (n *navigator) PathTo(a behavior.Actor) (behavior.Pos, bool) {
 	m := n.m
 	nm := m.navMob()
-	return lastNode(m.nv.CreatePathToMob(&nm, pathfinder{m}, m.pathTarget(a)))
+	return lastNode(m.nv.CreatePathToMob(&nm, pathfinder{m}, m.pathTarget(a), storedPos(a)))
 }
 
 // PathToStatus matches BDS's path test (1.26.60):
@@ -164,7 +172,7 @@ func (n *navigator) PathTo(a behavior.Actor) (behavior.Pos, bool) {
 func (n *navigator) PathToStatus(a behavior.Actor) (ok, complete bool) {
 	m := n.m
 	nm := m.navMob()
-	p := m.nv.CreatePathToMob(&nm, pathfinder{m}, m.pathTarget(a))
+	p := m.nv.CreatePathToMob(&nm, pathfinder{m}, m.pathTarget(a), storedPos(a))
 	return p != nil, p != nil && p.Status == path.StatusComplete
 }
 
