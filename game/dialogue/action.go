@@ -40,6 +40,15 @@ const (
 // indent is one step of an NPC's own action list, which is written over several lines.
 const indent = "   "
 
+// The keys of an action.
+const (
+	keyButtonName = "button_name"
+	keyCommands   = "data"
+	keyMode       = "mode"
+	keyText       = "text"
+	keyKind       = "type"
+)
+
 // Command is one command of an action.
 type Command struct {
 	// Line is the command as typed.
@@ -53,8 +62,8 @@ type Command struct {
 type Action struct {
 	// ButtonName is what the button says, empty for an action without one.
 	ButtonName string `json:"button_name"`
-	// Commands are run in order.
-	Commands []Command `json:"data"`
+	// Commands are run in order; a page's action has none, not even an empty list.
+	Commands []Command `json:"data,omitzero"`
 	// Mode is when the action runs.
 	Mode Mode `json:"mode"`
 	// Text is the commands as the client's editor shows them, one a line.
@@ -86,29 +95,101 @@ func (a Action) lines() string {
 // Actions are the actions of a dialogue, in the order the client counts them.
 type Actions []Action
 
-// TypedActions reads the actions a client sent for an NPC; what is no list of actions is none.
+// TypedActions reads the actions a client sent for an NPC; what is no list of actions is none. The commands
+// are the lines of an action's text: those the client wrote down beside it do not count.
 func TypedActions(text string) Actions {
-	list := SavedActions(text)
+	list := readActions(text)
 	for i := range list {
-		for j := range list[i].Commands {
-			list[i].Commands[j].Version = currentCommandVersion
+		if list[i].Kind != KindCommand {
+			continue
 		}
+		list[i].Commands = []Command{}
+		for line := range strings.SplitSeq(list[i].Text, "\n") {
+			if line = strings.Trim(line, lineSpace); line != "" {
+				list[i].Commands = append(list[i].Commands, Command{Line: line, Version: currentCommandVersion})
+			}
+		}
+		list[i].Text = list[i].lines()
 	}
 	return list
 }
 
 // SavedActions reads the actions an NPC was saved with; what is no list of actions is none.
 func SavedActions(text string) Actions {
-	var list Actions
-	if json.Unmarshal([]byte(text), &list) != nil {
-		return nil
-	}
+	list := readActions(text)
 	for i := range list {
 		if list[i].Kind == KindCommand {
 			list[i].Text = list[i].lines()
 		}
 	}
 	return list
+}
+
+// lineSpace is what is cut off both ends of a typed command.
+const lineSpace = " \t\r\n"
+
+// readActions reads a list of actions as BDS does: what is no object is left out, and so is an action with a
+// command that cannot be read; an object without all it needs is an action that does nothing.
+func readActions(text string) Actions {
+	var entries []json.RawMessage
+	if json.Unmarshal([]byte(text), &entries) != nil {
+		return nil
+	}
+	var list Actions
+	for _, e := range entries {
+		var fields map[string]json.RawMessage
+		if json.Unmarshal(e, &fields) != nil {
+			continue
+		}
+		if a, ok := readAction(fields); ok {
+			list = append(list, a)
+		}
+	}
+	return list
+}
+
+// readAction reads one action, false for one with a command that cannot be read.
+func readAction(fields map[string]json.RawMessage) (Action, bool) {
+	var name, text *string
+	var mode, kind *int32
+	for key, to := range map[string]any{keyButtonName: &name, keyText: &text, keyMode: &mode, keyKind: &kind} {
+		if json.Unmarshal(fields[key], to) != nil {
+			return idleAction(), true
+		}
+	}
+	if name == nil || text == nil || mode == nil || kind == nil {
+		return idleAction(), true
+	}
+	// Both numbers are kept in a byte.
+	a := Action{ButtonName: *name, Text: *text, Mode: Mode(uint8(*mode)), Kind: Kind(uint8(*kind))} //nolint:gosec // cut as the game does
+	switch a.Kind {
+	case KindURL:
+		return a, true
+	case KindCommand:
+	default:
+		return idleAction(), true
+	}
+	a.Commands = []Command{}
+	var data []json.RawMessage
+	if json.Unmarshal(fields[keyCommands], &data) != nil {
+		return a, true
+	}
+	for _, d := range data {
+		var c struct {
+			Line    *string `json:"cmd_line"`
+			Version *int    `json:"cmd_ver"`
+		}
+		if json.Unmarshal(d, &c) != nil || c.Line == nil || c.Version == nil {
+			return Action{}, false
+		}
+		a.Commands = append(a.Commands, Command{Line: *c.Line, Version: *c.Version})
+	}
+	return a, true
+}
+
+// idleAction is the action read from an object that is none: it has no button and no commands.
+func idleAction() Action {
+	return Action{Mode: ModeClose, Kind: KindCommand, Commands: []Command{}}
 }
 
 // key is a field's name at the start of a line, up to its colon.

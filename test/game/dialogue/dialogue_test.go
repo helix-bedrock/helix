@@ -70,7 +70,7 @@ func TestRawText(t *testing.T) {
 // TestActionsText writes actions the two ways BDS does, and reads its own writing again.
 func TestActionsText(t *testing.T) {
 	t.Parallel()
-	const typed = `[{"button_name":"Go","data":[{"cmd_line":"/say <go>","cmd_ver":45}],"mode":0,"text":"/say <go>","type":1}]`
+	const typed = `[{"button_name":"Go","data":[],"mode":0,"text":"\n  /say <go> \r\n","type":1}]`
 	l := dialogue.TypedActions(typed)
 	if len(l) != 1 || len(l[0].Commands) != 1 || l[0].Commands[0].Line != "/say <go>" {
 		t.Fatalf("typed actions are %+v", l)
@@ -89,5 +89,31 @@ func TestActionsText(t *testing.T) {
 		if got := dialogue.TypedActions(text); got.Data() != "" || got.Packet() != "" {
 			t.Errorf("%q gives %+v, want nothing", text, got)
 		}
+	}
+}
+
+// TestTypedActions reads what clients send for an NPC as recorded from BDS 1.26.70: the text of an action is
+// its commands, an object without all it needs does nothing, and an unreadable command takes its action along.
+func TestTypedActions(t *testing.T) {
+	t.Parallel()
+	const idle = `[{"button_name":"","data":[],"mode":1,"text":"","type":1}]` + "\n"
+	for typed, want := range map[string]string{
+		`[{"button_name":"U","data":null,"mode":0,"text":"https://example.com","type":0}]`: `[{"button_name":"U","mode":0,"text":"https://example.com","type":0}]` + "\n",
+		`[{"button_name":"N","mode":0,"text":"","type":1}]`:                                `[{"button_name":"N","data":[],"mode":0,"text":"","type":1}]` + "\n",
+		`[{"button_name":"T","mode":0,"text":"/say t","type":7}]`:                          idle,
+		`[{"button_name":"F","mode":0.0,"text":"f","type":1}]`:                             idle,
+		`[{"button_name":"1"}]`: idle,
+		`[null]`:                idle,
+		`[1,2]`:                 "",
+		`[{"button_name":"V","data":[{"cmd_line":"/say v"}],"mode":0,"text":"/say v","type":1}]`: "",
+		`{"button_name":"1"}`: "",
+	} {
+		if got := dialogue.TypedActions(typed).Packet(); got != want {
+			t.Errorf("%s is read as %q, want %q", typed, got, want)
+		}
+	}
+	const saved = `[{"button_name":"S","data":[{"cmd_line":"/say s","cmd_ver":45}],"mode":0,"text":"other","type":1}]`
+	if l := dialogue.SavedActions(saved); len(l) != 1 || len(l[0].Commands) != 1 || l[0].Commands[0].Version != 45 {
+		t.Errorf("saved actions are %+v, want the command and its version kept", l)
 	}
 }
