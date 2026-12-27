@@ -92,8 +92,9 @@ func (t *Projectile) box(e *world.Entity) (lo, hi mgl32.Vec3) {
 
 // pistonPush moves it out of a piston's arm or a moved block, stopped by blocks, as BDS
 // moves any actor with minecraft:pushable_by_block. A level push leaves a stuck one stuck to
-// its block, and a push up, or down into nothing, takes it off the ground, as BDS's move
-// does (see clipBoxMoveGround). Its next stuck tick lets it fly for a tick if that block (now perhaps the
+// its block, a push up, or down into nothing, takes it off the ground, and a push down that
+// a block stops sets a flying one on the ground with no speed, as BDS's move does (see
+// clipBoxMoveGround). Its next stuck tick lets it fly for a tick if that block (now perhaps the
 // piston's arm or a block moving in) has no box where it stuck, as BDS. So it hangs on
 // where a block moving in already fills its block half way, which with BDS's rounding is
 // a push to the north or west (helix-bedrock/helix#10). A slowdown a cobweb or powder snow
@@ -111,11 +112,17 @@ func (t *Projectile) pistonPush(r *world.Region, e *world.Entity, by, throw mgl3
 		t.vel = mgl32.Vec3{}
 	}
 	moved, ground, ok := t.s.clipBoxMoveGround(r, e, by, t.stuck)
-	if t.stuck && !ground {
+	switch {
+	case t.stuck && !ground:
 		// BDS's move took it off the ground, as a push up does: it flies on from its next
 		// tick with the speed it has (a slime's throw), and its stuck block no longer
 		// counts (helix-bedrock/helix#70).
 		t.unstick()
+	case !t.stuck && ground:
+		// BDS's move set it on the ground: it stops there as a piston staying extended
+		// stops it (see PistonGround), and lies on the block that stopped it until that is
+		// gone (helix-bedrock/helix#70).
+		t.ground()
 	}
 	if !ok {
 		return
