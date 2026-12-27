@@ -146,6 +146,22 @@ type Explosion struct {
 	// byProjectile marks the blast of a projectile (its hit's explode or burst), whose source in
 	// BDS is the projectile itself and whose owner is Attacker or Shooter.
 	byProjectile bool
+	// projectile is the type of that projectile, "" for any other blast.
+	projectile string
+}
+
+// blastBy is the type of what blew up: the projectile, else the mob that is the Source; "" for
+// anything else.
+func (e *Explosion) blastBy() string {
+	if e.projectile != "" {
+		return e.projectile
+	}
+	if e.Source != nil {
+		if m, ok := e.Source.Owner().(*Mob); ok {
+			return m.m.Type()
+		}
+	}
+	return ""
 }
 
 // actorless reports that BDS hurts with this blast as a block explosion: one with no actor

@@ -6,6 +6,7 @@ import (
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/entity/definition"
+	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/entityname"
 	"github.com/helix-bedrock/helix/actor/mob/wither"
 	"github.com/helix-bedrock/helix/world"
@@ -432,4 +433,31 @@ func (s *Host) buildWither(r *world.Region, pos cube.Pos) {
 		puff := at.Add(mgl32.Vec3{mobRand{}.Float32(), mobRand{}.Float32()*wither.PuffHeight - wither.PuffDrop, mobRand{}.Float32()})
 		levelEvent(r, feet, puff, packet.LevelEventParticleGenericSpawn, wither.PuffSize)
 	}
+}
+
+// witherDealers are the entities whose kill leaves a wither rose: the wither and its two skulls.
+var witherDealers = map[string]bool{
+	entityname.Wither: true, entityname.WitherSkull: true, entityname.WitherSkullDangerous: true,
+}
+
+// witherRose leaves a wither rose where an actor that dealer killed died, as BDS's death of any
+// actor: when the wither or one of its skulls dealt the killing hurt (not the wither effect), the
+// rose grows in the block at the feet if that is air, the rose survives there and mob griefing is
+// on; else it lies there as an item, still and at once to be picked up, whatever the mob loot rule
+// says.
+func (s *Host) witherRose(r *world.Region, at mgl32.Vec3, dealer string) {
+	if r == nil || !witherDealers[dealer] {
+		return
+	}
+	rose, ok := s.reg.Blocks.Block(blockname.WitherRose)
+	if !ok {
+		return
+	}
+	pos := floorBlock(at)
+	if b, ok := r.Block(pos, 0); ok && b == s.reg.Blocks.Air() && s.farm != nil && s.farm.MayPlace(r, pos, rose) &&
+		s.MobGriefing() && r.SetBlock(pos, 0, rose) {
+		r.UpdateNeighbours(pos)
+		return
+	}
+	s.spawnItemFor(r, s.freshStack(ItemStack{Name: blockname.WitherRose, Count: 1}), at, mgl32.Vec3{}, 0, 0)
 }

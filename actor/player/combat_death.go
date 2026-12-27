@@ -41,7 +41,8 @@ func (p *Player) dead() bool { return p.Health() <= 0 }
 
 // vanillaDie is BDS's player death: without keepinventory, vanishing items
 // go, then armour, offhand, the cursor and the inventory are thrown at random;
-// the entity_die game event (for sculk catalysts and sensors), the death event, the death
+// the entity_die game event (for sculk catalysts and sensors), the wither rose of a wither's kill,
+// the death event, the death
 // info and the death message follow, and the
 // respawn sequence starts. What the DeathEvent changed of the message and the
 // items kept holds. The experience follows later (combat_deathxp.go).
@@ -55,6 +56,7 @@ func vanillaDie(p *Player, src DamageSource) {
 	if p.entity != nil {
 		p.stopCrack(p.entity.Region())
 		p.postDeathEvent(p.entity.Region())
+		p.s.witherRose(p.entity.Region(), p.feet(), src.dealer())
 	}
 	p.brk = breakState{}
 	p.move.fall = 0

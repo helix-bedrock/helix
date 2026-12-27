@@ -61,6 +61,21 @@ type DamageSource struct {
 	// Smash is that Attacker hit with a mace after a fall of 1.5 blocks or more, which has a
 	// death message of its own.
 	Smash bool
+	// blastBy is the type of what blew up, for a blast's hurt: the projectile for a projectile's
+	// blast, else the mob that exploded; "" for none.
+	blastBy string
+}
+
+// dealer is the type of the entity that dealt the hurt itself, BDS's damaging entity: the projectile
+// that hit, else what blew up, else the mob behind it; "" for none.
+func (s DamageSource) dealer() string {
+	switch {
+	case s.Projectile != "":
+		return s.Projectile
+	case s.blastBy != "":
+		return s.blastBy
+	}
+	return s.Mob
 }
 
 // fallBigDamage is the damage from which BDS plays the big fall sound; fallFree is

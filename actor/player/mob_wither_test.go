@@ -6,12 +6,16 @@ import (
 
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/entity/behavior"
+	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/entityname"
 	"github.com/helix-bedrock/helix/actor/mob/wither"
+	"github.com/helix-bedrock/helix/block/farm"
 	"github.com/helix-bedrock/helix/internal/nbtnum"
+	"github.com/helix-bedrock/helix/internal/regiontest"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/world/chunk"
+	"github.com/helix-bedrock/world/cube"
 	"github.com/helix-bedrock/world/nbtkey"
 )
 
@@ -110,4 +114,69 @@ func TestWitherFirstViewerAfterLoad(t *testing.T) {
 			t.Errorf("frames %d: first viewer sees incorrect countdowns", frames)
 		}
 	}
+}
+
+// TestWitherKillLeavesRose kills three cows: one by the wither's own hit, standing on grass, leaves a
+// wither rose growing where it stood; one by a wither skull's blast, standing on stone, leaves the rose
+// as an item; one by the wither effect leaves none.
+func TestWitherKillLeavesRose(t *testing.T) {
+	t.Parallel()
+	p, d, y := cartWorld(t, blockname.GrassBlock, nil)
+	p.s.setUpMobs()
+	p.s.farm = farm.NewTicker(p.s.reg, nil, nil)
+	p.s.ruleSet.Load().MobGriefing = true
+	const x = 10
+	hit, blast, effect := cube.Pos{x, y + 1, 1}, cube.Pos{x, y + 1, 7}, cube.Pos{x, y + 1, 13}
+	onRegion(d, func(r *world.Region) {
+		regiontest.SetNamed(t, p.s.reg.Blocks, r, blast.Side(cube.FaceDown), blockname.Stone, nil)
+	})
+	feet := func(at cube.Pos) mgl32.Vec3 {
+		return mgl32.Vec3{float32(at[0]) + 0.5, float32(at[1]), float32(at[2]) + 0.5}
+	}
+	o, ok := p.s.SpawnMob(d, entityname.Wither, mgl32.Vec3{x + 0.5, float32(y + 8), 8.5}, 0)
+	if !ok {
+		t.Fatal("no wither")
+	}
+	var cows [3]*Mob
+	for i, at := range []cube.Pos{hit, blast, effect} {
+		if cows[i], ok = p.s.SpawnMob(d, entityname.Cow, feet(at), 0); !ok {
+			t.Fatal("no cow")
+		}
+	}
+	waitRegion(t, d, func(*world.Region) bool {
+		return o.entity.Region() != nil && cows[0].entity.Region() != nil && cows[1].entity.Region() != nil && cows[2].entity.Region() != nil
+	})
+	onRegion(d, func(r *world.Region) {
+		o.hitMob(r, cows[0], cows[0].m.MaxHealth()*2, false)
+		x := NewExplosion(feet(blast), 2)
+		x.BreaksBlocks, x.Cause, x.Shooter, x.byProjectile, x.projectile = false, DamageEntityExplosion, o, true, entityname.WitherSkull
+		p.s.Explode(r, x)
+		cows[2].hurtBy(cows[2].m.MaxHealth()*2, behavior.NoID, DamageWither)
+	})
+	onRegion(d, func(r *world.Region) {
+		for i, c := range cows {
+			if !c.m.Dead() {
+				t.Fatalf("cow %d lives", i)
+			}
+		}
+		name := func(at cube.Pos) string {
+			b, _ := r.Block(at, 0)
+			return p.s.reg.Blocks.Name(b)
+		}
+		if got := name(hit); got != blockname.WitherRose {
+			t.Errorf("the wither's kill on grass left %s, not a wither rose", got)
+		}
+		if got := name(blast); got != blockname.Air || name(effect) != blockname.Air {
+			t.Errorf("a rose grew on stone (%s) or after the wither effect (%s)", got, name(effect))
+		}
+		items := map[int]int{}
+		for _, e := range r.AppendEntitiesIn(nil, 0, 0, 15, 15) {
+			if it, ok := e.Owner().(*ItemActor); ok && it.stack.Name == blockname.WitherRose {
+				items[int(e.Position()[2])] += int(it.stack.Count)
+			}
+		}
+		if items[blast[2]] != 1 || items[hit[2]] != 0 || items[effect[2]] != 0 {
+			t.Errorf("wither rose items by z: %v, want one at z %d", items, blast[2])
+		}
+	})
 }

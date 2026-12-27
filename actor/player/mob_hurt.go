@@ -181,6 +181,7 @@ func (m *Mob) hurtWith(amount float32, by behavior.ID, cause DamageCause, ignore
 		m.entity.Send(actorEvent(m.entity.RuntimeID(), packet.ActorEventDeath))
 		m.dropsOfDeath(r, cause)
 		m.postDeathEvent(r)
+		m.s.witherRose(r, m.entity.Position(), m.dealer(r, by))
 		m.killFact(r, int64(by), cause)
 		m.leaveVillage(r, m.killer())
 		if k := m.killerMob(r); k != nil {
@@ -401,4 +402,19 @@ func (s *Host) llamaLanded(r *world.Region, l Living, feet mgl32.Vec3, distance 
 	if distance >= llamaFallHurt && s.fallHurts() {
 		l.TakeDamage(damage, DamageSource{Cause: DamageFall})
 	}
+}
+
+// dealer is the type of the entity that dealt the hurt being run on the mob itself, BDS's damaging
+// entity: the projectile that struck it, what blew up, else the mob by; "" for none.
+func (m *Mob) dealer(r *world.Region, by behavior.ID) string {
+	switch {
+	case m.struckBy != "":
+		return m.struckBy
+	case m.blast != nil:
+		return m.blast.dealer()
+	}
+	if o := m.s.Mob(r, by); o != nil {
+		return o.Type()
+	}
+	return ""
 }

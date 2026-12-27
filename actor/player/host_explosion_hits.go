@@ -114,6 +114,7 @@ func (s *Host) blastEntity(r *world.Region, e *Explosion, o *world.Entity, targe
 		case e.Shooter != nil:
 			src.Mob = e.Shooter.m.Type()
 		}
+		src.blastBy = e.blastBy()
 		if _, ok := o.Owner().(*Projectile); ok && e.actorless() {
 			// A projectile tells the two apart (Projectile.BlastHit).
 			src = DamageSource{Cause: DamageBlockExplosion}

@@ -7,7 +7,6 @@ import (
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/helix-data/blockname"
-	"github.com/helix-bedrock/helix-data/entityname"
 	"github.com/helix-bedrock/helix/actor/mob"
 	"github.com/helix-bedrock/helix/game/item"
 	"github.com/helix-bedrock/helix/world"
@@ -243,9 +242,9 @@ func (m *Mob) BlastBox() (lo, hi mgl32.Vec3, ok bool) {
 
 // BlastHit hurts the mob and knocks it back from the entity that exploded, as a hit does.
 func (m *Mob) BlastHit(damage float32, src DamageSource) {
-	m.chargedBlast = src.Mob == entityname.Creeper && src.MobPowered
+	m.blast = &src
 	hurt := m.TakeDamage(damage, src)
-	m.chargedBlast = false
+	m.blast = nil
 	if hurt && src.Blast != nil && m.stand == nil && !m.Dead() {
 		m.knockAway(src.Blast.center(), tunedPush(m.s), m.s.Tuning(TuneKnockbackLiftScale))
 	}

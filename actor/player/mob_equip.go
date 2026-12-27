@@ -385,7 +385,7 @@ const headDropUp = 1
 
 // dropHead drops the mob's head when a charged creeper's blast killed it, as BDS's mob death.
 func (m *Mob) dropHead(r *world.Region, at mgl32.Vec3) {
-	if !m.chargedBlast {
+	if b := m.blast; b == nil || b.Mob != entityname.Creeper || !b.MobPowered {
 		return
 	}
 	if name, ok := headDrops[m.m.Type()]; ok {
