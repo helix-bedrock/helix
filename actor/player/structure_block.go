@@ -28,12 +28,6 @@ const (
 // structureTypes are the structure_block_type values by mode.
 var structureTypes = [...]string{statename.ValueData, statename.ValueSave, statename.ValueLoad, statename.ValueCorner, statename.ValueInvalid, statename.ValueExport}
 
-// Reach for the editor's update, as BDS: from the player's position to the block's corner.
-const (
-	structureReachCreative = 14.0
-	structureReachOther    = 8.7
-)
-
 // StructureBlock is a structure block's block entity. Its fields are what BDS keeps; set
 // them only on the owner of the chunk, then call Changed. Get one with StructureBlockAt.
 type StructureBlock struct {
@@ -266,16 +260,6 @@ func (p *Player) useStructureBlock(r *world.Region, u *BlockUse) bool {
 	return true
 }
 
-// inStructureReach is BDS's reach check for the editor: the block's corner within 14 blocks
-// of a creative player's position, 8.7 of anyone else's.
-func (p *Player) inStructureReach(pos cube.Pos) bool {
-	reach := float32(structureReachOther)
-	if p.creative() {
-		reach = structureReachCreative
-	}
-	return p.Position().Sub(blockVec(pos)).Len() <= reach
-}
-
 // handleStructureBlockUpdate is the editor's update, as BDS: a player who may edit, in
 // reach, at a structure block, sets its settings (size and offset held to the limits) and
 // runs Save or Load at once when asked. Anything else is ignored without a reply, as BDS.
@@ -288,7 +272,7 @@ func handleStructureBlockUpdate(p *Player, pk *packet.StructureBlockUpdate) {
 		return
 	}
 	pos := toCube(pk.Position)
-	if !p.inStructureReach(pos) {
+	if !p.inPickReach(pos) {
 		return
 	}
 	sb, ok := StructureBlockAt(r, pos)

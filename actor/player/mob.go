@@ -598,20 +598,29 @@ func (p *Player) useOnMob(d *protocol.UseItemOnEntityTransactionData) bool {
 	return true
 }
 
-// mobNear finds a mob near the player by its runtime ID, in the player's region.
+// mobNear finds a living mob near the player by its runtime ID, in the player's region.
 func (p *Player) mobNear(id uint64) *Mob {
+	if o := p.mobIn(id, attackScan); o != nil && !o.m.Dead() {
+		return o
+	}
+	return nil
+}
+
+// mobIn finds a mob, dying ones too, at most far blocks along each axis from the player by its runtime ID, in
+// the player's region.
+func (p *Player) mobIn(id uint64, far float32) *Mob {
 	r := p.entity.Region()
 	if r == nil {
 		return nil
 	}
 	pos := p.entity.Position()
-	p.touching = r.AppendEntitiesIn(p.touching[:0], pos[0]-attackScan, pos[2]-attackScan, pos[0]+attackScan, pos[2]+attackScan)
+	p.touching = r.AppendEntitiesIn(p.touching[:0], pos[0]-far, pos[2]-far, pos[0]+far, pos[2]+far)
 	defer clear(p.touching)
 	for _, e := range p.touching {
 		if e.RuntimeID() != id {
 			continue
 		}
-		if o, ok := e.Owner().(*Mob); ok && !o.gone && !o.m.Dead() {
+		if o, ok := e.Owner().(*Mob); ok && !o.gone {
 			return o
 		}
 	}

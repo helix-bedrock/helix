@@ -128,7 +128,7 @@ func handleNPCRequest(p *Player, pk *packet.NPCRequest) {
 		p.requestNPC(EntityTarget{e: t.e}, pk)
 		return
 	}
-	if o := p.mobNear(pk.EntityRuntimeID); o != nil && p.inReach(world.BlockAt(o.entity.Position())) {
+	if o := p.mobIn(pk.EntityRuntimeID, pickReachCreative+1); o != nil && p.inPickReach(world.BlockAt(o.entity.Position())) {
 		p.requestNPC(EntityTarget{e: o.entity}, pk)
 	}
 }

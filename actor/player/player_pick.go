@@ -122,11 +122,21 @@ func handleActorPick(p *Player, pk *packet.ActorPickRequest) {
 	p.sendEquipment()
 }
 
-// How far from a block BDS lets a player pick it, measured to the block's corner.
+// How far from a block BDS lets a player pick it, change a structure block there or use the dialogue of an NPC
+// standing in it, measured to the block's corner.
 const (
 	pickReach         = 8.7
 	pickReachCreative = 14.0
 )
+
+// inPickReach reports whether the player is within pick reach of a block. Runs: the player's region.
+func (p *Player) inPickReach(pos cube.Pos) bool {
+	reach := float32(pickReach)
+	if p.creative() {
+		reach = pickReachCreative
+	}
+	return p.entity.Position().Sub(blockVec(pos)).Len() <= reach
+}
 
 // unpickable blocks answer no to BDS's pick check.
 var unpickable = map[string]bool{
@@ -271,13 +281,7 @@ func handleBlockPick(p *Player, pk *packet.BlockPickRequest) {
 		stack = withBlockData(r, pos, stack)
 	}
 	creative := p.creative()
-	reach := float32(pickReach)
-	if creative {
-		reach = pickReachCreative
-	}
-	at := p.entity.Position()
-	dx, dy, dz := at[0]-float32(pos[0]), at[1]-float32(pos[1]), at[2]-float32(pos[2])
-	if dx*dx+dy*dy+dz*dz > reach*reach {
+	if !p.inPickReach(pos) {
 		return
 	}
 	stack = p.s.freshStack(stack)
