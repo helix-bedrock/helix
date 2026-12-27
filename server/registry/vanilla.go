@@ -337,6 +337,7 @@ func vanillaBlocks(s *Setup) error {
 		}
 		t.States[i].Properties.LiquidClosed = liquidClosed(typeFlags[st.Name], st.Properties, stairs[st.Name])
 		t.States[i].Properties.Collision, t.States[i].Properties.CollisionComputed = boxes, computed
+		t.States[i].Properties.RayFromEnd = rayFromEnd(coll, st.Name)
 		t.States[i].Properties.Shifted = shiftBoxes(st.Name, boxes)
 		t.States[i].Properties.Selection = SelectionOf(st.Name, st.Properties)
 		t.States[i].Properties.SelectionRule = SelectionRuleOf(st.Name, st.Properties)

@@ -1,6 +1,8 @@
 package registry
 
 import (
+	"slices"
+
 	"github.com/helix-bedrock/helix-data/data"
 	"github.com/helix-bedrock/helix-data/statename"
 	"github.com/helix-bedrock/helix/game/direction"
@@ -42,6 +44,16 @@ func stateRule(rule data.ShapeRule, flags data.BlockTypeFlags) func(name string,
 		return shulkerShape
 	}
 	return moreRule(rule)
+}
+
+// rayFromEndRules are the shape rules of the blocks whose BDS clip keeps the hit farthest
+// from a ray's end (see Properties.RayFromEnd).
+var rayFromEndRules = [...]data.ShapeRule{data.ShapeStairs, data.ShapeHopper}
+
+// rayFromEnd reports whether block name's BDS clip keeps the hit farthest from a ray's end.
+func rayFromEnd(c *data.Collision, name string) bool {
+	comp, ok := c.Computed[name]
+	return ok && slices.Contains(rayFromEndRules[:], comp.Rule)
 }
 
 // num returns an integer or boolean state's value, 0 when missing.

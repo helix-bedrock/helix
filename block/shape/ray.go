@@ -15,10 +15,15 @@ import (
 // BoxesFunc gives the boxes, inside its block, a ray meets in block b at pos.
 type BoxesFunc func(r *world.Region, pos cube.Pos, b uint32) []registry.Box
 
+// FromEndFunc reports whether block b keeps, of its boxes' hits, the one farthest from the
+// ray's end (see registry.Properties.RayFromEnd).
+type FromEndFunc func(b uint32) bool
+
 // Ray walks at most limit blocks from from to to, and says how far along it first
 // crosses a face of one of the boxes shapes gives (see RayHits), which block and which box. A
-// block not loaded stops it.
-func Ray(r *world.Region, from, to mgl32.Vec3, limit int, shapes BoxesFunc) (float64, cube.Pos, mgl32.Vec3, mgl32.Vec3, bool) {
+// block not loaded stops it. Of a block's boxes the nearest hit wins, or for a block fromEnd
+// names the hit farthest from to, where one exactly at to never counts, as BDS.
+func Ray(r *world.Region, from, to mgl32.Vec3, limit int, shapes BoxesFunc, fromEnd FromEndFunc) (float64, cube.Pos, mgl32.Vec3, mgl32.Vec3, bool) {
 	var pos, end, step [3]int
 	var next, delta [3]float64
 	for n := range 3 {
@@ -39,17 +44,8 @@ func Ray(r *world.Region, from, to mgl32.Vec3, limit int, shapes BoxesFunc) (flo
 		if !ok {
 			return 0, at, mgl32.Vec3{}, mgl32.Vec3{}, false
 		}
-		best, found := 2.0, false
-		var bestLo, bestHi mgl32.Vec3
-		for _, box := range shapes(r, at, b) {
-			lo := mgl32.Vec3{float32(at[0]) + box[0], float32(at[1]) + box[1], float32(at[2]) + box[2]}
-			hi := mgl32.Vec3{float32(at[0]) + box[3], float32(at[1]) + box[4], float32(at[2]) + box[5]}
-			if v, hits := RayHits(from, to, lo, hi); hits && v < best {
-				best, found, bestLo, bestHi = v, true, lo, hi
-			}
-		}
-		if found {
-			return best, at, bestLo, bestHi, true
+		if best, lo, hi, found := blockHit(r, at, b, from, to, shapes, fromEnd(b)); found {
+			return best, at, lo, hi, true
 		}
 		if pos == end {
 			return 0, at, mgl32.Vec3{}, mgl32.Vec3{}, false
@@ -62,6 +58,32 @@ func Ray(r *world.Region, from, to mgl32.Vec3, limit int, shapes BoxesFunc) (flo
 		next[n] += delta[n]
 	}
 	return 0, cube.Pos{}, mgl32.Vec3{}, mgl32.Vec3{}, false
+}
+
+// blockHit is the hit of the line from from to to on block b's boxes at at: how far along,
+// and the box. farthest picks as Ray says for a block fromEnd names.
+func blockHit(r *world.Region, at cube.Pos, b uint32, from, to mgl32.Vec3, shapes BoxesFunc, farthest bool) (float64, mgl32.Vec3, mgl32.Vec3, bool) {
+	best, far, found := 2.0, float32(0), false
+	var bestLo, bestHi mgl32.Vec3
+	for _, box := range shapes(r, at, b) {
+		lo := mgl32.Vec3{float32(at[0]) + box[0], float32(at[1]) + box[1], float32(at[2]) + box[2]}
+		hi := mgl32.Vec3{float32(at[0]) + box[3], float32(at[1]) + box[4], float32(at[2]) + box[5]}
+		v, hits := RayHits(from, to, lo, hi)
+		if !hits {
+			continue
+		}
+		if farthest {
+			d := from.Add(to.Sub(from).Mul(float32(v))).Sub(to)
+			if dist := d.Dot(d); dist > far {
+				best, far, found, bestLo, bestHi = v, dist, true, lo, hi
+			}
+			continue
+		}
+		if v < best {
+			best, found, bestLo, bestHi = v, true, lo, hi
+		}
+	}
+	return best, bestLo, bestHi, found
 }
 
 // NextAxis is the axis a ray walk steps along next, given how far along the ray each axis

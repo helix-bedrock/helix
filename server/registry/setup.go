@@ -85,6 +85,10 @@ type Properties struct {
 	PushesOut bool
 	// Stairs is BDS's flag for stairs, which push them out more slowly.
 	Stairs bool
+	// RayFromEnd is set for a block whose own BDS clip tests a ray against each of its
+	// boxes and keeps the hit farthest from the ray's end, so a hit exactly at the end
+	// never counts (stairs, hoppers). Other blocks keep the nearest hit.
+	RayFromEnd bool
 	// HalfSlab is BDS's half slab flag (its slab block sets it for single slabs only).
 	// It stops full sunlight in a column like a block that dampens light.
 	HalfSlab bool

@@ -82,6 +82,12 @@ func (s Shapes) ForProjectile(r *world.Region, pos cube.Pos, b uint32) []registr
 	return s.At(r, pos, b)
 }
 
+// FromEnd reports whether block b keeps the ray hit farthest from the ray's end (see
+// registry.Properties.RayFromEnd).
+func (s Shapes) FromEnd(b uint32) bool {
+	return s.Blocks.Properties(b).RayFromEnd
+}
+
 // IsPistonArm reports whether b is a piston's or a sticky piston's arm.
 func (s Shapes) IsPistonArm(b uint32) bool {
 	name := s.Blocks.Name(b)

@@ -160,7 +160,7 @@ func (t *Projectile) unstick() {
 // restsOn finds the block the ray of its next move, from pos, meets at once: false if that
 // move leaves pos freely.
 func (t *Projectile) restsOn(r *world.Region, pos mgl32.Vec3) (cube.Pos, bool) {
-	at, block, _, _, hit := shape.Ray(r, pos, pos.Add(t.vel), projectileClipLimit, t.s.shapes().ForRay)
+	at, block, _, _, hit := shape.Ray(r, pos, pos.Add(t.vel), projectileClipLimit, t.s.shapes().ForRay, t.s.shapes().FromEnd)
 	return block, hit && at == 0
 }
 
