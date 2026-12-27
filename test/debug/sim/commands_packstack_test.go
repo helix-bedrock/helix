@@ -15,11 +15,11 @@ func TestPackStack(t *testing.T) {
 	w := functionServer(ctx, t, functionWorld(t))
 	defer func() { _ = w.Close() }()
 	const none = "+No packs found"
-	const long = "+Pack Name: p\n  UUID: 11111111-2222-4333-8444-5555555555aa\n  Type: Behavior\n  Version: 1.0.0\n"
+	const long = "+Pack Name: p\n  UUID: 11111111-2222-4333-8444-5555555555aa\n  Type: Behavior\n  Version: 1.0.0\n\n"
 	for line, want := range map[string]string{
 		"packstack client":                         none,
 		"packstack client verbose exclude-vanilla": none,
-		"packstack server":                         "+p (1.0.0)",
+		"packstack server":                         "+p (1.0.0)\n",
 		"packstack server verbose":                 long,
 		"packstack server verbose exclude-vanilla": long,
 	} {
