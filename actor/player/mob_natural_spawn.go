@@ -18,6 +18,7 @@ import (
 	"github.com/helix-bedrock/world/cube"
 	"github.com/helix-bedrock/world/mcdb"
 
+	"github.com/helix-bedrock/helix/game/gamerule"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/helix/world/generator"
 )
@@ -307,7 +308,11 @@ func (w *spawnWorld) SpawnAreas(cx, cz int32) []spawn.Area {
 	w.areas[pos] = out
 	return out
 }
-func (w *spawnWorld) MobEvent(string) bool { return true }
+
+// MobEvent implements spawn.World: the switches /mobevent turns, pillager patrols among them.
+func (w *spawnWorld) MobEvent(name string) bool {
+	return w.s.mobEvents.Allowed(gamerule.MobEvent(name))
+}
 
 func (w *spawnWorld) Mobs(minX, minZ, maxX, maxZ int32, f func(identifier string, surface bool)) {
 	w.list = w.r.AppendEntitiesIn(w.list[:0], float32(minX*16), float32(minZ*16), float32(maxX*16+15), float32(maxZ*16+15))
