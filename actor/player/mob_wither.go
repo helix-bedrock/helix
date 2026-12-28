@@ -85,7 +85,8 @@ func (m *Mob) witherHead(head int) mgl32.Vec3 {
 	return mglVec(wither.Head(m.m.Pos(), m.m.BodyYaw(), head))
 }
 
-// witherBlast blows up at pos with the wither as the source; blocks break with mob griefing,
+// witherBlast blows up at pos with the wither as the source: its eyes at the end of the charge-up
+// and of its death, as on BDS 1.26.70, its middle head when it lands; blocks break with mob griefing,
 // what is near is pushed but not hurt.
 func (m *Mob) witherBlast(r *world.Region, pos mgl32.Vec3) {
 	x := NewExplosion(pos, wither.BlastPower)
@@ -187,7 +188,7 @@ func (m *Mob) witherCharging(r *world.Region) {
 	if w.ChargedUp() {
 		m.m.SetBaseSpeed(w.BaseSpeed())
 		m.setAerial(true)
-		m.witherBlast(r, m.witherCentre())
+		m.witherBlast(r, mglVec(m.m.Eyes()))
 		m.witherSound(soundWitherSpawn, mglVec(m.m.Pos()))
 	}
 	m.m.SetHealth(m.m.HealthValue() + wither.Fill(m.m.MaxHealth()))
@@ -199,7 +200,7 @@ func (m *Mob) witherDying(r *world.Region) {
 	w := m.wither
 	over, flickers := w.DieTick()
 	if over {
-		m.witherBlast(r, m.witherCentre())
+		m.witherBlast(r, mglVec(m.m.Eyes()))
 		m.entity.Send(actorEvent(m.entity.RuntimeID(), packet.ActorEventDeath))
 		m.dropsOfDeath(r, w.cause)
 		m.postDeathEvent(r)
