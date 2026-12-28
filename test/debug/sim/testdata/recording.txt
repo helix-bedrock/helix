@@ -111,8 +111,7 @@ alpha -- boss bar
     mob.warning minecraft:wither
     spawn minecraft:wither
 alpha -- boss bar ends
-  ActorEvent 2
-    2
+  ActorEvent 1
     3
   BossEvent 10
     0 "entity.wither.name"
@@ -295,8 +294,7 @@ bravo -- boss bar
     mob.warning minecraft:wither
     spawn minecraft:wither
 bravo -- boss bar ends
-  ActorEvent 2
-    2
+  ActorEvent 1
     3
   BossEvent 10
     0 "entity.wither.name"

@@ -160,8 +160,8 @@ func (m *Mob) hurtWith(amount float32, by behavior.ID, cause DamageCause, ignore
 		// The hit that sends the dragon to die at the podium shows as its death already.
 		m.entity.Send(actorEvent(m.entity.RuntimeID(), packet.ActorEventDeath))
 		m.bossFact(r)
-	case m.isDragon() && cause == DamageSelfDestruct:
-		// /kill is no hurt to the dragon: only the death event below is sent.
+	case cause == DamageSelfDestruct:
+		// /kill is no hurt: only the death event below is sent.
 	default:
 		m.entity.Send(actorEventData(m.entity.RuntimeID(), packet.ActorEventHurt, int32(cause)))
 	}
