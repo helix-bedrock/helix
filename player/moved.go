@@ -10,6 +10,7 @@ package player
 import (
 	"github.com/go-gl/mathgl/mgl32"
 	moved "github.com/helix-bedrock/helix/actor/player"
+	"github.com/helix-bedrock/helix/actor/vehicle"
 	"github.com/helix-bedrock/helix/command"
 	"github.com/helix-bedrock/helix/game/scoreboard"
 	"github.com/helix-bedrock/helix/internal/inside"
@@ -303,8 +304,32 @@ type BlockUseEvent = moved.BlockUseEvent
 // Boat is player.Boat.
 type Boat = moved.Boat
 
+// BoatBuoyancyData is player.BoatBuoyancyData.
+const BoatBuoyancyData = moved.BoatBuoyancyData
+
 // BoatCollidable is player.BoatCollidable.
 const BoatCollidable = moved.BoatCollidable
+
+// BoatColumnBuoyancyData is player.BoatColumnBuoyancyData.
+const BoatColumnBuoyancyData = moved.BoatColumnBuoyancyData
+
+// BoatGroupColumnDown is player.BoatGroupColumnDown.
+const BoatGroupColumnDown = moved.BoatGroupColumnDown
+
+// BoatGroupColumnUp is player.BoatGroupColumnUp.
+const BoatGroupColumnUp = moved.BoatGroupColumnUp
+
+// BoatGroupFloating is player.BoatGroupFloating.
+const BoatGroupFloating = moved.BoatGroupFloating
+
+// BoatGroupRideBamboo is player.BoatGroupRideBamboo.
+const BoatGroupRideBamboo = moved.BoatGroupRideBamboo
+
+// BoatGroupRideDefault is player.BoatGroupRideDefault.
+const BoatGroupRideDefault = moved.BoatGroupRideDefault
+
+// BoatGroupsFrom is player.BoatGroupsFrom.
+func BoatGroupsFrom(a0 any) vehicle.Columns { return moved.BoatGroupsFrom(a0) }
 
 // BoatInside is player.BoatInside.
 type BoatInside = moved.BoatInside

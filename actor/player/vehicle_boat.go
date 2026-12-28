@@ -663,6 +663,28 @@ func (b *Boat) saveEntity(e *world.Entity) (chunk.Entity, bool) {
 	return chunk.Entity{ID: e.UniqueID(), Data: data}, true
 }
 
+// The boat's component groups and buoyant components by their old names; actor/vehicle has the rules.
+const (
+	// BoatGroupFloating is [vehicle.GroupFloating].
+	BoatGroupFloating = vehicle.GroupFloating
+	// BoatGroupColumnDown is [vehicle.GroupColumnDown].
+	BoatGroupColumnDown = vehicle.GroupColumnDown
+	// BoatGroupColumnUp is [vehicle.GroupColumnUp].
+	BoatGroupColumnUp = vehicle.GroupColumnUp
+	// BoatGroupRideDefault is [vehicle.GroupRideDefault].
+	BoatGroupRideDefault = vehicle.GroupRideDefault
+	// BoatGroupRideBamboo is [vehicle.GroupRideBamboo].
+	BoatGroupRideBamboo = vehicle.GroupRideBamboo
+	// BoatBuoyancyData is [vehicle.BuoyancyWaves].
+	BoatBuoyancyData = vehicle.BuoyancyWaves
+	// BoatColumnBuoyancyData is [vehicle.BuoyancyFlat].
+	BoatColumnBuoyancyData = vehicle.BuoyancyFlat
+)
+
+// BoatGroupsFrom is what a boat's saved group stack leaves of its components. A stack that is missing
+// or broken gives the base's.
+func BoatGroupsFrom(saved any) vehicle.Columns { return vehicle.GroupsFrom(savedStack(saved)) }
+
 // loadBoat brings back a saved boat or chest boat.
 func (s *Host) loadBoat(r *world.Region, at mcdb.ChunkPos, saved chunk.Entity, id string) bool {
 	pos, ok := floats(saved.Data[nbtkey.Pos])
@@ -673,7 +695,7 @@ func (s *Host) loadBoat(r *world.Region, at mcdb.ChunkPos, saved chunk.Entity, i
 	b := s.newBoat(wood, id == entityname.ChestBoat)
 	b.saved = maps.Clone(saved.Data)
 	// The group stack: a boat saved sunk (no buoyancy, no seats) stays sunk.
-	b.motion.Columns = vehicle.GroupsFrom(savedStack(saved.Data[KeyDefinitions]))
+	b.motion.Columns = BoatGroupsFrom(saved.Data[KeyDefinitions])
 	b.name, _ = saved.Data[nbtkey.CustomName].(string)
 	onGround, _ := saved.Data[nbtkey.OnGround].(uint8)
 	b.savedGround = onGround != 0
