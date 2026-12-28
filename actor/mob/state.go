@@ -156,12 +156,12 @@ func (m *Mob) blockMatches(p behavior.Pos, blocks []string) bool {
 	return slices.ContainsFunc(blocks, func(d string) bool { return ns(d) == name })
 }
 
-// canSeeSky matches BDS's sky test at a block: false in a dimension without sky light (the
+// CanSeeSky matches BDS's sky test at a block: false in a dimension without sky light (the
 // Nether and the End), whose chunks are never sky-lit, so block light near a mob there never
 // lets it burn; otherwise true at or above the top of the build range and where the
 // column's chunk is not loaded, false below the world, and else at or above the column's
 // height map.
-func canSeeSky(r *world.Region, at cube.Pos) bool {
+func CanSeeSky(r *world.Region, at cube.Pos) bool {
 	if r == nil || !r.Dimension().HasSkyLight() {
 		return false
 	}
@@ -275,6 +275,17 @@ func (s stateMob) CanSeeDaylight() bool {
 	if darken >= dayDarken {
 		return false
 	}
+	bright, at := s.brightness(r, darken)
+	if bright <= DaylightMinBrightness {
+		return false
+	}
+	top := int(math.Round(float64(s.body.Box.Max.Y)))
+	return CanSeeSky(r, cube.Pos{at[0], top, at[2]})
+}
+
+// brightness is how bright it is where the mob stands, 0 to 1, and the block that was read: the
+// brightness at two thirds of its height, less the rain dimming. darken is the sky's darkening.
+func (s stateMob) brightness(r *world.Region, darken int32) (float32, cube.Pos) {
 	p := s.body.Pos
 	y := p.Y - s.body.YOffset + daylightProbeHeight*s.body.Height
 	at := cube.Pos{floorInt(p.X), floorInt(y), floorInt(p.Z)}
@@ -282,12 +293,22 @@ func (s stateMob) CanSeeDaylight() bool {
 	if s.rt.Env.Rain(r) > rainingAbove && s.rt.Env.BiomeRains(r, at) {
 		bright -= float32(darken) / MaxLight
 	}
-	if bright <= DaylightMinBrightness {
-		return false
-	}
-	top := int(math.Round(float64(s.body.Box.Max.Y)))
-	return canSeeSky(r, cube.Pos{at[0], top, at[2]})
+	return bright, at
 }
+
+// idleTick counts one more tick since the mob last did something, for the despawn rules: three
+// for a monster in bright light, which so goes three times as soon.
+func (m *Mob) idleTick() {
+	m.noActionTime++
+	if r := m.v.r; r != nil && m.monster {
+		if bright, _ := (stateMob{m}).brightness(r, m.rt.Env.SkyDarken(r)); bright > DaylightMinBrightness {
+			m.noActionTime += brightIdleTicks
+		}
+	}
+}
+
+// brightIdleTicks is what bright light adds to a monster's idle time each tick, besides the tick itself.
+const brightIdleTicks = 2
 
 // floorInt is v rounded down to a block coordinate.
 func floorInt(v float32) int { return int(math.Floor(float64(v))) }

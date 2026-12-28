@@ -85,7 +85,7 @@ func (m *Mob) move() (remove bool) {
 	m.dwellerTick()
 	m.prevPitch, m.prevYaw = m.pitch, m.yaw
 	m.lookSet = false
-	m.noActionTime++
+	m.idleTick()
 	m.ticks++
 
 	m.noAITick = m.flags.Has(FlagNoAI)

@@ -278,7 +278,7 @@ func (t tester) more(test *definition.Test, a behavior.Actor, m *Mob, s *Snapsho
 	case filtername.IsUnderground:
 		// Matches BDS: not seeing the sky from the mob's own block, by the same height
 		// map test as burns_in_daylight, in every dimension.
-		return definition.CompareBool(op, !canSeeSky(r, at), test.Bool()), true
+		return definition.CompareBool(op, !CanSeeSky(r, at), test.Bool()), true
 	case filtername.IsBrightness:
 		b := float32(r.Brightness(at.Add(cube.Pos{0, 1, 0}), uint8(min(max(env.SkyDarken(r), 0), 15)))) / 15 //nolint:gosec // clamped
 		return definition.Compare(op, b, test.Float()), true

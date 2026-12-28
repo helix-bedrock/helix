@@ -487,7 +487,11 @@ func (w goalWorld) Passable(p behavior.Pos, _ behavior.ID) bool {
 func (w goalWorld) Particle(name string, p behavior.Vec3) {
 	w.m.do(op{kind: opParticle, name: name, at: p})
 }
-func (w goalWorld) SeaLevel() int32 { return 63 }
+
+// SeaLevel is the height just above the sea's highest block.
+const SeaLevel = 63
+
+func (w goalWorld) SeaLevel() int32 { return SeaLevel }
 func (w goalWorld) BuiltOver(p behavior.Pos) bool {
 	g := w.blocks.Goal(w.block(p, 0))
 	return g.Material == materialAir || g.Liquid
