@@ -15,6 +15,8 @@ import (
 // SpawnBlocks is what the natural spawner knows about every block state, built once from
 // the registry and BDS's material table. Runs: read from any goroutine once built.
 type SpawnBlocks struct {
+	_ struct{} `image:"-"` // the same for good: never part of a world's image (debug/playback)
+
 	blocks []spawn.Block
 	// footing are the states a village's mobs may come on.
 	footing []bool

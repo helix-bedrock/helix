@@ -114,7 +114,7 @@ func main() {
 			return err
 		}
 		if *testcmds {
-			return setUpTestCommands(s, &testServer)
+			return setUpTestCommands(s, &testServer, conf.Playback)
 		}
 		return nil
 	}

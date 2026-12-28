@@ -19,6 +19,8 @@ import (
 // to Count()-1; the states of one block have consecutive IDs. Its methods
 // are safe for use by many goroutines at once.
 type Blocks struct {
+	_ struct{} `image:"-"` // the same for good: never part of a world's image (debug/playback)
+
 	names      []string   // per block
 	firstState []uint32   // per block
 	defaults   []uint32   // per block

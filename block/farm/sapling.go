@@ -92,6 +92,8 @@ var beeFlowers = [...]string{
 
 // saplingKit holds the saplings' states and trees.
 type saplingKit struct {
+	_ struct{} `image:"-"` // the same for good: never part of a world's image (debug/playback)
+
 	// states holds each sapling by age_bit; a planted propagule has none and grows without that step.
 	states [len(saplingNames)][2]uint32
 	// hanging holds the hanging propagule by its stage; planted is one on the ground as a sapling

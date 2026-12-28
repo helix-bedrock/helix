@@ -1501,6 +1501,9 @@ func InDimension(a0 ...mcdb.Dimension) moved.ListenOption { return moved.InDimen
 // InputLock is player.InputLock.
 type InputLock = moved.InputLock
 
+// InputTap is player.InputTap.
+type InputTap = moved.InputTap
+
 // Inside is player.Inside.
 type Inside = moved.Inside
 

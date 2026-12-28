@@ -17,11 +17,13 @@ import (
 // Everything else reaches it through run, and reads the list through a
 // copy published after every change.
 type global struct {
-	mu   sync.Mutex
-	in   []func()
-	stop chan struct{}
-	done chan struct{}
-	once sync.Once
+	mu sync.Mutex
+	in []func()
+	// spare is the list of the last round, used again for the next.
+	spare []func()
+	stop  chan struct{}
+	done  chan struct{}
+	once  sync.Once
 
 	// Owned by the global goroutine.
 	players map[uuid.UUID]*Player
@@ -72,14 +74,18 @@ func (g *global) close() {
 }
 
 // HoldClock stops what the Host does beside the regions' ticks (sleeping, weather, the players' list) until release is
-// called, once; tick, nil when there is nothing to do, runs one tick of it meanwhile, after the regions' (world.Tick), as /playback does. Hold the
+// called, once; tick runs one tick of it meanwhile, with what was queued for it, after the regions' (world.Tick), as /playback does. Hold the
 // dimensions first, as a console command does. False once the server stops. Never from a region.
 func (s *Host) HoldClock() (tick, release func(), ok bool) {
 	in, out := make(chan struct{}), make(chan struct{})
 	s.global.run(func() { close(in); <-out })
 	select {
 	case <-in:
-		return s.global.tick, func() { close(out) }, true
+		return func() {
+			if s.global.runQueued(); s.global.tick != nil {
+				s.global.tick()
+			}
+		}, func() { close(out) }, true
 	case <-s.global.done:
 		return nil, nil, false
 	}
@@ -95,7 +101,6 @@ func (g *global) loop() {
 	length := world.TickDuration
 	t := time.NewTicker(length)
 	defer t.Stop()
-	var in []func()
 	for {
 		// The world's tick rate may change (Scheduler.SetTickLength): follow it.
 		if g.length != nil {
@@ -110,20 +115,26 @@ func (g *global) loop() {
 			stopping = true
 		case <-t.C:
 		}
-		g.mu.Lock()
-		in, g.in = g.in, in[:0]
-		g.mu.Unlock()
-		for i, fn := range in {
-			fn()
-			in[i] = nil
-		}
-		if g.tick != nil && !stopping {
+		if g.runQueued(); g.tick != nil && !stopping {
 			g.tick()
 		}
 		if stopping {
 			return
 		}
 	}
+}
+
+// runQueued runs what was queued for the global owner. Global owner only.
+func (g *global) runQueued() {
+	g.mu.Lock()
+	in := g.in
+	g.in, g.spare = g.spare[:0], nil
+	g.mu.Unlock()
+	for i, fn := range in {
+		fn()
+		in[i] = nil
+	}
+	g.spare = in
 }
 
 // add puts p on the player list. Global owner only.

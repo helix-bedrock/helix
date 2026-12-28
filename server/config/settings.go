@@ -68,6 +68,10 @@ const (
 	KeyOverrunLogInterval Key = "log-overrun-interval"
 	// KeyPacketLimitLogInterval is how often packets over the limits are logged.
 	KeyPacketLimitLogInterval Key = "log-packet-limit-interval"
+	// KeyPlaybackLength, KeyPlaybackDistance and KeyPlaybackMemory limit what /playback records.
+	KeyPlaybackLength   Key = "playback-length"
+	KeyPlaybackDistance Key = "playback-copy-distance"
+	KeyPlaybackMemory   Key = "playback-memory"
 )
 
 // setting is one key of the settings file: how it is read, written and explained.
@@ -152,6 +156,12 @@ long.`,
 		time.Second, time.Hour, func(p Properties) *time.Duration { return p.OverrunLogInterval }),
 	span(KeyPacketLimitLogInterval, "The least time between two log lines about one player sending too many packets.",
 		time.Second, time.Hour, func(p Properties) *time.Duration { return p.PacketLimitLogInterval }),
+	span(KeyPlaybackLength, "How long a recording of /playback (test commands only) may get before it stops, in world time.",
+		time.Second, time.Hour, func(p Properties) *time.Duration { return p.PlaybackLength }),
+	span(KeyPlaybackDistance, `The world time between two copies of the world in a recording. Closer copies go back faster and
+take more memory, and each makes the world stand still for a moment.`,
+		100*time.Millisecond, time.Minute, func(p Properties) *time.Duration { return p.PlaybackDistance }),
+	number(KeyPlaybackMemory, "The most memory in MB a recording may take before it stops.", func(p Properties) *int { return p.PlaybackMemoryMB }),
 }
 
 // file is a new settings file with the values the settings have now.

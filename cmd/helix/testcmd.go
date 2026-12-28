@@ -15,6 +15,7 @@ import (
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix"
 	"github.com/helix-bedrock/helix/actor/player"
+	"github.com/helix-bedrock/helix/debug/playback"
 	"github.com/helix-bedrock/helix/game/crafting"
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/helix/world"
@@ -533,8 +534,11 @@ func parseItemLifetime(s string) (int32, bool) {
 // API, and a countdown over dropped items. Only with -testcmds. The command
 // list goes to each player with its first input. srv holds the server once it
 // is built.
-func setUpTestCommands(s *helix.Setup, srv *atomic.Pointer[helix.Server]) error {
+func setUpTestCommands(s *helix.Setup, srv *atomic.Pointer[helix.Server], limits playback.Config) error {
 	setup := s.As(testOwner).Player
+	if err := registerPlayback(setup, limits); err != nil {
+		return err
+	}
 	var dropSettings sync.Map // *player.Player -> *itemTestDrops
 	settings := func(p *player.Player) *itemTestDrops {
 		d, _ := dropSettings.LoadOrStore(p, &itemTestDrops{})

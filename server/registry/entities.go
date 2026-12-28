@@ -86,6 +86,8 @@ const Player = entityname.Player
 // EntityTypes is the frozen entity type table. Its methods are safe for
 // use by many goroutines at once.
 type EntityTypes struct {
+	_ struct{} `image:"-"` // the same for good: never part of a world's image (debug/playback)
+
 	types  []EntityType
 	byName map[string]int
 	pk     *packet.AvailableActorIdentifiers

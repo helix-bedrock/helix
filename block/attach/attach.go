@@ -38,6 +38,8 @@ func shelfSide(state string) (cube.Face, bool) {
 // Table holds the rules. It does not change after New, so any region may read
 // it.
 type Table struct {
+	_ struct{} `image:"-"` // the same for good: never part of a world's image (debug/playback)
+
 	blocks *registry.Blocks
 	kinds  map[string]string
 	rules  map[string]data.SupportRule

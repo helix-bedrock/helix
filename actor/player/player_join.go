@@ -332,6 +332,9 @@ func (p *Player) readLoop(done <-chan struct{}) {
 		}
 		p.traceIn(pk)
 		if s.handlers.handler(pk.ID()) != nil {
+			if tap := s.inputTap.Load(); tap != nil && (*tap)(p, pk) {
+				continue
+			}
 			if !p.input.push(pk) {
 				s.log.Debug("input queue full, packet dropped", "name", p.name, "packet", fmt.Sprintf("%T", pk))
 			}

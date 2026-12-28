@@ -113,6 +113,8 @@ type deletedBiome struct {
 // Biomes is the frozen biome table. Its methods are safe for use by many
 // goroutines at once.
 type Biomes struct {
+	_ struct{} `image:"-"` // the same for good: never part of a world's image (debug/playback)
+
 	biomes   []Biome
 	byName   map[string]int
 	byID     map[int16]int

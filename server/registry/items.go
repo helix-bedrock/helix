@@ -115,6 +115,8 @@ func (s *Setup) DeleteItem(name string) error {
 // in BDS's order). Its methods are safe for use by many goroutines at
 // once.
 type Items struct {
+	_ struct{} `image:"-"` // the same for good: never part of a world's image (debug/playback)
+
 	types  []ItemType
 	byName map[string]int
 	byID   map[int16]int

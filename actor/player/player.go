@@ -55,7 +55,7 @@ type Player struct {
 	// aimAssist is the aim assist the player has.
 	aimAssist aimAssistState
 	s         *Host
-	conn      *network.Conn
+	conn      *network.Conn `image:"-"`
 
 	// recipeMu keeps recipe rule edits and sends in order. recipeRules and
 	// recipeCache are this player's recipes. Runs: anywhere.
@@ -132,9 +132,9 @@ type Player struct {
 	leaving bool
 	// input carries world packets from the network goroutine to the
 	// region's tick.
-	input inputQueue
+	input inputQueue `image:"-"`
 	// clientTicks times the client's PlayerAuthInput packets for TPS.
-	clientTicks clientTicks
+	clientTicks clientTicks `image:"-"`
 	// teleportWait holds movement back until the client took a teleport (player_teleport.go).
 	teleportWait teleportWait
 	// batch is the packets think took for this tick's handleInput; thought is set when it

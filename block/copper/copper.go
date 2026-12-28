@@ -63,6 +63,8 @@ func (i Info) Chance(same, more int) float32 {
 
 // Table knows every block state's copper kind. It does not change once built.
 type Table struct {
+	_ struct{} `image:"-"` // the same for good: never part of a world's image (debug/playback)
+
 	blocks *registry.Blocks
 	info   []Info
 	is     []bool

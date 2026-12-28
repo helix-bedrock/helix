@@ -185,6 +185,8 @@ func (r *Recipe) fitsShapeless(g Grid) bool {
 // Table is the recipes of one CraftingData packet by network ID. It does not change
 // after it is built.
 type Table struct {
+	_ struct{} `image:"-"` // the same for good: never part of a world's image (debug/playback)
+
 	source   *packet.CraftingData
 	recipes  map[uint32]*Recipe
 	smithing map[uint32]*SmithingRecipe

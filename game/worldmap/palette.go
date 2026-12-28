@@ -72,6 +72,8 @@ type biomeTint struct {
 
 // Palette is every state's map colour and every biome's tints.
 type Palette struct {
+	_ struct{} `image:"-"` // the same for good: never part of a world's image (debug/playback)
+
 	blocks *registry.Blocks
 	states []blockColour
 	biomes map[int16]biomeTint

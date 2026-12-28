@@ -6,6 +6,7 @@ import (
 
 	"github.com/helix-bedrock/helix/actor/player"
 	"github.com/helix-bedrock/helix/block/circuit"
+	"github.com/helix-bedrock/helix/debug/playback"
 	"github.com/helix-bedrock/helix/server/allowlist"
 	"github.com/helix-bedrock/helix/server/config"
 	"github.com/helix-bedrock/helix/server/network"
@@ -114,6 +115,8 @@ type Config struct {
 	// OverrunLogInterval is the least time between two warnings of one region that its ticks take
 	// too long. 0 means world.DefaultOverrunLogInterval.
 	OverrunLogInterval time.Duration
+	// Playback limits what /playback records.
+	Playback playback.Config
 	// SubChunkRate is how many sub chunks a second a client may ask for; what it asks for beyond
 	// that is not answered. 0 means world.DefaultSubChunkRate.
 	SubChunkRate int
@@ -220,9 +223,9 @@ func DefaultConfig() Config {
 		LevelSaveInterval:  DefaultLevelSaveInterval,
 		SaveAllTimeout:     open.DefaultSaveAllTimeout,
 		SprintTimeout:      world.DefaultSprintTimeout,
-		OverrunLogInterval: world.DefaultOverrunLogInterval,
-		SubChunkRate:       world.DefaultSubChunkRate,
-		PluginStopWait:     manager.DefaultStopWait,
+		OverrunLogInterval: world.DefaultOverrunLogInterval, Playback: playback.DefaultConfig(),
+		SubChunkRate:   world.DefaultSubChunkRate,
+		PluginStopWait: manager.DefaultStopWait,
 	}
 }
 
@@ -238,7 +241,7 @@ func (c *Config) LoadProperties(path string) error {
 		RakNetAddress: &c.RakNet.Address, NetherNetAddress: &c.NetherNet.Address,
 		LevelSaveInterval: &c.LevelSaveInterval, SaveAllTimeout: &c.SaveAllTimeout, SprintTimeout: &c.SprintTimeout, PluginStopWait: &c.PluginStopWait,
 		ConnectTimeout: &c.NetherNet.ConnectTimeout, SignInTimeout: &c.NetherNet.SignInTimeout, SubChunkRate: &c.SubChunkRate,
-		OverrunLogInterval: &c.OverrunLogInterval, PacketLimitLogInterval: &c.Network.PacketLimits.LogInterval,
+		PlaybackLength: &c.Playback.Length, PlaybackDistance: &c.Playback.Distance, PlaybackMemoryMB: &c.Playback.MemoryMB, OverrunLogInterval: &c.OverrunLogInterval, PacketLimitLogInterval: &c.Network.PacketLimits.LogInterval,
 	}.Load(path)
 }
 

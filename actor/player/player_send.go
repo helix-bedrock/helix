@@ -83,9 +83,9 @@ func (p *Player) sendRaw(b []byte) bool {
 }
 
 // releasePacket hands a handled packet back to the connection, which reuses the ones it
-// reads many times a second.
+// reads many times a second. A recording keeps them (InputTap), so meanwhile none goes back.
 func (p *Player) releasePacket(pk packet.Packet) {
-	if p.conn != nil {
+	if p.conn != nil && p.s.inputTap.Load() == nil {
 		p.conn.Release(pk)
 	}
 }

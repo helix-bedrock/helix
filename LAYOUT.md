@@ -18,7 +18,7 @@ Folders:
   `inside` (the key that opens private state to the engine's tests), `playertest` (a world with a
   player in it for the tests in test/), `regiontest` (runs a test's code on a region), `regtest`
   (vanilla's registry for tests), `servertest` (starts a real `helix.Server` for a test).
-- `debug/`: tools for finding problems: `memwatch` (memory and goroutine growth), `sim`
+- `debug/`: tools for finding problems: `playback` (/playback: records the held world and plays it back, from the memory copies of `playback/image`), `memwatch` (memory and goroutine growth), `sim`
   (load tests) and `view` (the debug views of /debug). The mob watcher is `actor/player/debug_mob.go`.
 - `test/`: `test/<path>/` holds the tests of package `<path>` written from outside it (`package foo_test`), also those that start a whole server (`internal/servertest`); no test is in `test/` itself. `test/layout` checks the code structure rules of AGENTS.md on the files, with today's violations in `debt.txt` (entries may only shrink). `test/names` fails when a package gains a string literal for something with a name; its `debt.txt` counts those left per package (they may only go down). `test/command/vanilla/console_blocks_test.go`: /replaceitem and /structure from the console, there and in another dimension. `test/debug/sim/restart_midway_test.go`: a restart in the middle of falling blocks, lit TNT and working machines ends as the same scene left alone.
 - `actor/`: `player`, `mob`, `vehicle` and `projectile`.

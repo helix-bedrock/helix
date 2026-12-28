@@ -106,6 +106,8 @@ type Enchant struct {
 
 // EntityTables holds the entity loot tables by path. Read-only once made.
 type EntityTables struct {
+	_ struct{} `image:"-"` // the same for good: never part of a world's image (debug/playback)
+
 	tables map[string]*table
 	// old are the item names tables still use from before they changed.
 	old *data.OldItemNames

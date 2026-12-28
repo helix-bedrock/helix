@@ -17,6 +17,8 @@ import (
 // registry. The library never reads block names itself; Helix answers with these facts.
 // Runs: read from any goroutine once built.
 type Blocks struct {
+	_ struct{} `image:"-"` // the same for good: never part of a world's image (debug/playback)
+
 	reg   *registry.Blocks
 	path  []path.BlockInfo
 	phys  []physics.Block

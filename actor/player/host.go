@@ -208,11 +208,13 @@ type Host struct {
 	redstone *circuit.Settings
 
 	handlers handlers
+	// inputTap sees what players send before the world does, nil for none (TapInput).
+	inputTap atomic.Pointer[InputTap] `image:"-"`
 	// commands are the server's commands, shared with the Setup they were registered on.
 	commands *command.Manager
 	game     *gameplay
 	global   *global `image:"-"`
-	// apart keeps work on no region out while the memory of the world is copied or put back (host_tickstate.go).
+	// apart keeps work on no region out while the memory of the world is copied or put back (player_playback.go).
 	apart sync.RWMutex
 	// connections works out the arms of fences and the like as they are placed.
 	connections *connect.Table
@@ -439,13 +441,11 @@ func NewHost(conf HostConfig, setup *Setup) (*Host, error) {
 // hookDimensions has every open dimension load its saved entities and run its block
 // entities through the Host (Nether fortress spawners and bastion chests included).
 func (h *Host) hookDimensions() {
-	for _, d := range []*world.Dimension{h.overworld, h.nether, h.end} {
-		if d != nil {
-			d.SetEntityLoader(h.loadEntity)
-			d.SetEntityLook(h.lookAtEntity)
-			d.SetChunkHooks(h.chunkHooks())
-			d.SetBlockEntities(chestEntities{s: h})
-		}
+	for _, d := range h.Dimensions() {
+		d.SetEntityLoader(h.loadEntity)
+		d.SetEntityLook(h.lookAtEntity)
+		d.SetChunkHooks(h.chunkHooks())
+		d.SetBlockEntities(chestEntities{s: h})
 	}
 }
 

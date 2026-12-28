@@ -51,6 +51,10 @@ type Properties struct {
 	SubChunkRate *int
 	// OverrunLogInterval is log-overrun-interval, PacketLimitLogInterval log-packet-limit-interval.
 	OverrunLogInterval, PacketLimitLogInterval *time.Duration
+	// PlaybackLength, PlaybackDistance and PlaybackMemoryMB are playback-length, playback-copy-distance and
+	// playback-memory.
+	PlaybackLength, PlaybackDistance *time.Duration
+	PlaybackMemoryMB                 *int
 }
 
 // Load reads the server settings file at path (server.properties) into the settings. A missing

@@ -54,6 +54,8 @@ type rule struct {
 // Table holds every state's connection facts. It does not change after New, so
 // any region may read it.
 type Table struct {
+	_ struct{} `image:"-"` // the same for good: never part of a world's image (debug/playback)
+
 	blocks *registry.Blocks
 	rules  []rule
 	group  []int8

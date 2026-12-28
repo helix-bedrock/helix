@@ -463,10 +463,15 @@ func (p *Player) teleportFeetCause(feet mgl32.Vec3, rot world.Rotation, cause in
 		// A teleport always carries its cause: the client rejects one
 		// without and disconnects with BadPacket. BDS's dimension transfer builds it with
 		// cause and source 0 (into).
-		TeleportData: protocol.Option(protocol.TeleportData{TeleportCause: cause}),
+		TeleportData: teleportCause(cause),
 	})
 	p.flush()
 	return true
+}
+
+// teleportCause is what a teleport packet says of its cause.
+func teleportCause(cause int32) protocol.Optional[protocol.TeleportData] {
+	return protocol.Option(protocol.TeleportData{TeleportCause: cause})
 }
 
 // lightPortal is flint and steel's portal lighting (BDS tries it before setting fire):

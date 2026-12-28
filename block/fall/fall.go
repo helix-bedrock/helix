@@ -126,6 +126,8 @@ type SupportFunc func(block uint32, face cube.Face) bool
 
 // Table holds the falling rules. It does not change after New, so any region may read it.
 type Table struct {
+	_ struct{} `image:"-"` // the same for good: never part of a world's image (debug/playback)
+
 	blocks  *registry.Blocks
 	air     uint32
 	info    []stateInfo

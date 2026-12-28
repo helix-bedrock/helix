@@ -1,0 +1,87 @@
+package player
+
+import (
+	"slices"
+
+	"github.com/helix-bedrock/helix/world"
+	"github.com/helix-bedrock/protocol/packet"
+)
+
+// What /playback (debug/playback) needs of players: their input in its hands, and their clients told of a world that
+// was put back.
+
+// Dimensions are the open dimensions the players are in. Runs: anywhere.
+func (h *Host) Dimensions() []*world.Dimension {
+	return slices.DeleteFunc([]*world.Dimension{h.overworld, h.nether, h.end}, func(d *world.Dimension) bool { return d == nil })
+}
+
+// InputTap is given a packet a player sent before the world gets it, and reports whether it keeps it: then only Feed
+// brings it to the world. While there is one, handled packets are not read into again, so it may keep them. Runs: the player's network goroutine.
+type InputTap func(p *Player, pk packet.Packet) bool
+
+// TapInput has tap see every packet for the world from now on, nil for nobody. Runs: anywhere.
+func (h *Host) TapInput(tap InputTap) {
+	if tap == nil {
+		h.inputTap.Store(nil)
+		return
+	}
+	h.inputTap.Store(&tap)
+}
+
+// Feed gives the world a packet as if the player sent it now; false if too many wait. Runs: anywhere.
+func (p *Player) Feed(pk packet.Packet) bool { return p.input.push(pk) }
+
+// Unhandled takes out what the player sent and the world did not handle yet. Runs: while the player's region is held.
+func (p *Player) Unhandled() []packet.Packet { return slices.Clone(p.input.take()) }
+
+// Resync tells the client all it knows of its own player again, after the world was put back: where it is, its items,
+// attributes, effects and abilities, and the time and weather. control is whether the player acts again: only then the
+// world waits for the client to take its new place. Runs: the player's region, or while it is held.
+func (p *Player) Resync(control bool) {
+	if p.entity == nil {
+		return
+	}
+	at := p.entity.Position()
+	rot := p.entity.Rotation()
+	waits := p.teleportWait.pending.Load()
+	p.send(&packet.MovePlayer{
+		EntityRuntimeID: p.runtimeID, Position: at, Pitch: rot.Pitch, Yaw: rot.Yaw, HeadYaw: rot.HeadYaw,
+		Mode: packet.MoveModeTeleport, Tick: p.entity.Tick(), TeleportData: teleportCause(packet.TeleportCauseUnknown),
+	})
+	if !control {
+		p.teleportWait.pending.Store(waits)
+	}
+	p.sendWorldState()
+	p.send(&packet.SetPlayerGameType{GameType: p.gameMode}, &packet.UpdateAbilities{AbilityData: p.abilities.Data(p.uniqueID)},
+		&packet.UpdateAttributes{EntityRuntimeID: p.runtimeID, Attributes: p.attributes.list()}, actorData(p.runtimeID, p.ownMetadata()))
+	p.sendOwnItems()
+	p.sendEffects()
+	p.flush()
+}
+
+// Unsaved has the scoreboard and the mob events saved again, after the world was put back: the store has them as they
+// were later. Ticking areas and /schedule are not saved again yet.
+func (h *Host) Unsaved() {
+	if h.board != nil {
+		h.board.Unsaved()
+	}
+	if h.mobEvents != nil {
+		h.mobEvents.Unsaved()
+	}
+}
+
+// Apart runs fn, which reads the Host or the world's settings from a goroutine of its own, such as the one saving
+// level.dat, while nothing copies or puts back their memory (debug/playback), so it never sees a world that is half of
+// one tick and half of another. fn must not wait for a region or the global owner, nor call Apart. Runs: anywhere but in Still.
+func (h *Host) Apart(fn func()) {
+	h.apart.RLock()
+	defer h.apart.RUnlock()
+	fn()
+}
+
+// Still runs fn while no work of Apart runs. Hold the dimensions and the clock first (HoldClock).
+func (h *Host) Still(fn func()) {
+	h.apart.Lock()
+	defer h.apart.Unlock()
+	fn()
+}

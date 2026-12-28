@@ -90,6 +90,8 @@ var tallSoils = [...]string{
 
 // grassKit is what bone meal on grass needs, made once by NewTicker.
 type grassKit struct {
+	_ struct{} `image:"-"` // the same for good: never part of a world's image (debug/playback)
+
 	biomes *registry.Biomes
 	solid  *attach.Table
 	noise  *noise.SimplexOctaves
