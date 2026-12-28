@@ -32,6 +32,8 @@ const (
 	// cushionSeatY is its seat's height and cushionSeatTurn how the rider is turned on it.
 	cushionSeatY    = 0.0625
 	cushionSeatTurn = -90
+	// cushionSummoned is the colour of a summoned one, the variant of its definition.
+	cushionSummoned = 15
 	// cushionClick is how far above and below the click BDS looks for a cushion already there.
 	cushionClick = 0.001
 	// A cushion checks it still rests on something every cushionCheckMin plus up to

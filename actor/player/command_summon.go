@@ -105,6 +105,9 @@ var summonActors = map[string]func(s *Host, w world.Place, pos mgl32.Vec3, yaw f
 		w.RunAt(chunkPosOf(at[0], at[2]), func(r *world.Region) { s.SpawnExperience(r, pos, summonedExperience) })
 		return nil
 	},
+	entityname.Cushion: func(s *Host, w world.Place, pos mgl32.Vec3, yaw float32, _ string) *world.Entity {
+		return s.SpawnCushion(w, pos, yaw, cushionSummoned).entity
+	},
 	entityname.EnderCrystal: func(s *Host, w world.Place, pos mgl32.Vec3, yaw float32, _ string) *world.Entity {
 		return s.spawnEndCrystal(w, pos, world.Rotation{Yaw: yaw, HeadYaw: yaw}, nil).entity
 	},
