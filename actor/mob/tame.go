@@ -2,11 +2,13 @@ package mob
 
 import (
 	"slices"
+	"sync/atomic"
 
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/entity/componentname"
 	"github.com/helix-bedrock/entity/state"
 	"github.com/helix-bedrock/helix-data/identifier"
+	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
 )
@@ -359,3 +361,58 @@ func (m *Mob) SetHeadYaw(yaw float32) { m.headYaw = yaw }
 // WakeWithOwner runs the mob's minecraft:on_wake_with_owner: its owner woke in the bed it
 // claimed. Runs: owner of the mob's region, outside the think phase.
 func (m *Mob) WakeWithOwner() { m.fire(componentname.OnWakeWithOwner, nil) }
+
+// What follows is the engine half of a fed dolphin's hunt for treasure (behavior.TreasureHunter).
+
+// TreasureEnv is what an engine whose worlds have structures implements on its Env.
+type TreasureEnv interface {
+	// SeekStructures looks for the nearest structure of each kind from a block, and hands what it
+	// found to found, once, from any goroutine: the search may take long. Runs: anywhere.
+	SeekStructures(d *world.Dimension, kinds []string, from behavior.Pos, found func(at []behavior.Pos))
+	// LootChest is a chest in b that nobody opened yet, whose loot is still to be made.
+	LootChest(r *world.Region, b behavior.Box) (behavior.Pos, bool)
+}
+
+// treasureSites are the structures a search found, nil while it runs.
+type treasureSites = atomic.Pointer[[]behavior.Pos]
+
+// SeekTreasure implements behavior.TreasureHunter.
+func (m *Mob) SeekTreasure(from behavior.Pos) {
+	// A search of its own: one still running from before answers nobody.
+	sites := new(treasureSites)
+	m.treasure = sites
+	found := func(at []behavior.Pos) { sites.Store(&at) }
+	if e, ok := m.rt.Env.(TreasureEnv); ok && m.v.r != nil {
+		e.SeekStructures(m.v.r.Dimension(), behavior.TreasureStructures[:], from, found)
+		return
+	}
+	found(nil)
+}
+
+// TreasureSites implements behavior.TreasureHunter.
+func (m *Mob) TreasureSites() (at []behavior.Pos, done bool) {
+	if m.treasure == nil {
+		return nil, true
+	}
+	if found := m.treasure.Load(); found != nil {
+		return *found, true
+	}
+	return nil, false
+}
+
+// LootChest implements behavior.TreasureHunter.
+func (m *Mob) LootChest(b behavior.Box) (behavior.Pos, bool) {
+	if e, ok := m.rt.Env.(TreasureEnv); ok && m.v.r != nil {
+		return e.LootChest(m.v.r, b)
+	}
+	return behavior.Pos{}, false
+}
+
+// ResetTreasureTimer implements behavior.TreasureHunter: the bribe is over.
+func (m *Mob) ResetTreasureTimer() {
+	if m.states != nil && m.states.Bribeable != nil {
+		m.states.Bribeable.SetTime(0)
+	}
+}
+
+var _ behavior.TreasureHunter = (*Mob)(nil)

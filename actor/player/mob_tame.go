@@ -1,11 +1,15 @@
 package player
 
 import (
+	"slices"
+
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/entity/state"
 	"github.com/helix-bedrock/helix/actor/mob"
+	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
+	"github.com/helix-bedrock/world/cube"
 )
 
 // The taming, trusting, tame-mount and sitting parts of a player's use on a mob
@@ -115,4 +119,43 @@ func (p *Player) sitMob(o *Mob) bool {
 	}
 	o.m.InteractVibration("")
 	return true
+}
+
+var _ mob.TreasureEnv = (*Host)(nil)
+
+// SeekStructures implements mob.TreasureEnv: as /locate finds them, off the tick, since the search
+// generates terrain.
+func (s *Host) SeekStructures(d *world.Dimension, kinds []string, from behavior.Pos, found func(at []behavior.Pos)) {
+	known := d.Structures()
+	kinds = slices.DeleteFunc(slices.Clone(kinds), func(k string) bool { return !slices.Contains(known, k) })
+	if len(kinds) == 0 {
+		found(nil)
+		return
+	}
+	s.wg.Go(func() {
+		var at []behavior.Pos
+		defer func() {
+			if r := recover(); r != nil {
+				s.log.Error("treasure search", "structures", kinds, "panic", r)
+			}
+			found(at)
+		}()
+		for _, k := range kinds {
+			if l, ok := d.LocateStructure(k, from.X, from.Z, nil); ok {
+				at = append(at, goalPos(l.Pos))
+			}
+		}
+	})
+}
+
+// LootChest implements mob.TreasureEnv.
+func (s *Host) LootChest(r *world.Region, b behavior.Box) (at behavior.Pos, ok bool) {
+	lo := cube.Pos{int(floorInt(b.Min.X)), int(floorInt(b.Min.Y)), int(floorInt(b.Min.Z))}
+	hi := cube.Pos{int(floorInt(b.Max.X)), int(floorInt(b.Max.Y)), int(floorInt(b.Max.Z))}
+	r.BlockEntitiesIn(lo, hi, func(pos cube.Pos, e world.BlockEntity) {
+		if c, chest := e.(*Chest); chest && !ok && hasLootTable(c.saved) {
+			at, ok = goalPos(pos), true
+		}
+	})
+	return at, ok
 }

@@ -101,13 +101,15 @@ type Mob struct {
 	// molangVars are the variable. variables Molang expressions set on the mob, by full
 	// lower-case name (variable.x); nil until the first one.
 	molangVars molang.Variables
-	sel        goal.Selector
-	nv         *nav.Navigation
-	navigate   navigator
-	finder     *path.Finder
-	movement   component.Movement
-	hasMove    bool
-	ctl        move.Control
+	// treasure is what the last search for treasure found, nil without one (tame.go).
+	treasure *treasureSites
+	sel      goal.Selector
+	nv       *nav.Navigation
+	navigate navigator
+	finder   *path.Finder
+	movement component.Movement
+	hasMove  bool
+	ctl      move.Control
 	// trace records what the mob does each tick while someone watches it (trace.go);
 	// tracePathAt is the path length and node last recorded.
 	trace       *trace.Log
