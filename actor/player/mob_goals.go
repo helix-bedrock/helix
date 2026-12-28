@@ -45,9 +45,8 @@ func (m *Mob) ActorEventData(_ *mob.Mob, id, data int32) {
 	m.entity.Send(actorEventData(m.entity.RuntimeID(), uint8(id), data))
 }
 
-// HurtBy hurts the entity with the cause from the mob, the hurt time skipped when
-// ignoreCooldown is set (guardian_attack's magic hit).
-func (m *Mob) HurtBy(_ *mob.Mob, target behavior.ID, cause int, damage float32, ignoreCooldown bool) {
+// HurtBy hurts the entity with the cause from the mob (guardian_attack's hits).
+func (m *Mob) HurtBy(_ *mob.Mob, target behavior.ID, cause int, damage float32) {
 	r := m.entity.Region()
 	if r == nil {
 		return
@@ -55,11 +54,11 @@ func (m *Mob) HurtBy(_ *mob.Mob, target behavior.ID, cause int, damage float32, 
 	switch e := m.s.entityByID(r, target).(type) {
 	case *Mob:
 		if e != m && e.entity != nil && !e.Dead() {
-			e.hurtWith(damage, behavior.ID(m.entity.UniqueID()), DamageCause(cause), ignoreCooldown)
+			e.hurtBy(damage, behavior.ID(m.entity.UniqueID()), DamageCause(cause))
 		}
 	case *Player:
 		if e.entity != nil && !e.dead() {
-			e.s.game.sys.TakeHit(NewHit(e, damage, DamageSource{Cause: DamageCause(cause), IgnoreHurtTime: ignoreCooldown, Mob: m.m.Type(), By: m, Name: m.displayName()}))
+			e.s.game.sys.TakeHit(NewHit(e, damage, DamageSource{Cause: DamageCause(cause), Mob: m.m.Type(), By: m, Name: m.displayName()}))
 		}
 	}
 }

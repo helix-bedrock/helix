@@ -32,7 +32,7 @@ func TestLedLlamasDefendTrader(t *testing.T) {
 	led, loose := w.Settled(t, entityname.TraderLlama), w.Settled(t, entityname.TraderLlama)
 	w.Run(func(*world.Region) {
 		playertest.Mob(led).Brain.SetLeashHolder(playertest.Mob(trader).Brain.ID())
-		attacker.HurtBy(nil, playertest.Mob(trader).Brain.ID(), int(player.DamageEntityAttack), 1, true)
+		attacker.HurtBy(nil, playertest.Mob(trader).Brain.ID(), int(player.DamageEntityAttack), 1)
 	})
 	foe := playertest.Mob(attacker).Brain.ID()
 	ledHelps := false
@@ -99,7 +99,7 @@ func TestKilledVillagerRises(t *testing.T) {
 			w.HostIn.Difficulty(player.DifficultyHard)
 			villager, by := w.Settled(t, entityname.VillagerV2), w.Settled(t, c.by)
 			w.Run(func(*world.Region) {
-				by.HurtBy(nil, playertest.Mob(villager).Brain.ID(), int(player.DamageEntityAttack), c.damage, true)
+				by.HurtBy(nil, playertest.Mob(villager).Brain.ID(), int(player.DamageEntityAttack), c.damage)
 			})
 			w.WaitTicks(t, 5)
 			w.Run(func(r *world.Region) {

@@ -332,7 +332,7 @@ func (m *Mob) run(o op) {
 		m.runCaravanOp(&o)
 	case opHurtBy:
 		if h, ok := m.hooks.(GuardianHooks); ok && !m.Dead() {
-			h.HurtBy(m, o.id, int(o.n), o.amount, o.other != 0)
+			h.HurtBy(m, o.id, int(o.n), o.amount)
 		}
 	case opParticleType:
 		if e, ok := env.(ParticleTypeEnv); ok {

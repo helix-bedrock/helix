@@ -66,9 +66,8 @@ func (m *Mob) UnderwaterMountBreathing() bool {
 
 // GuardianHooks is what an engine that runs guardian_attack implements on its Hooks.
 type GuardianHooks interface {
-	// HurtBy hurts the entity with the cause from the mob, its hurt time skipped when
-	// ignoreCooldown is set. It runs in the mob's Apply.
-	HurtBy(m *Mob, target behavior.ID, cause int, damage float32, ignoreCooldown bool)
+	// HurtBy hurts the entity with the cause from the mob. It runs in the mob's Apply.
+	HurtBy(m *Mob, target behavior.ID, cause int, damage float32)
 }
 
 // markElder sets the elder flag on a mob BDS's factory makes elder.
@@ -83,12 +82,8 @@ func (m *Mob) AttackDamage() (lo, hi float32, ok bool) {
 func (m *Mob) MeleeDamage() float32 { return m.attack.Value() }
 
 // HurtBy implements behavior.GuardianAttacker: the hit lands at Apply.
-func (m *Mob) HurtBy(a behavior.Actor, cause int, damage float32, ignoreCooldown bool) {
-	var skip behavior.ID
-	if ignoreCooldown {
-		skip = 1
-	}
-	m.do(op{kind: opHurtBy, id: a.ID(), n: int32(cause), amount: damage, other: skip}) //nolint:gosec // causes are small
+func (m *Mob) HurtBy(a behavior.Actor, cause int, damage float32) {
+	m.do(op{kind: opHurtBy, id: a.ID(), n: int32(cause), amount: damage}) //nolint:gosec // causes are small
 }
 
 // EntityEvent implements behavior.GuardianAttacker.
