@@ -183,11 +183,15 @@ func (t *Projectile) tridentReturns(r *world.Region, e *world.Entity) bool {
 	return true
 }
 
-// returnStep is one tick of flying back to the owner, through blocks; the owner
-// picks it up on touching it.
+// returnStep is one tick of flying back to the owner, through blocks. The owner picks it
+// up on touching it where it was when the tick began, so it goes the tick after it reached
+// them, as on BDS 1.26.70.
 func (t *Projectile) returnStep(r *world.Region, e *world.Entity, o *Player, level float32) {
 	tr := t.trident
 	pos := e.Position()
+	if lo, hi, ok := o.BlastBox(); ok && shape.Overlaps(pos, pos, lo.Sub(arrowTouchReach), hi.Add(arrowTouchReach)) && t.pickedUpBy(r, e, o) {
+		return
+	}
 	target := o.entity.Position()
 	d := target.Sub(pos)
 	pos[1] += d[1] * tridentClimb * level
@@ -204,9 +208,6 @@ func (t *Projectile) returnStep(r *world.Region, e *world.Entity, o *Player, lev
 	pos = pos.Add(t.vel)
 	t.turn()
 	e.Apply(world.Movement{Pos: pos, Rot: t.rot, Tick: e.Tick()})
-	if lo, hi, ok := o.BlastBox(); ok && shape.Overlaps(pos, pos, lo.Sub(arrowTouchReach), hi.Add(arrowTouchReach)) {
-		t.pickedUpBy(r, e, o)
-	}
 }
 
 // saveTrident and loadTrident keep the thrown trident's item as BDS does.
