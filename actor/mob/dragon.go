@@ -6,6 +6,7 @@ import (
 	"github.com/helix-bedrock/entity/path"
 	"github.com/helix-bedrock/protocol/packet"
 
+	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix/actor/mob/dragon"
 	"github.com/helix-bedrock/helix/world"
 )
@@ -16,8 +17,12 @@ import (
 // Its goals live in the entity library (behavior.Dragon*); they reach this half through the
 // dragon view below.
 
-// dragonBreakEvent is the level event played where it broke blocks.
-const dragonBreakEvent = packet.LevelEventParticleGenericSpawn
+// dragonBreakEvent is the level event played where it broke blocks, dragonBreakPuff the number of
+// its particle. The blocks themselves go without a sound, particles or drops.
+const (
+	dragonBreakEvent = packet.LevelEventParticleGenericSpawn
+	dragonBreakPuff  = 65
+)
 
 // Crystal is an end crystal as the dragon sees it.
 type Crystal = dragon.Crystal
@@ -347,7 +352,7 @@ func (m *Mob) dragonWalls() bool {
 				Y: b.Min.Y + r.NextFloat()*(b.Max.Y-b.Min.Y),
 				Z: b.Min.Z + r.NextFloat()*(b.Max.Z-b.Min.Z),
 			}
-			m.do(op{kind: opLevelEventData, n: dragonBreakEvent, at: at})
+			m.LevelEventData(dragonBreakEvent, at, dragonBreakPuff)
 		}
 		if wall {
 			break
@@ -388,7 +393,7 @@ func (m *Mob) dragonBreak(b behavior.Box) (hit, broke bool) {
 					continue
 				}
 				broke = true
-				m.do(op{kind: opBreakBlock, pos: behavior.Pos{X: x, Y: y, Z: z}, id: m.id})
+				m.do(op{kind: opSetBlock, pos: behavior.Pos{X: x, Y: y, Z: z}, placed: behavior.PlacedBlock{Name: blockname.Air}, id: m.id})
 			}
 		}
 	}
