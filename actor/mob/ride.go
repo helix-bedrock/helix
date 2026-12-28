@@ -241,6 +241,7 @@ func (m *Mob) riderTrigger(t *definition.Trigger) {
 // region's goroutine, outside the think phase.
 func (m *Mob) Driven(pos behavior.Vec3, yaw float32) {
 	m.ride.driven = true
+	m.standLanded(pos.Y - m.body.Pos.Y)
 	m.body.PrevPos = m.body.Pos
 	m.body.Pos = pos
 	m.body.Box = boxAt(pos, m.body.Width, m.body.Height)

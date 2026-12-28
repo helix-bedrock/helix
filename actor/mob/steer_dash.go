@@ -129,14 +129,7 @@ func (m *Mob) steerMove() (air float32, steered bool) {
 	m.body.MovementSpeed = speed
 	air = m.body.AirSpeed
 	m.body.AirSpeed = speed * 0.1
-	if s.jumped {
-		s.jumped = false
-		if s.jumpStrength < jumpStrengthFull {
-			s.pending = jumpScaleMin + float32(s.jumpStrength)*jumpScaleMin/jumpStrengthFull
-		} else {
-			s.pending = 1
-		}
-	}
+	m.takeJump()
 	if dash {
 		m.tryDash(m.states.DashAction, speed)
 	}
@@ -163,18 +156,27 @@ func (m *Mob) cameraMove() (air float32, steered bool) {
 	if v := m.states.VerticalMovementAction; v != nil && s.up && m.flags.Has(state.FlagCanUseVerticalMovementAction) {
 		m.body.Input.Y += v.VerticalVelocity
 	}
-	if s.jumped {
-		s.jumped = false
-		if s.jumpStrength < jumpStrengthFull {
-			s.pending = jumpScaleMin + float32(s.jumpStrength)*jumpScaleMin/jumpStrengthFull
-		} else {
-			s.pending = 1
-		}
-	}
+	m.takeJump()
 	if d := m.states.DashAction; d != nil {
 		m.tryDash(d, m.speedAttr.Value())
 	}
 	return m.body.AirSpeed, true
+}
+
+// takeJump makes the jump the rider let go of the pending one. The mob stands up for it, and only a
+// horse comes down again (standTick), as on BDS.
+func (m *Mob) takeJump() {
+	s := &m.steer
+	if !s.jumped {
+		return
+	}
+	s.jumped = false
+	m.SetFlag(flagStanding, true)
+	if s.jumpStrength < jumpStrengthFull {
+		s.pending = jumpScaleMin + float32(s.jumpStrength)*jumpScaleMin/jumpStrengthFull
+	} else {
+		s.pending = 1
+	}
 }
 
 // tryDash dashes when a jump is pending and the dash may run.

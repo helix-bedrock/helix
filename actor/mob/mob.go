@@ -314,6 +314,8 @@ type Mob struct {
 	// standTime is the horse's HorseStandCounterComponent: 1 when it rears up, counted
 	// on until the stand ends.
 	standTime int32
+	// standFalls is a standing horse going down, moved by its rider's client.
+	standFalls bool
 	// savedInts are a loaded or newborn mob's colour, variant and mark variant, each used
 	// once when its component is first applied (RestoreIntData).
 	savedInts []DataValue

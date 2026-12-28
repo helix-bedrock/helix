@@ -301,15 +301,23 @@ func (c *rideCharge) tick(jump, cooling bool) int32 {
 }
 
 // steerMob gives a mob the server moves for its rider (input_ground_controlled, not
-// client-predicted: the camel) the player's input when the player has its controlling
+// client-predicted: the camel; of a horse only its jumps are taken) the player's input when the player has its controlling
 // seat: look, stick, sprint and the jump charge. Region tick of the rider.
 func (o *Mob) steerMob(p *Player, pk *packet.PlayerAuthInput) {
 	steered := o.m.Flag(state.FlagWASDControlled) || o.m.Flag(state.FlagWASDFreeCameraControlled)
-	if o.clientDriven(p) || !steered || !o.controlledBy(p) {
+	driven := o.clientDriven(p)
+	if !driven && !steered || !o.controlledBy(p) {
 		p.rideJump = rideCharge{}
 		return
 	}
 	strength := p.rideJump.tick(pk.InputData.Load(packet.InputFlagJumpDown), o.m.DashCooling())
+	if driven {
+		// Its client makes the horse jump; the others see it rear up.
+		if strength >= 0 {
+			o.m.StandUp()
+		}
+		return
+	}
 	o.m.SteerUp(pk.InputData.Load(packet.InputFlagJumpDown))
 	o.m.Steer(pk.Pitch, pk.Yaw, pk.MoveVector[0], pk.MoveVector[1], p.Moving(MoveSprinting), strength)
 }

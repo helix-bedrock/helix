@@ -142,8 +142,7 @@ func (s stateMob) MakeMad() {
 	if !s.class.horse {
 		return
 	}
-	s.SetFlag(flagStanding, true)
-	s.standTime = 1
+	s.StandUp()
 	s.madTime = 1
 	s.setHorseFlags(horseFlagMad, true)
 	s.do(op{kind: opSound, n: int32(SoundMad), at: s.AttachPos(attachHead)})
@@ -178,11 +177,26 @@ func (m *Mob) madTick() {
 // its counter was already 20.
 const standTicks = 20
 
+// StandUp rears a horse up, as it throws its rider or jumps with it. Runs: the mob's region.
+func (m *Mob) StandUp() {
+	m.SetFlag(flagStanding, true)
+	m.standTime = 1
+}
+
+// standLanded ends the stand of a horse whose rider's client moved it up by rise as it lands: it stopped
+// falling. Runs: the mob's region, outside its think.
+func (m *Mob) standLanded(rise float32) {
+	landed := m.standFalls && rise >= 0
+	m.standFalls = m.standTime > 0 && rise < 0
+	if landed && m.standTime > 0 {
+		m.standTime = standTicks
+	}
+}
+
 // standTick is HorsePostTravelSystem's stand step: a standing
 // horse's counter goes up each tick, and once it was 20 the counter goes back to 0 and
-// actor flag 39 is cleared, so the horse comes down. BDS also ends the stand when
-// HorseLandedOnGroundFlagComponent is set (a jump landing); horse jumps are not built, so
-// that never happens here. Runs: think.
+// actor flag 39 is cleared, so the horse comes down. A landing ends the stand too (standLanded).
+// Runs: think.
 func (m *Mob) standTick() {
 	if m.standTime <= 0 {
 		return
