@@ -224,8 +224,8 @@ func (m *Mob) run(o op) {
 			m.hooks.Sound(m, name, o.at)
 		}
 	case opSwing:
-		m.traceOp(&o, "swing", true)
-		if m.hooks != nil {
+		m.traceOp(&o, "swing", !m.Dead())
+		if m.hooks != nil && !m.Dead() {
 			m.hooks.Swing(m)
 		}
 	case opAttack:
