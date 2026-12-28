@@ -106,7 +106,7 @@ func (s *Host) blastEntity(r *world.Region, e *Explosion, o *world.Entity, targe
 		src := DamageSource{Cause: e.Cause}
 		switch {
 		case e.Attacker != nil:
-			src = DamageSource{Cause: DamageEntityExplosion, Attacker: e.Attacker}
+			src.Attacker = e.Attacker
 		case e.Source != nil:
 			// A creeper's blast is a mob's hurt, which the difficulty scales.
 			if m, ok := e.Source.Owner().(*Mob); ok {
