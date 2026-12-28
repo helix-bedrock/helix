@@ -5,6 +5,7 @@ import (
 	"github.com/helix-bedrock/helix-data/blockfamily"
 	"github.com/helix-bedrock/helix-data/itemname"
 	"github.com/helix-bedrock/helix/block/blockuse"
+	"github.com/helix-bedrock/helix/game/particle"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
@@ -98,32 +99,13 @@ func (t *Projectile) hitParticles(r *world.Region, pos mgl32.Vec3, kind projecti
 		t.crackParticles(r, pos)
 		return
 	}
-	p, ok := particleType(t.spec.Particle)
+	p, ok := particle.TypeID(t.spec.Particle)
 	if !ok {
 		return
 	}
 	for range t.spec.ParticleCount {
 		levelEvent(r, world.BlockAt(pos), pos, packet.LevelEventParticleGenericSpawn, p)
 	}
-}
-
-// The particle_type names of what vanilla projectiles show with no item: a snowball that breaks and
-// a shulker's bullet that hits a block.
-const (
-	snowballPoof = "snowballpoof"
-	largeExplode = "largeexplode"
-)
-
-// particleType is a definition's particle_type name as BDS's ParticleType. Only the names
-// vanilla projectiles use with no item are known so far.
-func particleType(name string) (int32, bool) {
-	switch name {
-	case snowballPoof:
-		return packet.ParticleTypeSnowballPoof, true
-	case largeExplode:
-		return packet.ParticleTypeLargeExplode, true
-	}
-	return 0, false
 }
 
 // throwableCooldown is the use cooldown of a thrown item, if it has one.

@@ -353,7 +353,7 @@ func handleAnimate(p *Player, pk *packet.Animate) {
 	if p.swings > swingsPerTick {
 		return
 	}
-	p.startSwing()
+	p.shield.StartSwing(p.swingLength())
 	if ev := &p.s.game.swingEv; ev.Has() {
 		e := SwingEvent{Player: p}
 		ev.fire(&e)

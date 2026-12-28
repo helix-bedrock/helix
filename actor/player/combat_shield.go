@@ -10,6 +10,7 @@ import (
 	"github.com/helix-bedrock/helix-data/itemname"
 	"github.com/helix-bedrock/helix/actor/mob"
 	"github.com/helix-bedrock/helix/game/direction"
+	"github.com/helix-bedrock/helix/game/item"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
@@ -36,22 +37,6 @@ const (
 	swingTicks = 6
 )
 
-// shieldState is the player's shield on its region, as BDS keeps it in the player's
-// actor flags, the shield's stack and the player's tick.
-type shieldState struct {
-	// clock counts the player's ticks; raisedAt is the first tick that found the shield in
-	// raisedID up, 0 while there is none, and seenAt what the last tick found there.
-	clock, raisedAt, seenAt int64
-	raisedID                int32
-	// cooldown is the ticks left before the shield may go up again.
-	cooldown int32
-	// swing is the ticks of the arm swing so far; swinging while it runs.
-	swing    int32
-	swinging bool
-	// The actor flags: up, going up or down, blocked a hit, and wore blocking it.
-	blocking, transition, blocked, worn bool
-}
-
 // PlayerBlockEvent fires when a player's shield is about to stop a hit. Cancel lets
 // the hit through.
 type PlayerBlockEvent struct {
@@ -77,22 +62,18 @@ type ShieldBlockFunc func(p *Player, damage float32, src DamageSource) bool
 // goes up, by sneaking or as its cooldown ends, and then not again until it is raised.
 // Runs: the player's region.
 func (p *Player) Blocking() bool {
-	sh := &p.shield
 	held := p.heldShield()
-	if !sh.blocking || held == nil {
-		return false
-	}
-	return sh.raisedAt == 0 || sh.raisedID != held.NetID || sh.clock-sh.raisedAt >= int64(p.Tuning(TuneShieldRaise))
+	return held != nil && p.shield.Blocks(held.NetID, int64(p.Tuning(TuneShieldRaise)))
 }
 
 // ShieldCooldown returns the ticks before the player's shield may go up again. Runs:
 // the player's region.
-func (p *Player) ShieldCooldown() int32 { return p.shield.cooldown }
+func (p *Player) ShieldCooldown() int32 { return p.shield.Cooldown }
 
 // SetShieldCooldown keeps the player's shield down for ticks and tells its client.
 // Runs: the player's region.
 func (p *Player) SetShieldCooldown(ticks int32) {
-	p.shield.cooldown = ticks
+	p.shield.Cooldown = ticks
 	p.send(&packet.ClientStartItemCooldown{Category: shieldCategory, Duration: ticks})
 }
 
@@ -105,10 +86,10 @@ func (p *Player) heldShield() *ItemStack { return p.inventory.inHand(itemname.Sh
 // scaffolding, and a rider raises it without sneaking; Helix has neither yet. As in
 // BDS the rule holds without a shield too, and the actor flag goes up.
 func vanillaShieldUp(p *Player) bool {
-	if p.heldShield() != nil && p.shield.cooldown > 0 {
+	if p.heldShield() != nil && p.shield.Cooldown > 0 {
 		return false
 	}
-	return p.Moving(MoveSneaking) && !p.Moving(MoveSwimming) && !p.using.active && !p.shield.swinging
+	return p.Moving(MoveSneaking) && !p.Moving(MoveSwimming) && !p.using.active && !p.shield.Swinging()
 }
 
 // tickShield moves the shield on, once a tick, and shows those who see the player
@@ -118,30 +99,14 @@ func (p *Player) tickShield() {
 		return
 	}
 	sh := &p.shield
-	before := p.shieldFlags()
-	sh.clock++
-	if sh.cooldown > 0 {
-		sh.cooldown--
+	before := sh.Flags()
+	id := item.NoShield
+	if held := p.heldShield(); held != nil {
+		id = held.NetID
 	}
-	p.tickSwing()
-	sh.blocked, sh.worn = false, false
-	held := p.heldShield()
-	switch {
-	case !sh.blocking || held == nil:
-		sh.raisedAt, sh.raisedID = 0, 0
-	case sh.raisedAt == 0 || sh.raisedID != held.NetID:
-		sh.raisedAt, sh.raisedID = sh.clock, held.NetID
-	}
-	if held != nil {
-		sh.transition = sh.raisedAt != sh.seenAt
-		sh.seenAt = sh.raisedAt
-	}
-	up := p.s.game.sys.ShieldUp(p)
-	if up && !sh.blocking {
-		sh.transition = true
-	}
-	sh.blocking = up
-	if p.shieldFlags() != before {
+	sh.Tick(id, p.swingLength())
+	sh.Raise(p.s.game.sys.ShieldUp(p))
+	if sh.Flags() != before {
 		p.sendShieldFlags()
 	}
 }
@@ -155,27 +120,6 @@ func (p *Player) sendShieldFlags() {
 	}
 	if r := p.entity.Region(); r != nil {
 		r.Broadcast(p.eyeBlock(), actorDataAt(p.runtimeID, protocol.EntityMetadata{protocol.EntityDataKeyFlagsTwo: p.actorFlagsTwo()}, p.entity.Tick()), nil)
-	}
-}
-
-// startSwing is BDS's swing: a swing past its first half starts over.
-func (p *Player) startSwing() {
-	sh := &p.shield
-	if sh.swinging && sh.swing >= 0 && sh.swing < p.swingLength()/2 {
-		return
-	}
-	sh.swing, sh.swinging = -1, true
-}
-
-// tickSwing counts the arm swing on.
-func (p *Player) tickSwing() {
-	sh := &p.shield
-	if !sh.swinging {
-		return
-	}
-	sh.swing++
-	if sh.swing >= p.swingLength() {
-		sh.swing, sh.swinging = 0, false
 	}
 }
 
@@ -198,33 +142,9 @@ func (p *Player) swingLength() int32 {
 	return swingTicks
 }
 
-// shieldFlags are the actor flags of the player's shield. They are past the first 64
-// flags, in the second set.
-func (p *Player) shieldFlags() int64 {
-	sh := &p.shield
-	var f int64
-	if sh.blocking {
-		f |= 1 << (protocol.EntityDataFlagBlocking - flagsPerSet)
-	}
-	if sh.transition {
-		f |= 1 << (protocol.EntityDataFlagTransitionBlocking - flagsPerSet)
-	}
-	if sh.blocked {
-		f |= 1 << (protocol.EntityDataFlagBlockedUsingShield - flagsPerSet)
-	}
-	if sh.worn {
-		f |= 1 << (protocol.EntityDataFlagBlockedUsingDamagedShield - flagsPerSet)
-	}
-	return f
-}
-
 // lowerShield takes the shield down at once: a player that died holds none up.
 func (p *Player) lowerShield() {
-	before := p.shieldFlags()
-	sh := &p.shield
-	sh.blocking, sh.transition, sh.blocked, sh.worn = false, false, false, false
-	sh.raisedAt, sh.seenAt, sh.raisedID, sh.swing, sh.swinging = 0, 0, 0, 0, false
-	if before != 0 {
+	if p.shield.Lower() {
 		p.sendShieldFlags()
 	}
 }
@@ -296,11 +216,11 @@ func vanillaShieldBlock(p *Player, damage float32, src DamageSource) bool {
 			p.disableShield(r)
 		}
 	}
-	p.shield.blocked = true
+	p.shield.Blocked = true
 	if s := p.heldShield(); s != nil && !p.creative() {
 		offhand := s == &p.inventory.offhand[0]
 		changed, broke := p.wearStack(s, int32(math.Floor(float64(damage)))+1)
-		p.shield.worn = changed || broke
+		p.shield.Worn = changed || broke
 		if broke && !offhand {
 			playSound(r, at, soundEvent{name: packet.SoundEventBreak, pos: pos, extra: -1}, nil)
 		}

@@ -26,6 +26,7 @@ import (
 	"github.com/helix-bedrock/helix/block/sculk"
 	"github.com/helix-bedrock/helix/game/effect"
 	"github.com/helix-bedrock/helix/game/gameevent"
+	"github.com/helix-bedrock/helix/game/item"
 	"github.com/helix-bedrock/helix/game/scoreboard"
 	"github.com/helix-bedrock/helix/server/network"
 	"github.com/helix-bedrock/helix/world"
@@ -257,7 +258,7 @@ type Player struct {
 	armor armorVisibility
 	// spin is the Riptide spin attack.
 	spin   spinState
-	shield shieldState
+	shield item.Shield
 	// respawn is how far the respawn sequence got (respawnNone when alive).
 	respawn int
 	// dying is what the death being handled does, as its DeathEvent left it, and respawnAt

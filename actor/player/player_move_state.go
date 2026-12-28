@@ -158,7 +158,7 @@ func (p *Player) actorFlags() int64 {
 }
 
 // actorFlagsTwo are the player's second set of actor flags as other players see them.
-func (p *Player) actorFlagsTwo() int64 { return ownFlagsTwo | p.shieldFlags() }
+func (p *Player) actorFlagsTwo() int64 { return ownFlagsTwo | p.shield.Flags() }
 
 // sendActorFlags shows the player's actor flags to the players who see it. The
 // client set them itself when it asked.

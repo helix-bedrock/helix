@@ -82,9 +82,9 @@ func TestShieldRaise(t *testing.T) {
 		t.Error("still up after standing up")
 	}
 	p.move.flags = 1 << MoveSneaking
-	p.shield.cooldown = 3
+	p.shield.Cooldown = 3
 	p.tickShield()
-	if p.shield.blocking {
+	if p.shield.Up() {
 		t.Error("up during its cooldown")
 	}
 	if got := p.blocksAfter(shieldRaiseTicks); got != 2 {
@@ -93,9 +93,9 @@ func TestShieldRaise(t *testing.T) {
 	if got := p.blocksAfter(shieldRaiseTicks); got != shieldRaiseTicks+1 {
 		t.Errorf("raised %d ticks after its cooldown", got)
 	}
-	p.startSwing()
+	p.shield.StartSwing(p.swingLength())
 	p.tickShield()
-	if p.shield.blocking {
+	if p.shield.Up() {
 		t.Error("up during a swing")
 	}
 	p.inventory.offhand[0] = ItemStack{}
@@ -119,8 +119,9 @@ func (p *Player) blocksAfter(limit int) int {
 // TestShieldFlags keeps the shield's flags in the second set, where BDS's numbers put them.
 func TestShieldFlags(t *testing.T) {
 	p := testPlayer(t)
-	p.shield.blocking, p.shield.blocked = true, true
-	want := int64(ownFlagsTwo | 1<<(protocol.EntityDataFlagBlocking-64) | 1<<(protocol.EntityDataFlagBlockedUsingShield-64))
+	p.shield.Raise(true)
+	p.shield.Blocked = true
+	want := int64(ownFlagsTwo | 1<<(protocol.EntityDataFlagBlocking-64) | 1<<(protocol.EntityDataFlagTransitionBlocking-64) | 1<<(protocol.EntityDataFlagBlockedUsingShield-64))
 	if got := p.actorFlagsTwo(); got != want {
 		t.Errorf("flags = %x, want %x", got, want)
 	}
