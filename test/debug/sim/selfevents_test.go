@@ -467,20 +467,23 @@ func TestSelfEvents(t *testing.T) {
 		t.Errorf("the trip heard as %+v", d)
 	}
 	// A charged anchor in the Nether, under alpha's feet: refused, then the respawn point.
-	var there mgl32.Vec3
-	on(alpha, func(p *player.Player) { there = p.Position() })
-	alpha.MoveTo(there)
-	// The feet come back a hair under the block's top (eyes less eye height in float32).
-	anchorAt := world.BlockAt(there.Add(mgl32.Vec3{0, 0.5, 0})).Add(cube.Pos{0, -1, 0})
 	charged, ok := blocks.StateID(blockname.RespawnAnchor, map[string]any{statename.RespawnAnchorCharge: int32(1)})
 	if !ok {
 		t.Fatal("no charged anchor")
 	}
-	on(alpha, func(p *player.Player) {
-		if !p.Entity().Region().SetBlock(anchorAt, 0, charged) {
-			t.Error("the anchor was not set")
-		}
+	var there mgl32.Vec3
+	var anchorAt cube.Pos
+	// The trip is told of before the chunk alpha comes out in is there, which takes long on a slow machine.
+	eventually(t, "an anchor under alpha", func() (set bool) {
+		on(alpha, func(p *player.Player) {
+			there = p.Position()
+			// The feet come back a hair under the block's top (eyes less eye height in float32).
+			anchorAt = world.BlockAt(there.Add(mgl32.Vec3{0, 0.5, 0})).Add(cube.Pos{0, -1, 0})
+			set = p.Entity().Region().SetBlock(anchorAt, 0, charged)
+		})
+		return set
 	})
+	alpha.MoveTo(there)
 	useAnchor := func() {
 		t.Helper()
 		before := len(heard(sp, &sp.spawns))
