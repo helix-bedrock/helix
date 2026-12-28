@@ -41,9 +41,9 @@ func (m *Mob) spikes(r *world.Region, by behavior.ID, cause DamageCause) {
 	}
 }
 
-// elderCurse is the elder guardian's curse. Runs: the mob's apply.
+// elderCurse is the elder guardian's curse, looked for with its age before this tick. Runs: the mob's apply.
 func (m *Mob) elderCurse(r *world.Region) {
-	if m.m.Type() != entityname.ElderGuardian || m.m.Dead() || !guardian.CurseDue(m.entity.UniqueID(), r.CurrentTick()) {
+	if m.m.Type() != entityname.ElderGuardian || m.m.Dead() || !guardian.CurseDue(m.entity.UniqueID(), m.m.Lived()-1) {
 		return
 	}
 	sc := m.s.scratch()

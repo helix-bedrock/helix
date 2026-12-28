@@ -30,14 +30,14 @@ const (
 	curseRenew = 1200
 )
 
-// CurseDue reports whether the elder with the ID looks for players in the tick: each at its own
-// tick of the round.
-func CurseDue(id, tick int64) bool {
-	id %= CurseEvery
-	if id < 0 {
-		id = -id
+// CurseDue reports whether the elder with the ID looks for players when it is age ticks old: each
+// at its own tick of the round. Only the low half of the ID counts, which numbers the entities.
+func CurseDue(id int64, age int32) bool {
+	n := int64(int32(id)) % CurseEvery //nolint:gosec // the low half is wanted
+	if n < 0 {
+		n = -n
 	}
-	return (tick+id)%CurseEvery == 0
+	return (int64(age)+n)%CurseEvery == 0
 }
 
 // InRange reports whether a player whose squared distance is distSq is near enough to curse.

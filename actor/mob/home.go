@@ -70,6 +70,9 @@ func (m *Mob) Home() (behavior.Pos, int32, bool) {
 	return p, r, true
 }
 
+// Lived is how many ticks the mob has run since it was made or loaded.
+func (m *Mob) Lived() int32 { return m.ticks }
+
 // FirstTick reports the mob's first tick since it was made or loaded, BDS's first-tick flag,
 // which its tick clears at the end. The engine's after-think steps read it.
 func (m *Mob) FirstTick() bool { return m.ticks <= 1 }
