@@ -466,6 +466,7 @@ func vanillaBreakFinish(p *Player, pos cube.Pos) bool {
 	if left, ok := p.iceLeft(r, pos, b.Block); ok && becomes == p.s.reg.Blocks.Air() {
 		becomes = left
 	}
+	p.s.blockBrokenNearMobs(r, pos, p) // while the block is there to be told by
 	if !r.SetBlock(pos, 0, becomes) {
 		return false
 	}
@@ -476,7 +477,6 @@ func vanillaBreakFinish(p *Player, pos cube.Pos) bool {
 	g.sys.Exhaust(p, p.Tuning(TuneExhaustMine))
 	levelEvent(r, pos, blockCenter(pos), packet.LevelEventParticlesDestroyBlock, int32(p.s.reg.Blocks.Hash(b.Block))) //nolint:gosec // hashes are sent as int32
 	p.s.postBlockGameEvent(r, gameevent.BlockDestroy, pos, p, b.Block, true)
-	p.s.blockBrokenNearMobs(r, pos, p)
 	p.s.throwDrops(r, drops)
 	p.s.SpawnExperience(r, blockVec(pos), xp)
 	if !p.creative() && !p.breakContext(r, pos).Silk {
