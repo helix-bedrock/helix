@@ -84,11 +84,11 @@ func TestFlightOrderLead(t *testing.T) {
 }
 
 // TestProjectileListMembers checks that only entities BDS keeps in its list of projectiles
-// get a place in it: TNT flies in the same pass but is not one (measured on BDS 1.26.70).
+// get a place in it: TNT burns in a pass of its own and is not one (measured on BDS 1.26.70).
 func TestProjectileListMembers(t *testing.T) {
 	s := &Scheduler{}
 	snow := &Entity{conf: EntityConfig{Flight: func(*Entity) {}, Projectile: true}}
-	tnt := &Entity{conf: EntityConfig{Flight: func(*Entity) {}}}
+	tnt := &Entity{conf: EntityConfig{Fuse: func(*Entity) {}, Primed: true}}
 	s.takeSlots(snow)
 	s.takeSlots(tnt)
 	if snow.flightSlot != 1 || tnt.flightSlot != 0 {
@@ -96,6 +96,9 @@ func TestProjectileListMembers(t *testing.T) {
 	}
 	if n := s.flyers.length(); n != 1 {
 		t.Fatalf("projectile list length %d, want 1", n)
+	}
+	if tnt.fuseSlot != 1 {
+		t.Fatalf("TNT's place in the list of fuses %d, want 1", tnt.fuseSlot)
 	}
 	if tnt.ownerSlot == 0 {
 		t.Fatal("TNT has no place in the list of every entity")
@@ -130,4 +133,26 @@ func newSlotTestEntity(r *Region) *Entity {
 	e := &Entity{}
 	r.d.sched.takeSlots(e)
 	return e
+}
+
+// TestFuseOrder checks that fuses burn back to front along the list of fuses, so a TNT that
+// took the place of one gone burns after an older one with a later place: measured on BDS
+// 1.26.70 with three TNT, the third primed after the first went off (helix-bedrock/helix#63).
+func TestFuseOrder(t *testing.T) {
+	s := &Scheduler{}
+	r := &Region{d: &Dimension{sched: s}}
+	var burnt []string
+	tnt := func(name string) *Entity {
+		e := &Entity{conf: EntityConfig{Fuse: func(*Entity) { burnt = append(burnt, name) }, Primed: true}}
+		s.takeSlots(e)
+		return e
+	}
+	a, b := tnt("a"), tnt("b")
+	s.giveSlots(a)
+	c := tnt("c")
+	r.fusing = []*Entity{c, b}
+	r.burnFuses()
+	if len(burnt) != 2 || burnt[0] != "b" || burnt[1] != "c" {
+		t.Fatalf("burnt %v, want [b c]: c has a's first place", burnt)
+	}
 }

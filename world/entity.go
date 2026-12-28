@@ -79,6 +79,8 @@ type Entity struct {
 	// ownerSlot and flightSlot are its places in the world's lists of entities and of
 	// projectiles, counted from 1, 0 for none (Scheduler.takeSlots).
 	ownerSlot, flightSlot int32
+	// fuseSlot is its place in the world's list of fuses, 0 for none (Scheduler.fuses).
+	fuseSlot int32
 	// entered is when the entity came into its chunk, in the world's count of such entries
 	// (Scheduler.entries): its chunk's lists are ordered by it.
 	entered uint64
@@ -206,6 +208,14 @@ type EntityConfig struct {
 	// 1.26.70 keeps there the entities whose definition has minecraft:projectile, measured with
 	// gdb: snowballs, arrows and wind charges are in it, TNT, TNT carts and rockets are not.
 	Projectile bool
+	// Fuse runs after every entity's Input and before any Flight, in a pass of its own, for
+	// the entities with a place in the world's list of fuses (Primed, Entity.Prime): BDS 1.26.70
+	// burns the fuses of TNT in a system that runs before its projectiles' in every tick, and
+	// walks its own list of them back to front, measured with gdb (helix-bedrock/helix#63).
+	Fuse func(e *Entity)
+	// Primed gives it a place in the world's list of fuses when it is added, as a primed TNT has
+	// one from the start.
+	Primed bool
 	// TickAnywhere runs Physics, Publish, Serial, Think, Input and Flight even while the entity's chunk is not ticking. Without
 	// it an entity that is not a player's stands still where no simulation zone or ticking
 	// ticket reaches, as BDS ticks actors only in ticking chunks; a player's always ticks.

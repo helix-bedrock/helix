@@ -58,13 +58,33 @@ func (s *Scheduler) takeSlots(e *Entity) {
 	if e.conf.Projectile {
 		e.flightSlot = s.flyers.take()
 	}
+	if e.conf.Primed {
+		s.prime(e)
+	}
+}
+
+// prime gives e a place in the world's list of fuses, unless it has one.
+func (s *Scheduler) prime(e *Entity) {
+	if e.fuseSlot == 0 {
+		e.fuseSlot = s.fuses.take()
+	}
+}
+
+// Prime has the entity's Fuse burn from the next pass of fuses on, in the order of the list
+// of fuses it takes its place in now: for one lit after it was added, as a TNT cart. Runs:
+// owner.
+func (e *Entity) Prime() {
+	if r := e.region; r != nil {
+		r.d.sched.prime(e)
+	}
 }
 
 // giveSlots empties e's places in the world's lists once it is gone for good or unloaded.
 func (s *Scheduler) giveSlots(e *Entity) {
 	s.owners.give(e.ownerSlot)
 	s.flyers.give(e.flightSlot)
-	e.ownerSlot, e.flightSlot = 0, 0
+	s.fuses.give(e.fuseSlot)
+	e.ownerSlot, e.flightSlot, e.fuseSlot = 0, 0, 0
 }
 
 // giveBack empties the places of the entities in gone, which left in one tick, newest
@@ -78,6 +98,28 @@ func (s *Scheduler) giveBack(gone []*Entity) {
 	for _, e := range gone {
 		s.giveSlots(e)
 	}
+}
+
+// burnFuses runs the Fuse of the primed entities that tick this tick, in a pass of their
+// own before the projectiles fly: back to front along the world's list of fuses, as BDS
+// 1.26.70 walks its own, measured with gdb (helix-bedrock/helix#63).
+func (r *Region) burnFuses() {
+	if len(r.fusing) == 0 {
+		return
+	}
+	slices.SortFunc(r.fusing, func(a, b *Entity) int { return cmp.Compare(b.fuseSlot, a.fuseSlot) })
+	for _, e := range r.fusing {
+		if !e.gone && e.fuseSlot != 0 {
+			r.source.e = e
+			e.conf.Fuse(e)
+			if r.addsNew.Load() {
+				r.tieAdds()
+			}
+		}
+	}
+	r.source.e = nil
+	clear(r.fusing)
+	r.fusing = r.fusing[:0]
 }
 
 // countTicked records how many entities of r ticked this tick, players included, in the

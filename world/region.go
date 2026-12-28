@@ -187,6 +187,9 @@ type Region struct {
 	// flying are the entities with a Flight that tick this tick, in the order the chunks marked
 	// them (markActors); reused, empty between ticks.
 	flying []*Entity
+	// fusing are the entities with a Fuse that tick this tick (act); reused, empty between
+	// ticks.
+	fusing []*Entity
 	// marks counts the entities ever marked to tick (act), for Entity.actTurn.
 	marks uint64
 	// goneScratch is sweepRemoved's list of removed entities, reused.

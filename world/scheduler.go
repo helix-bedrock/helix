@@ -58,6 +58,8 @@ type Scheduler struct {
 	// (Region.flightOrder).
 	owners, flyers slotList
 	ticked         atomic.Int64
+	// fuses is the world's list of primed fuses, for the order they burn in (Region.burnFuses).
+	fuses slotList
 }
 
 // PanicHandler is told of a panic the world recovered: what was panicked with and the stack.

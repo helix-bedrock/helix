@@ -46,13 +46,14 @@ func (m *Minecart) light(fuse int32) bool {
 	}
 	m.lit, m.fuse = true, fuse
 	e := m.entity
+	e.Prime()
 	e.Send(actorData(e.RuntimeID(), protocol.EntityMetadata{
 		protocol.EntityDataKeyFlags: int64(m.flags()), protocol.EntityDataKeyFuseTime: m.fuse,
 	}))
 	return true
 }
 
-// burnFuse burns the fuse of a lit TNT cart and sets it off at the end, once everything has moved, as
+// burnFuse burns the fuse of a lit TNT cart and sets it off at the end, after the actors' ticks and before the projectiles fly, as
 // PrimedTNT.burn. As measured on BDS 1.26.70, it goes off at the bottom of the cart where the tick
 // began: one standing on stone breaks only the block below it, one that falls goes off before it lands.
 func (m *Minecart) burnFuse(e *world.Entity) {

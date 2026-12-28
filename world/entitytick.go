@@ -50,6 +50,9 @@ func (r *Region) act(e *Entity) {
 	if e.conf.Flight != nil {
 		r.flying = append(r.flying, e)
 	}
+	if e.conf.Fuse != nil {
+		r.fusing = append(r.fusing, e)
+	}
 }
 
 // tickActors runs every other entity's tick after the chunks' block ticks and block
@@ -93,7 +96,8 @@ func (r *Region) addThinker(e *Entity) {
 }
 
 // actInOrder runs the Input of the entities that tick this tick, the newest in the world first
-// whichever chunk they are in, then the Flight of those that have one, in the order they were
+// whichever chunk they are in, then the Fuse of the primed ones (burnFuses), then the Flight of
+// those that have one, in the order they were
 // marked in: chunk by chunk, and in a chunk the first to come into it first. Both measured on BDS
 // 1.26.70 (helix-bedrock/helix#63).
 func (r *Region) actInOrder() {
@@ -109,6 +113,7 @@ func (r *Region) actInOrder() {
 		}
 	}
 	r.source.e = nil
+	r.burnFuses()
 	r.flightOrder()
 	for _, e := range r.flying {
 		if !e.gone {

@@ -107,7 +107,7 @@ func (s *Host) SpawnTNT(w world.Place, feet mgl32.Vec3, fuse int32, owner *Playe
 func (t *PrimedTNT) config(uniqueID int64, runtimeID uint64, pos mgl32.Vec3, rot world.Rotation) world.EntityConfig {
 	return world.EntityConfig{
 		UniqueID: uniqueID, RuntimeID: runtimeID, Pos: pos, Rot: rot,
-		Owner: t, Spawn: t.spawnPackets, Move: t.movePacket, Think: t.think, Input: t.tick, Flight: t.burn, Save: t.saveEntity,
+		Owner: t, Spawn: t.spawnPackets, Move: t.movePacket, Think: t.think, Input: t.tick, Fuse: t.burn, Primed: true, Save: t.saveEntity,
 	}
 }
 
