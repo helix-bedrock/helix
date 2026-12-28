@@ -55,7 +55,8 @@ func (w *World) vanillaTicker(doFireTick bool) (*circuit.Ticker, error) {
 	eggs := egg.NewTurtleTicker(w.conf.Registry.Blocks, hostEggs{w}, coppers)
 	snifferEggs := egg.NewSnifferTicker(w.conf.Registry.Blocks, hostEggs{w}, eggs)
 	driedGhasts := egg.NewDriedGhastTicker(w.conf.Registry.Blocks, hostEggs{w}, snifferEggs)
-	frosted := liquid.NewFrostedIceTicker(w.conf.Registry.Blocks, hostIce{w}, driedGhasts)
+	frogSpawn := egg.NewFrogSpawnTicker(w.conf.Registry.Blocks, hostEggs{w}, driedGhasts)
+	frosted := liquid.NewFrostedIceTicker(w.conf.Registry.Blocks, hostIce{w}, frogSpawn)
 	dripping := drip.NewTicker(w.conf.Registry.Blocks, hostCauldrons{w}, hostDripstone{w: w, attached: attached}, frosted)
 	bubbles := bubble.NewTicker(w.conf.Registry.Blocks, dripping)
 	portals := portal.NewTicker(w.Portals, w.dimensionOf, bubbles)
@@ -306,6 +307,30 @@ func (e hostEggs) TickSnifferEgg(r *world.Region, pos cube.Pos, block uint32) {
 	if host := e.w.conf.Host(); host != nil {
 		host.TickSnifferEgg(r, pos, block)
 	}
+}
+
+// FrogSpawnLaid implements egg.FrogSpawnBlocks.
+func (e hostEggs) FrogSpawnLaid(r *world.Region, pos cube.Pos) {
+	if host := e.w.conf.Host(); host != nil {
+		host.FrogSpawnLaid(r, pos)
+	}
+}
+
+// FrogSpawnStays implements egg.FrogSpawnBlocks.
+func (e hostEggs) FrogSpawnStays(r *world.Region, pos cube.Pos, block uint32) bool {
+	return e.w.Farm.MayPlace(r, pos, block)
+}
+
+// HatchFrogSpawn implements egg.FrogSpawnBlocks.
+func (e hostEggs) HatchFrogSpawn(r *world.Region, pos cube.Pos, block uint32) {
+	if host := e.w.conf.Host(); host != nil {
+		host.HatchFrogSpawn(r, pos, block)
+	}
+}
+
+// BreakFrogSpawn implements egg.FrogSpawnBlocks.
+func (e hostEggs) BreakFrogSpawn(r *world.Region, pos cube.Pos, block uint32) {
+	e.w.fallBlock(r, pos, block)
 }
 
 // TickPortal is a nether portal block's random tick: the chance of a zombified piglin.

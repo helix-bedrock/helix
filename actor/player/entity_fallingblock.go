@@ -302,7 +302,7 @@ func (s *Host) slowedMove(r *world.Region, pos mgl32.Vec3, half float32, vel mgl
 	return slow.Take(vel)
 }
 
-func (f *FallingBlock) move(_ *world.Region, e *world.Entity) bool {
+func (f *FallingBlock) move(r *world.Region, e *world.Entity) bool {
 	if !f.next.ok {
 		f.think(e)
 	}
@@ -318,6 +318,7 @@ func (f *FallingBlock) move(_ *world.Region, e *world.Entity) bool {
 	if !e.Apply(world.Movement{Pos: pos, Rot: e.Rotation(), OnGround: onGround, Tick: e.Tick()}) {
 		f.vel = mgl32.Vec3{}
 	}
+	f.breakFrogSpawn(r, e.Position())
 	return onGround
 }
 

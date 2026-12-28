@@ -412,3 +412,63 @@ func (t *Projectile) entityProperties() protocol.EntityProperties {
 	}
 	return out
 }
+
+// Frogspawn, as BDS does it: put on water it is heard, it hatches tadpolesLeast tadpoles and up to
+// tadpolesMore-1 more, each half a block under its bottom and anywhere across it, and a falling block that comes
+// into it breaks it.
+const (
+	tadpolesLeast = 2
+	tadpolesMore  = 5
+	tadpoleSink   = 0.5
+)
+
+// FrogSpawnLaid implements egg.FrogSpawnBlocks. Runs: owner of the region.
+func (s *Host) FrogSpawnLaid(r *world.Region, pos cube.Pos) {
+	playSound(r, pos, soundEvent{name: packet.SoundEventLaySpawn, pos: blockVec(pos), extra: -1}, nil)
+}
+
+// HatchFrogSpawn implements egg.FrogSpawnBlocks. Runs: owner of the region.
+func (s *Host) HatchFrogSpawn(r *world.Region, pos cube.Pos, block uint32) {
+	playSound(r, pos, soundEvent{name: packet.SoundEventFrogspawnHatched, pos: blockVec(pos), extra: -1}, nil)
+	for range tadpolesLeast + r.Rand().IntN(tadpolesMore) {
+		levelEvent(r, pos, blockVec(pos), packet.LevelEventParticlesDestroyBlock, int32(s.reg.Blocks.Hash(block))) //nolint:gosec // hashes are sent as int32
+		at := blockVec(pos).Add(mgl32.Vec3{r.Rand().Float32(), -tadpoleSink, r.Rand().Float32()})
+		if baby, ok := s.newMob(entityname.Tadpole, at, 0, definition.InitBorn, ""); ok {
+			baby.m.SetPersistent()
+			baby.spawn(r, SpawnHatch)
+		}
+	}
+	s.clearFrogSpawn(r, pos)
+}
+
+// clearFrogSpawn takes frogspawn that hatched or was broken away.
+func (s *Host) clearFrogSpawn(r *world.Region, pos cube.Pos) {
+	if r.SetBlock(pos, 0, s.reg.Blocks.Air()) {
+		r.UpdateNeighbours(pos)
+	}
+	s.postBlockGameEvent(r, gameevent.BlockDestroy, pos, nil, 0, false)
+}
+
+// breakFrogSpawn breaks the frogspawn the falling block's box at pos is in. Runs: owner.
+func (f *FallingBlock) breakFrogSpawn(r *world.Region, pos mgl32.Vec3) {
+	lo, hi := cubeBox(pos, fallingHalf)
+	first, last := world.BlockAt(lo), world.BlockAt(hi)
+	for x := first[0]; x <= last[0]; x++ {
+		for z := first[2]; z <= last[2]; z++ {
+			for y := first[1]; y <= last[1]; y++ {
+				f.s.crushFrogSpawn(r, cube.Pos{x, y, z})
+			}
+		}
+	}
+}
+
+// crushFrogSpawn breaks the block at pos if it is frogspawn.
+func (s *Host) crushFrogSpawn(r *world.Region, at cube.Pos) {
+	b, ok := r.Block(at, 0)
+	if !ok || s.reg.Blocks.Name(b) != egg.FrogSpawnName {
+		return
+	}
+	playSound(r, at, soundEvent{name: packet.SoundEventFrogspawnBreak, pos: blockVec(at), extra: -1}, nil)
+	levelEvent(r, at, blockVec(at), packet.LevelEventParticlesDestroyBlock, int32(s.reg.Blocks.Hash(b))) //nolint:gosec // hashes are sent as int32
+	s.clearFrogSpawn(r, at)
+}
