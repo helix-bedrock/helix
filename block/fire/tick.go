@@ -247,9 +247,10 @@ func (t *Ticker) lightCampfire(r *world.Region, pos cube.Pos, block uint32) {
 
 // lavaTick is lava's random tick: with fire ticking on and open air or a lava-flammable
 // block above, ten tries at a block next to it (corners too); the first that lava lights
-// sets fire in the first empty block around it.
+// sets fire in the first empty block around it. The lava of a new chunk lights nothing while
+// the chunk works off what generation queued.
 func (t *Ticker) lavaTick(r *world.Region, pos cube.Pos) {
-	if !t.hasFire || !t.Rules().DoFireTick {
+	if !t.hasFire || !t.Rules().DoFireTick || r.InFirstTicks(pos) {
 		return
 	}
 	air := t.blocks.Air()

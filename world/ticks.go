@@ -295,15 +295,15 @@ func (r *Region) shiftTicks(n int64) {
 
 // runQueue runs the ticks of q due at now, at most maxQueuedTicks, in
 // order. A tick whose neighbourhood is not loaded is put back for the next
-// tick.
-func (r *Region) runQueue(c *Chunk, q *tickQueue, now int64) {
+// tick. It reports whether any tick ran.
+func (r *Region) runQueue(c *Chunk, q *tickQueue, now int64) (ran bool) {
 	if q.clock == now {
-		return
+		return false
 	}
 	q.clock = now
 	r.due = q.due(r.due[:0], now, maxQueuedTicks)
 	if len(r.due) == 0 {
-		return
+		return false
 	}
 	c.ticksDirty = true
 	around := r.loadedAround(c.pos)
@@ -314,7 +314,9 @@ func (r *Region) runQueue(c *Chunk, q *tickQueue, now int64) {
 		}
 		q.drop(t)
 		r.queuedTick(t.pos, t.block)
+		ran = true
 	}
+	return ran
 }
 
 // tickBlocks ticks every chunk in a player's simulation zone or held by a
@@ -386,6 +388,7 @@ func (r *Region) tickChunk(pos mcdb.ChunkPos, now, pass int64, speed int32) {
 		// post-process spawn before anything else ticks, then counts as done.
 		c.col.Finalisation = chunk.FinalisationDone
 		c.dirty = true
+		c.firstPasses = maxFirstPasses
 		if sp := r.d.conf.Spawner; sp != nil {
 			sp.PopulationSpawn(r, pos)
 			if c, ok = r.chunks[pos]; !ok {
@@ -405,7 +408,7 @@ func (r *Region) tickChunk(pos mcdb.ChunkPos, now, pass int64, speed int32) {
 	if !r.runPlannedTicks(c, pass, speed) {
 		r.randomTicks(c, speed)
 	}
-	r.runQueue(c, &c.ticks, now)
+	c.countFirstPass(r.runQueue(c, &c.ticks, now))
 	r.runQueue(c, &c.randomTicks, c.randomTicks.clock+int64(speed))
 	r.takeAdds(pos, false)
 	r.markActors(pos)
@@ -418,6 +421,29 @@ func (r *Region) tickChunk(pos mcdb.ChunkPos, now, pass int64, speed int32) {
 			sp.SpawnTick(r, pos)
 		}
 	}
+}
+
+// maxFirstPasses is how many times BDS runs a new chunk's tick queue in its first tick.
+const maxFirstPasses = 200
+
+// countFirstPass ends the first ticks of c once its tick queue has nothing waiting, or after
+// maxFirstPasses runs of it that did something, as ran says of the last.
+func (c *Chunk) countFirstPass(ran bool) {
+	switch {
+	case c.firstPasses == 0:
+	case c.ticks.size() == 0:
+		c.firstPasses = 0
+	case ran:
+		c.firstPasses--
+	}
+}
+
+// InFirstTicks reports whether the chunk of pos still works off the ticks generation queued in it,
+// and those they led to. BDS does all of that at once as a chunk first ticks, and holds back what
+// it would set off: lava lights no fire meanwhile. Runs: owner of the chunk.
+func (r *Region) InFirstTicks(pos cube.Pos) bool {
+	c, ok := r.chunks[chunkAt(pos)]
+	return ok && c.firstPasses > 0
 }
 
 // ChunkTicked reports whether the chunk at pos ticked in this region's current or previous

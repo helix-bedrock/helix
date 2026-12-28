@@ -222,6 +222,9 @@ type Chunk struct {
 	// mobs from mobsHere until that tick.
 	mobs      mobState
 	generated []GeneratedMob
+	// firstPasses is how many more runs of the tick queue count as the chunk's first ticks
+	// (Region.InFirstTicks), 0 once they are over.
+	firstPasses int
 	// blockEntities are the chunk's block entities, tickingEntities the
 	// positions of those that tick, in the order they came (shuffled each tick before use).
 	blockEntities   map[cube.Pos]BlockEntity
