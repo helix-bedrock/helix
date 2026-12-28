@@ -86,11 +86,9 @@ func (m *Mob) witherHead(head int) mgl32.Vec3 {
 }
 
 // witherBlast blows up at pos with the wither as the source: its eyes at the end of the charge-up
-// and of its death, as on BDS 1.26.70, its middle head when it lands; blocks break with mob griefing,
-// what is near is pushed but not hurt.
+// and of its death, as on BDS 1.26.70, its middle head when it lands; blocks break with mob griefing.
 func (m *Mob) witherBlast(r *world.Region, pos mgl32.Vec3) {
 	x := NewExplosion(pos, wither.BlastPower)
-	x.DamageScale = wither.BlastDamage
 	x.Source, x.Cause, x.Kind = m.entity, DamageEntityExplosion, ExplosionPlugin
 	x.BreaksBlocks = m.s.MobGriefing()
 	m.s.Explode(r, x)

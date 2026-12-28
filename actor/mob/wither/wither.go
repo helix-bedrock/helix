@@ -23,9 +23,6 @@ const (
 	DeathTicks = 200
 	// BlastPower is the power of its blasts: charged up, landed and dead.
 	BlastPower = 7
-	// BlastDamage scales the hurt of its own blasts: none, as measured on BDS 1.26.70, where neither
-	// the blast at the end of its charge-up nor the one it lands with hurts a cow 4 blocks away.
-	BlastDamage = 0
 	// Speed is the movement speed it has once its charge-up ends, over the one of its entity file.
 	Speed = 0.6
 	// EasyHealth is the share of its health it has on easy.
