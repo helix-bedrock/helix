@@ -10,6 +10,7 @@ import (
 	"github.com/helix-bedrock/helix/actor/mob"
 	"github.com/helix-bedrock/helix/actor/vehicle"
 	"github.com/helix-bedrock/helix/command"
+	"github.com/helix-bedrock/helix/game/gameevent"
 	"github.com/helix-bedrock/helix/game/ride"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
@@ -236,9 +237,17 @@ func (p *Player) sit(v seatOwner) bool {
 	p.vehicle = v
 	p.move.fall = 0
 	e := v.rideEntity()
+	p.s.mounted(e)
 	e.Send(&packet.SetActorLink{EntityLink: ride.Link(e.UniqueID(), p.uniqueID, protocol.EntityLinkRider)})
 	p.showSeat(true)
 	return true
+}
+
+// mounted plays the sound and posts the game event of something getting on what it now rides, before
+// its link is sent.
+func (s *Host) mounted(e *world.Entity) {
+	s.postEntityGameEvent(e.Region(), gameevent.EntityMount, e.Position(), e.Owner())
+	e.Send(soundEvent{name: packet.SoundEventMount, pos: e.Position(), extra: -1, entity: EntityTarget{e: e}.entityType(), actor: e.UniqueID()}.packet())
 }
 
 // StopRiding takes a command's target off what it rides and lands it beside; false when it

@@ -144,6 +144,7 @@ func (m *Mob) Linked(v *mob.Mob, rider behavior.ID, on bool) {
 	kind := byte(protocol.EntityLinkRemove)
 	if on {
 		kind = riderLinkKind(v, rider)
+		m.s.mounted(o.entity)
 	}
 	o.entity.Send(&packet.SetActorLink{EntityLink: ride.Link(o.entity.UniqueID(), int64(rider), kind)})
 }
