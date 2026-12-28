@@ -11,6 +11,7 @@ import (
 	"github.com/helix-bedrock/helix-data/itemname"
 	"github.com/helix-bedrock/helix/actor/mob"
 	"github.com/helix-bedrock/helix/game/gameevent"
+	"github.com/helix-bedrock/helix/game/item"
 	"github.com/helix-bedrock/helix/game/particle"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
@@ -212,11 +213,9 @@ func (s *Host) throwInteractLoot(r *world.Region, o *Mob, table string, up float
 // spawnInteractDrop throws out one item of an interaction's spawn_items at from: the item's
 // spawn speed plus the interaction's push.
 func (s *Host) spawnInteractDrop(r *world.Region, it ItemStack, from mgl32.Vec3) {
-	vel := mgl32.Vec3{
-		dropDrift(r) + (r.Rand().Float32()-r.Rand().Float32())*spawnPushSide,
-		dropUp + r.Rand().Float32()*spawnPushUp,
-		dropDrift(r) + (r.Rand().Float32()-r.Rand().Float32())*spawnPushSide,
-	}
+	vel := item.ScatterSpeed(r.Rand()).Add(mgl32.Vec3{
+		(r.Rand().Float32() - r.Rand().Float32()) * spawnPushSide, r.Rand().Float32() * spawnPushUp, (r.Rand().Float32() - r.Rand().Float32()) * spawnPushSide,
+	})
 	s.spawnItemFor(r, s.freshStack(it), from, vel, mobDropDelay, 0)
 }
 

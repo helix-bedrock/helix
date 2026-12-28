@@ -2,9 +2,11 @@ package item
 
 import (
 	"maps"
+	"math/rand/v2"
 	"slices"
 	"sync"
 
+	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix-data/data"
 	"github.com/helix-bedrock/world/nbtkey"
 )
@@ -113,4 +115,25 @@ func cloneTagValue(v any) any {
 		return append([]int64(nil), t...)
 	}
 	return v
+}
+
+const (
+	// scatterInset and scatterSpan are the least and the range of where in a block, on each axis, an item it drops appears.
+	scatterInset, scatterSpan = 0.15, 0.7
+	// scatterDrift is the range of a new item's speed to each side, in blocks a tick, half of it either way.
+	scatterDrift = 0.2
+	// scatterUp is a new item's speed up.
+	scatterUp = 0.2
+)
+
+// ScatterSpot is where in a block an item the block drops appears, rolled from rnd.
+func ScatterSpot(rnd *rand.Rand) mgl32.Vec3 {
+	at := func() float32 { return rnd.Float32()*scatterSpan + scatterInset }
+	return mgl32.Vec3{at(), at(), at()}
+}
+
+// ScatterSpeed is how a new item moves, rolled from rnd: a little to a side, and up.
+func ScatterSpeed(rnd *rand.Rand) mgl32.Vec3 {
+	side := func() float32 { return rnd.Float32()*scatterDrift - scatterDrift/2 }
+	return mgl32.Vec3{side(), scatterUp, side()}
 }

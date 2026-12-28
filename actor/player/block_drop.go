@@ -19,13 +19,7 @@ import (
 // BDS's numbers for items a broken block throws out, and the enchantments its drop
 // rules read from the tool.
 const (
-	dropInset      = 0.15
-	dropSpan       = 0.7
 	blockDropDelay = 10
-	// Every new item's speed, from BDS 1.26.60's ItemActor constructor:
-	// sideways r*0.2-0.1 on x and z, up 0.2.
-	dropDriftSpan = 0.2
-	dropUp        = 0.2
 )
 
 // minesEnchanted reports whether held's enchantments count when it breaks a block. Those of an
@@ -60,8 +54,8 @@ type BlockDrop struct {
 // random spot inside the block, with its usual delay. w is where it goes, whose generator is used.
 func NewBlockDrop(w world.Place, pos cube.Pos, s ItemStack) BlockDrop {
 	return BlockDrop{
-		Stack: s, Pos: blockVec(pos).Add(mgl32.Vec3{dropOffset(w), dropOffset(w), dropOffset(w)}),
-		Velocity: mgl32.Vec3{dropDrift(w), dropUp, dropDrift(w)}, PickupDelay: blockDropDelay,
+		Stack: s, Pos: blockVec(pos).Add(item.ScatterSpot(w.Rand())),
+		Velocity: item.ScatterSpeed(w.Rand()), PickupDelay: blockDropDelay,
 	}
 }
 
@@ -312,14 +306,4 @@ func (s *Host) throwDrops(r *world.Region, drops []BlockDrop) {
 			s.spawnItemFor(r, d.Stack, d.Pos, d.Velocity, d.PickupDelay, 0)
 		}
 	}
-}
-
-// dropOffset is where in a block, on one axis, a dropped item appears.
-func dropOffset(w world.Place) float32 {
-	return w.Rand().Float32()*dropSpan + dropInset
-}
-
-// dropDrift is how fast a dropped item starts to drift on one axis.
-func dropDrift(w world.Place) float32 {
-	return w.Rand().Float32()*dropDriftSpan - dropDriftSpan/2
 }

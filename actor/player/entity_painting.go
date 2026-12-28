@@ -10,6 +10,7 @@ import (
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix-data/data"
 	"github.com/helix-bedrock/helix/block/shape"
+	"github.com/helix-bedrock/helix/game/item"
 	"github.com/helix-bedrock/helix/server/plugin"
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/helix/world"
@@ -395,7 +396,7 @@ func (p *Painting) Break(r *world.Region, drops bool) {
 		levelEvent(r, at, pos, packet.LevelEventParticlesDestroyBlockNoSound, int32(p.s.reg.Blocks.Hash(planks))) //nolint:gosec // hashes are sent as int32
 	}
 	if drops && p.s.rules().DoEntityDrops {
-		p.s.spawnItemFor(r, ItemStack{Name: itemname.Painting, Count: 1}, pos.Add(mgl32.Vec3{0, paintingDropUp, 0}), mgl32.Vec3{dropDrift(r), dropUp, dropDrift(r)}, paintingDropDelay, 0)
+		p.s.spawnItemFor(r, ItemStack{Name: itemname.Painting, Count: 1}, pos.Add(mgl32.Vec3{0, paintingDropUp, 0}), item.ScatterSpeed(r.Rand()), paintingDropDelay, 0)
 	}
 	p.entity.Remove()
 }

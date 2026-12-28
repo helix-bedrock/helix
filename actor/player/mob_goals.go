@@ -3,12 +3,11 @@ package player
 import (
 	"math"
 
-	"github.com/go-gl/mathgl/mgl32"
-
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/helix-data/itemname"
 	"github.com/helix-bedrock/helix/actor/mob"
 	"github.com/helix-bedrock/helix/game/daytime"
+	"github.com/helix-bedrock/helix/game/item"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
@@ -129,7 +128,7 @@ func (m *Mob) DropLoot(_ *mob.Mob, table string, at behavior.Vec3, killed behavi
 				m.s.spawnMobDrop(r, it, pos)
 				continue
 			}
-			m.s.spawnItemFor(r, m.s.freshStack(it), pos, mgl32.Vec3{dropDrift(r), dropUp, dropDrift(r)}, pickupDelay, 0)
+			m.s.spawnItemFor(r, m.s.freshStack(it), pos, item.ScatterSpeed(r.Rand()), pickupDelay, 0)
 		}
 	}
 }
