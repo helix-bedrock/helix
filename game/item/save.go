@@ -23,6 +23,7 @@ func FromNBT(m map[string]any) Stack {
 	s.Tag = packItems(s.Tag)
 	s.upgrade(m)
 	s.fixAux()
+	s.addLoadedTag()
 	s.readStored()
 	for k, v := range m {
 		switch k {

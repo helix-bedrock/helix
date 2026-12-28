@@ -204,7 +204,7 @@ func (s *Host) blockItem(name string) ItemStack {
 	if it, ok := s.dropStack(0, loot.Stack{Name: name, Count: 1}); ok {
 		return it
 	}
-	return ItemStack{Name: name, Count: 1}
+	return item.New(name, 1, 0)
 }
 
 // dropStack turns a dropped stack into an item. A block item carries its block's
@@ -214,7 +214,7 @@ func (s *Host) dropStack(block uint32, d loot.Stack) (ItemStack, bool) {
 		return ItemStack{}, false
 	}
 	blocks := s.reg.Blocks
-	it := ItemStack{Name: d.Name, Count: uint8(min(d.Count, 255))} //nolint:gosec // bounded just here
+	it := item.New(d.Name, uint8(min(d.Count, 255)), 0) //nolint:gosec // bounded just here
 	if id, ok := blocks.Block(d.Name); ok {
 		if len(d.KeepStates) > 0 {
 			states := maps.Clone(blocks.States(id))
@@ -230,7 +230,7 @@ func (s *Host) dropStack(block uint32, d loot.Stack) (ItemStack, bool) {
 		it.Block = map[string]any{nbtkey.BlockName: blocks.Name(id), nbtkey.States: blocks.States(id), nbtkey.Version: blocks.Version(id)}
 	}
 	if d.CustomName != "" {
-		it.Tag = map[string]any{nbtkey.Display: map[string]any{nbtkey.Name: d.CustomName}}
+		it = it.WithTag(nbtkey.Display, map[string]any{nbtkey.Name: d.CustomName})
 	}
 	return it, true
 }

@@ -257,8 +257,8 @@ func (h *Host) FindXUID(xuid string) (*Player, bool) {
 	return playerWhere(h.Online(), func(p *Player) bool { return p.xuid == xuid })
 }
 
-// NewItem is a stack of an item by name ("apple" or "minecraft:apple"), with a block
-// item's block filled in; a tool's meta is its damage. It reports false for a name no item has, and for the
+// NewItem is a stack of an item by name ("apple" or "minecraft:apple"), made as BDS makes
+// it (item.New), with a block item's block filled in; a tool's meta is its damage. It reports false for a name no item has, and for the
 // block-only entries BDS lists without an item (double slabs, wall signs). Runs: anywhere.
 func (s *Host) NewItem(name string, count int, meta int16) (ItemStack, bool) {
 	name = identifier.Full(name)
@@ -266,7 +266,7 @@ func (s *Host) NewItem(name string, count int, meta int16) (ItemStack, bool) {
 	if !ok || t.MaxStack == 0 {
 		return ItemStack{}, false
 	}
-	it := ItemStack{Name: name, Count: uint8(min(max(count, 0), 255)), Meta: meta} //nolint:gosec // clamped
+	it := item.New(name, uint8(min(max(count, 0), 255)), meta) //nolint:gosec // clamped
 	// A block item carries its block as the creative inventory BDS sends has it; items
 	// named like a block that are not block items (doors, say) carry none.
 	for _, c := range s.reg.Creative.Packet().Items {

@@ -58,7 +58,7 @@ func handleBookEdit(p *Player, pk *packet.BookEdit) {
 	if _, ok := item.Pages(book.Tag); !ok {
 		return
 	}
-	book.Tag = cloneNBT(item.WithPages(book.Tag))
+	book.Tag = item.CloneTag(item.WithPages(book.Tag))
 	switch pk.ActionType {
 	case packet.BookActionReplacePage:
 		item.ReplacePage(book.Tag, int(pk.PageNumber), pk.Text, pk.PhotoName)

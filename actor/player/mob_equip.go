@@ -265,11 +265,12 @@ func (s *Host) lootStacks(d loot.Drop) []ItemStack {
 	if _, ok := s.reg.Items.ByName(d.Name); !ok || d.Count <= 0 {
 		return nil
 	}
-	it := ItemStack{Name: d.Name, Count: 1}
+	it := item.New(d.Name, 1, 0)
 	if d.Smelt {
 		if r := s.Recipes().Smelt(crafting.BlockFurnace, s.craftItem(it)); r != nil && len(r.Output) > 0 {
 			if out := item.FromNetwork(s.reg, r.Output[0]); !out.Empty() {
-				it = ItemStack{Name: out.Name, Meta: out.Meta, Count: 1, Block: out.Block}
+				it = item.New(out.Name, 1, out.Meta)
+				it.Block = out.Block
 			}
 		}
 	}

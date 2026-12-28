@@ -107,3 +107,71 @@ const (
 	// EnchantBreach makes armour take off less of a mace's hit.
 	EnchantBreach = item.EnchantBreach
 )
+
+// ItemStack is a stack of items the server holds, [item.Stack]. The client only ever sees
+// copies; what it says it holds is never read back.
+type ItemStack = item.Stack
+
+// EnchantLevel is an enchantment and its level on an item, [item.Enchant].
+type EnchantLevel = item.Enchant
+
+// ItemContents stores big contents of items on their own, [item.Store].
+type ItemContents = item.Store
+
+// ItemLock is how an item is locked, [item.Lock].
+type ItemLock = item.Lock
+
+// The item locks.
+const (
+	// ItemUnlocked is no lock.
+	ItemUnlocked = item.Unlocked
+	// ItemLockedInSlot keeps the item in its slot.
+	ItemLockedInSlot = item.LockedInSlot
+	// ItemLockedInInventory keeps the item in the player's own slots.
+	ItemLockedInInventory = item.LockedInInventory
+)
+
+// loadedItem is a saved item read back with a network ID, its big contents handed to the
+// writer. Every holder of items loads through it.
+func (s *Host) loadedItem(m map[string]any) ItemStack {
+	st := withID(item.FromNBT(m), s.nextStackID)
+	s.held.OffloadStack(st)
+	return st
+}
+
+// withID gives a stack that is not empty a new network ID from ids.
+func withID(s ItemStack, ids func() int32) ItemStack {
+	if !s.Empty() {
+		s.NetID = ids()
+	}
+	return s
+}
+
+// freshStack gives a stack a new network ID, or clears it if it is empty.
+func (s *Host) freshStack(it ItemStack) ItemStack {
+	if it.Empty() {
+		return ItemStack{}
+	}
+	it.NetID = s.nextStackID()
+	return it
+}
+
+// cloneTag copies a tag so a change does not reach other copies of the stack.
+func cloneTag(tag map[string]any) map[string]any {
+	out := make(map[string]any, len(tag)+1)
+	for k, v := range tag {
+		out[k] = v
+	}
+	return out
+}
+
+// splitOne is one item of s as a stack of its own. Its tags are copied, not shared: the
+// item left in the hand is worn and renamed in place, and that must not change the one on
+// the stand.
+func splitOne(s ItemStack) ItemStack {
+	s.Count = 1
+	if s.Tag != nil {
+		s.Tag = item.CloneTag(s.Tag)
+	}
+	return s
+}
