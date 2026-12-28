@@ -73,7 +73,7 @@ func (p *Player) commandHurt(amount float32, cause DamageCause, by command.Targe
 }
 
 // hurtEntity is /damage on an entity other than a player: mobs, vehicles and what one hit
-// breaks. Items, orbs, arrows and lit TNT take none.
+// breaks. Orbs, arrows and lit TNT take none.
 func hurtEntity(r *world.Region, e *world.Entity, amount float32, cause DamageCause, by command.Target) bool {
 	attacker, m := attackerOn(r, by)
 	switch o := e.Owner().(type) {
@@ -85,6 +85,10 @@ func hurtEntity(r *world.Region, e *world.Entity, amount float32, cause DamageCa
 		o.Hurt(r, amount, attacker)
 	case *EndCrystal:
 		o.Hurt(amount, attacker) // even no damage sets it off
+	case *ItemActor:
+		// As on BDS it is hurt, and the command says that it failed.
+		o.loseHealth(e, amount)
+		return false
 	case *Painting:
 		return o.Hurt(r, attacker)
 	case *Cushion:
