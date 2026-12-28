@@ -167,9 +167,9 @@ const (
 	AttachMouth
 )
 
-// The drop point every actor starts with: under the eyes and ahead of them, turned with the yaw.
+// The drop point every actor starts with: under the head point and ahead of it, turned with the yaw.
 const (
-	// attachDropDown is how far the drop point is under the eyes.
+	// attachDropDown is how far the drop point is under the head point.
 	attachDropDown = 0.2
 	// attachDropAhead is how far it is ahead of them.
 	attachDropAhead = 0.15
@@ -195,8 +195,8 @@ func (p *Player) AttachPos(a AttachPoint) mgl32.Vec3 {
 		return p.bodyCenter()
 	}
 	eyes := p.EyePosition()
-	if a == AttachHead {
-		eyes[1] -= playerHeadDrop
+	if a == AttachHead || a == AttachDrop {
+		eyes[1] -= playerHeadDrop // the drop point hangs from the head point, as a mob's does
 	}
 	if a != AttachDrop {
 		return eyes
