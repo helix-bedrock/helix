@@ -71,6 +71,20 @@ func (g *global) close() {
 	<-g.done
 }
 
+// HoldClock stops what the Host does beside the regions' ticks (sleeping, weather, the players' list) until release is
+// called, once; tick, nil when there is nothing to do, runs one tick of it meanwhile, after the regions' (world.Tick), as /playback does. Hold the
+// dimensions first, as a console command does. False once the server stops. Never from a region.
+func (s *Host) HoldClock() (tick, release func(), ok bool) {
+	in, out := make(chan struct{}), make(chan struct{})
+	s.global.run(func() { close(in); <-out })
+	select {
+	case <-in:
+		return s.global.tick, func() { close(out) }, true
+	case <-s.global.done:
+		return nil, nil, false
+	}
+}
+
 func (g *global) loop() {
 	defer close(g.done)
 	defer func() {

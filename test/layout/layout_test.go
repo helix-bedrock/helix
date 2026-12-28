@@ -68,7 +68,7 @@ var layers = []struct {
 	// 2 tables frozen at boot
 	{"game/item", 2}, {"game/container", 2}, {"game/trade", 2}, {"server/registry", 2}, {"internal/regtest", 2},
 	// 1 values: never import world or the registry
-	{"game/*", 1}, {"command", 1}, {"server/*", 1}, {"debug/memwatch", 1}, {"internal/inside", 1}, {"internal/nbtnum", 1}, {"internal/alloctest", 1}, {"internal/testwait", 1},
+	{"game/*", 1}, {"command", 1}, {"server/*", 1}, {"debug/memwatch", 1}, {"debug/playback/image", 1}, {"internal/inside", 1}, {"internal/nbtnum", 1}, {"internal/alloctest", 1}, {"internal/testwait", 1},
 }
 
 // layerOf returns the layer of package dir (slash path from the repo root), or 0 if none fits.

@@ -98,7 +98,7 @@ removed, never grow or be added. Fix what you touch.
   9 `cmd/*`, `debug/sim`, `test`; 8 root; 7 `command/vanilla`, `server/chat`, `game/endfight`, `world/open`; 6 `actor/player`;
   5 `actor/mob`, `debug/view`; 4 `block/*`, `game/{portal,ride,village,weather,worldmap,structure}`,
   `actor/{vehicle,projectile}`; 3 `world`, `world/generator`, `world/level`; 2 `server/registry`, `game/item`; 1 the rest of `game/*`,
-  `command`, `server/*`, `debug/memwatch`, `internal/inside`, `internal/nbtnum`, `internal/alloctest` (these never import `world` or the registry). A new
+  `command`, `server/*`, `debug/memwatch`, `debug/playback/image`, `internal/inside`, `internal/nbtnum`, `internal/alloctest` (these never import `world` or the registry). A new
   package goes into the table in `test/layout/layout_test.go` on purpose.
 - **Rules below, actors above.** Code that needs only blocks, numbers and `world` does not go
   into `player`: it goes into (or becomes) a small package below and `player` holds its state as

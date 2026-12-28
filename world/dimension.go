@@ -54,11 +54,11 @@ const (
 // by them. Its methods are safe for use by many goroutines at once.
 type Dimension struct {
 	conf     Config
-	log      *slog.Logger
+	log      *slog.Logger `image:"-"`
 	r        cube.Range
-	pool     *pool
-	cache    *netCache
-	light    *lightTable
+	pool     *pool       `image:"-"`
+	cache    *netCache   `image:"-"`
+	light    *lightTable `image:"-"`
 	sched    *Scheduler
 	ownSched bool
 	// areas are the declared areas: spawn points and maps (areahold.go).
@@ -86,7 +86,7 @@ type Dimension struct {
 	settled bool
 	// held keeps regions from starting a tick (Hold); heldBack are those that were due.
 	held     bool
-	heldBack []*Region
+	heldBack []*Region `image:"-"`
 	// ticked are the chunks that ticked since the dimension opened (edge.go).
 	ticked tickedChunks
 
@@ -137,7 +137,7 @@ type Dimension struct {
 	unsavedWait  time.Duration
 
 	// saves are Config.PlayerSaves, or the dimension's own.
-	saves    *PlayerSaves
+	saves    *PlayerSaves `image:"-"`
 	ownSaves bool
 
 	closeOnce sync.Once

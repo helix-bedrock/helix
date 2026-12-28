@@ -184,7 +184,7 @@ type Host struct {
 	onEndCrystalHurt   func(r *world.Region, c FoundCrystal, by *Player)
 	// endLand is HostConfig.EndLand.
 	endLand     func(chunkX, chunkZ int32) bool
-	playerStore mcdb.PlayerStore
+	playerStore mcdb.PlayerStore `image:"-"`
 	// held moves big contents of items to disk; nil without HostConfig.Items.
 	held  *item.Writer
 	level Level
@@ -211,7 +211,7 @@ type Host struct {
 	// commands are the server's commands, shared with the Setup they were registered on.
 	commands *command.Manager
 	game     *gameplay
-	global   *global
+	global   *global `image:"-"`
 	// connections works out the arms of fences and the like as they are placed.
 	connections *connect.Table
 	// attach is what holds torches, lanterns and ladders.

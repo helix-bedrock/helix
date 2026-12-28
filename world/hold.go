@@ -2,6 +2,7 @@ package world
 
 import (
 	"slices"
+	"time"
 
 	"github.com/helix-bedrock/world/mcdb"
 )
@@ -95,3 +96,28 @@ func (h *Held) RegionAt(pos mcdb.ChunkPos) (*Region, bool) {
 
 // Holds reports whether r is one of the regions held.
 func (h *Held) Holds(r *Region) bool { return slices.Contains(h.regions, r) }
+
+// Tick runs one world tick of the dimensions held, on this goroutine: their regions tick one after the other, by
+// dimension and then in the order they were made, so that the same world runs the same way every time, which regions
+// ticking side by side do not promise. It is how /playback records and runs a recording again. The world stays held
+// and its clock stands at the tick run; it is frozen when it is released, and Unfreeze lets it go on by itself. A
+// region whose tick panics is reported to the panic handler. Regions keep their borders until the release.
+func Tick(held ...*Held) {
+	if len(held) == 0 {
+		return
+	}
+	held[0].d.sched.tickOnce()
+	for _, h := range held {
+		for _, r := range h.regions {
+			h.d.guarded(r.tick)
+		}
+	}
+}
+
+// tickOnce lets every part of the frozen world run one tick more, whatever the time is.
+func (s *Scheduler) tickOnce() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	now := s.halt()
+	s.clock.Store(&tickClock{tick: now + 1, start: time.Now(), length: s.TickLength(), gated: true, floor: now})
+}
