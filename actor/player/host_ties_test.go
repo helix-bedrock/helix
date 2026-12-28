@@ -7,6 +7,7 @@ import (
 
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix/internal/testwait"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
@@ -70,7 +71,7 @@ func TestMovedItemsAreSavedTogether(t *testing.T) {
 	d.Add(p.entity)
 	select {
 	case <-done:
-	case <-time.After(time.Minute):
+	case <-time.After(testwait.Limit):
 		t.Fatal("the player never acted")
 	}
 	for i, a := range acts {

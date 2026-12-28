@@ -12,6 +12,7 @@ import (
 	"github.com/helix-bedrock/helix/internal/inside"
 	"github.com/helix-bedrock/helix/internal/regiontest"
 	"github.com/helix-bedrock/helix/internal/regtest"
+	"github.com/helix-bedrock/helix/internal/testwait"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
@@ -42,11 +43,11 @@ func TestViewerAndSave(t *testing.T) {
 	v.Move(mcdb.ChunkPos{0, 0}, radius)
 	select {
 	case <-v.Ready():
-	case <-time.After(time.Minute):
+	case <-time.After(testwait.Limit):
 		t.Fatal("simulation zone never sent")
 	}
 	// The whole view arrives within a few ticks.
-	deadline := time.Now().Add(time.Minute)
+	deadline := time.Now().Add(testwait.Limit)
 	want := len(world.InsideView(inside.Open(), mcdb.ChunkPos{}, radius))
 	for {
 		mu.Lock()
@@ -249,7 +250,7 @@ func TestEntities(t *testing.T) {
 		if r == nil {
 			t.Error("b had no region while its removal ran")
 		}
-	case <-time.After(time.Minute):
+	case <-time.After(testwait.Limit):
 		t.Fatal("b never removed")
 	}
 	// Once removed, b is in no region: nothing that still holds it finds it where it was.
@@ -281,7 +282,7 @@ func TestEntityHandOff(t *testing.T) {
 	for _, v := range []*world.Viewer{va, vb} {
 		select {
 		case <-v.Ready():
-		case <-time.After(time.Minute):
+		case <-time.After(testwait.Limit):
 			t.Fatal("zone never loaded")
 		}
 	}
@@ -315,7 +316,7 @@ func TestEntityHandOff(t *testing.T) {
 	vb.Close()
 	select {
 	case <-unloaded:
-	case <-time.After(time.Minute):
+	case <-time.After(testwait.Limit):
 		t.Fatal("the mob never unloaded with its chunk")
 	}
 }

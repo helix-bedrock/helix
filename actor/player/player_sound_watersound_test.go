@@ -9,6 +9,7 @@ import (
 	"github.com/helix-bedrock/helix/actor/mob"
 	"github.com/helix-bedrock/helix/internal/regiontest"
 	"github.com/helix-bedrock/helix/internal/regtest"
+	"github.com/helix-bedrock/helix/internal/testwait"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/mcdb"
@@ -85,7 +86,7 @@ func TestWaterSounds(t *testing.T) {
 		})
 		select {
 		case <-done:
-		case <-time.After(time.Minute):
+		case <-time.After(testwait.Limit):
 			t.Fatal("region never ran")
 		}
 		deadline := time.Now().Add(5 * time.Second)

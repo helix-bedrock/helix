@@ -9,6 +9,7 @@ import (
 
 	"github.com/helix-bedrock/helix/internal/regiontest"
 	"github.com/helix-bedrock/helix/internal/regtest"
+	"github.com/helix-bedrock/helix/internal/testwait"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
@@ -104,7 +105,7 @@ func TestAddedEntityFirstTick(t *testing.T) {
 	})
 	select {
 	case <-done:
-	case <-time.After(time.Minute):
+	case <-time.After(testwait.Limit):
 		t.Fatal("the entities never ticked")
 	}
 	regiontest.Run(d, mcdb.ChunkPos{}, func(*world.Region) {

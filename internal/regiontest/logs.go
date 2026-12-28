@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/helix-bedrock/helix/internal/testwait"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
@@ -103,7 +104,7 @@ func WaitZone(tb testing.TB, v *world.Viewer) {
 	tb.Helper()
 	select {
 	case <-v.Ready():
-	case <-time.After(2 * time.Minute):
+	case <-time.After(testwait.Limit):
 		tb.Fatal("zone never loaded")
 	}
 }

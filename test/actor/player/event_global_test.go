@@ -15,6 +15,7 @@ import (
 	"github.com/helix-bedrock/helix/internal/playertest"
 	"github.com/helix-bedrock/helix/internal/regiontest"
 	"github.com/helix-bedrock/helix/internal/regtest"
+	"github.com/helix-bedrock/helix/internal/testwait"
 	"github.com/helix-bedrock/helix/server/plugin"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
@@ -255,7 +256,7 @@ func TestGlobalFromRegion(t *testing.T) {
 			if c != want {
 				t.Fatalf("call %+v, want %+v", c, want)
 			}
-		case <-time.After(time.Minute):
+		case <-time.After(testwait.Limit):
 			t.Fatalf("no call of %s", want.who)
 		}
 	}

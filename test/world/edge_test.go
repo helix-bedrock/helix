@@ -12,6 +12,7 @@ import (
 	"github.com/helix-bedrock/helix/internal/inside"
 	"github.com/helix-bedrock/helix/internal/regiontest"
 	"github.com/helix-bedrock/helix/internal/regtest"
+	"github.com/helix-bedrock/helix/internal/testwait"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/chunk"
@@ -90,7 +91,7 @@ func TestSimulationEdge(t *testing.T) {
 	at(0, true, false, 1)
 	// The ring is every chunk beside the zone, in the view, and nothing more.
 	held := heldChunks(d.SimulationDistance(), radius)
-	for deadline := time.Now().Add(time.Minute); regiontest.LoadedChunks(d) != len(held); time.Sleep(10 * time.Millisecond) {
+	for deadline := time.Now().Add(testwait.Limit); regiontest.LoadedChunks(d) != len(held); time.Sleep(10 * time.Millisecond) {
 		if time.Now().After(deadline) {
 			t.Fatalf("%d chunks loaded, want the zone and its ring, %d:%s", regiontest.LoadedChunks(d), len(held), d.Inside(inside.Open()).Report(v, held))
 		}

@@ -8,6 +8,7 @@ import (
 
 	"github.com/helix-bedrock/helix-data/entityname"
 	"github.com/helix-bedrock/helix/command"
+	"github.com/helix-bedrock/helix/internal/testwait"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
 	"github.com/helix-bedrock/world/mcdb"
@@ -52,7 +53,7 @@ func cowsOf(p *Player, r *world.Region, args ...command.SelectorArg) []EntityTar
 func eventually(t *testing.T, d *world.Dimension, what string, cond func(r *world.Region) bool) {
 	t.Helper()
 	ok := false
-	for end := time.Now().Add(20 * time.Second); !ok && time.Now().Before(end); {
+	for end := time.Now().Add(testwait.Limit); !ok && time.Now().Before(end); {
 		onRegion(d, func(r *world.Region) { ok = cond(r) })
 	}
 	if !ok {

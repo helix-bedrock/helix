@@ -17,6 +17,7 @@ import (
 	"github.com/helix-bedrock/helix/actor/player"
 	"github.com/helix-bedrock/helix/command"
 	"github.com/helix-bedrock/helix/internal/servertest"
+	"github.com/helix-bedrock/helix/internal/testwait"
 	"github.com/helix-bedrock/helix/server/plugin"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/mcdb"
@@ -92,7 +93,7 @@ func explode(t *testing.T, s *helix.Server) {
 	})
 	select {
 	case <-done:
-	case <-time.After(time.Minute):
+	case <-time.After(testwait.Limit):
 		t.Fatal("the region did not run")
 	}
 }

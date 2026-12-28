@@ -11,6 +11,7 @@ import (
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix/internal/regiontest"
 	"github.com/helix-bedrock/helix/internal/regtest"
+	"github.com/helix-bedrock/helix/internal/testwait"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/nbt"
 	"github.com/helix-bedrock/world/chunk"
@@ -73,7 +74,7 @@ func TestLinkEndGateway(t *testing.T) {
 	var outer cube.Pos
 	select {
 	case outer = <-done:
-	case <-time.After(time.Minute):
+	case <-time.After(testwait.Limit):
 		t.Fatal("link never finished")
 	}
 	if want := (cube.Pos{1280, 85, 0}); outer != want {
@@ -112,7 +113,7 @@ func waitArrival(t *testing.T, d *world.Dimension, e *world.Entity, to mgl32.Vec
 	t.Helper()
 	var arrived atomic.Bool
 	var last atomic.Pointer[mgl32.Vec3]
-	for deadline := time.Now().Add(time.Minute); !arrived.Load(); time.Sleep(20 * time.Millisecond) {
+	for deadline := time.Now().Add(testwait.Limit); !arrived.Load(); time.Sleep(20 * time.Millisecond) {
 		if time.Now().After(deadline) {
 			t.Fatalf("not at %v in time, last seen in its region at %v", to, last.Load())
 		}
@@ -161,7 +162,7 @@ func TestLinkRingGateway(t *testing.T) {
 		if !ok {
 			t.Fatal("link failed")
 		}
-	case <-time.After(time.Minute):
+	case <-time.After(testwait.Limit):
 		t.Fatal("link never finished")
 	}
 	regiontest.Run(d, chunkAt(at), func(r *world.Region) {
@@ -201,10 +202,6 @@ func TestGatewayUnloadedExit(t *testing.T) {
 	})
 }
 
-// gatewayWait is how long TestVerifyEndGateway waits for each move of an exit: it makes many chunks for one, which
-// takes long on a slow computer.
-const gatewayWait = time.Minute
-
 // TestVerifyEndGateway checks exits as a load does: one on firm ground stays, one in the
 // air gets an island built at it and moves onto its top, and a near-origin exit never
 // checked moves out on the gateway's heading.
@@ -225,7 +222,7 @@ func TestVerifyEndGateway(t *testing.T) {
 		gAir.SetExit(r, air, inAir)
 	})
 	p.s.VerifyEndGateway(air, inAir, false)
-	deadline := time.Now().Add(gatewayWait)
+	deadline := time.Now().Add(testwait.Limit)
 	for {
 		var exit cube.Pos
 		runIn(t, d, func(*world.Region) { exit = gAir.exit })
@@ -258,7 +255,7 @@ func TestVerifyEndGateway(t *testing.T) {
 
 	// With no land the heading walks out to 1280 blocks: 905, 905 on the diagonal.
 	p.s.VerifyEndGateway(firm, cube.Pos{12, -1, 12}, true)
-	deadline = time.Now().Add(gatewayWait)
+	deadline = time.Now().Add(testwait.Limit)
 	for {
 		var exit cube.Pos
 		runIn(t, d, func(*world.Region) { exit = gFirm.exit })

@@ -4,6 +4,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/helix-bedrock/helix/internal/testwait"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
@@ -52,7 +53,7 @@ func TestCrackFollowsBreaking(t *testing.T) {
 	watcher.Move(mcdb.ChunkPos{}, 2)
 	select {
 	case <-watcher.Ready():
-	case <-time.After(time.Minute):
+	case <-time.After(testwait.Limit):
 		t.Fatal("watcher never got its chunks")
 	}
 	a, b, c := cube.Pos{3, 0, 4}, cube.Pos{4, 0, 4}, cube.Pos{5, 0, 4}

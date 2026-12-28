@@ -12,6 +12,7 @@ import (
 
 	"github.com/helix-bedrock/helix/internal/regiontest"
 	"github.com/helix-bedrock/helix/internal/regtest"
+	"github.com/helix-bedrock/helix/internal/testwait"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
@@ -124,7 +125,7 @@ func TestTickFreezeStepSprint(t *testing.T) {
 	var res world.SprintResult
 	select {
 	case res = <-done:
-	case <-time.After(30 * time.Second):
+	case <-time.After(testwait.Limit):
 		t.Fatal("the sprint did not end")
 	}
 	if !res.Complete || res.Ticks != sprint || res.Ran != sprint || !res.Frozen || res.TPS() <= world.MaxTPS {
@@ -383,7 +384,7 @@ func TestFrozenKeepsRiddenTicking(t *testing.T) {
 	// The zone holds the chunk only now: an entity added before leaves with it.
 	select {
 	case <-v.Ready():
-	case <-time.After(time.Minute):
+	case <-time.After(testwait.Limit):
 		t.Fatal("the zone never loaded")
 	}
 	var mu sync.Mutex

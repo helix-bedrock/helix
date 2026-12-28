@@ -12,6 +12,7 @@ import (
 	"github.com/helix-bedrock/helix/block/shape"
 	"github.com/helix-bedrock/helix/internal/inside"
 	"github.com/helix-bedrock/helix/internal/regiontest"
+	"github.com/helix-bedrock/helix/internal/testwait"
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
@@ -47,7 +48,7 @@ func inRegion(t *testing.T, fn func(reg *registry.Registry, r *world.Region)) {
 	v.Move(mcdb.ChunkPos{}, 2)
 	select {
 	case <-v.Ready():
-	case <-time.After(time.Minute):
+	case <-time.After(testwait.Limit):
 		t.Fatal("zone never loaded")
 	}
 	regiontest.Run(d, mcdb.ChunkPos{}, func(r *world.Region) {

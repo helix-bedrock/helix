@@ -11,6 +11,7 @@ import (
 	"github.com/helix-bedrock/helix/internal/playertest"
 	"github.com/helix-bedrock/helix/internal/regiontest"
 	"github.com/helix-bedrock/helix/internal/regtest"
+	"github.com/helix-bedrock/helix/internal/testwait"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/mcdb"
 )
@@ -82,7 +83,7 @@ func TestLeaveApart(t *testing.T) {
 			})
 			select {
 			case <-done:
-			case <-time.After(time.Minute):
+			case <-time.After(testwait.Limit):
 				t.Error("the vehicle's region never ran")
 			}
 		}, false},

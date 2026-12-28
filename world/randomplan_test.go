@@ -10,6 +10,8 @@ import (
 	"github.com/helix-bedrock/world/mcdb"
 
 	"github.com/helix-bedrock/helix-data/blockname"
+
+	"github.com/helix-bedrock/helix/internal/testwait"
 )
 
 // TestPlannedRandomTicksMatch checks that random ticks planned on several goroutines run the
@@ -26,7 +28,7 @@ func TestPlannedRandomTicksMatch(t *testing.T) {
 	v.Move(mcdb.ChunkPos{}, 2)
 	select {
 	case <-v.Ready():
-	case <-time.After(time.Minute):
+	case <-time.After(testwait.Limit):
 		t.Fatal("zone never loaded")
 	}
 	stone, _ := reg.Blocks.Block(blockname.Stone)

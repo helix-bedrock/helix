@@ -5,6 +5,8 @@ import (
 	"time"
 
 	"github.com/helix-bedrock/world/mcdb"
+
+	"github.com/helix-bedrock/helix/internal/testwait"
 )
 
 // A region waiting for a chunk whose section another region claimed first, as one RunAt
@@ -29,7 +31,7 @@ func TestMergeRunsWorkForLoadedChunk(t *testing.T) {
 	d.mu.Unlock()
 	select {
 	case <-ran:
-	case <-time.After(time.Minute):
+	case <-time.After(testwait.Limit):
 		t.Fatal("the work waiting for a chunk the merge brought in loaded never ran")
 	}
 	// A region's count is published at the end of its tick, so the merged region shows the

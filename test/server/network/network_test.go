@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/helix-bedrock/helix/internal/testwait"
 	"github.com/helix-bedrock/helix/server/network"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/conn"
@@ -147,7 +148,7 @@ func accept(t *testing.T, l *network.Listener) *network.Conn {
 	select {
 	case c := <-got:
 		return c
-	case <-time.After(time.Minute):
+	case <-time.After(testwait.Limit):
 		t.Fatal("login never finished")
 		return nil
 	}
@@ -228,7 +229,7 @@ func TestSilentClientTimesOut(t *testing.T) {
 		if err == nil {
 			t.Fatal("silent client got a packet")
 		}
-	case <-time.After(time.Minute):
+	case <-time.After(testwait.Limit):
 		t.Fatal("silent client was never dropped")
 	}
 }

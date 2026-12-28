@@ -7,6 +7,7 @@ import (
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/entity/definition"
 	"github.com/helix-bedrock/helix-data/entityname"
+	"github.com/helix-bedrock/helix/internal/testwait"
 	"github.com/helix-bedrock/helix/world"
 )
 
@@ -31,7 +32,7 @@ func TestRunEntityEvent(t *testing.T) {
 	if cow == nil {
 		t.Fatal("no cow")
 	}
-	for end := time.Now().Add(time.Minute); cow.entity.Region() == nil; time.Sleep(10 * time.Millisecond) {
+	for end := time.Now().Add(testwait.Limit); cow.entity.Region() == nil; time.Sleep(10 * time.Millisecond) {
 		if time.Now().After(end) {
 			t.Fatal("the cow never reached a region")
 		}

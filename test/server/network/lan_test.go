@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/helix-bedrock/helix/internal/inside"
+	"github.com/helix-bedrock/helix/internal/testwait"
 	"github.com/helix-bedrock/helix/server/network"
 	"github.com/helix-bedrock/nethernet"
 	"github.com/helix-bedrock/nethernet/discovery"
@@ -53,7 +54,7 @@ func TestLANFindAndJoin(t *testing.T) {
 
 	var id uint64
 	var data discovery.ServerData
-	deadline := time.Now().Add(time.Minute)
+	deadline := time.Now().Add(testwait.Limit)
 	for id == 0 {
 		if time.Now().After(deadline) {
 			t.Fatal("the server did not answer")

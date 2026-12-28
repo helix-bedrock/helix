@@ -13,6 +13,7 @@ import (
 	"github.com/helix-bedrock/helix"
 	"github.com/helix-bedrock/helix/actor/player"
 	"github.com/helix-bedrock/helix/debug/sim"
+	"github.com/helix-bedrock/helix/internal/testwait"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
@@ -126,7 +127,7 @@ func TestPluginsWithPlayer(t *testing.T) {
 
 func eventually(t *testing.T, what string, ok func() bool) {
 	t.Helper()
-	for end := time.Now().Add(time.Minute); !ok(); time.Sleep(10 * time.Millisecond) {
+	for end := time.Now().Add(testwait.Limit); !ok(); time.Sleep(10 * time.Millisecond) {
 		if time.Now().After(end) {
 			t.Fatalf("waited too long for %s", what)
 		}

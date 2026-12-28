@@ -18,6 +18,7 @@ import (
 	"github.com/helix-bedrock/world/mcdb"
 
 	"github.com/helix-bedrock/helix/internal/regtest"
+	"github.com/helix-bedrock/helix/internal/testwait"
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/helix/world"
 )
@@ -132,18 +133,14 @@ const (
 	surfaceFrom, surfaceTo = 100, -64
 )
 
-const (
-	// pollEvery is how often Poll looks.
-	pollEvery = 10 * time.Millisecond
-	// pollFor is how long Poll goes on.
-	pollFor = time.Minute
-)
+// pollEvery is how often Poll looks.
+const pollEvery = 10 * time.Millisecond
 
 // Poll waits until cond holds, at the world's own pace, and ends the test when it does not within
-// a minute. For what the world's ticks do, Wait is faster and misses none of them.
+// testwait.Limit. For what the world's ticks do, Wait is faster and misses none of them.
 func Poll(tb testing.TB, what string, cond func() bool) {
 	tb.Helper()
-	for deadline := time.Now().Add(pollFor); !cond(); time.Sleep(pollEvery) {
+	for deadline := time.Now().Add(testwait.Limit); !cond(); time.Sleep(pollEvery) {
 		if time.Now().After(deadline) {
 			tb.Fatalf("timed out waiting for %s", what)
 		}
@@ -167,13 +164,6 @@ func Run(d *world.Dimension, pos mcdb.ChunkPos, fn func(r *world.Region)) {
 	}
 }
 
-const (
-	// waitLimit is how long Wait waits at most, not counting the time the whole machine stands still.
-	waitLimit = 2 * time.Minute
-	// waitLook is how often it looks at the clock.
-	waitLook = 100 * time.Millisecond
-)
-
 // Wait runs cond on the region owning the chunk at pos in every one of its ticks until it holds. It misses no tick
 // on a busy machine while something keeps the chunk loaded, so what cond waits for may last a single
 // one. cond may end the test (Fatal).
@@ -186,22 +176,7 @@ const (
 // it and is frozen again after the wait: a test that freezes its world runs ticks only in its waits.
 func Wait(t testing.TB, d *world.Dimension, pos mcdb.ChunkPos, cond func(r *world.Region) bool) {
 	t.Helper()
-	limit, over := make(chan time.Time, 1), make(chan struct{})
-	defer close(over)
-	go func() {
-		// Short looks at the clock, not one long one: a machine that stands still for minutes uses up one.
-		tick := time.NewTicker(waitLook)
-		defer tick.Stop()
-		for range waitLimit / waitLook {
-			select {
-			case <-tick.C:
-			case <-over:
-				return
-			}
-		}
-		limit <- time.Now()
-	}()
-	sprint(t, d, pos, limit, cond)
+	sprint(t, d, pos, time.After(testwait.Limit), cond)
 }
 
 // sprint is Wait with its time limit, which may be nil for none.

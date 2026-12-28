@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/helix-bedrock/helix/block/circuit"
+	"github.com/helix-bedrock/helix/internal/testwait"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
@@ -94,7 +95,7 @@ func TestPistonAsksTheGuard(t *testing.T) {
 		if pos != moved {
 			t.Errorf("broke %v", pos)
 		}
-	case <-time.After(10 * time.Second):
+	case <-time.After(testwait.Limit):
 		t.Error("the torch never broke")
 	}
 
@@ -235,7 +236,7 @@ func TestNoteBlockAsksTheGuard(t *testing.T) {
 	v.Move(mcdb.ChunkPos{}, 4)
 	select {
 	case <-v.Ready():
-	case <-time.After(time.Minute):
+	case <-time.After(testwait.Limit):
 		t.Fatal("zone never loaded")
 	}
 	played := func() []packet.BlockEvent {

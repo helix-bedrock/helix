@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/helix-bedrock/helix/internal/testwait"
 	"github.com/helix-bedrock/helix/server/plugin"
 	"github.com/helix-bedrock/helix/server/task"
 )
@@ -141,7 +142,7 @@ func TestAsync(t *testing.T) {
 	s.Tick()
 	select {
 	case <-started:
-	case <-time.After(time.Minute):
+	case <-time.After(testwait.Limit):
 		t.Fatal("not started")
 	}
 	tasks.Stop()()

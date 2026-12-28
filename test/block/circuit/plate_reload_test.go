@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/helix/internal/testwait"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
@@ -43,7 +44,7 @@ func TestPlateComesUpAfterReload(t *testing.T) {
 	// The player leaves: nothing holds the chunk, and it goes, with what stands on the plate.
 	// Taken away before, a look at the plate in between would let it come up already.
 	w.leave.Move(mcdb.ChunkPos{1000, 1000}, 4)
-	for deadline := time.Now().Add(time.Minute); ; time.Sleep(20 * time.Millisecond) {
+	for deadline := time.Now().Add(testwait.Limit); ; time.Sleep(20 * time.Millisecond) {
 		loaded := make(chan bool, 1)
 		if !w.d.RunIfLoaded(mcdb.ChunkPos{}, func(r *world.Region) { loaded <- r.ChunkLoaded(mcdb.ChunkPos{}) }) || !<-loaded {
 			break
@@ -63,7 +64,7 @@ func TestPlateComesUpAfterReload(t *testing.T) {
 	v.Move(mcdb.ChunkPos{}, 4)
 	select {
 	case <-v.Ready():
-	case <-time.After(time.Minute):
+	case <-time.After(testwait.Limit):
 		t.Fatal("zone never loaded")
 	}
 	second := spawn(901)

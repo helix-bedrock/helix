@@ -12,6 +12,7 @@ import (
 
 	"github.com/helix-bedrock/helix/command"
 	"github.com/helix-bedrock/helix/debug/sim"
+	"github.com/helix-bedrock/helix/internal/testwait"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/hxdb"
 )
@@ -171,7 +172,7 @@ func TestServerCommands(t *testing.T) {
 			t.Error(err)
 		}
 		w.Done <- err
-	case <-time.After(time.Minute):
+	case <-time.After(testwait.Limit):
 		t.Fatal("the server did not stop")
 	}
 	if err := w.Close(); err != nil {

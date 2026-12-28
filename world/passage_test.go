@@ -9,6 +9,8 @@ import (
 
 	"github.com/helix-bedrock/world/cube"
 	"github.com/helix-bedrock/world/mcdb"
+
+	"github.com/helix-bedrock/helix/internal/testwait"
 )
 
 // passWorld is a world with a dropped item of passGems diamonds stored in the chunk near, and a
@@ -87,7 +89,7 @@ func (w *passWorld) stored() (n [3]int) {
 // wantStored waits until the store has box diamonds in the box and near and far dropped ones.
 func (w *passWorld) wantStored(box, near, far int) {
 	w.t.Helper()
-	want, end := [3]int{box, near, far}, time.Now().Add(10*time.Second)
+	want, end := [3]int{box, near, far}, time.Now().Add(testwait.Limit)
 	for {
 		got := w.stored()
 		if got == want {
@@ -167,7 +169,7 @@ func TestEntityLeavesForClaimedSection(t *testing.T) {
 		w.send(r, w.item(r))
 		w.holdFar.Release()
 		s := w.d.sectionOf(w.far)
-		for end := time.Now().Add(10 * time.Second); ; time.Sleep(time.Millisecond) {
+		for end := time.Now().Add(testwait.Limit); ; time.Sleep(time.Millisecond) {
 			w.d.mu.Lock()
 			_, owned := w.d.sections[s]
 			if !owned {
@@ -186,7 +188,7 @@ func TestEntityLeavesForClaimedSection(t *testing.T) {
 	})
 	hold = w.d.KeepLoaded(Radius(tieFar+8, 1, 8), true)
 	defer hold.Release()
-	for here, end := false, time.Now().Add(10*time.Second); !here; {
+	for here, end := false, time.Now().Add(testwait.Limit); !here; {
 		runAt(t, w.d, w.far, func(r *Region) {
 			if here = len(r.byChunk[w.far]) > 0; here {
 				r.save(r.chunks[w.far], true, true)

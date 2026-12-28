@@ -6,6 +6,7 @@ import (
 
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix/actor/mob"
+	"github.com/helix-bedrock/helix/internal/testwait"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
@@ -44,7 +45,7 @@ func TestDrowningMobBubbles(t *testing.T) {
 	watcher.Move(mcdb.ChunkPos{}, 2)
 	select {
 	case <-watcher.Ready():
-	case <-time.After(time.Minute):
+	case <-time.After(testwait.Limit):
 		t.Fatal("watcher never got its chunks")
 	}
 	var o *Mob

@@ -9,6 +9,7 @@ import (
 	"github.com/helix-bedrock/entity/definition"
 	"github.com/helix-bedrock/entity/state"
 	"github.com/helix-bedrock/helix/game/trade"
+	"github.com/helix-bedrock/helix/internal/testwait"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
 )
@@ -68,7 +69,7 @@ func TestAnimalTradeAndCombustEvents(t *testing.T) {
 				return
 			}
 		})
-		for end := time.Now().Add(time.Minute); o.entity.Region() == nil; time.Sleep(10 * time.Millisecond) {
+		for end := time.Now().Add(testwait.Limit); o.entity.Region() == nil; time.Sleep(10 * time.Millisecond) {
 			if time.Now().After(end) {
 				t.Fatalf("%s never reached a region", typ)
 			}

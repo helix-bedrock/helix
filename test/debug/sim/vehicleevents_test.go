@@ -12,6 +12,7 @@ import (
 	"github.com/helix-bedrock/helix"
 	"github.com/helix-bedrock/helix/actor/player"
 	"github.com/helix-bedrock/helix/debug/sim"
+	"github.com/helix-bedrock/helix/internal/testwait"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
@@ -191,7 +192,7 @@ func TestVehicleAndHangingEvents(t *testing.T) {
 	hitHeard := func(e *world.Entity, kind string) {
 		t.Helper()
 		was := len(vp.of(kind))
-		for end := time.Now().Add(time.Minute); len(vp.of(kind)) == was; {
+		for end := time.Now().Add(testwait.Limit); len(vp.of(kind)) == was; {
 			if time.Now().After(end) {
 				t.Fatalf("no %s heard for a hit", kind)
 			}

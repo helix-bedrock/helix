@@ -7,6 +7,7 @@ import (
 
 	"github.com/helix-bedrock/helix/internal/regiontest"
 	"github.com/helix-bedrock/helix/internal/regtest"
+	"github.com/helix-bedrock/helix/internal/testwait"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
 	"github.com/helix-bedrock/world/mcdb"
@@ -22,7 +23,7 @@ func closeInTime(t *testing.T, d *world.Dimension) {
 		if err != nil {
 			t.Error(err)
 		}
-	case <-time.After(time.Minute):
+	case <-time.After(testwait.Limit):
 		t.Fatal("Close never returned")
 	}
 }
@@ -72,7 +73,7 @@ func TestCloseSavesAfterCrash(t *testing.T) {
 			<-failing
 			select {
 			case <-reported:
-			case <-time.After(time.Minute):
+			case <-time.After(testwait.Limit):
 				t.Error("the failure was not reported")
 			}
 			// The other region ticks on.

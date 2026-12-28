@@ -9,6 +9,7 @@ import (
 	"github.com/helix-bedrock/helix/actor/player"
 	"github.com/helix-bedrock/helix/command"
 	"github.com/helix-bedrock/helix/debug/sim"
+	"github.com/helix-bedrock/helix/internal/testwait"
 	"github.com/helix-bedrock/protocol/packet"
 )
 
@@ -104,7 +105,7 @@ func runCommandCasesWith(ctx context.Context, t *testing.T, w *sim.World, cases 
 		answers++
 		return sentAnswer(o)
 	}
-	giveUp := time.Now().Add(time.Minute) // for a line sent until its answer comes
+	giveUp := time.Now().Add(testwait.Limit) // for a line sent until its answer comes
 	for i := 0; i < len(cases); i++ {
 		c := cases[i]
 		want, again := strings.CutPrefix(c.want, until)
@@ -129,7 +130,7 @@ func runCommandCasesWith(ctx context.Context, t *testing.T, w *sim.World, cases 
 			i--
 			continue
 		}
-		giveUp = time.Now().Add(time.Minute)
+		giveUp = time.Now().Add(testwait.Limit)
 		if want != "" && got != want {
 			t.Errorf("/%s\n got %s\nwant %s", c.line, got, want)
 		}

@@ -8,6 +8,7 @@ import (
 
 	"github.com/helix-bedrock/helix/internal/regiontest"
 	"github.com/helix-bedrock/helix/internal/regtest"
+	"github.com/helix-bedrock/helix/internal/testwait"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/world/chunk"
@@ -30,7 +31,7 @@ func runIn(t *testing.T, d *world.Dimension, fn func(r *world.Region)) {
 		if !returned {
 			t.FailNow()
 		}
-	case <-time.After(time.Minute):
+	case <-time.After(testwait.Limit):
 		var stacks bytes.Buffer
 		_ = pprof.Lookup("goroutine").WriteTo(&stacks, 1)
 		t.Fatalf("region never ran; regions %+v%c%s", d.Regions(), 10, &stacks)
@@ -116,7 +117,7 @@ func TestChest(t *testing.T) {
 	ticket.Release()
 
 	var col *chunk.Column
-	deadline := time.Now().Add(time.Minute)
+	deadline := time.Now().Add(testwait.Limit)
 	for {
 		col, err = db.LoadColumn(mcdb.ChunkPos{}, mcdb.Overworld)
 		if err == nil && len(col.BlockEntities) == 6 {
@@ -196,7 +197,7 @@ func TestChest(t *testing.T) {
 // until waits for cond, which it asks again and again, for up to a minute.
 func until(t *testing.T, what string, cond func() bool) {
 	t.Helper()
-	for end := time.Now().Add(time.Minute); !cond(); time.Sleep(5 * time.Millisecond) {
+	for end := time.Now().Add(testwait.Limit); !cond(); time.Sleep(5 * time.Millisecond) {
 		if time.Now().After(end) {
 			t.Fatalf("waited a minute, but not: %s", what)
 		}

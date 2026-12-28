@@ -8,6 +8,7 @@ import (
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/entityname"
 	"github.com/helix-bedrock/helix/internal/servertest"
+	"github.com/helix-bedrock/helix/internal/testwait"
 	"github.com/helix-bedrock/helix/world"
 )
 
@@ -21,7 +22,7 @@ func TestThingsLightOre(t *testing.T) {
 		return s.RunCommandAndWait(fmt.Sprintf(format, args...)).Messages()[0].Success
 	}
 	within := func(fn func() bool) bool {
-		for end := time.Now().Add(time.Minute); time.Now().Before(end); time.Sleep(20 * time.Millisecond) {
+		for end := time.Now().Add(testwait.Limit); time.Now().Before(end); time.Sleep(20 * time.Millisecond) {
 			if fn() {
 				return true
 			}

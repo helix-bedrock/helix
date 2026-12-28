@@ -8,6 +8,7 @@ import (
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix/block/liquid"
 	"github.com/helix-bedrock/helix/internal/regtest"
+	"github.com/helix-bedrock/helix/internal/testwait"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
@@ -211,7 +212,7 @@ func TestItemsMergeInRegion(t *testing.T) {
 	d.RunAt(world.ChunkPos(8, 8), func(*world.Region) { a.SetView(func(*Player, *ItemView) {}) })
 	// A slow machine running the package's other tests beside it under the race detector may
 	// take a while to load the chunk and tick it 25 times.
-	deadline := time.Now().Add(time.Minute)
+	deadline := time.Now().Add(testwait.Limit)
 	for !done.Load() {
 		if time.Now().After(deadline) {
 			t.Fatalf("never merged: %d taken %v, %d taken %v", a.stack.Count, a.taken, b.stack.Count, b.taken)
@@ -261,7 +262,7 @@ func TestItemMergeScanAllocs(t *testing.T) {
 	orb := &XPOrb{s: p.s}
 	allocs, seek, near := -1.0, -1.0, -1.0
 	var measured atomic.Bool // the three are the region's until then
-	deadline := time.Now().Add(time.Minute)
+	deadline := time.Now().Add(testwait.Limit)
 	for !measured.Load() && time.Now().Before(deadline) {
 		d.RunAt(world.ChunkPos(8, 8), func(r *world.Region) {
 			if measured.Load() || items[0].entity.Region() != r {

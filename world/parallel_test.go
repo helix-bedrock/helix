@@ -4,6 +4,8 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/helix-bedrock/helix/internal/testwait"
 )
 
 // TestParallelLateHelper checks that a phase does not wait for a helper that took it but has not
@@ -26,7 +28,7 @@ func TestParallelLateHelper(t *testing.T) {
 			go func() { defer close(done); r.Parallel(items, fn) }()
 			select {
 			case <-done:
-			case <-time.After(10 * time.Second):
+			case <-time.After(testwait.Limit):
 				t.Fatal("the phase waits for a helper that has not begun")
 			}
 			select {

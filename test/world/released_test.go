@@ -15,6 +15,7 @@ import (
 	"github.com/helix-bedrock/helix-data/entityname"
 	"github.com/helix-bedrock/helix/internal/regiontest"
 	"github.com/helix-bedrock/helix/internal/servertest"
+	"github.com/helix-bedrock/helix/internal/testwait"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/mcdb"
 	"github.com/helix-bedrock/world/nbtkey"
@@ -271,7 +272,7 @@ func TestRepeatedCommandHoldsChunk(t *testing.T) {
 	const stays = 30
 	// The chunk has a minute to come, and then a minute for each look: how long the looks take
 	// together is the machine's affair.
-	end := time.Now().Add(time.Minute)
+	end := time.Now().Add(testwait.Limit)
 	for was, rounds := false, 0; rounds < stays; time.Sleep(50 * time.Millisecond) {
 		c.remote("effect @e[tag=Stand] speed 5")
 		now := loaded()
@@ -289,7 +290,7 @@ func TestRepeatedCommandHoldsChunk(t *testing.T) {
 			t.Fatalf("the chunk was loaded %d times, now %v, %d rounds of %d", loads, now, rounds, stays)
 		}
 		if now {
-			end = time.Now().Add(time.Minute)
+			end = time.Now().Add(testwait.Limit)
 		}
 	}
 	c.released(restChunk)

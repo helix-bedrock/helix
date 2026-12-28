@@ -10,6 +10,8 @@ import (
 	"time"
 
 	"github.com/helix-bedrock/world/mcdb"
+
+	"github.com/helix-bedrock/helix/internal/testwait"
 )
 
 // poolWorld is one world on shared Workers: a scheduler and an overworld whose regions hold one
@@ -49,7 +51,7 @@ func newPoolWorld(tb testing.TB, w *Workers, n int) *poolWorld {
 // eventually waits until ok, and fails the test with what when it does not come.
 func eventually(tb testing.TB, what string, ok func() bool) {
 	tb.Helper()
-	for end := time.Now().Add(time.Minute); !ok(); time.Sleep(time.Millisecond) {
+	for end := time.Now().Add(testwait.Limit); !ok(); time.Sleep(time.Millisecond) {
 		if time.Now().After(end) {
 			tb.Fatal("did not happen:", what)
 		}
@@ -117,7 +119,7 @@ func TestWorkersPanic(t *testing.T) {
 			broken.RunAt(mcdb.ChunkPos{}, func(*Region) { fail() })
 			select {
 			case <-told:
-			case <-time.After(time.Minute):
+			case <-time.After(testwait.Limit):
 				t.Fatal("no world was told")
 			}
 			goesOn(t, fine)

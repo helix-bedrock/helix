@@ -8,6 +8,8 @@ import (
 	"github.com/helix-bedrock/world/mcdb"
 
 	"github.com/helix-bedrock/helix-data/blockname"
+
+	"github.com/helix-bedrock/helix/internal/testwait"
 )
 
 // ticksLeft is how many ticks from now the only tick waiting at pos runs.
@@ -73,7 +75,7 @@ func TestRegionRunsEveryTickOnce(t *testing.T) {
 	d.RunAt(origin, look)
 	select {
 	case <-done:
-	case <-time.After(time.Minute):
+	case <-time.After(testwait.Limit):
 		t.Fatal("the looks never ended")
 	}
 }

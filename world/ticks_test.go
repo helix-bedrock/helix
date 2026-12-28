@@ -11,6 +11,8 @@ import (
 	"github.com/helix-bedrock/world/mcdb"
 
 	"github.com/helix-bedrock/helix-data/blockname"
+
+	"github.com/helix-bedrock/helix/internal/testwait"
 )
 
 // testTicker records the ticks it is given; every block but air takes
@@ -86,7 +88,7 @@ func TestBlockTicks(t *testing.T) {
 	v.Move(mcdb.ChunkPos{}, 2)
 	select {
 	case <-v.Ready():
-	case <-time.After(time.Minute):
+	case <-time.After(testwait.Limit):
 		t.Fatal("zone never loaded")
 	}
 	stone, _ := reg.Blocks.Block(blockname.Stone)

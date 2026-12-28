@@ -14,6 +14,7 @@ import (
 
 	"github.com/helix-bedrock/helix"
 	"github.com/helix-bedrock/helix/internal/regiontest"
+	"github.com/helix-bedrock/helix/internal/testwait"
 	"github.com/helix-bedrock/helix/server/allowlist"
 	"github.com/helix-bedrock/helix/server/network"
 	"github.com/helix-bedrock/helix/server/ops"
@@ -62,7 +63,7 @@ func Run(t testing.TB, conf helix.Config) (s *helix.Server, stop func()) {
 			if ended != nil {
 				t.Error(ended)
 			}
-		case <-time.After(time.Minute):
+		case <-time.After(testwait.Limit):
 			t.Error("the server did not stop")
 		}
 	})
@@ -101,7 +102,7 @@ func SquareLoaded(r *world.Region, n int32) bool {
 // WaitFor waits until ok is true, a minute at most; what names it in the failure.
 func WaitFor(t testing.TB, what string, ok func() bool) {
 	t.Helper()
-	for end := time.Now().Add(time.Minute); !ok(); time.Sleep(5 * time.Millisecond) {
+	for end := time.Now().Add(testwait.Limit); !ok(); time.Sleep(5 * time.Millisecond) {
 		if time.Now().After(end) {
 			t.Fatalf("waited too long for %s", what)
 		}

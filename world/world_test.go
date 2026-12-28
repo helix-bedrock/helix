@@ -7,6 +7,7 @@ import (
 
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix/internal/regtest"
+	"github.com/helix-bedrock/helix/internal/testwait"
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/world/cube"
 	"github.com/helix-bedrock/world/mcdb"
@@ -62,7 +63,7 @@ func runAt(t testing.TB, d *Dimension, pos mcdb.ChunkPos, fn func(*Region)) {
 		if !returned {
 			t.FailNow()
 		}
-	case <-time.After(time.Minute):
+	case <-time.After(testwait.Limit):
 		t.Fatalf("RunAt %v never ran", pos)
 	}
 }
@@ -70,7 +71,7 @@ func runAt(t testing.TB, d *Dimension, pos mcdb.ChunkPos, fn func(*Region)) {
 // waitFor polls cond until it holds.
 func waitFor(t *testing.T, what string, cond func() bool) {
 	t.Helper()
-	deadline := time.Now().Add(time.Minute)
+	deadline := time.Now().Add(testwait.Limit)
 	for !cond() {
 		if time.Now().After(deadline) {
 			t.Fatalf("timed out waiting for %s", what)

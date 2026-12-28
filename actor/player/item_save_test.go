@@ -7,6 +7,7 @@ import (
 
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix/internal/regtest"
+	"github.com/helix-bedrock/helix/internal/testwait"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/chunk"
 	"github.com/helix-bedrock/world/mcdb"
@@ -59,7 +60,7 @@ func TestItemSavedWithChunk(t *testing.T) {
 	// wait for the save made when it unloads, which carries the age the item reached.
 	var col *chunk.Column
 	var age int16
-	deadline := time.Now().Add(time.Minute)
+	deadline := time.Now().Add(testwait.Limit)
 	for {
 		col, err = db.LoadColumn(at, mcdb.Overworld)
 		if err == nil && len(col.Entities) == 1 {

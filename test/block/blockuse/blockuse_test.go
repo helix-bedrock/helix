@@ -9,6 +9,7 @@ import (
 	"github.com/helix-bedrock/helix/block/blockuse"
 	"github.com/helix-bedrock/helix/block/liquid"
 	"github.com/helix-bedrock/helix/internal/regiontest"
+	"github.com/helix-bedrock/helix/internal/testwait"
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
@@ -62,7 +63,7 @@ func openBreaking(t *testing.T, brk blockuse.BreakFunc) (*registry.Registry, fun
 	v.Move(mcdb.ChunkPos{}, 2)
 	select {
 	case <-v.Ready():
-	case <-time.After(time.Minute):
+	case <-time.After(testwait.Limit):
 		t.Fatal("zone never loaded")
 	}
 	return reg, func(fn func(*world.Region)) {
@@ -110,7 +111,7 @@ func TestDoor(t *testing.T) {
 // waitFor runs done on the region until it holds, failing with msg after a minute.
 func waitFor(t *testing.T, run func(func(*world.Region)), done func(r *world.Region) bool, msg string) {
 	t.Helper()
-	deadline := time.Now().Add(time.Minute)
+	deadline := time.Now().Add(testwait.Limit)
 	for time.Now().Before(deadline) {
 		var ok bool
 		run(func(r *world.Region) { ok = done(r) })
@@ -147,7 +148,7 @@ func TestDoorBreaksWithDrops(t *testing.T) {
 		if at != lower {
 			t.Errorf("broke %v, want the lower half at %v", at, lower)
 		}
-	case <-time.After(time.Minute):
+	case <-time.After(testwait.Limit):
 		t.Fatal("the lower half was never broken with its drops")
 	}
 }
@@ -174,7 +175,7 @@ func TestButtonPopsOut(t *testing.T) {
 			t.Error("button not pressed")
 		}
 	})
-	deadline := time.Now().Add(time.Minute)
+	deadline := time.Now().Add(testwait.Limit)
 	for time.Now().Before(deadline) {
 		var pressed uint8
 		run(func(r *world.Region) { pressed = bit(reg, r, at, "button_pressed_bit") })

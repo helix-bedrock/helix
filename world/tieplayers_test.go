@@ -9,6 +9,8 @@ import (
 
 	"github.com/helix-bedrock/world/hxdb"
 	"github.com/helix-bedrock/world/mcdb"
+
+	"github.com/helix-bedrock/helix/internal/testwait"
 )
 
 // TestTiedPlayersWithoutChunks has one player take another's items where no chunk is loaded, with
@@ -70,7 +72,7 @@ func TestTiedPlayersWithoutChunks(t *testing.T) {
 		t.Fatalf("stored %v while the disk refuses the two together", got)
 	}
 	store.all(gateOpen)
-	for end := time.Now().Add(5 * time.Second); stored() != n; time.Sleep(5 * time.Millisecond) {
+	for end := time.Now().Add(testwait.Limit); stored() != n; time.Sleep(5 * time.Millisecond) {
 		if err := d.saves.Flush(); err != nil {
 			t.Fatal(err)
 		}

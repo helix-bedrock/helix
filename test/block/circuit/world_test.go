@@ -11,6 +11,7 @@ import (
 	"github.com/helix-bedrock/helix/block/liquid"
 	"github.com/helix-bedrock/helix/internal/regiontest"
 	"github.com/helix-bedrock/helix/internal/regtest"
+	"github.com/helix-bedrock/helix/internal/testwait"
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
@@ -82,7 +83,7 @@ func openWorld(t *testing.T) *testWorld {
 	v.Move(mcdb.ChunkPos{}, 4)
 	select {
 	case <-v.Ready():
-	case <-time.After(time.Minute):
+	case <-time.After(testwait.Limit):
 		t.Fatal("zone never loaded")
 	}
 	w.leave = v
@@ -168,7 +169,7 @@ func TestWireBreaksWithoutSupport(t *testing.T) {
 		if pos != at {
 			t.Fatalf("fell at %v, want %v", pos, at)
 		}
-	case <-time.After(time.Minute):
+	case <-time.After(testwait.Limit):
 		t.Fatal("wire stayed with nothing under it")
 	}
 }
@@ -602,7 +603,7 @@ func TestPowerLightsTNT(t *testing.T) {
 		if pos != at {
 			t.Errorf("lit %v", pos)
 		}
-	case <-time.After(time.Minute):
+	case <-time.After(testwait.Limit):
 		t.Fatal("power did not reach the TNT")
 	}
 }

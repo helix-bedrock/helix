@@ -8,6 +8,7 @@ import (
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix/internal/regiontest"
 	"github.com/helix-bedrock/helix/internal/servertest"
+	"github.com/helix-bedrock/helix/internal/testwait"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
 	"github.com/helix-bedrock/world/mcdb"
@@ -285,7 +286,7 @@ func TestPistonBoltCarriesCart(t *testing.T) {
 	d.RunAt(mcdb.ChunkPos{}, look)
 	select {
 	case <-ran:
-	case <-time.After(2 * time.Minute):
+	case <-time.After(testwait.Limit):
 		t.Fatal("the bolt never ran")
 	}
 	for i, w := range want {

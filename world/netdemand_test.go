@@ -14,6 +14,8 @@ import (
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
 	"github.com/helix-bedrock/world/mcdb"
+
+	"github.com/helix-bedrock/helix/internal/testwait"
 )
 
 // TestNetChunkOnDemand checks that a loaded chunk has no network form until a player sees it,
@@ -306,7 +308,7 @@ func TestChangeBeforeSubChunkRequest(t *testing.T) {
 				for _, e := range pk.SubChunkEntries {
 					got[e.Offset] = e
 				}
-			case <-time.After(10 * time.Second):
+			case <-time.After(testwait.Limit):
 				t.Fatalf("x %d: %d of 4 sub chunks answered", x, len(got))
 			}
 		}
@@ -362,7 +364,7 @@ func TestChunkGoesWhenAllAsked(t *testing.T) {
 					t.Fatalf("x %d: %d of %d sub chunks answered", x, len(pk.SubChunkEntries), len(offs))
 				}
 				return pk
-			case <-time.After(10 * time.Second):
+			case <-time.After(testwait.Limit):
 				t.Fatalf("x %d: no answer", x)
 				return nil
 			}

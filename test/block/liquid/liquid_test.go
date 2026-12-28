@@ -6,6 +6,7 @@ import (
 
 	"github.com/helix-bedrock/helix/block/liquid"
 	"github.com/helix-bedrock/helix/internal/regiontest"
+	"github.com/helix-bedrock/helix/internal/testwait"
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
@@ -47,7 +48,7 @@ func TestWaterSpreads(t *testing.T) {
 	v.Move(mcdb.ChunkPos{}, 2)
 	select {
 	case <-v.Ready():
-	case <-time.After(time.Minute):
+	case <-time.After(testwait.Limit):
 		t.Fatal("zone never loaded")
 	}
 	source, _ := liq.Block(liquid.Water, 0)
@@ -67,7 +68,7 @@ func TestWaterSpreads(t *testing.T) {
 		}
 		return -1
 	}
-	deadline := time.Now().Add(time.Minute)
+	deadline := time.Now().Add(testwait.Limit)
 	for {
 		var got [9]int
 		run(func(r *world.Region) {
@@ -124,7 +125,7 @@ func TestWaterBesideBlueIce(t *testing.T) {
 	v.Move(mcdb.ChunkPos{}, 2)
 	select {
 	case <-v.Ready():
-	case <-time.After(time.Minute):
+	case <-time.After(testwait.Limit):
 		t.Fatal("zone never loaded")
 	}
 	water, _ := liq.Block(liquid.Water, 3)
@@ -192,7 +193,7 @@ func TestWaterloggedStairKeepsItsBack(t *testing.T) {
 	v.Move(mcdb.ChunkPos{}, 2)
 	select {
 	case <-v.Ready():
-	case <-time.After(time.Minute):
+	case <-time.After(testwait.Limit):
 		t.Fatal("zone never loaded")
 	}
 	source, _ := liq.Block(liquid.Water, 0)
@@ -216,7 +217,7 @@ func TestWaterloggedStairKeepsItsBack(t *testing.T) {
 	// West (front), north, south (sides), east (back).
 	want := [4]int{1, 1, 1, 3}
 	sides := [4]cube.Face{cube.FaceWest, cube.FaceNorth, cube.FaceSouth, cube.FaceEast}
-	deadline := time.Now().Add(time.Minute)
+	deadline := time.Now().Add(testwait.Limit)
 	for {
 		var got [4]int
 		run(func(r *world.Region) {

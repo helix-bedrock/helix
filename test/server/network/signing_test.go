@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/helix-bedrock/helix/internal/inside"
+	"github.com/helix-bedrock/helix/internal/testwait"
 	"github.com/helix-bedrock/helix/server/network"
 	"github.com/helix-bedrock/nethernet/endpoint"
 	"golang.org/x/net/websocket"
@@ -69,11 +70,11 @@ func TestSignInToSignaling(t *testing.T) {
 		if p != "/ws/v1.0/messaging/connect/20CA2/"+id {
 			t.Errorf("path %s", p)
 		}
-	case <-time.After(time.Minute):
+	case <-time.After(testwait.Limit):
 		t.Fatal("did not sign in")
 	}
 	want := `"connection":` + strconv.Itoa(network.ConnectionSignedIn)
-	deadline := time.Now().Add(time.Minute)
+	deadline := time.Now().Add(testwait.Limit)
 	for {
 		rec := httptest.NewRecorder()
 		server.Signaling.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/v1/join", nil))
