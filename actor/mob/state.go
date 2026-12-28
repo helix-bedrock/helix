@@ -283,13 +283,11 @@ func (s stateMob) CanSeeDaylight() bool {
 	return CanSeeSky(r, cube.Pos{at[0], top, at[2]})
 }
 
-// brightness is how bright it is where the mob stands, 0 to 1, and the block that was read: the
-// brightness at two thirds of its height, less the rain dimming. darken is the sky's darkening.
+// brightness is how bright it is where the mob stands, 0 to 1, and the block that was read: its
+// actor brightness, less the rain dimming. darken is the sky's darkening.
 func (s stateMob) brightness(r *world.Region, darken int32) (float32, cube.Pos) {
 	p := s.body.Pos
-	y := p.Y - s.body.YOffset + daylightProbeHeight*s.body.Height
-	at := cube.Pos{floorInt(p.X), floorInt(y), floorInt(p.Z)}
-	bright := goalWorld{&s.v}.Brightness(behavior.Pos{X: int32(at[0]), Y: int32(at[1]), Z: int32(at[2])}) //nolint:gosec // block coordinates fit int32
+	bright, at := goalWorld{&s.v}.actorBrightness(p.X, p.Y-s.body.YOffset, p.Z, s.body.Height)
 	if s.rt.Env.Rain(r) > rainingAbove && s.rt.Env.BiomeRains(r, at) {
 		bright -= float32(darken) / MaxLight
 	}
@@ -313,13 +311,21 @@ const brightIdleTicks = 2
 // floorInt is v rounded down to a block coordinate.
 func floorInt(v float32) int { return int(math.Floor(float64(v))) }
 
+// actorBrightness is BDS's brightness of an actor, 0 to 1, and the block it was read in: the
+// dimension's brightness ramp in the block at brightnessProbeHeight of the actor's height above
+// its box bottom, in the column of x and z. bottom is the box bottom, height the box height.
+func (w goalWorld) actorBrightness(x, bottom, z, height float32) (float32, cube.Pos) {
+	at := cube.Pos{floorInt(x), floorInt(bottom + brightnessProbeHeight*height), floorInt(z)}
+	return w.Brightness(behavior.Pos{X: int32(at[0]), Y: int32(at[1]), Z: int32(at[2])}), at //nolint:gosec // block coordinates fit int32
+}
+
 // Daylight test constants, matching BDS.
 const (
 	// dayDarken is the sky darkening (0 to 11) from which it is night: day is below it.
 	dayDarken = 4
-	// daylightProbeHeight is the share of the mob's height, above its box bottom, at
-	// which the daylight test reads the brightness.
-	daylightProbeHeight = 0.66
+	// brightnessProbeHeight is the share of an actor's height, above its box bottom, at
+	// which its brightness is read: by the daylight test and the is_brightness filter.
+	brightnessProbeHeight = 0.66
 	// DaylightMinBrightness is the ramped brightness (0 to 1) the daylight test must
 	// exceed, strictly: in the overworld raw light 12 passes, 11 does not.
 	DaylightMinBrightness = 0.5

@@ -280,7 +280,9 @@ func (t tester) more(test *definition.Test, a behavior.Actor, m *Mob, s *Snapsho
 		// map test as burns_in_daylight, in every dimension.
 		return definition.CompareBool(op, !CanSeeSky(r, at), test.Bool()), true
 	case filtername.IsBrightness:
-		b := float32(r.Brightness(at.Add(cube.Pos{0, 1, 0}), uint8(min(max(env.SkyDarken(r), 0), 15)))) / 15 //nolint:gosec // clamped
+		// Matches BDS: the subject's actor brightness, through the dimension's brightness ramp.
+		box := a.Box()
+		b, _ := goalWorld{&t.m.v}.actorBrightness(pos.X, box.Min.Y, pos.Z, box.Max.Y-box.Min.Y)
 		return definition.Compare(op, b, test.Float()), true
 	case filtername.IsInVillage:
 		return definition.CompareBool(op, t.m.rt.villageAt(r, pos), test.Bool()), true
