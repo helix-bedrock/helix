@@ -138,9 +138,9 @@ func (m *Mob) slimeSplit() {
 	}
 }
 
-// FlierAmbientInterval is the ambient sound interval of a mob type that has its own, which
+// AmbientInterval is the ambient sound interval of a mob type that has its own, which
 // minecraft:ambient_sound_interval replaces.
-func FlierAmbientInterval(typ string) (float32, bool) {
+func AmbientInterval(typ string) (float32, bool) {
 	v := classOf(typ).ambientInterval
 	return v, v > 0
 }

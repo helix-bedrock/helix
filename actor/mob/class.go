@@ -7,7 +7,6 @@ import (
 	"github.com/helix-bedrock/entity/state"
 	"github.com/helix-bedrock/helix-data/entityname"
 
-	"github.com/helix-bedrock/helix/actor/mob/bat"
 	"github.com/helix-bedrock/helix/actor/mob/fish"
 	"github.com/helix-bedrock/helix/actor/mob/guardian"
 	"github.com/helix-bedrock/helix/actor/mob/slime"
@@ -102,6 +101,13 @@ type class struct {
 	lavaSlime, squid, vex, wingFlapDrag bool
 }
 
+// The times between ambient sounds, in seconds, of the classes with their own: animals and squids,
+// and ghasts.
+const (
+	animalAmbientInterval = 6
+	ghastAmbientInterval  = 4
+)
+
 // peace is what the peaceful difficulty does with the mobs of a class. Measured on BDS 1.26.70 with every
 // type /summon makes.
 type peace uint8
@@ -144,20 +150,20 @@ var classes = map[string]*class{
 	entityname.Armadillo: {points: armadilloPoints},
 	entityname.Axolotl:   {points: animalPoints},
 	entityname.Bat: {
-		points: basePoints, ambientInterval: bat.AmbientInterval,
-		start: (*Mob).startBat, lateTick: (*Mob).batTick, think: (*Mob).batThink, hurt: (*Mob).batHurt,
+		points: basePoints,
+		start:  (*Mob).startBat, lateTick: (*Mob).batTick, think: (*Mob).batThink, hurt: (*Mob).batHurt,
 	},
-	entityname.Bee:        {points: animalPoints, ambientInterval: bat.AmbientInterval, startsAnywhere: true},
+	entityname.Bee:        {points: animalPoints, startsAnywhere: true},
 	entityname.Blaze:      {points: basePoints, preTravel: (*Mob).blazePreTravel, monster: true},
 	entityname.Bogged:     {points: basePoints, before: startVariant(boggedVariant), adultSeat: adultSeatOffset, monster: true},
 	entityname.Breeze:     {points: breezePoints, monster: true},
-	entityname.Camel:      {points: animalPoints, lateTick: (*Mob).camelSitTick},
-	entityname.CamelHusk:  {points: animalPoints, lateTick: (*Mob).camelSitTick},
+	entityname.Camel:      {points: animalPoints, ambientInterval: animalAmbientInterval, lateTick: (*Mob).camelSitTick},
+	entityname.CamelHusk:  {points: animalPoints, ambientInterval: animalAmbientInterval, lateTick: (*Mob).camelSitTick},
 	entityname.Cat:        {points: animalPoints},
 	entityname.CaveSpider: {points: basePoints, monster: true},
 	entityname.Chicken:    {points: animalPoints, wingFlapDrag: true},
 	entityname.Cod:        {points: basePoints, preStep: (*Mob).fishPreStep, flop: fish.Usual(), goals: []classGoal{followsFlock(codFlockSpeed)}},
-	entityname.Cow:        {points: animalPoints},
+	entityname.Cow:        {points: animalPoints, ambientInterval: animalAmbientInterval},
 	entityname.Creaking:   {points: creakingPoints, monster: true},
 	entityname.Creeper:    {points: basePoints, tick: (*Mob).creeperTick, monster: true},
 	entityname.Dolphin:    {points: basePoints, preStep: (*Mob).fishPreStep, flop: fish.Usual(), moveControl: componentname.MovementDolphin},
@@ -176,14 +182,14 @@ var classes = map[string]*class{
 	},
 	entityname.Endermite:        {points: endermitePoints, monster: true},
 	entityname.EvocationIllager: {points: basePoints, adultSeat: adultSeatOffset, monster: true},
-	entityname.Fox:              {points: animalPoints},
+	entityname.Fox:              {points: animalPoints, ambientInterval: animalAmbientInterval},
 	entityname.Frog:             {points: animalPoints},
 	entityname.Frostbite: {
 		points: basePoints, adultSeat: adultSeatOffset, zombieAux: zombie.Frostbite, chasesThroughFire: true, monster: true, zombie: true,
 	},
-	entityname.Ghast:     {points: ghastPoints, monster: true},
-	entityname.GlowSquid: {points: basePoints, squid: true},
-	entityname.Goat:      {points: animalPoints, horns: true},
+	entityname.Ghast:     {points: ghastPoints, ambientInterval: ghastAmbientInterval, monster: true},
+	entityname.GlowSquid: {points: basePoints, ambientInterval: animalAmbientInterval, squid: true},
+	entityname.Goat:      {points: animalPoints, ambientInterval: animalAmbientInterval, horns: true},
 	entityname.Guardian: {
 		points: guardianPoints, flop: fish.Flop{Up: guardian.FlopUp, Side: guardian.FlopSide}, guardian: true, monster: true,
 		preStep: (*Mob).guardianPreStep,
@@ -194,16 +200,16 @@ var classes = map[string]*class{
 		points: basePoints, adultSeat: adultSeatOffset, zombieAux: zombie.Husk, chasesThroughFire: true, monster: true, spawnBonus: true, zombie: true,
 	},
 	entityname.IronGolem:   {points: basePoints, chasesThroughFire: true},
-	entityname.Llama:       {points: animalPoints, llama: true},
+	entityname.Llama:       {points: animalPoints, ambientInterval: animalAmbientInterval, llama: true},
 	entityname.MagmaCube:   {points: basePoints, lavaSlime: true, monster: true, slime: true},
-	entityname.Mooshroom:   {points: animalPoints},
+	entityname.Mooshroom:   {points: animalPoints, ambientInterval: animalAmbientInterval},
 	entityname.Mule:        {points: animalPoints, horse: true},
 	entityname.Nautilus:    {points: nautilusPoints},
-	entityname.Ocelot:      {points: animalPoints},
+	entityname.Ocelot:      {points: animalPoints, ambientInterval: animalAmbientInterval},
 	entityname.Npc:         {points: npcPoints, start: (*Mob).startNPC, voidTakes: true},
 	entityname.Panda:       {points: pandaPoints, tick: (*Mob).rollTick, rolls: true},
 	entityname.Parched:     {points: basePoints, before: startVariant(parchedVariant), adultSeat: adultSeatOffset, monster: true},
-	entityname.Parrot:      {points: animalPoints, ambientInterval: bat.AmbientInterval, parrot: true, wingFlapDrag: true},
+	entityname.Parrot:      {points: animalPoints, ambientInterval: animalAmbientInterval, parrot: true, wingFlapDrag: true},
 	entityname.Phantom:     {points: basePoints, monster: true},
 	entityname.Pig:         {points: animalPoints},
 	entityname.Piglin:      {points: basePoints, adultSeat: adultSeatOffset},
@@ -211,10 +217,10 @@ var classes = map[string]*class{
 	entityname.Pillager:    {points: basePoints, adultSeat: adultSeatOffset, monster: true},
 	entityname.PolarBear:   {points: animalPoints},
 	entityname.Pufferfish:  {points: pufferfishPoints, preStep: (*Mob).fishPreStep, flop: fish.Usual()},
-	entityname.Rabbit:      {points: animalPoints},
+	entityname.Rabbit:      {points: animalPoints, ambientInterval: animalAmbientInterval},
 	entityname.Ravager:     {points: basePoints, monster: true},
 	entityname.Salmon:      {points: basePoints, preStep: (*Mob).fishPreStep, flop: fish.Usual(), goals: []classGoal{followsFlock(salmonFlockSpeed), {name: componentname.RiverFollowing, Priority: riverPriority}}},
-	entityname.Sheep:       {points: animalPoints},
+	entityname.Sheep:       {points: animalPoints, ambientInterval: animalAmbientInterval},
 	entityname.Shulker: {
 		points: basePoints, monster: true, peace: peaceStays, shulker: true,
 		start: (*Mob).startShulker, tick: (*Mob).shulkerTick, moved: (*Mob).shulkerMoved, hurt: (*Mob).shulkerHurt, hurtEffects: (*Mob).shulkerHurtEffects,
@@ -223,15 +229,15 @@ var classes = map[string]*class{
 	entityname.Skeleton:      {points: basePoints, before: startVariant(skeletonVariant), adultSeat: adultSeatOffset, monster: true},
 	entityname.SkeletonHorse: {points: animalPoints, horse: true},
 	entityname.Slime:         {points: basePoints, landSize: slime.LandSize, monster: true, slime: true},
-	entityname.Sniffer:       {points: animalPoints},
+	entityname.Sniffer:       {points: animalPoints, ambientInterval: animalAmbientInterval},
 	entityname.Spider:        {points: basePoints, monster: true},
-	entityname.Squid:         {points: basePoints, squid: true},
+	entityname.Squid:         {points: basePoints, ambientInterval: animalAmbientInterval, squid: true},
 	entityname.Stray:         {points: basePoints, before: startVariant(strayVariant), adultSeat: adultSeatOffset, monster: true},
-	entityname.Strider:       {points: animalPoints},
+	entityname.Strider:       {points: animalPoints, ambientInterval: animalAmbientInterval},
 	entityname.Tadpole:       {points: basePoints, preStep: (*Mob).fishPreStep, flop: fish.Tadpole()},
-	entityname.TraderLlama:   {points: animalPoints, llama: true},
+	entityname.TraderLlama:   {points: animalPoints, ambientInterval: animalAmbientInterval, llama: true},
 	entityname.Tropicalfish:  {points: basePoints, preStep: (*Mob).fishPreStep, flop: fish.Usual()},
-	entityname.Turtle:        {points: animalPoints},
+	entityname.Turtle:        {points: animalPoints, ambientInterval: animalAmbientInterval},
 	entityname.Vex: {
 		points: basePoints, monster: true, vex: true,
 		goals: []classGoal{{name: componentname.BehaviorVexCopyOwnerTarget, Priority: vexTargetPriority}, {name: componentname.BehaviorVexRandomMove, Priority: vexMovePriority}},

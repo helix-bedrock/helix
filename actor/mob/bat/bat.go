@@ -8,8 +8,6 @@ package bat
 import "github.com/helix-bedrock/entity/behavior"
 
 const (
-	// AmbientInterval is the ambient sound interval of the small fliers: bats, bees and parrots.
-	AmbientInterval = 6
 	// WakeSq is how near a player wakes it, squared.
 	WakeSq = 16
 

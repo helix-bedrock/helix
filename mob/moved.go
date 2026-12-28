@@ -23,6 +23,9 @@ import (
 // ActorEventDataHooks is mob.ActorEventDataHooks.
 type ActorEventDataHooks = moved.ActorEventDataHooks
 
+// AmbientInterval is mob.AmbientInterval.
+func AmbientInterval(a0 string) (float32, bool) { return moved.AmbientInterval(a0) }
+
 // ArmorEnchantHooks is mob.ArmorEnchantHooks.
 type ArmorEnchantHooks = moved.ArmorEnchantHooks
 
@@ -322,9 +325,6 @@ func FlagName(a0 int) string { return moved.FlagName(a0) }
 
 // FlagNoAI is mob.FlagNoAI.
 const FlagNoAI = moved.FlagNoAI
-
-// FlierAmbientInterval is mob.FlierAmbientInterval.
-func FlierAmbientInterval(a0 string) (float32, bool) { return moved.FlierAmbientInterval(a0) }
 
 // Food is mob.Food.
 type Food = moved.Food

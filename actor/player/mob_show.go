@@ -39,7 +39,7 @@ func (m *Mob) fillMetadata(md protocol.EntityMetadata) {
 	md[protocol.EntityDataKeyAmbientSoundInterval] = float32(8)
 	md[protocol.EntityDataKeyAmbientSoundIntervalRange] = float32(16)
 	md[protocol.EntityDataKeyAmbientSoundEventName] = ambientSound
-	if v, ok := mob.FlierAmbientInterval(m.m.Type()); ok {
+	if v, ok := mob.AmbientInterval(m.m.Type()); ok {
 		md[protocol.EntityDataKeyAmbientSoundInterval] = v
 	}
 	if v, ok := mob.ZombieAux(m.m.Type()); ok {
