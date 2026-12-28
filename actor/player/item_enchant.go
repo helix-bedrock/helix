@@ -8,21 +8,15 @@ import (
 	"github.com/helix-bedrock/helix-data/data"
 	"github.com/helix-bedrock/helix/actor/mob"
 	"github.com/helix-bedrock/helix/game/effect"
+	"github.com/helix-bedrock/helix/game/enchant"
 	"github.com/helix-bedrock/helix/game/item"
 	"github.com/helix-bedrock/helix/server/plugin"
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/protocol/packet"
-
-	"github.com/helix-bedrock/helix-data/itemname"
 )
 
 // BDS 1.26.60's enchantment numbers.
 const (
-	// enchantActivations is how many lists an item keeps its enchantments in.
-	enchantActivations = 3
-	// allSlots is the slot of an item that takes any enchantment.
-	allSlots = 0xFFFFFFFF
-
 	breachPerLevel  = 0.15
 	thornsPerLevel  = 0.15
 	thornsFixedFrom = 11
@@ -41,12 +35,6 @@ const (
 	familyArthropod = "arthropod"
 	densityPerFall  = 0.5
 	damageThorns    = DamageCause(mob.CauseThorns)
-	// The frequencies an enchantment can have, with what each is worth to a table's
-	// draw and on an anvil.
-	freqVeryRare = 1
-	freqRare     = 3
-	freqUncommon = 10
-	freqCommon   = 30
 )
 
 // Enchantment is an enchantment's entry. Vanilla's carry BDS 1.26.60's numbers, on
@@ -153,10 +141,51 @@ func (g *gameplay) itemHas(s ItemStack, want func(e *Enchantment) bool) bool {
 	return found
 }
 
+// knownEnchants are the registered enchantments as [enchant.Book] asks for them.
+type knownEnchants map[int16]*Enchantment
+
+// kind is what the enchanting rules read of the enchantment.
+func (e *Enchantment) kind() enchant.Kind {
+	return enchant.Kind{
+		ID: e.ID, Frequency: e.Frequency, Slots: e.Slots, SecondarySlots: e.SecondarySlots, Group: e.Group, Activation: e.Activation,
+		MinLevel: e.MinLevel, MaxLevel: e.MaxLevel, MinCost: e.MinCost,
+		Treasure: e.Treasure, Discoverable: e.Discoverable, Disabled: e.Disabled, Curse: e.Curse,
+	}
+}
+
+// Kind is the enchantment with id, false for one that is not registered.
+func (k knownEnchants) Kind(id int16) (enchant.Kind, bool) {
+	e, ok := k[id]
+	if !ok {
+		return enchant.Kind{}, false
+	}
+	return e.kind(), true
+}
+
+// Kinds are all of them, in ID order.
+func (k knownEnchants) Kinds() []enchant.Kind {
+	order := enchantOrder(k)
+	out := make([]enchant.Kind, len(order))
+	for i, e := range order {
+		out[i] = e.kind()
+	}
+	return out
+}
+
+// Fits asks the enchantment with id about one with the ID other and its group.
+func (k knownEnchants) Fits(id, other int16, group int32) bool {
+	return k[id].compatibleWith(&Enchantment{ID: other, Group: group})
+}
+
+// book is the enchantments and enchanting's rules as they are now. Runs: anywhere.
+func (g *gameplay) book() enchant.Book {
+	return enchant.Book{Known: knownEnchants(g.enchants.Get()), Rules: g.rules()}
+}
+
 // rules is what enchanting reads about items and blocks. Runs: anywhere.
-func (g *gameplay) rules() *enchanting {
+func (g *gameplay) rules() *enchant.Rules {
 	if g.enchantRules == nil {
-		return newEnchanting()
+		return enchant.NewRules()
 	}
 	return g.enchantRules.Load()
 }
@@ -205,59 +234,9 @@ func (s *Host) RemoveEnchantment(by *plugin.Owner, id int16) {
 	removeEntry(s.game.enchants, by, id)
 }
 
-// enchanting is what enchanting reads about items and blocks, set up at boot.
-type enchanting struct {
-	items     map[string]data.EnchantItem
-	repair    map[string]map[string]bool
-	transmit  map[string]bool
-	bookshelf string
-	words     []string
-	// material is what a table's lapis slot takes; "" takes anything.
-	material string
-	// repairable are the items with BDS's repairable component, which work out repairs
-	// through their own rules.
-	repairable map[string]*item.RepairRules
-}
-
-func newEnchanting() *enchanting {
-	return &enchanting{items: map[string]data.EnchantItem{}, repair: map[string]map[string]bool{}, transmit: map[string]bool{}, repairable: map[string]*item.RepairRules{}}
-}
-
-// clone is a copy that can be changed without touching what others read.
-func (r *enchanting) clone() *enchanting {
-	c := *r
-	c.items, c.repair, c.transmit = maps.Clone(r.items), maps.Clone(r.repair), maps.Clone(r.transmit)
-	return &c
-}
-
 // rulesChanges are the rules plugins change.
-func rulesChanges(r *enchanting) *plugin.Changes[enchanting] {
-	return plugin.NewChanges(r, (*enchanting).clone)
-}
-
-// setItem, setRepair, setPath are one rule's change, for boot and while running.
-func (r *enchanting) setItem(item string, slot uint32, value int32) {
-	if slot == 0 && value == 0 {
-		delete(r.items, item)
-		return
-	}
-	r.items[item] = data.EnchantItem{Slot: slot, Value: value}
-}
-
-func (r *enchanting) setRepair(item string, materials []string) {
-	if len(materials) == 0 {
-		delete(r.repair, item)
-		return
-	}
-	r.repair[item] = set(materials)
-}
-
-func (r *enchanting) setPath(block string, passes bool) {
-	if passes {
-		r.transmit[block] = true
-	} else {
-		delete(r.transmit, block)
-	}
+func rulesChanges(r *enchant.Rules) *plugin.Changes[enchant.Rules] {
+	return plugin.NewChanges(r, (*enchant.Rules).Clone)
 }
 
 // The rules a plugin can change, for what a change replaces.
@@ -272,27 +251,27 @@ type (
 // SetItemEnchantable is Setup.SetItemEnchantable while running. by is the plugin that asks,
 // nil for the server, here and below. Runs: anywhere.
 func (s *Host) SetItemEnchantable(by *plugin.Owner, item string, slot uint32, value int32) {
-	s.game.enchantRules.Set(by, itemRule(item), func(r *enchanting) { r.setItem(item, slot, value) })
+	s.game.enchantRules.Set(by, itemRule(item), func(r *enchant.Rules) { r.SetItem(item, slot, value) })
 }
 
 // SetItemRepair is Setup.SetItemRepair while running. Runs: anywhere.
 func (s *Host) SetItemRepair(by *plugin.Owner, item string, materials ...string) {
-	s.game.enchantRules.Set(by, mendRule(item), func(r *enchanting) { r.setRepair(item, materials) })
+	s.game.enchantRules.Set(by, mendRule(item), func(r *enchant.Rules) { r.SetRepair(item, materials) })
 }
 
 // SetEnchantPathBlock is Setup.SetEnchantPathBlock while running. Runs: anywhere.
 func (s *Host) SetEnchantPathBlock(by *plugin.Owner, block string, passes bool) {
-	s.game.enchantRules.Set(by, pathRule(block), func(r *enchanting) { r.setPath(block, passes) })
+	s.game.enchantRules.Set(by, pathRule(block), func(r *enchant.Rules) { r.SetPath(block, passes) })
 }
 
 // SetEnchantBookshelf is Setup.SetEnchantBookshelf while running. Runs: anywhere.
 func (s *Host) SetEnchantBookshelf(by *plugin.Owner, block string) {
-	s.game.enchantRules.Set(by, shelfRule{}, func(r *enchanting) { r.bookshelf = block })
+	s.game.enchantRules.Set(by, shelfRule{}, func(r *enchant.Rules) { r.Bookshelf = block })
 }
 
 // SetEnchantMaterial is Setup.SetEnchantMaterial while running. Runs: anywhere.
 func (s *Host) SetEnchantMaterial(by *plugin.Owner, item string) {
-	s.game.enchantRules.Set(by, lapisRule{}, func(r *enchanting) { r.material = item })
+	s.game.enchantRules.Set(by, lapisRule{}, func(r *enchant.Rules) { r.Material = item })
 }
 
 // RemoveEnchantment takes a registered enchantment out, vanilla's too: no table offers
@@ -308,35 +287,35 @@ func (s *Setup) RemoveEnchantment(id int16) error {
 // SetEnchantBookshelf sets the block that powers an enchanting table. Not usable after
 // the Setup froze.
 func (s *Setup) SetEnchantBookshelf(block string) error {
-	return s.editRules(shelfRule{}, func(r *enchanting) { r.bookshelf = block })
+	return s.editRules(shelfRule{}, func(r *enchant.Rules) { r.Bookshelf = block })
 }
 
 // SetEnchantMaterial sets the item a table's lapis slot takes; "" takes anything. Not
 // usable after the Setup froze.
 func (s *Setup) SetEnchantMaterial(item string) error {
-	return s.editRules(lapisRule{}, func(r *enchanting) { r.material = item })
+	return s.editRules(lapisRule{}, func(r *enchant.Rules) { r.Material = item })
 }
 
 // SetItemEnchantable sets which enchantments an item takes (a bit set of slots) and how
 // well (a table's power rises with value). Zero for both takes it off tables. Not
 // usable after the Setup froze.
 func (s *Setup) SetItemEnchantable(item string, slot uint32, value int32) error {
-	return s.editRules(itemRule(item), func(r *enchanting) { r.setItem(item, slot, value) })
+	return s.editRules(itemRule(item), func(r *enchant.Rules) { r.SetItem(item, slot, value) })
 }
 
 // SetItemRepair sets what repairs an item on an anvil. Not usable after the Setup froze.
 func (s *Setup) SetItemRepair(item string, materials ...string) error {
-	return s.editRules(mendRule(item), func(r *enchanting) { r.setRepair(item, materials) })
+	return s.editRules(mendRule(item), func(r *enchant.Rules) { r.SetRepair(item, materials) })
 }
 
 // SetEnchantPathBlock sets whether bookshelf power passes through a block on its way to
 // an enchanting table. Not usable after the Setup froze.
 func (s *Setup) SetEnchantPathBlock(block string, passes bool) error {
-	return s.editRules(pathRule(block), func(r *enchanting) { r.setPath(block, passes) })
+	return s.editRules(pathRule(block), func(r *enchant.Rules) { r.SetPath(block, passes) })
 }
 
 // editRules changes one rule of enchanting.
-func (s *Setup) editRules(key any, fn func(r *enchanting)) error {
+func (s *Setup) editRules(key any, fn func(r *enchant.Rules)) error {
 	if s.h.frozen {
 		return registry.ErrFrozen
 	}
@@ -350,17 +329,11 @@ func vanillaEnchanting(s *Setup) error {
 	if err != nil {
 		return err
 	}
-	rep := make(map[string]map[string]bool, len(d.Repair))
-	for item, materials := range d.Repair {
-		rep[item] = set(materials)
-	}
-	rules, err := item.LoadRepairRules()
+	rules, err := enchant.LoadRules(d)
 	if err != nil {
 		return err
 	}
-	s.h.game.enchantRules = rulesChanges(&enchanting{
-		items: d.Items, repair: rep, transmit: set(d.Transmit), bookshelf: d.Bookshelf, words: d.OptionWords, repairable: rules, material: itemname.LapisLazuli,
-	})
+	s.h.game.enchantRules = rulesChanges(rules)
 	for _, v := range d.Enchantments {
 		e := enchantmentFromData(v)
 		vanillaEnchantHooks(&e)
@@ -579,150 +552,12 @@ func (globalRoll) Float32() float32 { return rand.Float32() } //nolint:gosec // 
 // Int32N is a number in [0, n).
 func (globalRoll) Int32N(n int32) int32 { return rand.Int32N(n) } //nolint:gosec // gameplay randomness
 
-// enchantList is an item's enchantments as BDS works on them: the slots of the item, and
-// a list for each activation.
-type enchantList struct {
-	slot  uint32
-	lists [enchantActivations][]EnchantLevel
-}
-
-// activationOf is the list an enchantment is kept in. One nothing knows goes in the
-// last, so it is written back with the rest.
-func (g *gameplay) activationOf(id int16) uint8 {
-	if e, ok := g.enchant(id); ok && e.Activation < enchantActivations {
-		return e.Activation
-	}
-	return enchantActivations - 1
-}
-
-// itemEnchants reads the enchantments on s.
-func (g *gameplay) itemEnchants(s ItemStack) enchantList {
-	l := enchantList{slot: g.rules().items[s.Name].Slot}
-	s.EachEnchant(func(id, level int16) {
-		a := g.activationOf(id)
-		l.lists[a] = append(l.lists[a], EnchantLevel{ID: id, Level: level})
-	})
-	return l
-}
-
-// addStatus is what adding an enchantment to a list did.
-type addStatus uint8
-
-const (
-	addRefused addStatus = iota
-	addAtMax
-	addRaised
-	addNew
-)
-
-// canAdd is BDS's check of an enchantment against a list: the item's slots, then the list up to the same enchantment, which is raised to the higher
-// level (one above when equal) unless at its maximum. Only the same activation's list
-// is compared.
-func (g *gameplay) canAdd(l *enchantList, id, level int16) (addStatus, int, int16) {
-	e, ok := g.enchant(id)
-	if !ok {
-		return addRefused, 0, 0
-	}
-	if l.slot == 0 || l.slot&e.Slots == 0 && l.slot&e.SecondarySlots == 0 {
-		return addRefused, 0, 0
-	}
-	for i, have := range l.lists[e.Activation%enchantActivations] {
-		if have.ID == id {
-			if int32(have.Level) >= e.MaxLevel {
-				return addAtMax, 0, 0
-			}
-			next := max(have.Level, level)
-			if have.Level == level {
-				next = have.Level + 1
-			}
-			return addRaised, i, next
-		}
-		if !e.compatibleWith(&Enchantment{ID: have.ID, Group: g.groupOf(have.ID)}) {
-			return addAtMax, 0, 0
-		}
-	}
-	return addNew, 0, level
-}
-
-// groupOf is the group of an enchantment, 0 for one nothing knows.
-func (g *gameplay) groupOf(id int16) int32 {
-	if e, ok := g.enchant(id); ok {
-		return e.Group
-	}
-	return 0
-}
-
-// add puts an enchantment on a list if canAdd allows, and reports whether it did.
-func (g *gameplay) add(l *enchantList, v EnchantLevel) bool {
-	status, i, level := g.canAdd(l, v.ID, v.Level)
-	a := g.activationOf(v.ID)
-	switch status {
-	case addNew:
-		l.lists[a] = append(l.lists[a], EnchantLevel{ID: v.ID, Level: level})
-	case addRaised:
-		l.lists[a][i].Level = level
-	default:
-		return false
-	}
-	return true
-}
-
-// applyEnchants is BDS's adding of a list to an item: what fits goes on, and a book
-// with anything on it becomes an enchanted book.
-func (g *gameplay) applyEnchants(s *ItemStack, from enchantList) {
-	l, added := g.itemEnchants(*s), 0
-	for _, list := range from.lists {
-		for _, v := range list {
-			if g.add(&l, v) {
-				added++
-			}
-		}
-	}
-	if added > 0 {
-		if s.Name == itemname.Book {
-			s.Name = itemname.EnchantedBook
-		}
-		*s = s.WithEnchants(l.lists[:]...)
-	}
-}
-
-// enchantWeight is what an item's enchantments are worth on an anvil, by their
-// frequency: a book's cost half what an item's do.
-func (g *gameplay) enchantWeight(l enchantList, book bool) int32 {
-	var sum int32
-	for _, list := range l.lists {
-		for _, v := range list {
-			e, ok := g.enchant(v.ID)
-			if !ok {
-				continue
-			}
-			switch {
-			case book && e.Frequency == freqVeryRare:
-				sum += int32(v.Level) << 2
-			case book && e.Frequency == freqRare:
-				sum += int32(v.Level) << 1
-			case book:
-				sum += int32(v.Level)
-			case e.Frequency == freqVeryRare:
-				sum += int32(v.Level) * 8
-			case e.Frequency == freqRare:
-				sum += int32(v.Level) * 4
-			case e.Frequency == freqUncommon:
-				sum += int32(v.Level) * 2
-			case e.Frequency == freqCommon:
-				sum += int32(v.Level)
-			}
-		}
-	}
-	return sum
-}
-
 // AddEnchant adds an enchantment by the rules a table's own go by, and reports whether
 // it went on. A book becomes an enchanted book. Runs: anywhere.
 func (s *Host) AddEnchant(it ItemStack, id, level int16) (ItemStack, bool) {
-	var one enchantList
-	one.lists[0] = []EnchantLevel{{ID: id, Level: level}}
+	var one enchant.List
+	one.Lists[0] = []EnchantLevel{{ID: id, Level: level}}
 	before := it.Enchants()
-	s.game.applyEnchants(&it, one)
+	it = s.game.book().Apply(it, one)
 	return it, !slices.Equal(before, it.Enchants())
 }

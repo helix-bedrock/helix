@@ -4,16 +4,16 @@ import (
 	"maps"
 	"math/rand/v2"
 	"slices"
-	"strings"
 
 	"github.com/helix-bedrock/helix/game/container"
-
+	"github.com/helix-bedrock/helix/game/enchant"
 	"github.com/helix-bedrock/helix/game/worldmap"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
 	"github.com/helix-bedrock/world/nbtkey"
+	wgrand "github.com/helix-bedrock/worldgen/rand"
 )
 
 // BDS 1.26.60's enchanting table.
@@ -22,88 +22,13 @@ const (
 	enchantInputSlot     = 14
 	enchantLapisSlot     = 15
 	enchantSeedTag       = "EnchantmentSeed"
-	enchantOptionCount   = 3
-	enchantMaxShelves    = 15
-	// optionWordKinds and optionWordsMin make an option's name 3 or 4 words.
-	optionWordKinds = 2
-	optionWordsMin  = 3
-	// The sums of a draw: its spread and how the chance of more falls.
-	drawSpread     = 0.3
-	drawSpreadBase = 0.15
-	drawMoreSpan   = 50
 	// enchantIDBase keeps option IDs clear of the recipes' network IDs, as BDS's shared
 	// counter does.
 	enchantIDBase = 1 << 30
 )
 
-// mt19937 is BDS's Random: the standard Mersenne Twister, its results reduced as BDS's
-// nextInt and nextFloat do. A table's options come from it, seeded by the player's seed.
-type mt19937 struct {
-	state [624]uint32
-	next  int
-}
-
-func newMT(seed uint32) *mt19937 {
-	m := &mt19937{next: len(mt19937{}.state)}
-	m.state[0] = seed
-	for i := 1; i < len(m.state); i++ {
-		m.state[i] = 1812433253*(m.state[i-1]^(m.state[i-1]>>30)) + uint32(i) //nolint:gosec // i is below 624
-	}
-	return m
-}
-
-func (m *mt19937) u32() uint32 {
-	const (
-		n, shift = 624, 397
-		upper    = 0x80000000
-		lower    = 0x7FFFFFFF
-		twist    = 0x9908B0DF
-	)
-	if m.next >= n {
-		for i := range n {
-			y := m.state[i]&upper | m.state[(i+1)%n]&lower
-			m.state[i] = m.state[(i+shift)%n] ^ y>>1
-			if y&1 != 0 {
-				m.state[i] ^= twist
-			}
-		}
-		m.next = 0
-	}
-	y := m.state[m.next]
-	m.next++
-	y ^= y >> 11
-	y ^= y << 7 & 0x9D2C5680
-	y ^= y << 15 & 0xEFC60000
-	return y ^ y>>18
-}
-
-// intN is BDS's nextInt: 0 for no span.
-func (m *mt19937) intN(n int32) int32 {
-	if n <= 0 {
-		return 0
-	}
-	return int32(m.u32() % uint32(n)) //nolint:gosec // n is positive and the result below it
-}
-
-// float is BDS's nextFloat.
-func (m *mt19937) float() float32 { return float32(float64(m.u32()) * 2.3283064365386963e-10) }
-
-// positive is BDS's unsigned next value.
-func (m *mt19937) positive() int32 { return int32(m.u32() >> 1) } //nolint:gosec // one bit is shifted out
-
 // EnchantOption is one of the three choices of an enchanting table.
-type EnchantOption struct {
-	// Cost is the level the player must have. The level paid is the option's place, 1 to 3.
-	Cost int32
-	// Slot is the item's enchant slot.
-	Slot uint32
-	// Enchants are what it adds, in the three activation lists.
-	Enchants [enchantActivations][]EnchantLevel
-	// Name is the words the client shows in the table's script.
-	Name string
-	// NetworkID is what the client names the option by.
-	NetworkID uint32
-}
+type EnchantOption = enchant.Option
 
 // EnchantOptionsFunc makes a table's options for an item. The list may hold any number,
 // though the client's screen shows three.
@@ -332,53 +257,15 @@ func (p *Player) refreshEnchantOptions() {
 	p.sendEnchantOptions(opts)
 }
 
-// network is the option as the packet carries it.
-func (o EnchantOption) network() protocol.EnchantmentOption {
-	out := protocol.EnchantmentOption{
-		Cost: uint8(max(min(o.Cost, 255), 0)), Name: o.Name, RecipeNetworkID: o.NetworkID, //nolint:gosec // clamped
-		Enchantments: protocol.ItemEnchantments{Slot: int32(o.Slot)}, //nolint:gosec // BDS keeps it as the same bits
-	}
-	for i, list := range o.Enchants {
-		for _, v := range list {
-			out.Enchantments.Enchantments[i] = append(out.Enchantments.Enchantments[i], protocol.EnchantmentInstance{Type: byte(v.ID), Level: byte(v.Level)}) //nolint:gosec // the wire holds a byte
-		}
-	}
-	return out
-}
-
-// countBookshelves is BDS's count around a table: each of the 8 spots around it must be
-// clear on both levels, and then the shelves behind it count on both levels, with the
-// two beside the corner for a corner spot.
-func (s *Host) countBookshelves(r *world.Region, at cube.Pos) int32 {
-	en := s.game.rules()
-	name := func(x, y, z int) string {
-		b, ok := r.Block(cube.Pos{at[0] + x, at[1] + y, at[2] + z}, 0)
+// countBookshelves is BDS's count of the bookshelves that power the table at pos.
+func (s *Host) countBookshelves(r *world.Region, pos cube.Pos) int32 {
+	return s.game.rules().Shelves(func(x, y, z int) string {
+		b, ok := r.Block(cube.Pos{pos[0] + x, pos[1] + y, pos[2] + z}, 0)
 		if !ok {
 			return ""
 		}
 		return s.reg.Blocks.Name(b)
-	}
-	var n int32
-	count := func(x, z int) {
-		for y := range 2 {
-			if name(x, y, z) == en.bookshelf {
-				n++
-			}
-		}
-	}
-	for dz := -1; dz <= 1; dz++ {
-		for dx := -1; dx <= 1; dx++ {
-			if dx == 0 && dz == 0 || !en.transmit[name(dx, 0, dz)] || !en.transmit[name(dx, 1, dz)] {
-				continue
-			}
-			count(2*dx, 2*dz)
-			if dx != 0 && dz != 0 {
-				count(2*dx, dz)
-				count(dx, 2*dz)
-			}
-		}
-	}
-	return n
+	})
 }
 
 // vanillaBookshelves is BDS's count around a table.
@@ -386,132 +273,18 @@ func vanillaBookshelves(p *Player, r *world.Region, pos cube.Pos) int32 {
 	return p.s.countBookshelves(r, pos)
 }
 
-// optionCosts is BDS's sum of a table's three costs; limit is the most shelves that count.
-func optionCosts(m *mt19937, shelves, limit int32) [enchantOptionCount]int32 {
-	b := min(shelves, limit)
-	base := m.intN(8) + b>>1
-	base += m.intN(b + 1)
-	return [enchantOptionCount]int32{max((base+1)/3, 1), (2*base+2)/3 + 1, max(base+1, 2*b)}
-}
-
-// vanillaEnchantOptions is BDS's options: nothing for an item already enchanted or one
-// that takes none; else three costs and a draw for each, all from one Random seeded by
-// the player's seed, so the same item shows the same options until the player enchants.
+// vanillaEnchantOptions is BDS's options for the item, from the player's seed.
 func vanillaEnchantOptions(p *Player, item ItemStack, shelves int32) []EnchantOption {
-	g := p.s.game
-	if item.Empty() || item.Tag[nbtkey.Ench] != nil || g.rules().items[item.Name].Value <= 0 {
+	b := p.s.game.book()
+	if !b.Takes(item) {
 		return nil
 	}
-	m := newMT(uint32(p.EnchantSeed())) //nolint:gosec // BDS seeds with the same bits
-	costs := optionCosts(m, shelves, int32(p.Tuning(TuneEnchantMaxShelves)))
-	opts := make([]EnchantOption, 0, enchantOptionCount)
-	var name strings.Builder
-	for _, cost := range costs {
-		l := g.drawEnchants(m, item.Name, cost, 0, false)
-		words := m.intN(optionWordKinds) + optionWordsMin
-		name.Reset()
-		for range words {
-			name.WriteString(g.rules().words[m.intN(int32(len(g.rules().words)))]) //nolint:gosec // a short list
-		}
-		opts = append(opts, EnchantOption{Cost: cost, Slot: l.slot, Enchants: l.lists, Name: name.String(), NetworkID: p.s.enchantIDs.Add(1) + enchantIDBase})
-	}
-	return opts
+	seed, limit := uint32(p.EnchantSeed()), int32(p.Tuning(TuneEnchantMaxShelves)) //nolint:gosec // BDS seeds with the same bits
+	return b.Options(seed, item.Name, shelves, limit, p.s.nextOptionID)
 }
 
-// drawEntry is an enchantment in a draw's pool.
-type drawEntry struct {
-	v      EnchantLevel
-	weight int32
-}
-
-// drawEnchants is BDS's draw for an item: its enchant value and the cost set a power;
-// every enchantment the item takes goes in the pool at the highest level that power
-// reaches; one is picked by weight, then more while chance allows, each only if it fits
-// with those picked. BDS never reads the maximum cost here.
-func (g *gameplay) drawEnchants(m *mt19937, item string, cost, bonus int32, treasure bool) enchantList {
-	it := g.rules().items[item]
-	l := enchantList{slot: it.Slot}
-	if it.Slot == 0 || bonus+it.Value <= 0 {
-		return l
-	}
-	span := (bonus+it.Value)>>2 + 1
-	a := m.intN(span)
-	b := m.intN(span)
-	spread := m.float()*drawSpread - drawSpreadBase + 1
-	power := max(int32(spread*float32(a+cost+b+1)+0.5), 1)
-	pool := g.enchantPool(it.Slot, power, treasure)
-	n := len(pool)
-	if n == 0 {
-		return l
-	}
-	var total int32
-	for _, e := range pool {
-		total += e.weight
-	}
-	pool, total = pickDraw(g, m, &l, pool, total)
-	for i := 1; m.intN(drawMoreSpan) <= power && i < n; i++ {
-		pool, total = pickDraw(g, m, &l, pool, total)
-		power = 4*power/5 + 1
-	}
-	return l
-}
-
-// enchantPool is what a draw can pick from at power.
-func (g *gameplay) enchantPool(slot uint32, power int32, treasure bool) []drawEntry {
-	var pool []drawEntry
-	for _, e := range enchantOrder(g.enchants.Get()) {
-		if e.Disabled || slot != allSlots && slot&e.Slots == 0 && slot&e.SecondarySlots == 0 {
-			continue
-		}
-		if e.Treasure && !treasure || !e.Discoverable {
-			continue
-		}
-		if e.MinCost == nil {
-			continue
-		}
-		at := -1
-		for level := e.MinLevel; level <= e.MaxLevel && power >= e.MinCost(level); level++ {
-			if at >= 0 {
-				pool[at].v.Level = int16(level) //nolint:gosec // levels are small
-				continue
-			}
-			at = len(pool)
-			pool = append(pool, drawEntry{v: EnchantLevel{ID: e.ID, Level: int16(level)}, weight: drawWeight(e.Frequency)}) //nolint:gosec // levels are small
-		}
-	}
-	return pool
-}
-
-// drawWeight is what a frequency is worth in a draw.
-func drawWeight(frequency int32) int32 {
-	switch frequency {
-	case freqVeryRare:
-		return 1
-	case freqRare:
-		return 2
-	case freqUncommon:
-		return 5
-	case freqCommon:
-		return 10
-	}
-	return 0
-}
-
-// pickDraw picks one entry by weight, adds it if it fits, and takes it out of the pool.
-// With nothing left to weigh it takes the first and leaves the pool.
-func pickDraw(g *gameplay, m *mt19937, l *enchantList, pool []drawEntry, total int32) ([]drawEntry, int32) {
-	left := m.intN(total)
-	for i, e := range pool {
-		if left -= e.weight; left < 0 {
-			g.add(l, e.v)
-			return append(pool[:i], pool[i+1:]...), total - e.weight
-		}
-	}
-	if len(pool) > 0 {
-		g.add(l, pool[0].v)
-	}
-	return pool, total
-}
+// nextOptionID numbers an option of an enchanting table. Runs: anywhere.
+func (s *Host) nextOptionID() uint32 { return s.enchantIDs.Add(1) + enchantIDBase }
 
 // EnchantItem gives s what a draw at cost gives it, as BDS's loot functions do; treasure
 // lets treasure enchantments in. A book becomes an enchanted book. Runs: anywhere.
@@ -519,9 +292,8 @@ func (s *Host) EnchantItem(it ItemStack, cost, bonus int32, treasure bool) ItemS
 	if it.Empty() {
 		return it
 	}
-	g := s.game
-	g.applyEnchants(&it, g.drawEnchants(newMT(rand.Uint32()), it.Name, cost, bonus, treasure)) //nolint:gosec // a draw, not a secret
-	return it
+	b := s.game.book()
+	return b.Apply(it, b.Draw(wgrand.NewMT(rand.Uint32()), it.Name, cost, bonus, treasure)) //nolint:gosec // a draw, not a secret
 }
 
 // vanillaEnchantRequire is BDS's requirement: outside creative the level must reach the
@@ -609,7 +381,7 @@ func (p *Player) enchantResult(option EnchantOption, item ItemStack, req Enchant
 	g := p.s.game
 	result = item
 	result.Count = 1
-	g.applyEnchants(&result, enchantList{lists: option.Enchants})
+	result = g.book().Apply(result, enchant.List{Lists: option.Enchants})
 	levels, lapis = req.Levels, req.Lapis
 	if !g.enchantEv.Has() {
 		return result, levels, lapis, true
@@ -659,7 +431,7 @@ func (p *Player) EnchantSeed() int32 {
 
 // drawEnchantSeed gives the player a new random seed for its table options.
 func (p *Player) drawEnchantSeed() {
-	p.enchant.seed, p.enchant.seeded = newMT(rand.Uint32()).positive(), true //nolint:gosec // a table's draw, not a secret
+	p.enchant.seed, p.enchant.seeded = int32(wgrand.NewMT(rand.Uint32()).Uint32()>>1), true //nolint:gosec // a table's draw, not a secret, and one bit is shifted out
 }
 
 // SetEnchantSeed sets the seed and works out a table's options again if one is open.
@@ -679,7 +451,7 @@ func (p *Player) SetEnchantOptions(opts []EnchantOption) {
 	opts = slices.Clone(opts)
 	for i := range opts {
 		if opts[i].NetworkID == 0 {
-			opts[i].NetworkID = p.s.enchantIDs.Add(1) + enchantIDBase
+			opts[i].NetworkID = p.s.nextOptionID()
 		}
 	}
 	p.enchant.options = opts
@@ -690,7 +462,7 @@ func (p *Player) SetEnchantOptions(opts []EnchantOption) {
 func (p *Player) sendEnchantOptions(opts []EnchantOption) {
 	pk := &packet.PlayerEnchantOptions{Options: make([]protocol.EnchantmentOption, len(opts))}
 	for i, o := range opts {
-		pk.Options[i] = o.network()
+		pk.Options[i] = o.Network()
 	}
 	p.send(pk)
 }

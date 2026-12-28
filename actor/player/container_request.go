@@ -623,7 +623,7 @@ func (p *Player) mayPlace(r slotRef, s ItemStack) bool {
 		// ingot, gold ingot, diamond, emerald or netherite ingot (isPaymentItem).
 		return s.Count == 1 && container.IsBeaconPayment(s.Name)
 	case protocol.ContainerEnchantingMaterial:
-		material := p.s.game.rules().material
+		material := p.s.game.rules().Material
 		return material == "" || s.Name == material
 	case protocol.ContainerGrindstoneInput, protocol.ContainerGrindstoneAdditional:
 		// Only what a grindstone can work on: an enchanted item or one with durability.

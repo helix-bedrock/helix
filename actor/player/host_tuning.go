@@ -6,6 +6,7 @@ import (
 	"sync/atomic"
 
 	"github.com/helix-bedrock/helix/game/container"
+	"github.com/helix-bedrock/helix/game/enchant"
 
 	"github.com/helix-bedrock/helix/game/item"
 	"github.com/helix-bedrock/helix/server/plugin"
@@ -223,7 +224,7 @@ var tuneSpecs = [tuneCount]tuneSpec{
 	TuneShieldPush:           {"shield_push", shieldPush},
 	TuneShieldLift:           {"shield_lift", shieldLift},
 	TuneTotemHealth:          {"totem_health", totemHealth},
-	TuneEnchantMaxShelves:    {"enchant_max_shelves", enchantMaxShelves},
+	TuneEnchantMaxShelves:    {"enchant_max_shelves", enchant.MaxShelves},
 	TuneAnvilTooExpensive:    {"anvil_too_expensive", container.AnvilTooExpensive},
 	TuneAnvilNameLimit:       {"anvil_name_limit", container.AnvilNameOnly},
 	TuneAnvilStackCost:       {"anvil_stack_cost", container.AnvilStackCost},

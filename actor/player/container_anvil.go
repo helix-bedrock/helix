@@ -73,7 +73,7 @@ func (s *Host) maxDamage(name string) int32 {
 	if d, ok := g.durability[name]; ok && d.MaxDamage > 0 {
 		return int32(d.MaxDamage)
 	}
-	if r, ok := g.rules().repairable[name]; ok {
+	if r, ok := g.rules().Repairable(name); ok {
 		return r.Max
 	}
 	return 0
@@ -91,7 +91,7 @@ func (s *stationRules) MaxDamage(name string) int32 { return (*Host)(s).maxDamag
 
 // RepairRule is the component rule that takes other as a repair of the item called name.
 func (s *stationRules) RepairRule(name string, other ItemStack) *item.RepairRule {
-	r, ok := s.game.rules().repairable[name]
+	r, ok := s.game.rules().Repairable(name)
 	if !ok {
 		return nil
 	}
@@ -104,44 +104,28 @@ func (s *stationRules) RepairRule(name string, other ItemStack) *item.RepairRule
 
 // RepairedBy asks the materials set for an item.
 func (s *stationRules) RepairedBy(name, material string) bool {
-	return s.game.rules().repair[name][material]
+	return s.game.rules().RepairedBy(name, material)
 }
 
 // AddEnchants puts the enchantments of from on to by the adding rule.
 func (s *stationRules) AddEnchants(to, from ItemStack) ItemStack {
-	s.game.applyEnchants(&to, s.game.itemEnchants(from))
-	return to
+	b := s.game.book()
+	return b.Apply(to, b.List(from))
 }
 
 // EnchantWeight is what an item's enchantments are worth on an anvil.
 func (s *stationRules) EnchantWeight(it ItemStack, book bool) int32 {
-	return s.game.enchantWeight(s.game.itemEnchants(it), book)
+	return s.game.book().Weight(it, book)
 }
 
 // OnlyCurses leaves an item with the curses of inputs, added by the usual rule.
 func (s *stationRules) OnlyCurses(it ItemStack, inputs ...ItemStack) (cursed ItemStack, curses int) {
-	g := s.game
-	l := enchantList{slot: g.rules().items[it.Name].Slot}
-	for _, in := range inputs {
-		in.EachEnchant(func(id, level int16) {
-			if e, ok := g.enchant(id); ok && e.Curse {
-				g.add(&l, EnchantLevel{ID: id, Level: level})
-				curses++
-			}
-		})
-	}
-	return it.WithEnchants(l.lists[:]...), curses
+	return s.game.book().OnlyCurses(it, inputs...)
 }
 
 // EnchantRefund is each enchantment's minimum cost at its level, curses paying nothing.
 func (s *stationRules) EnchantRefund(it ItemStack) int32 {
-	var sum int32
-	it.EachEnchant(func(id, level int16) {
-		if e, ok := s.game.enchant(id); ok && !e.Curse && e.MinCost != nil {
-			sum += e.MinCost(int32(level))
-		}
-	})
-	return sum
+	return s.game.book().Refund(it)
 }
 
 // vanillaAnvil is BDS's anvil with the numbers this player's are tuned to.

@@ -8,7 +8,7 @@ Folders:
 - `block/`: one block family's own behaviour per package: `attach`, `blockuse`, `bubble` (bubble
   columns), `circuit` (redstone), `connect`, `copper`, `drip`, `egg` (turtle egg, sniffer egg, dried
   ghast), `fall`, `farm`, `fire`, `liquid` (frosted ice too), `sculk`, `shape` (collision boxes, rays).
-- `game/`: game-wide systems: `crafting`, `daytime`, `direction`, `effect` (mob effects), `endfight`
+- `game/`: game-wide systems: `crafting`, `daytime`, `direction`, `effect` (mob effects), `enchant` (enchanting rules), `endfight`
   (dragon fight), `function` (packs' functions, scheduled runs), `gamerule` (mob event rules too), `item` (item stacks), `loot`, `particle`, `poi` (points of interest), `portal`,
   `ride` (seats and riders), `scoreboard`, `structure` (turning, waiting loads), `tickingarea`,
   `village`, `weather`.
@@ -832,6 +832,7 @@ Folders:
   first input, for in-game testing until commands are designed, a countdown
   name tag over dropped items through an item view, and /itemtest to try the
   item API (private drops, lifetimes per player's drops and server-wide).
+- `game/enchant`: the rules of enchanting without a player: which enchantments go together, a table's costs, options and draw, bookshelves, what enchantments are worth on an anvil, and `Rules` (what is read about items and blocks); tests in `test/game/enchant`. `gameplay.book` asks it with the registered enchantments.
 - `actor/player/item_enchant.go`: `Enchantment` (every vanilla one from helix-data's enchantments table of `items.json`, on the struct plugins use; a table swapped whole for `Host.EditEnchantment`, `SetEnchantment`, `RemoveEnchantment`; read through `gameplay.enchant`), BDS's add rule (one activation list compared, same level goes one up), rules on `Setup` and `Host` (`SetItemEnchantable`, `SetItemRepair`, `SetEnchantPathBlock`, `SetEnchantBookshelf`, `SetEnchantMaterial`). Nothing reads a vanilla ID: flags on the entry (`Knockback`, `SilkTouch`, `Fortune`, `StaysWorn`, `VanishesOnDeath`, `Curse`, `Mends`), so a removed enchantment does nothing. `Systems.EnchantRequire` decides level and lapis; when it differs from what the client takes, the lapis slot is settled after the request and resent. `actor/player/container_enchanttable.go`: BDS's Random (MT19937), seed, bookshelves, costs and draw, the table's window and action (`Systems.EnchantOptions`, `OnEnchantOptions`, `OnEnchant`, `Host.EnchantItem` for later loot). `actor/player/container_anvil.go`: anvil (`Systems.Anvil`, `OnAnvil`; `Systems.AnvilWear` and `TuneAnvilWearChance` for its wear) and grindstone (`Systems.Grindstone`, `OnGrindstone`) worked out by the server alone, BDS's repairable component rules read from the item registry, and Mending. A craft's level, seed and experience changes wait in `craftState.after` until the whole request passes. `-testcmds` adds /enchanttest.
 - `block/fall`: gravity for blocks as BDS 1.26.60 (`Table`, `Ticker` in the default chain under
   `block/circuit`): sand, red sand, gravel, concrete powder, anvils and the dragon egg fall when the

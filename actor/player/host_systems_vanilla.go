@@ -6,6 +6,7 @@ import (
 	"github.com/helix-bedrock/helix-data/data"
 	"github.com/helix-bedrock/helix/actor/mob/spear"
 	"github.com/helix-bedrock/helix/block/spawner"
+	"github.com/helix-bedrock/helix/game/enchant"
 	"github.com/helix-bedrock/helix/game/loot"
 	"github.com/helix-bedrock/helix/game/ride"
 	"github.com/helix-bedrock/helix/server/plugin"
@@ -341,7 +342,7 @@ type gameplay struct {
 	itemLifetime *plugin.Changes[int32]
 	enchants     *tableChanges[int16, Enchantment]
 	// enchantRules is what enchanting reads about items and blocks.
-	enchantRules *plugin.Changes[enchanting]
+	enchantRules *plugin.Changes[enchant.Rules]
 	effects      *tableChanges[int32, Effect]
 	potions      *tableChanges[int32, Potion]
 	blocks       *plugin.Changes[map[string]BlockBehaviour]
@@ -410,7 +411,7 @@ type gameState struct {
 	itemLifetime *plugin.Changes[int32]
 	enchants     *tableChanges[int16, Enchantment]
 	// enchantRules is what enchanting reads about items and blocks.
-	enchantRules *plugin.Changes[enchanting]
+	enchantRules *plugin.Changes[enchant.Rules]
 	effects      *tableChanges[int32, Effect]
 	potions      *tableChanges[int32, Potion]
 	blocks       *plugin.Changes[map[string]BlockBehaviour]
@@ -432,7 +433,7 @@ type gameState struct {
 }
 
 func newGameState() *gameState {
-	return &gameState{itemLifetime: plugin.Value[int32](itemLifetime), enchantRules: rulesChanges(newEnchanting()), enchants: plugin.Map[int16, *Enchantment](nil), effects: plugin.Map[int32, *Effect](nil), potions: plugin.Map[int32, *Potion](nil), blocks: plugin.Map(map[string]BlockBehaviour{nameTNT: tntBlock{}, blockname.RespawnAnchor: &respawnAnchorBlock{}}), dropRules: plugin.Map[string, loot.Rule](nil), breathable: plugin.Value(state.BreathableConfig{}), tuning: plugin.Value(vanillaTuning(exhaustionValues{})), motives: plugin.Value(motiveList{}), tables: &gameTables{}}
+	return &gameState{itemLifetime: plugin.Value[int32](itemLifetime), enchantRules: rulesChanges(enchant.NewRules()), enchants: plugin.Map[int16, *Enchantment](nil), effects: plugin.Map[int32, *Effect](nil), potions: plugin.Map[int32, *Potion](nil), blocks: plugin.Map(map[string]BlockBehaviour{nameTNT: tntBlock{}, blockname.RespawnAnchor: &respawnAnchorBlock{}}), dropRules: plugin.Map[string, loot.Rule](nil), breathable: plugin.Value(state.BreathableConfig{}), tuning: plugin.Value(vanillaTuning(exhaustionValues{})), motives: plugin.Value(motiveList{}), tables: &gameTables{}}
 }
 
 // RegisterEnchantment adds an enchantment or replaces the one with its ID.

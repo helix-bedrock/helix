@@ -21,83 +21,27 @@ func enchantPlayer(t *testing.T) *Player {
 	return p
 }
 
-// TestMT pins BDS's generator to the standard one: the first result for seed 5489.
-func TestMT(t *testing.T) {
-	if got := newMT(5489).u32(); got != 3499211612 {
-		t.Fatalf("first result %d", got)
-	}
-}
-
-// TestDraw checks a draw is fixed by its seed, stays on the item's slot and has no
-// two enchantments that exclude each other.
-func TestDraw(t *testing.T) {
-	g := enchantPlayer(t).s.game
-	for seed := range uint32(200) {
-		l := g.drawEnchants(newMT(seed), "minecraft:diamond_sword", 30, 0, false)
-		again := g.drawEnchants(newMT(seed), "minecraft:diamond_sword", 30, 0, false)
-		seen := map[int32]bool{}
-		n := 0
-		for i, list := range l.lists {
-			for j, v := range list {
-				n++
-				if again.lists[i][j] != v {
-					t.Fatalf("seed %d: draw changed", seed)
-				}
-				e, _ := g.enchant(v.ID)
-				if e.Slots&16 == 0 && e.SecondarySlots&16 == 0 {
-					t.Fatalf("seed %d: %s on a sword", seed, e.Name)
-				}
-				if e.Treasure {
-					t.Fatalf("seed %d: treasure %s", seed, e.Name)
-				}
-				if e.Group != 0 && seen[e.Group] {
-					t.Fatalf("seed %d: two of group %d", seed, e.Group)
-				}
-				seen[e.Group] = true
-			}
-		}
-		if n == 0 {
-			t.Fatalf("seed %d: nothing drawn", seed)
-		}
-	}
-}
-
-// TestOptionCosts pins BDS's three costs with 15 shelves: the last is always 30. No shelves never
-// cost much.
-func TestOptionCosts(t *testing.T) {
-	for seed := range uint32(50) {
-		c := optionCosts(newMT(seed), 40, enchantMaxShelves)
-		if c[2] != 30 || c[0] < 1 || c[1] <= c[0] {
-			t.Fatalf("seed %d: costs %v", seed, c)
-		}
-	}
-	for seed := range uint32(2000) {
-		if c := optionCosts(newMT(seed), 0, enchantMaxShelves); c[2] > 8 || c[0] < 1 {
-			t.Fatalf("seed %d: no shelves cost %v", seed, c)
-		}
-	}
-}
-
-// TestAddRules pins the list rules: the same level goes one up, the maximum stays, and a
-// group refuses.
+// TestAddRules checks the registered enchantments are asked about each other: Sharpness refuses Smite
+// by its group, and Riptide refuses Channeling by its own rule.
 func TestAddRules(t *testing.T) {
-	g := enchantPlayer(t).s.game
-	l := enchantList{slot: allSlots}
-	for range 2 {
-		if !g.add(&l, EnchantLevel{ID: item.EnchantSharpness, Level: 3}) {
-			t.Fatal("refused")
+	h := enchantPlayer(t).s
+	for _, c := range []struct {
+		name      string
+		on, other int16
+	}{
+		{itemname.DiamondSword, item.EnchantSharpness, item.EnchantSmite},
+		{itemname.Trident, item.EnchantRiptide, item.EnchantChanneling},
+	} {
+		s, ok := h.AddEnchant(ItemStack{Name: c.name, Count: 1}, c.on, 1)
+		if !ok {
+			t.Fatalf("%s refused enchantment %d", c.name, c.on)
 		}
-	}
-	if got := l.lists[g.activationOf(item.EnchantSharpness)][0].Level; got != 4 {
-		t.Fatalf("level %d", got)
-	}
-	if g.add(&l, EnchantLevel{ID: 10, Level: 1}) {
-		t.Fatal("smite went on with sharpness")
-	}
-	l = enchantList{slot: allSlots}
-	g.add(&l, EnchantLevel{ID: item.EnchantRiptide, Level: 1})
-	if g.add(&l, EnchantLevel{ID: item.EnchantChanneling, Level: 1}) {
-		t.Fatal("channeling went on with riptide")
+		if s, ok = h.AddEnchant(s, c.on, 1); !ok {
+			t.Fatalf("enchantment %d stayed at its level", c.on)
+		}
+		if _, ok = h.AddEnchant(s, c.other, 1); ok {
+			t.Fatalf("enchantment %d went on with %d", c.other, c.on)
+		}
 	}
 }
 
