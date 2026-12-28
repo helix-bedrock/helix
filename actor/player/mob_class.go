@@ -40,7 +40,7 @@ type mobClass struct {
 	// eyeblossomPoisons makes an open eyeblossom it touches poison it.
 	eyeblossomPoisons bool
 	// landed is its own landing from a fall, nil for the usual one ([Host.landed]).
-	landed func(s *Host, r *world.Region, l Living, feet mgl32.Vec3, distance float32, typ string)
+	landed func(s *Host, r *world.Region, l Living, feet, from mgl32.Vec3, distance float32, typ string)
 	// boatLeash is how far a boat on its lead hangs back, nil for the usual distances.
 	boatLeash *leashReach
 }

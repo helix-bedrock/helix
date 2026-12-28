@@ -50,7 +50,7 @@ func (m *Mob) showComponents() {
 	if s.Buoyant != nil {
 		floats = BuoyancyData(s.Buoyant.Config())
 	}
-	if m.sensors != nil && m.sensors.Damage != nil && refusesFalls(m.sensors.Damage.Config()) {
+	if m.RefusesFalls() {
 		falls = 0
 	}
 	m.showUnless(protocol.EntityDataKeyMovementSoundDistanceOffset, steps, float32(1))
@@ -74,6 +74,11 @@ func (m *Mob) showUnless(key int, v, usual any) {
 // HitBoxes is the boxes clients click the mob by as its actor data carries them, nil for a mob
 // that is clicked by its own box. The map must not be written to. Runs: as ActorData.
 func (m *Mob) HitBoxes() map[string]any { return m.hitBoxes }
+
+// RefusesFalls reports a damage sensor that takes no fall, whoever is hurt. Runs: as ActorData.
+func (m *Mob) RefusesFalls() bool {
+	return m.sensors != nil && m.sensors.Damage != nil && refusesFalls(m.sensors.Damage.Config())
+}
 
 // refusesFalls reports a damage sensor that takes no fall, whoever is hurt.
 func refusesFalls(c sensor.DamageSensorConfig) bool {

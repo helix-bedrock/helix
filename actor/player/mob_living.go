@@ -8,11 +8,11 @@ import (
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix/actor/mob"
+	"github.com/helix-bedrock/helix/block/shape"
 	"github.com/helix-bedrock/helix/game/gameevent"
 	"github.com/helix-bedrock/helix/game/item"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
-	"github.com/helix-bedrock/world/cube"
 )
 
 // Living is anything with health that the world hurts: players and mobs. The hazards are
@@ -296,7 +296,10 @@ func (m *Mob) tickHazards(r *world.Region) {
 		if own := m.class().landed; own != nil {
 			land = own
 		}
-		land(m.s, r, m, mglVec(b.Pos), b.LandedFall, m.m.Type())
+		if !m.m.RefusesFalls() {
+			land(m.s, r, m, mglVec(b.Pos), mglVec(b.PrevPos), b.LandedFall, m.m.Type())
+		}
+		m.landingDust(r, mglVec(b.Pos), b.LandedFall)
 		m.s.postEntityGameEvent(r, gameevent.HitGround, mglVec(b.Pos), m)
 	}
 }
@@ -327,35 +330,48 @@ func (m *Mob) thinkHazards(r *world.Region) {
 // hasFamily reports the mob in the type family.
 func (m *Mob) hasFamily(f string) bool { return slices.Contains(m.m.Families(), f) }
 
-// landed is BDS's landing for an entity that is not a player (the player's goes through
-// Systems.Fall and FallDamage, which share these rules): slime, honey, a bed or hay changes the distance,
-// then damage ceil(distance - 3), and when it hurts a big or small fall sound and the fall
-// sound of the block below; a harmless landing is silent, only a player's is heard. A mob's damage sensor decides whether the fall hurts
-// (chickens, cats). Jump Boost and the other blocks that change the fall are not counted:
-// mobs have no effects yet.
-func (s *Host) landed(r *world.Region, l Living, feet mgl32.Vec3, distance float32, typ string) {
+// landingDust tells clients of the dust a mob throws up as it lands at feet after a fall of more
+// than fallFree blocks, hurt or not, as BDS 1.26.70: it counts what honey, a bed or hay leaves of
+// the fall, and all of one onto slime. Air, barriers and invisible bedrock give none.
+func (m *Mob) landingDust(r *world.Region, feet mgl32.Vec3, distance float32) {
+	below, ok := r.Block(shape.StandingOn(feet), 0)
+	if !ok {
+		return
+	}
+	switch m.s.reg.Blocks.Name(below) {
+	case blockname.Air, blockname.Barrier, blockname.InvisibleBedrock:
+		return
+	case blockname.Slime:
+	default:
+		distance = m.s.fallOnDistance(r, feet, distance)
+	}
+	if distance > fallFree {
+		m.entity.Send(actorEventData(m.entity.RuntimeID(), packet.ActorEventGroundDust, 0))
+	}
+}
+
+// landed is BDS's landing for a mob at feet, coming from from in its last step (the player's goes
+// through Systems.Fall and FallDamage, which share these rules): slime, honey, a bed or hay changes
+// the distance, then damage ceil(distance - 3), and when that is any a big or small fall sound and
+// the fall sound of the block below, both where the step began; a harmless landing is silent, only
+// a player's is heard. A mob whose damage sensor takes no fall (cats, iron golems) has none of
+// this. Jump Boost and the other blocks that change the fall are not counted.
+func (s *Host) landed(r *world.Region, l Living, feet, from mgl32.Vec3, distance float32, typ string) {
 	distance = s.fallOnDistance(r, feet, distance)
 	damage := float32(math.Ceil(float64(distance-s.Tuning(TuneFallFree)))) * s.Tuning(TuneFallDamageScale)
 	if !s.fallHurts() {
 		damage = 0
 	}
-	pos := world.BlockAt(feet)
-	if damage > 0 {
-		sound := packet.SoundEventFallSmall
-		if damage >= fallBigDamage {
-			sound = packet.SoundEventFallBig
-		}
-		playSound(r, pos, soundEvent{name: sound, pos: feet, extra: -1, entity: typ}, nil)
-		l.TakeDamage(damage, DamageSource{Cause: DamageFall})
-	}
 	if damage <= 0 {
 		return
 	}
-	below, ok := r.Block(pos.Side(cube.FaceDown), 0)
-	if !ok {
-		return
+	sound := packet.SoundEventFallSmall
+	if damage >= fallBigDamage {
+		sound = packet.SoundEventFallBig
 	}
-	playSound(r, pos, s.blockSound(packet.SoundEventFall, feet, below).by(typ), nil)
+	playSound(r, world.BlockAt(from), soundEvent{name: sound, pos: from, extra: -1, entity: typ}, nil)
+	l.TakeDamage(damage, DamageSource{Cause: DamageFall})
+	s.playBelow(r, packet.SoundEventFall, feet, from, typ)
 }
 
 // livingRegion is the region l is in, nil for none. Runs: that region.

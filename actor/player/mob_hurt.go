@@ -399,37 +399,37 @@ func mountFallDamage(distance float32) float32 {
 	return float32(math.Ceil(float64(distance*mountFallShare - fallFree)))
 }
 
-// playBelow plays a sound of the block under the feet at the feet, unless that is air.
-func (s *Host) playBelow(r *world.Region, sound string, feet mgl32.Vec3, typ string) {
+// playBelow plays a sound of the block under the feet at at, unless that is air.
+func (s *Host) playBelow(r *world.Region, sound string, feet, at mgl32.Vec3, typ string) {
 	if below, ok := r.Block(shape.StandingOn(feet), 0); ok && s.reg.Blocks.Name(below) != blockname.Air {
-		playSound(r, world.BlockAt(feet), s.blockSound(sound, feet, below).by(typ), nil)
+		playSound(r, world.BlockAt(at), s.blockSound(sound, at, below).by(typ), nil)
 	}
 }
 
 // horseLanded is the landing of a horse, donkey, mule, skeleton or zombie horse: it is heard
 // after any fall of more than a block, and again, as the block below, when it is hurt.
-func (s *Host) horseLanded(r *world.Region, l Living, feet mgl32.Vec3, distance float32, typ string) {
+func (s *Host) horseLanded(r *world.Region, l Living, feet, from mgl32.Vec3, distance float32, typ string) {
 	distance = s.fallOnDistance(r, feet, distance)
 	if distance > horseFallHeard {
-		playSound(r, world.BlockAt(feet), soundEvent{name: packet.SoundEventLand, pos: feet, extra: -1, entity: typ}, nil)
+		playSound(r, world.BlockAt(from), soundEvent{name: packet.SoundEventLand, pos: from, extra: -1, entity: typ}, nil)
 	}
 	damage := mountFallDamage(distance)
 	if damage <= 0 || !s.fallHurts() {
 		return
 	}
 	l.TakeDamage(damage, DamageSource{Cause: DamageFall})
-	s.playBelow(r, packet.SoundEventFall, feet, typ)
+	s.playBelow(r, packet.SoundEventFall, feet, from, typ)
 }
 
 // llamaLanded is a llama's landing: the step sound of the block below when the fall would
 // hurt, which it does from 6 blocks. There is no fall or land sound.
-func (s *Host) llamaLanded(r *world.Region, l Living, feet mgl32.Vec3, distance float32, typ string) {
+func (s *Host) llamaLanded(r *world.Region, l Living, feet, from mgl32.Vec3, distance float32, typ string) {
 	distance = s.fallOnDistance(r, feet, distance)
 	damage := mountFallDamage(distance)
 	if damage <= 0 {
 		return
 	}
-	s.playBelow(r, packet.SoundEventStep, feet, typ)
+	s.playBelow(r, packet.SoundEventStep, feet, from, typ)
 	if distance >= llamaFallHurt && s.fallHurts() {
 		l.TakeDamage(damage, DamageSource{Cause: DamageFall})
 	}
