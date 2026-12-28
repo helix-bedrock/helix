@@ -41,6 +41,16 @@ func (l *slotList) give(s int32) {
 	l.mu.Unlock()
 }
 
+// makeRoom has the list hold an empty place, growing it by one when it has none.
+func (l *slotList) makeRoom() {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if len(l.free) == 0 {
+		l.size++
+		l.free = append(l.free, l.size)
+	}
+}
+
 // length returns the list's length, empty places included.
 func (l *slotList) length() int32 {
 	l.mu.Lock()
@@ -62,6 +72,12 @@ func (s *Scheduler) takeSlots(e *Entity) {
 		s.prime(e)
 	}
 }
+
+// MakeRoom records that an entity was made that may never be added: BDS 1.26.70 gives one the
+// natural spawner makes its place in the list of entities at once, and dropping it in the same
+// tick leaves that place empty (helix-bedrock/helix#63). An entity added next takes the place.
+// Runs: anywhere.
+func (r *Region) MakeRoom() { r.d.sched.owners.makeRoom() }
 
 // prime gives e a place in the world's list of fuses, unless it has one.
 func (s *Scheduler) prime(e *Entity) {

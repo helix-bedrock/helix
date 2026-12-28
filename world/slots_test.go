@@ -26,6 +26,21 @@ func TestSlotListReuse(t *testing.T) {
 	}
 }
 
+// TestSlotListMakeRoom checks that an entity made and dropped leaves one empty place, which
+// the next ones share.
+func TestSlotListMakeRoom(t *testing.T) {
+	var l slotList
+	l.take()
+	l.makeRoom()
+	l.makeRoom()
+	if n := l.length(); n != 2 {
+		t.Fatalf("length %d after two dropped, want 2", n)
+	}
+	if s := l.take(); s != 2 {
+		t.Fatalf("took %d, want the empty place 2", s)
+	}
+}
+
 // TestFlightOrderLead checks which list decides the projectiles' order, with the counts
 // measured on BDS 1.26.70 (helix-bedrock/helix#63).
 func TestFlightOrderLead(t *testing.T) {

@@ -395,6 +395,7 @@ func (w *spawnWorld) NewMob(identifier string, pos path.Vec3, surface bool) spaw
 	if !ok {
 		return nil
 	}
+	w.r.MakeRoom()
 	o.surface, o.naturalSpawn = surface, true
 	o.m.Ready(w.r)
 	return &spawnedMob{o: o, r: w.r}
