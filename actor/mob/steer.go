@@ -145,9 +145,9 @@ func (m *Mob) Boost(it behavior.Item) (state.BoostItem, bool) {
 		}
 		m.boost = boosting{on: true, total: b.Duration}
 		m.PlaySound(soundBoost)
-		// speed_multiplier is the boosted speed over the base; the modifier adds the
-		// part above 1 (1.35 adds 0.35 of the base).
-		m.speedAttr.AddModifier(boostModifier(b.SpeedMultiplier - 1))
+		// BDS adds speed_multiplier times the base on top of the base: 1.35 makes 2.35 times
+		// the speed, and sprinting comes on top.
+		m.speedAttr.AddModifier(boostModifier(b.SpeedMultiplier))
 		return bi, true
 	}
 	return state.BoostItem{}, false
