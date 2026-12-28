@@ -60,8 +60,9 @@ func TestOffhandShown(t *testing.T) {
 	}
 }
 
-// TestShieldRaise lifts a shield by BDS's rule: it blocks once it has been up long
-// enough, not while swinging or on cooldown, and starts over when it comes down.
+// TestShieldRaise lifts a shield by BDS's rule: it blocks in the tick it goes up and once it
+// has been up long enough, not while swinging or on cooldown, and starts over when it comes
+// down. So a shield held up through its cooldown blocks the hit of the cooldown's last tick.
 func TestShieldRaise(t *testing.T) {
 	p := testPlayer(t)
 	p.s.game = &gameplay{gameTables: &gameTables{}, tuning: plugin.Value(vanillaTuning(exhaustionValues{}))}
@@ -69,12 +70,15 @@ func TestShieldRaise(t *testing.T) {
 	p.attributes = DefaultAttributes()
 	p.inventory.offhand[0] = ItemStack{Name: itemname.Shield, Count: 1, NetID: 3}
 	p.move.flags = 1 << MoveSneaking
+	if got := p.blocksAfter(shieldRaiseTicks); got != 1 {
+		t.Errorf("first blocks after %d ticks", got)
+	}
 	if got := p.blocksAfter(shieldRaiseTicks); got != shieldRaiseTicks+1 {
 		t.Errorf("raised after %d ticks", got)
 	}
 	p.move.flags = 0
 	p.tickShield()
-	if p.Blocking() || p.shield.raisedAt != 0 {
+	if p.Blocking() {
 		t.Error("still up after standing up")
 	}
 	p.move.flags = 1 << MoveSneaking
@@ -83,7 +87,12 @@ func TestShieldRaise(t *testing.T) {
 	if p.shield.blocking {
 		t.Error("up during its cooldown")
 	}
-	p.shield.cooldown = 0
+	if got := p.blocksAfter(shieldRaiseTicks); got != 2 {
+		t.Errorf("a cooldown of 3 ticks ends after %d more ticks", got)
+	}
+	if got := p.blocksAfter(shieldRaiseTicks); got != shieldRaiseTicks+1 {
+		t.Errorf("raised %d ticks after its cooldown", got)
+	}
 	p.startSwing()
 	p.tickShield()
 	if p.shield.blocking {

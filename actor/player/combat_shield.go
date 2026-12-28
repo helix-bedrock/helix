@@ -39,8 +39,8 @@ const (
 // shieldState is the player's shield on its region, as BDS keeps it in the player's
 // actor flags, the shield's stack and the player's tick.
 type shieldState struct {
-	// clock counts the player's ticks; raisedAt is when the shield in raisedID went
-	// up, 0 while it is down, and seenAt what the last tick found there.
+	// clock counts the player's ticks; raisedAt is the first tick that found the shield in
+	// raisedID up, 0 while there is none, and seenAt what the last tick found there.
 	clock, raisedAt, seenAt int64
 	raisedID                int32
 	// cooldown is the ticks left before the shield may go up again.
@@ -72,11 +72,17 @@ type ShieldUpFunc func(p *Player) bool
 // ShieldBlockFunc stops a hit with the player's shield; false lets it through.
 type ShieldBlockFunc func(p *Player, damage float32, src DamageSource) bool
 
-// Blocking reports whether the player's shield would stop a hit from in front: it is
-// up and has been for long enough. Runs: the player's region.
+// Blocking reports whether the player's shield would stop a hit from in front: it is up and
+// no tick has found it up yet, or that was long enough ago. So a shield blocks in the tick it
+// goes up, by sneaking or as its cooldown ends, and then not again until it is raised.
+// Runs: the player's region.
 func (p *Player) Blocking() bool {
 	sh := &p.shield
-	return sh.blocking && p.heldShield() != nil && sh.clock-sh.raisedAt >= int64(p.Tuning(TuneShieldRaise))
+	held := p.heldShield()
+	if !sh.blocking || held == nil {
+		return false
+	}
+	return sh.raisedAt == 0 || sh.raisedID != held.NetID || sh.clock-sh.raisedAt >= int64(p.Tuning(TuneShieldRaise))
 }
 
 // ShieldCooldown returns the ticks before the player's shield may go up again. Runs:
@@ -120,6 +126,12 @@ func (p *Player) tickShield() {
 	p.tickSwing()
 	sh.blocked, sh.worn = false, false
 	held := p.heldShield()
+	switch {
+	case !sh.blocking || held == nil:
+		sh.raisedAt, sh.raisedID = 0, 0
+	case sh.raisedAt == 0 || sh.raisedID != held.NetID:
+		sh.raisedAt, sh.raisedID = sh.clock, held.NetID
+	}
 	if held != nil {
 		sh.transition = sh.raisedAt != sh.seenAt
 		sh.seenAt = sh.raisedAt
@@ -129,12 +141,6 @@ func (p *Player) tickShield() {
 		sh.transition = true
 	}
 	sh.blocking = up
-	switch {
-	case !up || held == nil:
-		sh.raisedAt, sh.raisedID = 0, 0
-	case sh.raisedID != held.NetID:
-		sh.raisedAt, sh.raisedID = sh.clock, held.NetID
-	}
 	if p.shieldFlags() != before {
 		p.sendShieldFlags()
 	}
