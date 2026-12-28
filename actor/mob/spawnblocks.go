@@ -22,10 +22,10 @@ type SpawnBlocks struct {
 
 // NewSpawnBlocks builds the table for every state in reg.
 //
-// FlagSolid and FlagSolidBlocking stand for BDS's per-block isSolid and BlockSource's
-// solid-blocking test. helix-data has only the material's solid byte, so both are the
-// material's solid flag on a state whose collision is one whole block, as the mob tables
-// do; blocks whose own class changes isSolid are not compared with BDS.
+// FlagSolid is BDS's own flag of the block, from helix-data: mobs come on soul sand and mud, and the
+// search for a floor falls through leaves and glass to the ground below. FlagSolidBlocking stands
+// for BlockSource's solid-blocking test: the material's solid flag on a state whose collision is
+// one whole block, as the mob tables do, not compared with BDS block by block.
 func NewSpawnBlocks(reg *registry.Blocks) (*SpawnBlocks, error) {
 	// BDS's material types with their flags (helix-data's block_materials
 	// table, read from BDS at runtime).
@@ -60,8 +60,11 @@ func spawnBlock(reg *registry.Blocks, id uint32, mats *[256]data.Material) spawn
 	if m.Translucent {
 		f |= spawn.FlagTranslucent
 	}
+	if props.BlockSolid {
+		f |= spawn.FlagSolid
+	}
 	if m.Solid && fullBox(props.Collision) {
-		f |= spawn.FlagSolid | spawn.FlagSolidBlocking
+		f |= spawn.FlagSolidBlocking
 	}
 	if blockfamily.Carpet.Has(name) {
 		f |= spawn.FlagCarpet
