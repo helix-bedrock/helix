@@ -48,6 +48,8 @@ const (
 	endKeyDragonSpawned    = "DragonSpawned"
 	// endKeyDragonUUID is the unique ID of the fight's dragon, an int64.
 	endKeyDragonUUID = "DragonUUID"
+	// endKeyVersion is the version of the fight's record, a byte: none until it is read back once.
+	endKeyVersion = "DragonFightVersion"
 )
 
 // The dragon fight's numbers, as BDS.
@@ -176,6 +178,7 @@ func (f *Fight) Enter() {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	fight, data := f.load()
+	f.upgrade(fight, data)
 	defer f.spawnDragon(fight, data)
 	if fightFlag(fight, endKeyRespawning) {
 		// A respawn the server stopped during starts again if its crystals are still there.
@@ -194,6 +197,21 @@ func (f *Fight) Enter() {
 	}
 	f.setExitPortal(blocks)
 	fight[endKeyExitPortal] = []int32{0, low + 1, 0}
+	f.save(fight, data)
+}
+
+// fightVersion is the version of a fight's record that was read back.
+const fightVersion = 1
+
+// upgrade brings a fight's record without a version, one of an End that opened in the run before, to
+// fightVersion. As on BDS 1.26.70 that forgets that a dragon was killed: the next one gives the egg and
+// the first dragon's experience again. The caller holds mu.
+func (f *Fight) upgrade(fight, data map[string]any) {
+	_, begun := fight[endKeyDragonSpawned]
+	if v, _ := fight[endKeyVersion].(byte); !begun || v >= fightVersion {
+		return
+	}
+	fight[endKeyVersion], fight[endKeyPreviouslyKilled] = byte(fightVersion), byte(0)
 	f.save(fight, data)
 }
 
