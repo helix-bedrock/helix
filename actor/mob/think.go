@@ -380,7 +380,7 @@ func (m *Mob) run(o op) {
 		}
 	case opDragonPush:
 		if h, ok := m.hooks.(DragonHooks); ok {
-			h.PushEntity(m, o.id, o.at)
+			h.PushPlayer(m, o.id, o.at)
 		}
 	case opTellOwner:
 		env.PetSleeps(r, m.owner, m)

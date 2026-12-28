@@ -27,8 +27,8 @@ type DragonHooks interface {
 	// EndCrystals appends the end crystals in r whose boxes touch b. It only reads: it runs
 	// while mobs think.
 	EndCrystals(r *world.Region, dst []Crystal, b behavior.Box) []Crystal
-	// PushEntity adds v to the velocity of the player or mob id. Runs: Apply.
-	PushEntity(m *Mob, id behavior.ID, v behavior.Vec3)
+	// PushPlayer adds v to the velocity of the player id. Runs: Apply.
+	PushPlayer(m *Mob, id behavior.ID, v behavior.Vec3)
 	// SpawnDragonBreath leaves the dragon's breath cloud at p. Runs: Apply.
 	SpawnDragonBreath(m *Mob, p behavior.Vec3, radius float32, duration int32)
 }
@@ -320,15 +320,14 @@ func (m *Mob) dragonCrystals() {
 	}
 }
 
-// dragonWingHits knocks back the players and mobs under a wing and hurts them; players in
-// creative or spectator mode are left alone.
+// dragonWingHits knocks back the players under a wing and hurts them.
 func (m *Mob) dragonWingHits(w behavior.Box) {
 	d := m.drag
 	pose := m.dragonPose()
 	cx, cz := pose.Centre()
 	d.hitBuf = m.rt.Env.Entities(m.v.r, d.hitBuf[:0], m.id, dragon.WingReach(w))
 	for _, a := range d.hitBuf {
-		if !a.Alive() || !a.HasHealth() || untouchable(a) {
+		if !touchable(a) {
 			continue
 		}
 		p := a.Pos()
@@ -337,16 +336,16 @@ func (m *Mob) dragonWingHits(w behavior.Box) {
 	}
 }
 
-// untouchable reports a player in creative or spectator mode: the dragon's wings and head
-// neither push nor hurt one, as in BDS.
-func untouchable(a behavior.Actor) bool { return a.IsPlayer() && a.Invulnerable() }
+// touchable reports what the dragon's wings and head push and hurt, as in BDS: a player who is
+// not in creative or spectator mode. Mobs, other dragons too, are left alone.
+func touchable(a behavior.Actor) bool { return a.IsPlayer() && a.Alive() && !a.Invulnerable() }
 
-// dragonBites hurts the players and mobs the head or neck touches.
+// dragonBites hurts the players the head or neck touches.
 func (m *Mob) dragonBites(b behavior.Box) {
 	d := m.drag
 	d.hitBuf = m.rt.Env.Entities(m.v.r, d.hitBuf[:0], m.id, dragon.BiteReach(b))
 	for _, a := range d.hitBuf {
-		if a.Alive() && a.HasHealth() && !untouchable(a) {
+		if touchable(a) {
 			m.do(op{kind: opHurtOther, id: a.ID(), other: m.id, n: CauseEntityAttack, amount: dragon.HeadDamage})
 		}
 	}

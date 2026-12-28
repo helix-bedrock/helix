@@ -4,7 +4,6 @@ import (
 	"math"
 	"strings"
 
-	"github.com/helix-bedrock/helix/actor/mob/dragon"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
 )
@@ -210,25 +209,5 @@ func (m *Mob) tickDragonBar(r *world.Region) {
 func (m *Mob) dragonGone() {
 	if m.dragonBar != nil {
 		m.bossBarGone(m.dragonBar)
-	}
-}
-
-// dragonDeathTick drops the dying ender dragon's experience in bursts where it died, as BDS
-// does. Runs: the mob's region.
-func (m *Mob) dragonDeathTick(e *world.Entity) {
-	// A dead mob's moves are otherwise not applied: its last flight step still counts.
-	b := m.m.Body()
-	pitch, yaw, head, _ := m.m.Rotation()
-	e.Apply(world.Movement{Pos: mglVec(b.Pos), Rot: world.Rotation{Pitch: pitch, Yaw: yaw, HeadYaw: head}, Tick: e.Tick()})
-	t := m.m.DeathTime()
-	if t == 1 {
-		// No move follows, so players far off, who get only some of them, get this one.
-		m.moves.sendNow(e)
-	}
-	if !dragon.BurstDue(t) || m.s.dragonXP == nil || !m.s.mobLoot() || m.sculkTaken {
-		return
-	}
-	if r := e.Region(); r != nil {
-		m.s.SpawnExperience(r, e.Position(), dragon.Burst(m.s.dragonXP()))
 	}
 }

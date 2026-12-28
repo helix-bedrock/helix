@@ -4,13 +4,14 @@ import (
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/helix/actor/mob"
+	"github.com/helix-bedrock/helix/actor/mob/dragon"
 	"github.com/helix-bedrock/helix/actor/projectile"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
 )
 
 // The ender dragon's side of the engine: the end crystals it heals from, the push of its
-// wings and the breath it leaves where it breathes fire (mob.DragonHooks).
+// wings and the breath it leaves where it breathes fire (mob.DragonHooks), and its death.
 
 // dragonBreath is the cloud the dragon's flame leaves, as the dragon fireball's
 // spawn_aoe_cloud in the definition: harming (potion 23), the dragonbreath particle, a
@@ -45,29 +46,19 @@ func (m *Mob) EndCrystals(r *world.Region, dst []mob.Crystal, b behavior.Box) []
 	return dst
 }
 
-// PushEntity implements mob.DragonHooks: v is added to the player's or mob's velocity.
-func (m *Mob) PushEntity(_ *mob.Mob, id behavior.ID, v behavior.Vec3) {
+// PushPlayer implements mob.DragonHooks: v is added to the player's velocity.
+func (m *Mob) PushPlayer(_ *mob.Mob, id behavior.ID, v behavior.Vec3) {
 	r := m.entity.Region()
 	if r == nil {
 		return
 	}
-	switch e := m.s.entityByID(r, id).(type) {
-	case *Mob:
-		if e.entity == nil || e.Dead() {
-			return
-		}
-		vel := e.m.Body().Vel
-		vel.X, vel.Y, vel.Z = vel.X+v.X, vel.Y+v.Y, vel.Z+v.Z
-		e.m.Knock(vel)
-		e.entity.Send(&packet.SetActorMotion{EntityRuntimeID: e.entity.RuntimeID(), Velocity: mglVec(vel), Tick: e.entity.Tick()})
-	case *Player:
-		if e.entity == nil || e.dead() {
-			return
-		}
-		e.move.velocity = e.move.velocity.Add(mglVec(v))
-		e.send(&packet.SetActorMotion{EntityRuntimeID: e.runtimeID, Velocity: e.move.velocity, Tick: e.entity.Tick()})
-		e.flush()
+	p, ok := m.s.entityByID(r, id).(*Player)
+	if !ok || p.entity == nil || p.dead() {
+		return
 	}
+	p.move.velocity = p.move.velocity.Add(mglVec(v))
+	p.send(&packet.SetActorMotion{EntityRuntimeID: p.runtimeID, Velocity: p.move.velocity, Tick: p.entity.Tick()})
+	p.flush()
 }
 
 // SpawnDragonBreath implements mob.DragonHooks: the breath cloud, radius wide for duration
@@ -80,4 +71,24 @@ func (m *Mob) SpawnDragonBreath(_ *mob.Mob, p behavior.Vec3, radius float32, dur
 	spec := CloudSpec{Duration: duration, Radius: radius, ReapplicationDelay: dragonBreathReapply,
 		Particle: projectile.CloudParticle(dragonBreathName)}
 	m.s.SpawnCloud(r, mgl32.Vec3{p.X, p.Y, p.Z}, dragonBreathPotion, spec, nil)
+}
+
+// dragonDeathTick drops the dying ender dragon's experience in bursts where it died, as BDS
+// does. Runs: the mob's region.
+func (m *Mob) dragonDeathTick(e *world.Entity) {
+	// A dead mob's moves are otherwise not applied: its last flight step still counts.
+	b := m.m.Body()
+	pitch, yaw, head, _ := m.m.Rotation()
+	e.Apply(world.Movement{Pos: mglVec(b.Pos), Rot: world.Rotation{Pitch: pitch, Yaw: yaw, HeadYaw: head}, Tick: e.Tick()})
+	t := m.m.DeathTime()
+	if t == 1 {
+		// No move follows, so players far off, who get only some of them, get this one.
+		m.moves.sendNow(e)
+	}
+	if !dragon.BurstDue(t) || m.s.dragonXP == nil || !m.s.mobLoot() || m.sculkTaken {
+		return
+	}
+	if r := e.Region(); r != nil {
+		m.s.SpawnExperience(r, e.Position(), dragon.Burst(m.s.dragonXP()))
+	}
 }
