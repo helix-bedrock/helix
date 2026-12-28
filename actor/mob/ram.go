@@ -31,11 +31,21 @@ type HornHooks interface {
 // ResetLook implements behavior.Rammer: it drops the look target, as in BDS.
 func (m *Mob) ResetLook() { m.look.Has = false }
 
-// RamHit implements behavior.Rammer: the mob's attack damage with the ram's cause, at Apply.
-// BDS's own swing and knockback are not run: the goal knocks the mob back
-// itself.
-func (m *Mob) RamHit(a behavior.Actor) {
-	m.do(op{kind: opHurtBy, id: a.ID(), n: CauseRamAttack, amount: m.attack.Value()})
+// Moved implements behavior.Rammer.
+func (m *Mob) Moved() behavior.Vec3 {
+	return behavior.Vec3{X: m.body.Pos.X - m.body.PrevPos.X, Y: m.body.Pos.Y - m.body.PrevPos.Y, Z: m.body.Pos.Z - m.body.PrevPos.Z}
+}
+
+// RamHit implements behavior.Rammer: the mob's melee swing with the ram's cause, at Apply. The goal
+// knocks what it hit back once more by itself.
+func (m *Mob) RamHit(a behavior.Actor) { m.do(op{kind: opRam, id: a.ID()}) }
+
+// SwingCause is the damage cause of the melee swing being carried out.
+func (m *Mob) SwingCause() int {
+	if m.ramming {
+		return CauseRamAttack
+	}
+	return CauseEntityAttack
 }
 
 // RamBlockAhead implements behavior.Rammer (checkForHornDropOnCollision).

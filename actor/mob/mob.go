@@ -219,6 +219,8 @@ type Mob struct {
 	inWall WallTime
 	// graze is a horse's grazing.
 	graze horse.Graze
+	// ramming is set while a ram's hit is carried out.
+	ramming bool
 	// playerHitTime counts down from playerHitTicks after a player hurt the mob: Molang's
 	// query.last_hit_by_player.
 	playerHitTime int32

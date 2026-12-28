@@ -27,6 +27,8 @@ const (
 	opSound opKind = iota
 	opSwing
 	opAttack
+	// opRam is opAttack by a ram.
+	opRam
 	opLevelEvent
 	opBreakBlock
 	opSetBlock
@@ -230,13 +232,15 @@ func (m *Mob) run(o op) {
 		if m.hooks != nil && !m.Dead() {
 			m.hooks.Swing(m)
 		}
-	case opAttack:
+	case opAttack, opRam:
 		hit, killed := false, false
+		m.ramming = o.kind == opRam
 		if m.hooks != nil && !m.Dead() {
 			m.rollDamage()
 			hit, killed = m.hooks.Attack(m, o.id)
 			m.hooks.Sound(m, packet.SoundEventAttack, m.BodyCentre()) // whatever came of the hit
 		}
+		m.ramming = false
 		if hit {
 			m.lastHurtMob = o.id
 			m.lastHurtStamp++

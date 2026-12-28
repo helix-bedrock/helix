@@ -231,7 +231,7 @@ func (m *Mob) Attack(_ *mob.Mob, target behavior.ID) (hit, killed bool) {
 // away from the mob with the weapon's extra knockback. False if the hit did not land: one that the
 // hurt time took whole did, as on BDS.
 func (m *Mob) hitPlayer(r *world.Region, p *Player, damage float32, knock bool) bool {
-	return m.hitPlayerCause(r, p, damage, DamageEntityAttack, knock)
+	return m.hitPlayerCause(r, p, damage, DamageCause(m.m.SwingCause()), knock)
 }
 
 // hitPlayerCause is hitPlayer with another cause than an entity attack (an evoker's fangs).
@@ -283,7 +283,7 @@ func (m *Mob) attackMob(o *Mob) (hit, killed bool) {
 // hitMob hurts o by damage as an entity attack from the mob, then, when knock is set, pushes
 // it with the server's knockback tuning. False if the hit did not land, as hitPlayer.
 func (m *Mob) hitMob(r *world.Region, o *Mob, damage float32, knock bool) bool {
-	return m.hitMobCause(r, o, damage, DamageEntityAttack, knock)
+	return m.hitMobCause(r, o, damage, DamageCause(m.m.SwingCause()), knock)
 }
 
 // hitMobCause is hitMob with another cause than an entity attack (an evoker's fangs).
