@@ -74,11 +74,15 @@ func TestRocketHurtsMobByFeet(t *testing.T) {
 		}
 	})
 	feet := mgl32.Vec3{3.5, playertest.FloorY + 1, 12.5}
+	// The rocket starts this high above the floor: its 0.25 box clear of the floor block. One
+	// whose box began inside the floor sank into it with a downward jitter, and its blast,
+	// seen from inside a block, hurt nobody.
+	const rocketAbove = 0.5
 	var rocket *player.FireworkRocket
 	w.Run(func(r *world.Region) {
 		cow, _ = w.Host.SpawnMobEvent(w.Dim, entityname.Cow, feet, 0, "")
 		star, _ := w.Host.NewItem(itemname.FireworkStar, 1, 0)
-		rocket = w.Host.LaunchFirework(r, feet.Add(mgl32.Vec3{3, 0.1, 0}), mgl32.Vec3{}, item.NewRocket(1, star), nil)
+		rocket = w.Host.LaunchFirework(r, feet.Add(mgl32.Vec3{3, rocketAbove, 0}), mgl32.Vec3{}, item.NewRocket(1, star), nil)
 	})
 	if cow == nil {
 		t.Fatal("no cow")
