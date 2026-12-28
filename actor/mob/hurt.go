@@ -43,7 +43,7 @@ func (m *Mob) HurtIgnoringCooldown(amount float32, by behavior.ID, cause int, ti
 
 func (m *Mob) hurt(amount float32, by behavior.ID, cause int, tick uint64, mode hurtMode) float32 {
 	ignoreCooldown, harmless := mode == hurtNoCooldown, mode == hurtHarmless
-	if m.Dead() || amount <= 0 && !harmless || m.parrotShielded(cause) {
+	if m.Dead() || amount <= 0 && !harmless || m.parrotShielded(cause) || m.inGround(cause) {
 		return 0
 	}
 	if m.class.voidTakes && (cause == CauseVoid || cause == CauseSelfDestruct && amount < m.hp.Value()) {

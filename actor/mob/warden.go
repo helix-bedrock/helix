@@ -121,6 +121,12 @@ func (m *Mob) wardenHurt(attacker behavior.Actor, dealt float32, _ bool) {
 	}
 }
 
+// inGround reports a mob climbing out of the ground or digging into it, which nothing but /kill
+// hurts.
+func (m *Mob) inGround(cause int) bool {
+	return cause != CauseSelfDestruct && (m.flags.Has(behavior.FlagEmerging) || m.flags.Has(behavior.FlagDigging))
+}
+
 // wardenStruck keeps the warden from firing a sonic boom soon after a melee swing.
 func (m *Mob) wardenStruck() {
 	m.SetSonicCooldown(m.stateEnv.World.CurrentTick() + wardenMeleeSonicDelay)
