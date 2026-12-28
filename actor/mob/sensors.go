@@ -8,6 +8,7 @@ import (
 	"github.com/helix-bedrock/entity/componentname"
 	"github.com/helix-bedrock/entity/definition"
 	"github.com/helix-bedrock/entity/sensor"
+	"github.com/helix-bedrock/protocol/packet"
 )
 
 // Sensors: the definition's timers, scheduler, environment, entity, target and damage sensors,
@@ -90,9 +91,19 @@ func (m *Mob) SetTarget(id behavior.ID) {
 	switch {
 	case id != behavior.NoID:
 		m.fire(componentname.OnTargetAcquired, m.actor(id))
+		m.warn()
 	case old != behavior.NoID:
 		m.fire(componentname.OnTargetEscape, m.actor(old))
 	}
+}
+
+// warn plays the warning every mob gives when it turns on a new target.
+func (m *Mob) warn() {
+	sound := packet.SoundEventMobWarning
+	if m.Flag(behavior.FlagBaby) {
+		sound = packet.SoundEventMobWarningBaby
+	}
+	m.playSoundNamed(sound, m.AttachPos(attachHead))
 }
 
 // dropInvalidTarget drops a target that is gone, dead or a player who cannot be hurt, each tick

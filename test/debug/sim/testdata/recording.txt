@@ -104,7 +104,8 @@ alpha -- boss bar
     minecraft:wither
   BossEvent 1
     0 "entity.wither.name"
-  LevelSoundEvent 1
+  LevelSoundEvent 2
+    mob.warning minecraft:wither
     spawn minecraft:wither
 alpha -- boss bar ends
   ActorEvent 2
@@ -284,7 +285,8 @@ bravo -- boss bar
     minecraft:wither
   BossEvent 1
     0 "entity.wither.name"
-  LevelSoundEvent 1
+  LevelSoundEvent 2
+    mob.warning minecraft:wither
     spawn minecraft:wither
 bravo -- boss bar ends
   ActorEvent 2
