@@ -75,9 +75,10 @@ func (p *Player) openHorse(o *Mob, rider bool) bool {
 	return true
 }
 
-// mayOpenMob is the open-container interaction's test for a use on the mob.
+// mayOpenMob is the open-container interaction's test for a use on the mob: never for
+// one the player rides, whose window only the client's inventory key opens.
 func (p *Player) mayOpenMob(o *Mob) bool {
-	return !o.m.Flag(protocol.EntityDataFlagContainerPrivate) && o.m.HorseInventory() && p.openHorse(o, false)
+	return p.vehicle != o && !o.m.Flag(protocol.EntityDataFlagContainerPrivate) && o.m.HorseInventory() && p.openHorse(o, false)
 }
 
 // syncHorseInv copies the mob's slots into its window inventory, resized to them.
