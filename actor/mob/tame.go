@@ -54,6 +54,9 @@ func (m *Mob) Tame(player behavior.Actor, h state.Hand) (result string, ok bool)
 	if i < 0 {
 		return "", false
 	}
+	if m.class.sitsTamed && m.Flag(behavior.FlagTamed) {
+		m.SetFlag(behavior.FlagSitting, true)
+	}
 	return t.Config().TameItems[i].Result, true
 }
 

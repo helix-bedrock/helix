@@ -35,6 +35,8 @@ type class struct {
 	hurt        func(m *Mob, cause int, amount float32, attacker behavior.Actor) (stop bool)
 	hurtEffects func(m *Mob, dealt float32)
 	hurtDone    func(m *Mob, attacker behavior.Actor, dealt float32)
+	// sitsTamed makes it sit down as it is tamed.
+	sitsTamed bool
 	// wholeDamage makes each swing's damage a whole number.
 	wholeDamage bool
 	// struck runs after each of its melee swings, whether it hit or not, and touched for each
@@ -172,7 +174,7 @@ var classes = map[string]*class{
 	entityname.Breeze:     {points: breezePoints, monster: true},
 	entityname.Camel:      {points: animalPoints, ambientInterval: animalAmbientInterval, lateTick: (*Mob).camelSitTick},
 	entityname.CamelHusk:  {points: animalPoints, ambientInterval: animalAmbientInterval, lateTick: (*Mob).camelSitTick},
-	entityname.Cat:        {points: animalPoints},
+	entityname.Cat:        {points: animalPoints, sitsTamed: true},
 	entityname.CaveSpider: {points: basePoints, monster: true},
 	entityname.Chicken:    {points: animalPoints, wingFlapDrag: true},
 	entityname.Cod:        {points: basePoints, preStep: (*Mob).fishPreStep, flop: fish.Usual(), goals: []classGoal{followsFlock(codFlockSpeed)}},
