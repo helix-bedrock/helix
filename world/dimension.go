@@ -75,18 +75,23 @@ type Dimension struct {
 	regions   []*Region
 	parked    []*Region
 	nextID    uint64
-	viewerSeq uint64
+	viewerSeq uint64 `image:"-"`
 	// viewers are every player's zones in the dimension, so a block change
 	// reaches the players in other regions who were sent its chunk.
 	viewers   map[*Viewer]struct{}
 	ticketSeq uint64
 	ticking   int
-	closing   bool
+	closing   bool `image:"-"`
 	// settled is set once closing saves the chunks: what is asked for from then on is not done.
 	settled bool
 	// held keeps regions from starting a tick (Hold); heldBack are those that were due.
-	held     bool
-	heldBack []*Region `image:"-"`
+	held bool
+	// asking counts the Holds waiting; lent is set while the one that holds lets one of them in (Held.Yield).
+	asking int `image:"-"`
+	lent   bool
+	// guestLeft is set when the one let in released its hold.
+	guestLeft bool
+	heldBack  []*Region `image:"-"`
 	// ticked are the chunks that ticked since the dimension opened (edge.go).
 	ticked tickedChunks
 

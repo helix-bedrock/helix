@@ -16,9 +16,11 @@ import (
 
 const (
 	// fieldTag is the struct tag that says how a field is treated, tagSkip its value for a field that is neither
-	// entered nor written back.
+	// read nor written back. On a field named _ it leaves out every value of the struct (blankField).
 	fieldTag = "image"
 	tagSkip  = "-"
+	// blankField is the name of a field that is only there for its tag.
+	blankField = "_"
 	// atomicPointer is how the name of every atomic.Pointer type starts.
 	atomicPointer = "Pointer["
 )
@@ -64,12 +66,26 @@ type walker struct {
 // locked reports a type of package sync that must never be written: what holds or waits on it is a goroutine.
 func locked(t reflect.Type) bool { return t.PkgPath() == syncPackage && t != syncMapType }
 
+// leftOut reports a struct whose owner keeps it out of every image: what never changes, or belongs to goroutines that
+// run while the world is held.
+func leftOut(t reflect.Type) bool {
+	if t.Kind() != reflect.Struct {
+		return false
+	}
+	for i := range t.NumField() {
+		if f := t.Field(i); f.Name == blankField && f.Tag.Get(fieldTag) == tagSkip {
+			return true
+		}
+	}
+	return false
+}
+
 // skipped reports a type that is never entered.
 func (w *walker) skipped(t reflect.Type) bool { return w.layout(t).skip }
 
 // skips works out skipped by the rules.
 func (w *walker) skips(t reflect.Type) bool {
-	if locked(t) {
+	if locked(t) || leftOut(t) {
 		return true
 	}
 	for _, list := range [...][]reflect.Type{runtimeTypes, w.rules.Skip} {
@@ -114,7 +130,9 @@ func (w *walker) layout(t reflect.Type) layout {
 			}
 		}
 	}
-	l.skip = w.skips(t)
+	if l.skip = w.skips(t); l.skip {
+		l.whole = l.whole && t.Kind() != reflect.Struct
+	}
 	w.layouts[t] = l
 	return l
 }
@@ -147,11 +165,18 @@ func (w *walker) add(ptr unsafe.Pointer, typ reflect.Type, n int) {
 	w.seen[k] = struct{}{}
 	size := int64(typ.Size()) * int64(n) //nolint:gosec // the size of memory that exists
 	b := block{key: k}
-	if i, ok := w.prevIndex[k]; ok && bytes.Equal(raw(ptr, typ, n), raw(w.prev.blocks[i].saved.UnsafePointer(), typ, n)) {
+	whole := w.layout(typ).whole
+	if i, ok := w.prevIndex[k]; ok && whole && bytes.Equal(raw(ptr, typ, n), raw(w.prev.blocks[i].saved.UnsafePointer(), typ, n)) {
 		b.saved = w.prev.blocks[i].saved
 	} else {
 		b.saved = reflect.MakeSlice(reflect.SliceOf(typ), n, n)
-		reflect.Copy(b.saved, reflect.SliceAt(typ, ptr, n))
+		if live := reflect.SliceAt(typ, ptr, n); whole {
+			reflect.Copy(b.saved, live)
+		} else {
+			for i := range n {
+				w.write(b.saved.Index(i), live.Index(i))
+			}
+		}
 		w.img.own += size
 	}
 	w.img.size += size
@@ -256,21 +281,24 @@ func (w *walker) addSyncMap(m *sync.Map) {
 	w.img.syncMaps = append(w.img.syncMaps, c)
 }
 
-// write writes saved to live without the parts that are left out.
-func (w *walker) write(live, saved reflect.Value) {
-	t := live.Type()
-	switch {
-	case w.layout(t).whole:
-		live.Set(saved)
-	case locked(t) || t == syncMapType:
+// write writes from to to without reading or touching the parts that are left out, which other goroutines may be using.
+// What is equal is not written: they may read it.
+func (w *walker) write(to, from reflect.Value) {
+	t := to.Type()
+	switch l := w.layout(t); {
+	case l.whole:
+		if !bytes.Equal(raw(to.Addr().UnsafePointer(), t, 1), raw(from.Addr().UnsafePointer(), t, 1)) {
+			to.Set(from)
+		}
+	case l.skip || t == syncMapType:
 	case t.Kind() == reflect.Array:
-		for i := range live.Len() {
-			w.write(live.Index(i), saved.Index(i))
+		for i := range to.Len() {
+			w.write(to.Index(i), from.Index(i))
 		}
 	case t.Kind() == reflect.Struct:
 		for i := range t.NumField() {
 			if t.Field(i).Tag.Get(fieldTag) != tagSkip {
-				w.write(field(live, i), field(saved, i))
+				w.write(field(to, i), field(from, i))
 			}
 		}
 	}

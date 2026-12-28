@@ -51,10 +51,10 @@ type Viewer struct {
 	// nets are the chunks the client has been told about, for its sub
 	// chunk requests; read on the player's network goroutine.
 	netMu sync.Mutex
-	nets  map[mcdb.ChunkPos]toldChunk
+	nets  map[mcdb.ChunkPos]toldChunk `image:"-"`
 	// late are the sub chunk requests for chunks that changed since the client was told of them,
 	// answered once the chunk is encoded again (promise); under netMu.
-	late map[mcdb.ChunkPos][]*packet.SubChunkRequest
+	late map[mcdb.ChunkPos][]*packet.SubChunkRequest `image:"-"`
 	// subAsks is how many more sub chunks the client may ask for, earned at Config.SubChunkRate up to
 	// subAskBank since subAsksAt; under netMu (SubChunks).
 	subAsks   float64

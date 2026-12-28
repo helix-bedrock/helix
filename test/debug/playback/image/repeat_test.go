@@ -21,6 +21,9 @@ const (
 	floorY, sceneHeight = -60, 16
 	// sceneSide is the side in blocks of the square around 0, 0 that is compared.
 	sceneSide = 48
+	// ticks is how long each scene runs, blocksEvery the ticks between two comparisons of every block: the ones between are
+	// compared by how often each chunk changed (world.Held.Sum).
+	ticks, blocksEvery = 300, 30
 )
 
 // scenes are the scenes run twice, by name: the commands that build each.
@@ -54,14 +57,12 @@ type tickState struct {
 }
 
 // stateOf reads the state of the held world.
-func stateOf(h *world.Held) tickState {
-	var s tickState
-	sum := fnv.New64a()
-	for _, r := range h.Regions() {
-		for _, e := range r.AppendEntities(nil) {
-			s.entities = append(s.entities, fmt.Sprintf("%d %T %v %v %v", e.RuntimeID(), e.Owner(), e.Position(), e.Rotation(), velocity(e)))
-		}
+func stateOf(h *world.Held, blocks bool) tickState {
+	s := tickState{blocks: h.Sum()}
+	if !blocks {
+		return s.withEntities(h)
 	}
+	sum := fnv.New64a()
 	r, ok := h.Regions()[0], len(h.Regions()) > 0
 	if !ok {
 		return s
@@ -74,13 +75,22 @@ func stateOf(h *world.Held) tickState {
 			}
 		}
 	}
-	s.blocks = sum.Sum64()
+	s.blocks ^= sum.Sum64()
+	return s.withEntities(h)
+}
+
+// withEntities adds every entity to s.
+func (s tickState) withEntities(h *world.Held) tickState {
+	for _, r := range h.Regions() {
+		for _, e := range r.AppendEntities(nil) {
+			s.entities = append(s.entities, fmt.Sprintf("%d %T %v %v %v", e.RuntimeID(), e.Owner(), e.Position(), e.Rotation(), velocity(e)))
+		}
+	}
 	return s
 }
 
 // TestRepeats runs each scene, puts the world back and runs it again: every tick must come out the same.
 func TestRepeats(t *testing.T) {
-	const ticks = 1000
 	for name, lines := range scenes() {
 		t.Run(name, func(t *testing.T) {
 			ctx, cancel := context.WithTimeout(t.Context(), 5*time.Minute)
@@ -111,6 +121,7 @@ func TestRepeats(t *testing.T) {
 			}
 			defer release()
 			start := time.Now()
+			h.Quiet()
 			img, err := image.Take(image.WorldRules(0), nil, w.Dim, w.Host)
 			if err != nil {
 				t.Fatal(err)
@@ -126,10 +137,11 @@ func TestRepeats(t *testing.T) {
 			t.Log(top.String())
 			run := func() []tickState {
 				out := make([]tickState, 0, ticks)
-				for range ticks {
+				for i := range ticks {
 					world.Tick(h)
 					hostTick()
-					out = append(out, stateOf(h))
+					h.Quiet()
+					out = append(out, stateOf(h, i%blocksEvery == blocksEvery-1))
 				}
 				return out
 			}

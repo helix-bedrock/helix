@@ -6,7 +6,8 @@
 // Nothing may change the memory while Take or Restore runs: the caller holds the world still.
 //
 // Not copied: variables a function captured and changes itself (nothing can see them; make them fields),
-// what the Rules leave out, and struct fields tagged image:"-".
+// what the Rules leave out, struct fields tagged image:"-", and structs with a field _ tagged so. Goroutines that belong
+// to nothing else may go on using those.
 //
 // API: internal (it writes the memory of a world that must stand still; /playback is its use).
 package image
@@ -126,12 +127,11 @@ func (m *Image) Own() int64 { return m.own }
 func (m *Image) Restore() {
 	for i := range m.blocks {
 		b := &m.blocks[i]
-		if bytes.Equal(raw(b.ptr, b.typ, b.n), raw(b.saved.UnsafePointer(), b.typ, b.n)) {
-			continue
-		}
 		live := reflect.SliceAt(b.typ, b.ptr, b.n)
 		if m.rules.layout(b.typ).whole {
-			reflect.Copy(live, b.saved)
+			if !bytes.Equal(raw(b.ptr, b.typ, b.n), raw(b.saved.UnsafePointer(), b.typ, b.n)) {
+				reflect.Copy(live, b.saved)
+			}
 			continue
 		}
 		for j := range b.n {

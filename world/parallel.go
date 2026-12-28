@@ -35,6 +35,7 @@ func defaultParallelHelpers() int { return max(runtime.GOMAXPROCS(0)-1, 0) }
 // parallelJob is one phase being spread over goroutines. Each region keeps one and reuses it,
 // so a phase allocates nothing.
 type parallelJob struct {
+	_     struct{} `image:"-"` // its helpers may still look at it after the phase
 	fn    func(i int)
 	n     int64
 	batch int64

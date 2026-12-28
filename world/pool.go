@@ -17,6 +17,8 @@ import (
 type pool struct {
 	mu   sync.Mutex
 	cond *sync.Cond
+	// done is told when no job is queued or running (quiet).
+	done *sync.Cond
 	// ready is the chains to run but for those whose turn is that of a save, which are in saves.
 	ready, saves chainHeap
 	// savesRun is how many saves ran since the last other job (savesPerJob).
@@ -129,7 +131,7 @@ type fifoEntry struct {
 
 func newPool(n int) *pool {
 	p := &pool{chains: map[mcdb.ChunkPos]*chain{}}
-	p.cond = sync.NewCond(&p.mu)
+	p.cond, p.done = sync.NewCond(&p.mu), sync.NewCond(&p.mu)
 	for range max(n, 1) {
 		p.wg.Add(1)
 		go func() {
@@ -383,9 +385,29 @@ func (p *pool) forget(c *chain) {
 	delete(p.chains, c.pos)
 	c.jobs = c.jobs[:0]
 	p.spare = append(p.spare, c)
-	if p.closed && p.idleLocked() {
+	if !p.idleLocked() {
+		return
+	}
+	p.done.Broadcast()
+	if p.closed {
 		p.cond.Broadcast()
 	}
+}
+
+// quiet waits until no job is queued or running.
+func (p *pool) quiet() {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	for !p.idleLocked() {
+		p.done.Wait()
+	}
+}
+
+// still reports whether no job is queued or running.
+func (p *pool) still() bool {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.idleLocked()
 }
 
 // idleLocked reports whether no job is queued or running.

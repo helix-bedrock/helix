@@ -17,6 +17,7 @@ import (
 // whichever world it is of, so no core idles while a region waits. Not Config.Workers, which load
 // and save chunks.
 type Workers struct {
+	_ struct{} `image:"-"` // its goroutines run on while a dimension is held
 	// mu guards queue and every Scheduler's left. It may be locked under a Scheduler's mu or a
 	// Dimension's, never the other way round.
 	mu    sync.Mutex

@@ -13,7 +13,7 @@ import (
 // region has its own 20 TPS schedule and ticks on the Workers, which several worlds may share.
 type Scheduler struct {
 	// workers tick the regions; ownWorkers says they are closed with the scheduler.
-	workers    *Workers `image:"-"`
+	workers    *Workers
 	ownWorkers bool
 	// handed counts the regions the workers took out of the queue and did not finish with yet.
 	handed sync.WaitGroup

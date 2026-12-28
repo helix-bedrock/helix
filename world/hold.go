@@ -14,6 +14,8 @@ type Held struct {
 	d *Dimension
 	// regions are the dimension's regions when the hold began.
 	regions []*Region
+	// guest is set on a hold let in by another one, which holds on after it (Yield).
+	guest bool
 }
 
 // Hold waits for the regions ticking now to end their tick, keeps every region of the dimension
@@ -24,12 +26,21 @@ type Held struct {
 // its own; never on a region, which would wait for itself.
 func (d *Dimension) Hold() (*Held, bool) {
 	d.mu.Lock()
-	for d.held && !d.closing {
+	d.asking++
+	for d.held && !d.lent && !d.closing {
 		d.idle.Wait()
 	}
+	d.asking--
 	if d.closing {
 		d.mu.Unlock()
 		return nil, false
+	}
+	if d.lent {
+		d.lent = false
+		h := &Held{d: d, regions: slices.Clone(d.regions), guest: true}
+		d.mu.Unlock()
+		h.Settle()
+		return h, true
 	}
 	// From here on no region starts a tick, so the count only falls.
 	d.held = true
@@ -62,6 +73,13 @@ func (h *Held) Settle() {
 // Release lets the regions tick again, those that were due meanwhile at once. The Held and what
 // it gave out are not to be used after it.
 func (h *Held) Release() {
+	if h.guest {
+		h.d.mu.Lock()
+		h.d.guestLeft = true
+		h.d.idle.Broadcast()
+		h.d.mu.Unlock()
+		return
+	}
 	for _, r := range h.regions {
 		r.ticking.Store(false)
 	}
@@ -77,6 +95,24 @@ func (h *Held) Release() {
 	clear(d.heldBack)
 	d.heldBack = d.heldBack[:0]
 	d.idle.Broadcast()
+}
+
+// Yield lets every other Hold waiting for the dimension in, such as a console command's, and returns when they are
+// done: a long hold calls it between two ticks. came reports whether there was one, and ok is false once the dimension
+// closes: then Release it. The regions stay held all the while.
+func (h *Held) Yield() (came, ok bool) {
+	d := h.d
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	for d.asking > 0 && !d.closing {
+		d.lent, d.guestLeft = true, false
+		d.idle.Broadcast()
+		for !d.guestLeft && (!d.lent || !d.closing) {
+			d.idle.Wait()
+		}
+		d.lent, came = false, true
+	}
+	return came, !d.closing
 }
 
 // Regions are the dimension's regions, in the order they were made. Do not change the slice.
