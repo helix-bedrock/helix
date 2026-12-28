@@ -1,12 +1,14 @@
 package player_test
 
 import (
+	"math"
 	"testing"
 
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix-data/entityname"
 	"github.com/helix-bedrock/helix-data/itemname"
 	"github.com/helix-bedrock/helix/actor/player"
+	"github.com/helix-bedrock/helix/game/item"
 	"github.com/helix-bedrock/helix/internal/playertest"
 	"github.com/helix-bedrock/helix/world"
 )
@@ -55,5 +57,40 @@ func TestCrossbowRocketFliesThrough(t *testing.T) {
 	}
 	if !passed || age < rocket.Lifetime() {
 		t.Errorf("rocket passed the golem %v, exploded at age %d of lifetime %d", passed, age, rocket.Lifetime())
+	}
+}
+
+// TestRocketHurtsMobByFeet lets a one-star rocket explode 3 blocks beside a cow: as on BDS
+// the damage, 7 * sqrt((5 - d) / 5), takes the distance d to the cow's feet, not to the top
+// of its box.
+func TestRocketHurtsMobByFeet(t *testing.T) {
+	t.Parallel()
+	var cow *player.Mob
+	d := float32(-1)
+	// The distance where the rocket explodes, as the cow walks.
+	w := playertest.OpenFloorWith(t, func(s *player.Setup) {
+		if err := player.OnFirework(s, func(e *player.FireworkEvent) { d = cow.Entity().Position().Sub(e.Pos).Len() }, player.Normal); err != nil {
+			t.Fatal(err)
+		}
+	})
+	feet := mgl32.Vec3{3.5, playertest.FloorY + 1, 12.5}
+	var rocket *player.FireworkRocket
+	w.Run(func(r *world.Region) {
+		cow, _ = w.Host.SpawnMobEvent(w.Dim, entityname.Cow, feet, 0, "")
+		star, _ := w.Host.NewItem(itemname.FireworkStar, 1, 0)
+		rocket = w.Host.LaunchFirework(r, feet.Add(mgl32.Vec3{3, 0.1, 0}), mgl32.Vec3{}, item.NewRocket(1, star), nil)
+	})
+	if cow == nil {
+		t.Fatal("no cow")
+	}
+	brain := playertest.Mob(cow).Brain
+	n := 0
+	w.Wait(t, func(*world.Region) bool {
+		n++
+		return rocket.Entity().Region() == nil || n > 60
+	})
+	want := 7 * math.Sqrt(float64((5-d)/5))
+	if lost := float64(brain.MaxHealth() - brain.HealthValue()); d < 0 || d > 4 || math.Abs(lost-want) > 1e-3 {
+		t.Errorf("cow at %.3f from the blast lost %.4f, want %.4f", d, lost, want)
 	}
 }

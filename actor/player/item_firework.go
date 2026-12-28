@@ -249,7 +249,8 @@ func (f *FireworkRocket) move(r *world.Region, e *world.Entity) {
 // the explosion event (ActorEvent 25), from which every client draws the explosion's
 // particles and plays its sounds, the rocket attached to a gliding player too. With stars
 // it hurts with cause 23: the attached player the full 5 + 2 per star, and every other
-// player within 5 blocks whose head it sees that times sqrt((5 - distance) / 5).
+// player or mob within 5 blocks whose head it sees that times sqrt((5 - distance) / 5); the
+// distance is to its position: a player's eyes, a mob's feet.
 // Spectators are left out. BDS's hurt does not push here.
 func vanillaFirework(r *world.Region, f *FireworkRocket) {
 	e := f.entity
@@ -300,7 +301,7 @@ func vanillaFirework(r *world.Region, f *FireworkRocket) {
 		default:
 			continue
 		}
-		dist := head.Sub(at).Len()
+		dist := o.Position().Sub(at).Len()
 		if dist > fireworkReach || f.s.rayBlocked(r, at, head) {
 			continue
 		}
