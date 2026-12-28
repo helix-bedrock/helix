@@ -507,7 +507,8 @@ func vanillaTakeHit(h *Hit) bool {
 	}
 	raw := h.addBonuses(h.Base)
 	damage := h.reduce(raw)
-	if damage <= 0 {
+	// A hit taken away whole still shows and pushes; a fall does not.
+	if raw <= 0 || damage <= 0 && src.Cause == DamageFall {
 		return false
 	}
 	if t := h.Part(PartHurtTime, 0); t != nil && !t.Off && p.hurt.ticks > 0 {
