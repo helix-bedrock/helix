@@ -247,7 +247,8 @@ func (p *Player) sit(v seatOwner) bool {
 // its link is sent.
 func (s *Host) mounted(e *world.Entity) {
 	s.postEntityGameEvent(e.Region(), gameevent.EntityMount, e.Position(), e.Owner())
-	e.Send(soundEvent{name: packet.SoundEventMount, pos: e.Position(), extra: -1, entity: EntityTarget{e: e}.entityType(), actor: e.UniqueID()}.packet())
+	at := e.Position()
+	playSound(e.Region(), world.BlockAt(at), soundEvent{name: packet.SoundEventMount, pos: at, extra: -1, entity: EntityTarget{e: e}.entityType(), actor: e.UniqueID()}, nil)
 }
 
 // StopRiding takes a command's target off what it rides and lands it beside; false when it
