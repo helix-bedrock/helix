@@ -46,8 +46,8 @@ type class struct {
 	flop fish.Flop
 	// moveControl is the movement component it has when its file names none, "" for none.
 	moveControl string
-	// goals are the goals it has that its file does not name, each with its priority.
-	goals map[string]int
+	// goals are the goals it has that its file does not name, in the order it adds them.
+	goals []classGoal
 	// zombieAux is the aux value actor data of the zombie class.
 	zombieAux int16
 	// landSize is the size a slime must be above to be heard landing.
@@ -147,7 +147,7 @@ var classes = map[string]*class{
 	entityname.Cat:        {points: animalPoints},
 	entityname.CaveSpider: {points: basePoints, monster: true},
 	entityname.Chicken:    {points: animalPoints, wingFlapDrag: true},
-	entityname.Cod:        {points: basePoints, preStep: (*Mob).fishPreStep, flop: fish.Usual()},
+	entityname.Cod:        {points: basePoints, preStep: (*Mob).fishPreStep, flop: fish.Usual(), goals: []classGoal{followsFlock(codFlockSpeed)}},
 	entityname.Cow:        {points: animalPoints},
 	entityname.Creaking:   {points: creakingPoints, monster: true},
 	entityname.Creeper:    {points: basePoints, tick: (*Mob).creeperTick, monster: true},
@@ -204,7 +204,7 @@ var classes = map[string]*class{
 	entityname.Pufferfish:  {points: pufferfishPoints, preStep: (*Mob).fishPreStep, flop: fish.Usual()},
 	entityname.Rabbit:      {points: animalPoints},
 	entityname.Ravager:     {points: basePoints, monster: true},
-	entityname.Salmon:      {points: basePoints, preStep: (*Mob).fishPreStep, flop: fish.Usual()},
+	entityname.Salmon:      {points: basePoints, preStep: (*Mob).fishPreStep, flop: fish.Usual(), goals: []classGoal{followsFlock(salmonFlockSpeed), {name: componentname.RiverFollowing, Priority: riverPriority}}},
 	entityname.Sheep:       {points: animalPoints},
 	entityname.Shulker: {
 		points: basePoints, monster: true, peace: peaceStays, shulker: true,
@@ -225,7 +225,7 @@ var classes = map[string]*class{
 	entityname.Turtle:        {points: animalPoints},
 	entityname.Vex: {
 		points: basePoints, monster: true, vex: true,
-		goals: map[string]int{componentname.BehaviorVexRandomMove: vexMovePriority, componentname.BehaviorVexCopyOwnerTarget: vexTargetPriority},
+		goals: []classGoal{{name: componentname.BehaviorVexCopyOwnerTarget, Priority: vexTargetPriority}, {name: componentname.BehaviorVexRandomMove, Priority: vexMovePriority}},
 	},
 	entityname.Villager:         {points: villagerPoints, sheltersAtNight: true},
 	entityname.VillagerV2:       {points: villagerPoints, sheltersAtNight: true},

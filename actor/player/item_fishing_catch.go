@@ -9,6 +9,7 @@ import (
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/entity/componentname"
 	"github.com/helix-bedrock/helix-data/entityname"
+	"github.com/helix-bedrock/helix/actor/mob"
 	"github.com/helix-bedrock/helix/game/item"
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/helix/world"
@@ -65,7 +66,7 @@ const (
 	hookCatchDelay = mobDropDelay
 
 	// The biome tags fishing reads.
-	biomeTagOcean  = "ocean"
+	biomeTagOcean  = mob.BiomeTagOcean
 	biomeTagJungle = "jungle"
 	// hookJungleGroup is the definition's group for a hook cast in a jungle.
 	hookJungleGroup = "loot_jungle"

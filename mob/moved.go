@@ -44,6 +44,9 @@ type Bare = moved.Bare
 // BarterHooks is mob.BarterHooks.
 type BarterHooks = moved.BarterHooks
 
+// BiomeTagOcean is mob.BiomeTagOcean.
+const BiomeTagOcean = moved.BiomeTagOcean
+
 // BlockBreaker is mob.BlockBreaker.
 type BlockBreaker = moved.BlockBreaker
 

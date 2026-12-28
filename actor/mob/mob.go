@@ -615,6 +615,7 @@ func (m *Mob) Goals() {
 		return
 	}
 	m.thinking, m.serial = true, true
+	m.tickFlock()
 	m.sel.Tick(m.noAITick)
 	m.hasPushedBy = false
 	m.thinking, m.serial = false, false

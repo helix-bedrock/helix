@@ -247,7 +247,7 @@ func (t tester) more(test *definition.Test, a behavior.Actor, m *Mob, s *Snapsho
 		return false, true
 	}
 	pos := a.Pos()
-	at := cube.Pos{int(math.Floor(float64(pos.X))), int(math.Floor(float64(pos.Y))), int(math.Floor(float64(pos.Z)))}
+	at := cellAt(pos)
 	switch test.Name {
 	case filtername.HasBiomeTag:
 		tags, ok := env.BiomeTags(r, at)
@@ -717,4 +717,9 @@ func hasNameTag(a behavior.Actor) bool {
 		return o.named
 	}
 	return a.IsPlayer()
+}
+
+// cellAt is the block p lies in.
+func cellAt(p behavior.Vec3) cube.Pos {
+	return cube.Pos{int(math.Floor(float64(p.X))), int(math.Floor(float64(p.Y))), int(math.Floor(float64(p.Z)))}
 }

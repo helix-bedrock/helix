@@ -27,7 +27,7 @@ func (m *Mob) refresh() {
 // rebuild reads the mob's parts from its active components comps: attributes,
 // navigation, movement, states, sensors and goals.
 func (m *Mob) rebuild(comps definition.Group) {
-	order := m.inst.Order()
+	order := m.classGoalsLast(m.inst.Order())
 	prev := m.stateComps
 	m.readAttributes(comps)
 	m.readStrength(comps)

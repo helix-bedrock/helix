@@ -3,10 +3,11 @@ package mob
 import (
 	"encoding/json"
 	"fmt"
+	"slices"
 
 	"github.com/helix-bedrock/entity/behavior"
+	"github.com/helix-bedrock/entity/componentname"
 	"github.com/helix-bedrock/entity/definition"
-	"github.com/helix-bedrock/entity/jsonkey"
 	"github.com/helix-bedrock/protocol"
 )
 
@@ -30,22 +31,63 @@ const (
 	vexMovePriority   = 8
 )
 
+// The follow_flock goal cod and salmon have from their class: its priority and how fast in
+// blocks a tick their flock pulls them.
+const (
+	flockPriority    = 2
+	riverPriority    = 3
+	codFlockSpeed    = 0.09
+	salmonFlockSpeed = 0.12
+)
+
+// classGoal is a goal a mob has from its class: the JSON a file would have named it with.
+type classGoal struct {
+	name     string
+	Priority int `json:"priority"`
+	// SpeedMultiplier is the goal's speed; 0 keeps the goal's own default.
+	SpeedMultiplier float32 `json:"speed_multiplier,omitempty"`
+}
+
+// followsFlock is follow_flock at the given speed, for a class's goals.
+func followsFlock(speed float32) classGoal {
+	return classGoal{name: componentname.BehaviorFollowFlock, Priority: flockPriority, SpeedMultiplier: speed}
+}
+
 // addClassGoals gives a definition the goals BDS adds to the type in code; the definition's own win.
 func addClassGoals(typ string, def *definition.Definition) error {
 	if def.Components == nil {
 		return nil
 	}
-	for name, priority := range classOf(typ).goals {
-		if _, has := def.Components[name]; has {
+	for _, g := range classOf(typ).goals {
+		if _, has := def.Components[g.name]; has {
 			continue
 		}
-		raw, err := json.Marshal(map[string]int{jsonkey.Priority: priority})
+		raw, err := json.Marshal(g)
 		if err != nil {
-			return fmt.Errorf("mob: goal %s of %s: %w", name, typ, err)
+			return fmt.Errorf("mob: goal %s of %s: %w", g.name, typ, err)
 		}
-		def.Components[name] = raw
+		def.Components[g.name] = raw
 	}
 	return nil
+}
+
+// classGoalsLast is order with the goals of the mob's class at the end, in the class's order: BDS
+// adds them once the file's goals are there, and goals of equal priority start in this order.
+func (m *Mob) classGoalsLast(order []string) []string {
+	goals := classOf(m.typ).goals
+	if len(goals) == 0 {
+		return order
+	}
+	out := make([]string, 0, len(order))
+	for _, name := range order {
+		if !slices.ContainsFunc(goals, func(g classGoal) bool { return g.name == name }) {
+			out = append(out, name)
+		}
+	}
+	for _, g := range goals {
+		out = append(out, g.name)
+	}
+	return out
 }
 
 // CountEntities implements behavior.Summoner.

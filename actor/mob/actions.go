@@ -282,7 +282,3 @@ func (m *Mob) SetHijackable(on bool) { m.hijackable = on }
 
 // SetPersistSit implements behavior.Mob: PersistSitComponent on or off.
 func (m *Mob) SetPersistSit(on bool) { m.persistSit = on }
-
-// ResetFlock implements behavior.Mob. minecraft:flocking's state is not ported in the
-// entity library (only its settings), so there is nothing to reset.
-func (m *Mob) ResetFlock() {}
