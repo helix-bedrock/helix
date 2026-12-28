@@ -36,6 +36,9 @@ type Env interface {
 	// Collidables appends the entities that are not mobs and carry is_collidable (the
 	// boats and chest boats) whose boxes touch b, self left out.
 	Collidables(r *world.Region, dst []behavior.Actor, self behavior.ID, b behavior.Box) []behavior.Actor
+	// Pushables appends the entities that are neither players nor mobs but that mobs push (each
+	// a PushedActor) whose boxes touch b.
+	Pushables(r *world.Region, dst []behavior.Actor, b behavior.Box) []behavior.Actor
 	// Players appends every player in r's dimension.
 	Players(r *world.Region, dst []behavior.Actor) []behavior.Actor
 	// DimensionID is the dimension's BDS number.

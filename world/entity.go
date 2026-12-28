@@ -79,11 +79,12 @@ type Entity struct {
 	// entered is when the entity came into its chunk, in the world's count of such entries
 	// (Scheduler.entries): its chunk's lists are ordered by it.
 	entered uint64
-	// box is the actor's box as its owner last set it (SetActorBox). actors, targets and hearers are
-	// its places in the region's chunk indexes of actors, of projectile targets and of what hears; the
-	// actors' list keeps a copy of box with the others' for AppendActorsTouching.
-	box                      actorBox
-	actors, targets, hearers listSlot
+	// box is the actor's box as its owner last set it (SetActorBox). actors, targets, hearers and
+	// pushed are its places in the region's chunk indexes of actors, of projectile targets, of
+	// what hears and of what mobs push; the actors' list keeps a copy of box with the others' for
+	// AppendActorsTouching.
+	box                              actorBox
+	actors, targets, hearers, pushed listSlot
 	// past are its earlier positions (AppendPast).
 	past pastMoves
 	// keepTick is the region tick (Region.ticks) the entity ticks in although the world's
@@ -155,6 +156,10 @@ type EntityConfig struct {
 	// entities of its chunk that listen; it checks the distance itself (GameEventInReach). Nil
 	// hears nothing. It is read when the entity is added.
 	Hear func(r *Region, ev GameEvent)
+	// Pushed puts the entity in the lists [Region.AppendPushedIn] reads: set it for the entities
+	// that are not actors but that mobs push (projectiles with minecraft:pushable_by_entity), so
+	// a mob's push skips the items and stuck arrows around it. It is read when the entity is added.
+	Pushed bool
 	// Spawn returns the packets that show the entity to a player seeing it
 	// for the first time. Built once per tick and shared by every player. In a
 	// crowded region players are shown entities in parallel, so Spawn, SpawnFor,
@@ -376,7 +381,7 @@ func (e *Entity) ActorBox() (minimum, maximum mgl32.Vec3, ok bool) {
 // (which no search runs in).
 func (e *Entity) SetActorBox(minimum, maximum mgl32.Vec3) {
 	e.box = actorBox{lo: minimum, hi: maximum, set: true}
-	for _, s := range [3]*listSlot{&e.actors, &e.targets, &e.hearers} {
+	for _, s := range [...]*listSlot{&e.actors, &e.targets, &e.hearers, &e.pushed} {
 		if s.list != nil {
 			s.list.boxes[s.at] = e.box
 		}

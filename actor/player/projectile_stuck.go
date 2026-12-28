@@ -5,6 +5,9 @@ import (
 	"slices"
 
 	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/entity/behavior"
+	"github.com/helix-bedrock/entity/state"
+	"github.com/helix-bedrock/helix/actor/mob"
 	"github.com/helix-bedrock/helix/block/shape"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
@@ -249,3 +252,36 @@ func (s *Host) PistonGround(r *world.Region, e *world.Entity, lo, hi mgl32.Vec3,
 
 // arrowTouchReach is how far around a player's box it picks up arrows.
 var arrowTouchReach = mgl32.Vec3{1, 0.5, 1}
+
+// projectileActor is a projectile as a mob's push sees it (mob.PushedActor): mobs push the
+// projectiles whose definition has minecraft:pushable_by_entity as they push each other, as BDS
+// 1.26.70 does (a ghast pushes the fireball it just shot out of its body).
+type projectileActor struct {
+	mob.Thing
+	t *Projectile
+}
+
+// pushedActor is the projectile in entity e as a mob's push sees it, kept in the projectile so
+// a push allocates nothing.
+func (t *Projectile) pushedActor(e *world.Entity) *projectileActor {
+	lo, hi := t.box(e)
+	t.pushedAs = projectileActor{mob.Thing{UID: behavior.ID(e.UniqueID()), At: vec(e.Position()),
+		Bounds: behavior.Box{Min: vec(lo), Max: vec(hi)}, Kind: t.spec.ID, Hurtable: true}, t}
+	return &t.pushedAs
+}
+
+// PushableByEntity is its component, nil when its spec has none or it is gone.
+func (a *projectileActor) PushableByEntity() *state.PushableByEntity {
+	c := a.t.spec.PushableByEntity
+	if c == nil || a.t.gone {
+		return nil
+	}
+	a.t.pushable.SetConfig(*c)
+	return &a.t.pushable
+}
+
+// Velocity is its speed in blocks a tick; SetVelocity sets it, it flies by it on its next tick.
+func (a *projectileActor) Velocity() behavior.Vec3     { return vec(a.t.vel) }
+func (a *projectileActor) SetVelocity(v behavior.Vec3) { a.t.vel = mglVec(v) }
+
+var _ mob.PushedActor = (*projectileActor)(nil)

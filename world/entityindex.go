@@ -70,19 +70,21 @@ type listSlot struct {
 }
 
 // newChunkIndexes makes the region's chunk indexes, empty.
-func newChunkIndexes() (actors, targets, hearers chunkIndex) {
+func newChunkIndexes() (actors, targets, hearers, pushed chunkIndex) {
 	actors = chunkIndex{lists: map[mcdb.ChunkPos]*actorList{},
 		picks: func(c *EntityConfig) bool { return c.Actor }, slot: func(e *Entity) *listSlot { return &e.actors }}
 	targets = chunkIndex{lists: map[mcdb.ChunkPos]*actorList{},
 		picks: func(c *EntityConfig) bool { return c.Target }, slot: func(e *Entity) *listSlot { return &e.targets }}
 	hearers = chunkIndex{lists: map[mcdb.ChunkPos]*actorList{},
 		picks: func(c *EntityConfig) bool { return c.Hear != nil }, slot: func(e *Entity) *listSlot { return &e.hearers }}
-	return actors, targets, hearers
+	pushed = chunkIndex{lists: map[mcdb.ChunkPos]*actorList{},
+		picks: func(c *EntityConfig) bool { return c.Pushed }, slot: func(e *Entity) *listSlot { return &e.pushed }}
+	return actors, targets, hearers, pushed
 }
 
 // indexes are the region's chunk indexes besides byChunk.
-func (r *Region) indexes() [3]*chunkIndex {
-	return [3]*chunkIndex{&r.actorsByChunk, &r.targetsByChunk, &r.hearersByChunk}
+func (r *Region) indexes() [4]*chunkIndex {
+	return [4]*chunkIndex{&r.actorsByChunk, &r.targetsByChunk, &r.hearersByChunk, &r.pushedByChunk}
 }
 
 // add puts e in its chunk's list, in the order they came into the chunk.
@@ -226,6 +228,13 @@ func (r *Region) AppendActorsIn(dst []*Entity, minX, minZ, maxX, maxZ float32) [
 // may hit. Runs: owner, or a phase that runs entities in parallel.
 func (r *Region) AppendTargetsIn(dst []*Entity, minX, minZ, maxX, maxZ float32) []*Entity {
 	return r.targetsByChunk.appendIn(dst, minX, minZ, maxX, maxZ)
+}
+
+// AppendPushedIn is AppendEntitiesIn for the entities added with EntityConfig.Pushed alone, in
+// the same order, so a mob's push walks only what it may push besides the actors. Runs: owner,
+// or a phase that runs entities in parallel.
+func (r *Region) AppendPushedIn(dst []*Entity, minX, minZ, maxX, maxZ float32) []*Entity {
+	return r.pushedByChunk.appendIn(dst, minX, minZ, maxX, maxZ)
 }
 
 // appendIn appends the index's entities in the chunks the area touches to dst, chunk by

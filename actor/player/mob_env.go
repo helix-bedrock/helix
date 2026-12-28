@@ -110,16 +110,38 @@ func (s *Host) Actor(r *world.Region, id behavior.ID) behavior.Actor {
 func (s *Host) Entities(r *world.Region, dst []behavior.Actor, self behavior.ID, b behavior.Box) []behavior.Actor {
 	sc := s.scratch()
 	defer sc.done()
-	// Look a little wider than b: entity positions are their feet or eyes, not their box.
 	// Mobs whose box misses b are left out by the world from the box their snapshot set.
-	sc.list = r.AppendActorsTouching(sc.list, mglVec(b.Min), mglVec(b.Max), 2)
-	for _, e := range sc.list {
-		a := actorOf(e)
+	sc.list = r.AppendActorsTouching(sc.list, mglVec(b.Min), mglVec(b.Max), boxReach)
+	return appendTouching(dst, sc.list, self, b, actorOf)
+}
+
+// boxReach is how much wider than a box to look for entities whose boxes touch it: their
+// positions are their feet or eyes, not their box.
+const boxReach = 2
+
+// Pushables appends the entities that are neither players nor mobs but that mobs push
+// (EntityConfig.Pushed: projectiles with minecraft:pushable_by_entity) whose boxes touch b.
+func (s *Host) Pushables(r *world.Region, dst []behavior.Actor, b behavior.Box) []behavior.Actor {
+	sc := s.scratch()
+	defer sc.done()
+	sc.list = r.AppendPushedIn(sc.list, b.Min.X-boxReach, b.Min.Z-boxReach, b.Max.X+boxReach, b.Max.Z+boxReach)
+	return appendTouching(dst, sc.list, behavior.NoID, b, func(e *world.Entity) behavior.Actor {
+		if t, ok := e.Owner().(*Projectile); ok && !t.gone {
+			return t.pushedActor(e)
+		}
+		return nil
+	})
+}
+
+// appendTouching appends to dst the entities of list, as seen shows them to mobs, whose boxes
+// touch b, self left out; seen returns nil for those of other kinds.
+func appendTouching(dst []behavior.Actor, list []*world.Entity, self behavior.ID, b behavior.Box, seen func(*world.Entity) behavior.Actor) []behavior.Actor {
+	for _, e := range list {
+		a := seen(e)
 		if a == nil || a.ID() == self {
 			continue
 		}
-		bx := a.Box()
-		if bx.Min.X < b.Max.X && bx.Max.X > b.Min.X && bx.Min.Y < b.Max.Y && bx.Max.Y > b.Min.Y && bx.Min.Z < b.Max.Z && bx.Max.Z > b.Min.Z {
+		if bx := a.Box(); boxesTouch(mglVec(bx.Min), mglVec(bx.Max), mglVec(b.Min), mglVec(b.Max)) {
 			dst = append(dst, a)
 		}
 	}
@@ -132,21 +154,12 @@ func (s *Host) Collidables(r *world.Region, dst []behavior.Actor, self behavior.
 	sc := s.scratch()
 	defer sc.done()
 	sc.list = r.AppendEntitiesIn(sc.list, b.Min.X-vehicle.BoatWidth, b.Min.Z-vehicle.BoatWidth, b.Max.X+vehicle.BoatWidth, b.Max.Z+vehicle.BoatWidth)
-	for _, e := range sc.list {
-		o, ok := e.Owner().(*Boat)
-		if !ok || o.gone {
-			continue
+	return appendTouching(dst, sc.list, self, b, func(e *world.Entity) behavior.Actor {
+		if o, ok := e.Owner().(*Boat); ok && !o.gone {
+			return boatActor{o}
 		}
-		a := boatActor{o}
-		if a.ID() == self {
-			continue
-		}
-		bx := a.Box()
-		if bx.Min.X < b.Max.X && bx.Max.X > b.Min.X && bx.Min.Y < b.Max.Y && bx.Max.Y > b.Min.Y && bx.Min.Z < b.Max.Z && bx.Max.Z > b.Min.Z {
-			dst = append(dst, a)
-		}
-	}
-	return dst
+		return nil
+	})
 }
 
 // Players appends the players in r. Players in other regions of the dimension are too far
@@ -305,7 +318,7 @@ func actorOf(e *world.Entity) behavior.Actor {
 		}
 	case *LeashKnot:
 		if !o.gone {
-			return knotActor{id: behavior.ID(e.UniqueID()), pos: vec(e.Position())}
+			return knotActor(behavior.ID(e.UniqueID()), vec(e.Position()))
 		}
 	}
 	return nil

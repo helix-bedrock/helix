@@ -6,6 +6,7 @@ import (
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/entity/physics"
+	"github.com/helix-bedrock/entity/state"
 	"github.com/helix-bedrock/helix-data/entityname"
 	"github.com/helix-bedrock/helix/actor/projectile"
 	"github.com/helix-bedrock/helix/block/attach"
@@ -110,7 +111,12 @@ type Projectile struct {
 	spec   ProjectileSpec
 	entity *world.Entity
 	vel    mgl32.Vec3
-	rot    world.Rotation
+	// pushable is its minecraft:pushable_by_entity while mobs push it (spec.PushableByEntity), which
+	// keeps the push sound's timer.
+	pushable state.PushableByEntity
+	// pushedAs is how a mob's push last saw it (pushedActor).
+	pushedAs projectileActor
+	rot      world.Rotation
 	// reflector is the mob that last reflected it (reflect_projectiles), which it then passes
 	// through.
 	reflector *Mob
@@ -261,7 +267,7 @@ func (t *Projectile) config(uniqueID int64, runtimeID uint64, pos mgl32.Vec3, ro
 	t.moves.start(pos, rot, t.spec.MoveDroppedTicks, t.spec.MoveFarDistance)
 	return world.EntityConfig{
 		UniqueID: uniqueID, RuntimeID: runtimeID, Pos: pos, Rot: rot,
-		Owner: t, Target: targetKind(t), Spawn: t.spawnPackets, Move: t.movePacket, Think: t.think, Flight: t.tick, Save: t.saveEntity,
+		Owner: t, Target: targetKind(t), Pushed: t.spec.PushableByEntity != nil, Spawn: t.spawnPackets, Move: t.movePacket, Think: t.think, Flight: t.tick, Save: t.saveEntity,
 		TickAnywhere: t.global,
 	}
 }

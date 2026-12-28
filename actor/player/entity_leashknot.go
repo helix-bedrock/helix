@@ -9,6 +9,7 @@ import (
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/helix-data/blockfamily"
 	"github.com/helix-bedrock/helix-data/itemname"
+	"github.com/helix-bedrock/helix/actor/mob"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
@@ -300,52 +301,20 @@ func (p *Player) useOnKnot(d *protocol.UseItemOnEntityTransactionData) bool {
 	return true
 }
 
-// knotActor is a knot as the mob runtime sees it, so a mob finds its holder.
-type knotActor struct {
-	id  behavior.ID
-	pos behavior.Vec3
+// knotActor is the knot at pos with unique ID id as the mob runtime sees it, so a mob finds
+// its holder.
+func knotActor(id behavior.ID, pos behavior.Vec3) *mob.Thing {
+	return &mob.Thing{UID: id, At: pos, Bounds: knotBox(pos), Kind: leashKnotID}
 }
 
-func (a knotActor) ID() behavior.ID    { return a.id }
-func (a knotActor) Pos() behavior.Vec3 { return a.pos }
-func (a knotActor) Box() behavior.Box {
+// knotBox is the box of a knot at pos.
+func knotBox(pos behavior.Vec3) behavior.Box {
 	h := float32(leashKnotSize / 2)
 	return behavior.Box{
-		Min: behavior.Vec3{X: a.pos.X - h, Y: a.pos.Y, Z: a.pos.Z - h},
-		Max: behavior.Vec3{X: a.pos.X + h, Y: a.pos.Y + leashKnotSize*2, Z: a.pos.Z + h},
+		Min: behavior.Vec3{X: pos.X - h, Y: pos.Y, Z: pos.Z - h},
+		Max: behavior.Vec3{X: pos.X + h, Y: pos.Y + leashKnotSize*2, Z: pos.Z + h},
 	}
 }
-func (a knotActor) Eyes() behavior.Vec3                { return a.pos }
-func (a knotActor) Alive() bool                        { return true }
-func (a knotActor) Removed() bool                      { return false }
-func (a knotActor) Pickable() bool                     { return false }
-func (a knotActor) Interacts() bool                    { return true }
-func (a knotActor) IsMob() bool                        { return false }
-func (a knotActor) IsPlayer() bool                     { return false }
-func (a knotActor) Flag(int) bool                      { return false }
-func (a knotActor) Type() string                       { return leashKnotID }
-func (a knotActor) GameMode() int                      { return -1 }
-func (a knotActor) Riders() []behavior.ID              { return nil }
-func (a knotActor) Vehicle() behavior.ID               { return behavior.NoID }
-func (a knotActor) Owner() behavior.ID                 { return behavior.NoID }
-func (a knotActor) Team() int                          { return 0 }
-func (a knotActor) Dimension() int                     { return 0 }
-func (a knotActor) HeadRotation() (pitch, yaw float32) { return 0, 0 }
-func (a knotActor) BodyYaw() float32                   { return 0 }
-func (a knotActor) Invulnerable() bool                 { return true }
-func (a knotActor) HasHealth() bool                    { return false }
-func (a knotActor) Targetable() bool                   { return false }
-func (a knotActor) Monster() bool                      { return false }
-func (a knotActor) ArmourCoverage() float32            { return 0 }
-func (a knotActor) WearsHeadOf(string) bool            { return false }
-func (a knotActor) Target() behavior.ID                { return behavior.NoID }
-func (a knotActor) HijacksMount() bool                 { return false }
-func (a knotActor) LastHurtByMob() behavior.ID         { return behavior.NoID }
-func (a knotActor) LastHurtMob() (behavior.ID, int32)  { return behavior.NoID, 0 }
-func (a knotActor) BlocksSpace() bool                  { return false }
-func (a knotActor) AttachPos(int) behavior.Vec3        { return a.pos }
-
-var _ behavior.Actor = knotActor{}
 
 // Leashes handed to and taken from an entity with minecraft:leashable_to (a boat, a happy
 // ghast), matching BDS 1.26.60. A player leading mobs who interacts with it ties every

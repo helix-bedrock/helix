@@ -277,6 +277,14 @@ func Parse(id, group string, data []byte) (Spec, error) {
 		DouseFire: c.OnHit.Douse != nil,
 	}
 	_, s.PushableByBlock = d.Entity.Components[componentname.PushableByBlock]
+	if raw, has := d.Entity.Components[component.PushableByEntityName]; has {
+		obj, err := component.ParseObject(raw)
+		if err != nil {
+			return Spec{}, fmt.Errorf("projectile %s: %w", id, err)
+		}
+		p := (&component.Context{}).PushableByEntityConfig(obj)
+		s.PushableByEntity = &p
+	}
 	if me := c.OnHit.MobEffect; me != nil {
 		for _, e := range me.Effects {
 			s.HitEffects = append(s.HitEffects, HitEffect{Name: e.Effect, Amplifier: e.Amplifier, Easy: e.Easy, Normal: e.Normal, Hard: e.Hard})

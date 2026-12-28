@@ -45,63 +45,35 @@ func (a itemEntity) Box() behavior.Box {
 	}
 }
 
-func (a itemEntity) Eyes() behavior.Vec3 { return a.Pos() }
-
-func (a itemEntity) Alive() bool { return !a.Removed() }
-
-func (a itemEntity) Removed() bool { return a.i.taken || a.i.stack.Empty() }
-
-func (a itemEntity) Pickable() bool { return false }
-
-func (a itemEntity) Interacts() bool { return true }
-
-func (a itemEntity) IsMob() bool { return false }
-
-func (a itemEntity) IsPlayer() bool { return false }
-
-func (a itemEntity) Flag(int) bool { return false }
-
-func (a itemEntity) Type() string { return itemEntityID }
-
-func (a itemEntity) GameMode() int { return -1 }
-
-func (a itemEntity) Riders() []behavior.ID { return nil }
-
-func (a itemEntity) Vehicle() behavior.ID { return behavior.NoID }
-
-func (a itemEntity) Owner() behavior.ID { return a.i.thrower }
-
-func (a itemEntity) Team() int { return 0 }
-
-func (a itemEntity) Dimension() int { return 0 }
-
+func (a itemEntity) Eyes() behavior.Vec3                { return a.Pos() }
+func (a itemEntity) Alive() bool                        { return !a.Removed() }
+func (a itemEntity) Removed() bool                      { return a.i.taken || a.i.stack.Empty() }
+func (a itemEntity) Pickable() bool                     { return false }
+func (a itemEntity) Interacts() bool                    { return true }
+func (a itemEntity) IsMob() bool                        { return false }
+func (a itemEntity) IsPlayer() bool                     { return false }
+func (a itemEntity) Flag(int) bool                      { return false }
+func (a itemEntity) Type() string                       { return itemEntityID }
+func (a itemEntity) GameMode() int                      { return -1 }
+func (a itemEntity) Riders() []behavior.ID              { return nil }
+func (a itemEntity) Vehicle() behavior.ID               { return behavior.NoID }
+func (a itemEntity) Owner() behavior.ID                 { return a.i.thrower }
+func (a itemEntity) Team() int                          { return 0 }
+func (a itemEntity) Dimension() int                     { return 0 }
 func (a itemEntity) HeadRotation() (pitch, yaw float32) { return 0, 0 }
-
-func (a itemEntity) BodyYaw() float32 { return 0 }
-
-func (a itemEntity) Invulnerable() bool { return false }
-
-func (a itemEntity) HasHealth() bool { return false }
-
-func (a itemEntity) Targetable() bool { return false }
-
-func (a itemEntity) Monster() bool { return false }
-
-func (a itemEntity) ArmourCoverage() float32 { return 0 }
-
-func (a itemEntity) WearsHeadOf(string) bool { return false }
-
-func (a itemEntity) Target() behavior.ID { return behavior.NoID }
-
-func (a itemEntity) HijacksMount() bool { return false }
-
-func (a itemEntity) LastHurtByMob() behavior.ID { return behavior.NoID }
-
-func (a itemEntity) LastHurtMob() (behavior.ID, int32) { return behavior.NoID, 0 }
-
-func (a itemEntity) BlocksSpace() bool { return false }
-
-func (a itemEntity) AttachPos(int) behavior.Vec3 { return a.Pos() }
+func (a itemEntity) BodyYaw() float32                   { return 0 }
+func (a itemEntity) Invulnerable() bool                 { return false }
+func (a itemEntity) HasHealth() bool                    { return false }
+func (a itemEntity) Targetable() bool                   { return false }
+func (a itemEntity) Monster() bool                      { return false }
+func (a itemEntity) ArmourCoverage() float32            { return 0 }
+func (a itemEntity) WearsHeadOf(string) bool            { return false }
+func (a itemEntity) Target() behavior.ID                { return behavior.NoID }
+func (a itemEntity) HijacksMount() bool                 { return false }
+func (a itemEntity) LastHurtByMob() behavior.ID         { return behavior.NoID }
+func (a itemEntity) LastHurtMob() (behavior.ID, int32)  { return behavior.NoID, 0 }
+func (a itemEntity) BlocksSpace() bool                  { return false }
+func (a itemEntity) AttachPos(int) behavior.Vec3        { return a.Pos() }
 
 var _ behavior.Actor = itemEntity{}
 
@@ -140,18 +112,12 @@ func (s *Host) Items(r *world.Region, dst []behavior.Actor, b behavior.Box) []be
 	sc := s.scratch()
 	defer sc.done()
 	sc.list = r.AppendEntitiesIn(sc.list, b.Min.X-ItemHalfSize, b.Min.Z-ItemHalfSize, b.Max.X+ItemHalfSize, b.Max.Z+ItemHalfSize)
-	for _, e := range sc.list {
-		i, ok := e.Owner().(*ItemActor)
-		if !ok || i.taken {
-			continue
+	return appendTouching(dst, sc.list, behavior.NoID, b, func(e *world.Entity) behavior.Actor {
+		if i, ok := e.Owner().(*ItemActor); ok && !i.taken {
+			return itemEntity{i}
 		}
-		a := itemEntity{i}
-		bx := a.Box()
-		if bx.Min.X < b.Max.X && bx.Max.X > b.Min.X && bx.Min.Y < b.Max.Y && bx.Max.Y > b.Min.Y && bx.Min.Z < b.Max.Z && bx.Max.Z > b.Min.Z {
-			dst = append(dst, a)
-		}
-	}
-	return dst
+		return nil
+	})
 }
 
 // SpecialMultiplier is the level's special multiplier.

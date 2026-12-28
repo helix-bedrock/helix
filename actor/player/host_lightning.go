@@ -193,13 +193,12 @@ func (b *LightningBolt) hitAround(r *world.Region, at mgl32.Vec3) {
 // actor is the bolt as the mob runtime sees it: the "lightning" family the damage sensors of
 // creepers, pigs, villagers and mooshrooms filter on.
 func (b *LightningBolt) actor() behavior.Actor {
-	return boltActor{knotActor{id: behavior.ID(b.entity.UniqueID()), pos: vec(b.entity.Position())}}
+	pos := vec(b.entity.Position())
+	return &boltActor{mob.Thing{UID: behavior.ID(b.entity.UniqueID()), At: pos, Bounds: knotBox(pos), Kind: entityname.LightningBolt}}
 }
 
 // boltActor is a lightning bolt as the mob runtime sees it.
-type boltActor struct{ knotActor }
-
-func (boltActor) Type() string { return entityname.LightningBolt }
+type boltActor struct{ mob.Thing }
 
 // boltFamily is the one family of a lightning bolt.
 const boltFamily = "lightning"

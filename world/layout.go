@@ -27,7 +27,7 @@ func (d *Dimension) newRegion(next time.Time) *Region {
 		sectionHolds: map[sectionPos]int{}, loading: map[mcdb.ChunkPos]*chunkLoad{}, awaiting: map[mcdb.ChunkPos][]func(*Region){},
 		byChunk: map[mcdb.ChunkPos][]*Entity{}, lcg: randomTickSeed, light: &lightWork{},
 	}
-	r.actorsByChunk, r.targetsByChunk, r.hearersByChunk = newChunkIndexes()
+	r.actorsByChunk, r.targetsByChunk, r.hearersByChunk, r.pushedByChunk = newChunkIndexes()
 	d.regions = append(d.regions, r)
 	d.sched.regions.Add(1)
 	d.sched.Register(&r.gate)

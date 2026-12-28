@@ -200,7 +200,7 @@ func entityTouches(e *world.Entity, lo, hi mgl32.Vec3) bool {
 		if o.gone {
 			return false
 		}
-		b := knotActor{pos: vec(e.Position())}.Box()
+		b := knotBox(vec(e.Position()))
 		blo, bhi = mglVec(b.Min), mglVec(b.Max)
 	case *Player:
 		if o.spectating() {

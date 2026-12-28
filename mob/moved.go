@@ -500,6 +500,9 @@ type PotionHooks = moved.PotionHooks
 // ProjectileHooks is mob.ProjectileHooks.
 type ProjectileHooks = moved.ProjectileHooks
 
+// PushedActor is mob.PushedActor.
+type PushedActor = moved.PushedActor
+
 // Queued is mob.Queued.
 type Queued = moved.Queued
 
@@ -603,6 +606,9 @@ type TameHooks = moved.TameHooks
 
 // TeleportHooks is mob.TeleportHooks.
 type TeleportHooks = moved.TeleportHooks
+
+// Thing is mob.Thing.
+type Thing = moved.Thing
 
 // TradeWant is mob.TradeWant.
 type TradeWant = moved.TradeWant

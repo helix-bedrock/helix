@@ -646,3 +646,114 @@ func (s *Snapshot) AttachPos(loc int) behavior.Vec3 {
 func (s *Snapshot) Families() []string { return s.families }
 
 var _ behavior.Actor = (*Snapshot)(nil)
+
+// Thing is an actor that is neither a player nor a mob as the mob runtime sees it: a leash
+// knot, a lightning bolt, a projectile a mob pushes. It has no health and does nothing; the
+// engine's type embeds it and gives what differs.
+type Thing struct {
+	// UID is its unique ID, At its position, Bounds its box and Kind its entity identifier.
+	UID    behavior.ID
+	At     behavior.Vec3
+	Bounds behavior.Box
+	Kind   string
+	// Hurtable is set when it may be hurt.
+	Hurtable bool
+}
+
+// ID is its unique ID.
+func (a *Thing) ID() behavior.ID { return a.UID }
+
+// Pos is its position.
+func (a *Thing) Pos() behavior.Vec3 { return a.At }
+
+// Box is its box.
+func (a *Thing) Box() behavior.Box { return a.Bounds }
+
+// Eyes is its position: it has no eyes.
+func (a *Thing) Eyes() behavior.Vec3 { return a.At }
+
+// Alive is true: it stays while it is found.
+func (a *Thing) Alive() bool { return true }
+
+// Removed is false, as Alive.
+func (a *Thing) Removed() bool { return false }
+
+// Pickable is false: nothing aims at it.
+func (a *Thing) Pickable() bool { return false }
+
+// Interacts is true.
+func (a *Thing) Interacts() bool { return true }
+
+// IsMob is false.
+func (a *Thing) IsMob() bool { return false }
+
+// IsPlayer is false.
+func (a *Thing) IsPlayer() bool { return false }
+
+// Flag is false for every flag.
+func (a *Thing) Flag(int) bool { return false }
+
+// Type is its entity identifier.
+func (a *Thing) Type() string { return a.Kind }
+
+// GameMode is -1: it is no player.
+func (a *Thing) GameMode() int { return -1 }
+
+// Riders is none.
+func (a *Thing) Riders() []behavior.ID { return nil }
+
+// Vehicle is none.
+func (a *Thing) Vehicle() behavior.ID { return behavior.NoID }
+
+// Owner is none.
+func (a *Thing) Owner() behavior.ID { return behavior.NoID }
+
+// Team is none.
+func (a *Thing) Team() int { return 0 }
+
+// Dimension is the Overworld's: no question about it reads it.
+func (a *Thing) Dimension() int { return 0 }
+
+// HeadRotation is level.
+func (a *Thing) HeadRotation() (pitch, yaw float32) { return 0, 0 }
+
+// BodyYaw is 0.
+func (a *Thing) BodyYaw() float32 { return 0 }
+
+// Invulnerable is set unless Hurtable.
+func (a *Thing) Invulnerable() bool { return !a.Hurtable }
+
+// HasHealth is false.
+func (a *Thing) HasHealth() bool { return false }
+
+// Targetable is false.
+func (a *Thing) Targetable() bool { return false }
+
+// Monster is false.
+func (a *Thing) Monster() bool { return false }
+
+// ArmourCoverage is 0: it wears nothing.
+func (a *Thing) ArmourCoverage() float32 { return 0 }
+
+// WearsHeadOf is false.
+func (a *Thing) WearsHeadOf(string) bool { return false }
+
+// Target is none.
+func (a *Thing) Target() behavior.ID { return behavior.NoID }
+
+// HijacksMount is false.
+func (a *Thing) HijacksMount() bool { return false }
+
+// LastHurtByMob is none.
+func (a *Thing) LastHurtByMob() behavior.ID { return behavior.NoID }
+
+// LastHurtMob is none.
+func (a *Thing) LastHurtMob() (behavior.ID, int32) { return behavior.NoID, 0 }
+
+// BlocksSpace is false.
+func (a *Thing) BlocksSpace() bool { return false }
+
+// AttachPos is its position.
+func (a *Thing) AttachPos(int) behavior.Vec3 { return a.At }
+
+var _ behavior.Actor = (*Thing)(nil)

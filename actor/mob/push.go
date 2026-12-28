@@ -7,9 +7,10 @@ import (
 
 // Pushing, as BDS (entity's state.PushActors) after each
 // mob's movement, and players pushing the mobs they walk into. It changes other mobs'
-// velocity, so it runs in Apply, which runs one mob at a time in runtime-ID order. Only
-// mobs are pushed so far: items, boats and minecarts keep their own push code, and a mob
-// never pushes a player (the client moves its own player, as BDS's skips players too).
+// velocity, so it runs in Apply, which runs one mob at a time in runtime-ID order. Mobs and
+// the projectiles with minecraft:pushable_by_entity are pushed (PushedActor): items, boats and
+// minecarts keep their own push code, and a mob never pushes a player (the client moves its
+// own player, as BDS's skips players too).
 
 // pushActors pushes the mobs around this one, then lets each player that touches it push it.
 func (m *Mob) pushActors() {
@@ -17,7 +18,11 @@ func (m *Mob) pushActors() {
 		return
 	}
 	w := pushWorld{m}
+	// BDS's push finds every actor near: the world the push asks finds the projectiles too.
+	m.pushQuery.World, m.pushQuery.m = m.stateEnv.World, m
+	m.stateEnv.World = &m.pushQuery
 	m.pushNear = m.states.AfterMove(&m.stateEnv, w, m.pushNear)
+	m.stateEnv.World = m.pushQuery.World
 	p := m.states.PushableByEntity
 	if p == nil {
 		m.dropNear()
@@ -38,6 +43,30 @@ func (m *Mob) pushActors() {
 		p.PushedBy(&m.stateEnv, w, m, a)
 	}
 	m.dropNear()
+}
+
+// PushedActor is an actor of the engine that is not a mob but that mobs push, as BDS pushes
+// every actor with minecraft:pushable_by_entity: the projectiles whose definition has it.
+type PushedActor interface {
+	behavior.Actor
+	// PushableByEntity is its component, nil when it cannot be pushed now.
+	PushableByEntity() *state.PushableByEntity
+	// Velocity and SetVelocity are its motion.
+	Velocity() behavior.Vec3
+	SetVelocity(v behavior.Vec3)
+}
+
+// pushQuery is the world a mob's push asks for the actors near it: the mob's own, whose
+// Entities finds players and mobs, and the PushedActors the engine finds (Env.Pushables).
+type pushQuery struct {
+	behavior.World
+	m *Mob
+}
+
+// Entities appends the players and mobs and then the PushedActors whose boxes touch b.
+func (q *pushQuery) Entities(dst []behavior.Actor, self behavior.ID, b behavior.Box) []behavior.Actor {
+	dst = q.World.Entities(dst, self, b)
+	return q.m.rt.Env.Pushables(q.m.v.r, dst, b)
 }
 
 // dropNear empties pushNear: a mob in it that left with its chunk would stay in memory, and the
@@ -90,6 +119,9 @@ func mobOf(a behavior.Actor) *Mob {
 func (pushWorld) PushableByEntity(a behavior.Actor) *state.PushableByEntity {
 	if o := mobOf(a); o != nil && o.states != nil && !o.Dead() {
 		return o.states.PushableByEntity
+	}
+	if p, ok := a.(PushedActor); ok {
+		return p.PushableByEntity()
 	}
 	return nil
 }
@@ -152,6 +184,9 @@ func (pushWorld) Velocity(a behavior.Actor) behavior.Vec3 {
 	if o := mobOf(a); o != nil {
 		return o.body.Vel
 	}
+	if p, ok := a.(PushedActor); ok {
+		return p.Velocity()
+	}
 	return behavior.Vec3{}
 }
 
@@ -173,16 +208,21 @@ func (pushWorld) SetVelocity(a behavior.Actor, v behavior.Vec3) {
 	if o := mobOf(a); o != nil {
 		o.traceVel("set by push", v)
 		o.body.Vel = v
+	} else if p, ok := a.(PushedActor); ok {
+		p.SetVelocity(v)
 	}
 }
 
-// Push adds the push to the mob's velocity; it moves by it on its next tick.
+// Push adds the push to the mob's or projectile's velocity; it moves by it on its next tick.
 func (pushWorld) Push(a, _ behavior.Actor, v behavior.Vec3) {
 	if o := mobOf(a); o != nil {
 		o.traceVel("pushed", v)
 		o.body.Vel.X += v.X
 		o.body.Vel.Y += v.Y
 		o.body.Vel.Z += v.Z
+	} else if p, ok := a.(PushedActor); ok {
+		u := p.Velocity()
+		p.SetVelocity(behavior.Vec3{X: u.X + v.X, Y: u.Y + v.Y, Z: u.Z + v.Z})
 	}
 }
 

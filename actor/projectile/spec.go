@@ -23,6 +23,9 @@ type Spec struct {
 	Width, Height float32
 	// PushableByBlock is set when it has minecraft:pushable_by_block: pistons push it.
 	PushableByBlock bool
+	// PushableByEntity is its minecraft:pushable_by_entity, nil without one: mobs push it as
+	// they push each other.
+	PushableByEntity *state.PushableByEntityConfig
 	// Power is its speed when shot, in blocks a tick. Gravity is what it loses each tick;
 	// Inertia what is left of its speed each tick, LiquidInertia the same in water.
 	Power, Gravity, Inertia, LiquidInertia float32
