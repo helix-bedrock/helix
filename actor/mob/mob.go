@@ -700,6 +700,7 @@ func (m *Mob) think() {
 		m.moveControl()
 	}
 	m.jumpControl()
+	m.hopAnimation()
 	if m.steer.driving {
 		// The rider's steering owns the facing (steer_dash.go).
 		return

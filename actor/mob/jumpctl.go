@@ -7,6 +7,7 @@ import (
 	"github.com/helix-bedrock/entity/component"
 	"github.com/helix-bedrock/entity/move"
 	"github.com/helix-bedrock/entity/state"
+	"github.com/helix-bedrock/protocol"
 )
 
 // What the squid and slime goals read and set, and the move and jump controls of slimes, swimmers and
@@ -120,6 +121,16 @@ func (m *Mob) hopSpeedToNav() {
 	if m.nv != nil {
 		m.nv.SetSpeed(m.hopper.SpeedModifier)
 	}
+}
+
+// hopAnimation tells clients how long the hop under way is to look, and when it is over: they
+// move a rabbit's legs by it.
+func (m *Mob) hopAnimation() {
+	if !m.hasDyn {
+		return
+	}
+	m.hopper.TickAnimation()
+	m.setData(protocol.EntityDataKeyJumpDuration, uint8(m.hopper.Animation)) //nolint:gosec // never below 0
 }
 
 // jumpControl is BDS 1.26.60's jump control system after the move control. The plain control
