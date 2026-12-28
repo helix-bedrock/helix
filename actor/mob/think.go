@@ -6,6 +6,7 @@ import (
 	"github.com/helix-bedrock/entity/path"
 	"github.com/helix-bedrock/entity/state"
 	"github.com/helix-bedrock/helix/game/effect"
+	"github.com/helix-bedrock/protocol/packet"
 )
 
 // A mob's tick has two halves. The thinking half is TickPhysics (physics, world.EntityConfig
@@ -231,6 +232,7 @@ func (m *Mob) run(o op) {
 		hit, killed := false, false
 		if m.hooks != nil && !m.Dead() {
 			hit, killed = m.hooks.Attack(m, o.id)
+			m.hooks.Sound(m, packet.SoundEventAttack, m.BodyCentre()) // whatever came of the hit
 		}
 		if hit {
 			m.lastHurtMob = o.id
