@@ -75,11 +75,24 @@ func (m *Mob) markElder(definition.InitMethod) { m.flags.Set(behavior.FlagElder,
 
 // AttackDamage implements behavior.GuardianAttacker: the attack component's damage range.
 func (m *Mob) AttackDamage() (lo, hi float32, ok bool) {
-	return m.attackMin, m.attack.Value(), m.hasAttack
+	return m.attack.DefaultMin(), m.attack.DefaultMax(), m.hasAttack
 }
 
-// MeleeDamage is the damage a melee hit deals: the top of the attack range.
+// MeleeDamage is the damage a melee hit deals, what the last swing rolled.
 func (m *Mob) MeleeDamage() float32 { return m.attack.Value() }
+
+// rollDamage rolls a swing's damage in the attack component's range: any number, or a whole one for a
+// mob whose class says so.
+func (m *Mob) rollDamage() {
+	lo, hi, ok := m.AttackDamage()
+	switch {
+	case !ok:
+	case m.class.wholeDamage:
+		m.attack.SetBase(lo + float32(m.rnd.NextInt(int32(hi-lo)+1)))
+	default:
+		m.attack.SetBase(lo + m.rnd.NextFloat()*(hi-lo))
+	}
+}
 
 // HurtBy implements behavior.GuardianAttacker: the hit lands at Apply.
 func (m *Mob) HurtBy(a behavior.Actor, cause int, damage float32) {

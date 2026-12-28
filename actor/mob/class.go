@@ -37,6 +37,8 @@ type class struct {
 	hurt        func(m *Mob, cause int, amount float32, attacker behavior.Actor) (stop bool)
 	hurtEffects func(m *Mob, dealt float32)
 	hurtDone    func(m *Mob, attacker behavior.Actor, dealt float32, landed bool)
+	// wholeDamage makes each swing's damage a whole number.
+	wholeDamage bool
 	// struck runs after each of its melee swings, whether it hit or not, and touched for each
 	// actor that pushes it.
 	struck  func(m *Mob)
@@ -201,7 +203,7 @@ var classes = map[string]*class{
 	entityname.Husk: {
 		points: basePoints, adultSeat: adultSeatOffset, zombieAux: zombie.Husk, chasesThroughFire: true, monster: true, spawnBonus: true, zombie: true,
 	},
-	entityname.IronGolem:   {points: basePoints, chasesThroughFire: true},
+	entityname.IronGolem:   {points: basePoints, wholeDamage: true, chasesThroughFire: true},
 	entityname.Llama:       {points: animalPoints, ambientInterval: animalAmbientInterval, llama: true},
 	entityname.MagmaCube:   {points: basePoints, shows: slimeShows, lavaSlime: true, monster: true, slime: true},
 	entityname.Mooshroom:   {points: animalPoints, ambientInterval: animalAmbientInterval},

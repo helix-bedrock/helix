@@ -231,6 +231,7 @@ func (m *Mob) run(o op) {
 	case opAttack:
 		hit, killed := false, false
 		if m.hooks != nil && !m.Dead() {
+			m.rollDamage()
 			hit, killed = m.hooks.Attack(m, o.id)
 			m.hooks.Sound(m, packet.SoundEventAttack, m.BodyCentre()) // whatever came of the hit
 		}

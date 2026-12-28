@@ -179,7 +179,6 @@ func (m *Mob) readAttributes(comps definition.Group) {
 	if v, ok := m.roll(rollJump, comps[attribute.JumpStrength]); ok {
 		m.jumpStrength = v
 	}
-	m.attackMin = 0
 	m.attack.SetRange(0, 0, 0)
 	m.attackEffect = attackEffect{}
 	raw, hasAttack := comps[componentname.Attack]
@@ -191,8 +190,7 @@ func (m *Mob) readAttributes(comps definition.Group) {
 		if json.Unmarshal(raw, &a) == nil {
 			var rg behavior.Range[float32]
 			if rg.UnmarshalJSON(a.Damage) == nil {
-				m.attackMin = rg.Min
-				m.attack.SetRange(rg.Max, rg.Max, rg.Max)
+				m.attack.SetRange(rg.Min, rg.Max, rg.Max)
 			}
 		}
 		m.attackEffect = parseAttackEffect(raw)

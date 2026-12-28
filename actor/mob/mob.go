@@ -177,9 +177,9 @@ type Mob struct {
 	// followRange and knockback are follow_range and knockback_resistance; luck is
 	// minecraft:luck, which every mob carries and nothing in vanilla reads (attributes.go).
 	followRange, knockback, luck attribute.Instance
-	// attack is minecraft:attack_damage, from the attack component's damage (its highest):
-	// its range is that one value, so the Strength and Weakness modifiers on it change
-	// nothing and the Attack hooks work the damage out (attributes.go).
+	// attack is minecraft:attack_damage, its range the attack component's damage and its value what the
+	// last swing rolled in it (rollDamage). For most mobs that is one value, so the Strength and
+	// Weakness modifiers on it change nothing and the Attack hooks work the damage out (attributes.go).
 	attack attribute.Instance
 	// underwaterSpeed is minecraft:underwater_movement's value, in blocks a tick.
 	underwaterSpeed float32
@@ -191,8 +191,6 @@ type Mob struct {
 	hitBoxes map[string]any
 	// lavaSpeed is minecraft:lava_movement's value, in blocks a tick.
 	lavaSpeed float32
-	// attackMin is the attack component's lowest damage (guardians roll in the range).
-	attackMin float32
 	hasAttack bool
 	// attackEffect is minecraft:attack's effect_name, effect_duration (in ticks) and
 	// effect_amplifier, given by the melee goals' hit.
