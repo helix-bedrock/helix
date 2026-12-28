@@ -20,7 +20,7 @@ import (
 // its default.
 //
 // A query about something the engine does not have yet answers as BDS does for a mob without
-// it: is_using_item 0 (mobs use no items yet), player_level 0.
+// it: player_level 0.
 
 // playerHitTicks is how long after a player hurt a mob query.last_hit_by_player holds, as
 // measured on BDS: a mob a player hit gives experience if its body goes within this time.
@@ -471,6 +471,8 @@ func (e *MolangExpr) query(m *Mob) float32 {
 		return molangBool(m.OnGround())
 	case callIsOnFire:
 		return molangBool(m.Flag(flagOnFire))
+	case callIsUsingItem:
+		return molangBool(m.Flag(behavior.FlagUsingItem))
 	case callVariant:
 		return m.componentValue(componentname.Variant)
 	case callMarkVariant:
@@ -500,7 +502,7 @@ func (e *MolangExpr) query(m *Mob) float32 {
 		}
 		return 0
 	}
-	// is_using_item, player_level: nothing a mob has yet.
+	// player_level: nothing a mob has.
 	return 0
 }
 

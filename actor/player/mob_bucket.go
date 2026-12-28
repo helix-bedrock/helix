@@ -114,6 +114,7 @@ func (p *Player) bucketMob(r *world.Region, o *Mob) bool {
 	}
 	full := ItemStack{Name: b.item, Count: 1, Tag: o.bucketData(), NetID: p.s.stackIDs.Add(1)}
 	at := o.entity.Position()
+	o.m.InteractVibration("")
 	o.s.entityRemoved(o.entity, RemoveCaptured)
 	o.remove(o.entity)
 	sound := packet.SoundEventBucketFillFish

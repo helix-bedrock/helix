@@ -110,5 +110,9 @@ func (p *Player) feedMount(o *Mob) bool {
 
 // sitMob is minecraft:sittable: the owner makes the mob sit or stand.
 func (p *Player) sitMob(o *Mob) bool {
-	return o.m.ToggleSit(actorOf(p.entity))
+	if !o.m.ToggleSit(actorOf(p.entity)) {
+		return false
+	}
+	o.m.InteractVibration("")
+	return true
 }

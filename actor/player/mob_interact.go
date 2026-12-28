@@ -11,6 +11,8 @@ import (
 	"github.com/helix-bedrock/entity/definition"
 	"github.com/helix-bedrock/helix-data/itemname"
 	"github.com/helix-bedrock/helix/actor/mob"
+	"github.com/helix-bedrock/helix/game/gameevent"
+	"github.com/helix-bedrock/helix/game/particle"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
@@ -33,43 +35,6 @@ import (
 // r3*0.05, (r4-r5)*0.1, and a 10 tick pick-up delay. y_offset's default of 1 is Mojang's
 // documented default, not read from BDS.
 
-// interaction is the item work of one minecraft:interact interaction.
-type interaction struct {
-	UseItem bool `json:"use_item"`
-	// Admire and Barter hand the held item to the mob's admire_item and barter
-	// (mob_piglin.go).
-	Admire bool `json:"admire"`
-	Barter bool `json:"barter"`
-	// HealthAmount heals the mob (an iron ingot repairs an iron golem by 25).
-	HealthAmount float32 `json:"health_amount"`
-	// TransformToItem is what the used item becomes, as "name:aux".
-	TransformToItem string          `json:"transform_to_item"`
-	HurtItem        int32           `json:"hurt_item"`
-	Swing           bool            `json:"swing"`
-	PlaySounds      json.RawMessage `json:"play_sounds"`
-	// EquipItemSlot puts the held item in that inventory slot; DropItemSlot drops what the
-	// slot holds DropItemYOffset above the mob's feet.
-	EquipItemSlot   string   `json:"equip_item_slot"`
-	DropItemSlot    string   `json:"drop_item_slot"`
-	DropItemYOffset *float32 `json:"drop_item_y_offset"`
-	// RepairEntityItem takes Amount damage off what the mob wears in Slot.
-	RepairEntityItem *struct {
-		Slot   string `json:"slot"`
-		Amount int32  `json:"amount"`
-	} `json:"repair_entity_item"`
-	SpawnItems *struct {
-		Table   string   `json:"table"`
-		YOffset *float32 `json:"y_offset"`
-	} `json:"spawn_items"`
-	// AddItems is a loot table whose items the player gets (a mooshroom's stew).
-	AddItems struct {
-		Table string `json:"table"`
-	} `json:"add_items"`
-	// markVariant is the mob's mark variant before on_interact ran, which takes the flower a
-	// mooshroom was fed; add_items still gives that flower's stew.
-	markVariant int32
-}
-
 // The spawned items' numbers.
 const (
 	// spawnItemsYOffset is y_offset's default.
@@ -78,20 +43,6 @@ const (
 	spawnPushSide = 0.1
 	spawnPushUp   = 0.05
 )
-
-// sounds reads play_sounds, one name or a list.
-func (it *interaction) sounds() []string {
-	if len(it.PlaySounds) == 0 {
-		return nil
-	}
-	var one string
-	if json.Unmarshal(it.PlaySounds, &one) == nil {
-		return []string{one}
-	}
-	var list []string
-	_ = json.Unmarshal(it.PlaySounds, &list)
-	return list
-}
 
 // interactMob runs the player's interaction with the mob, if one applies.
 func (p *Player) interactMob(o *Mob, d *protocol.UseItemOnEntityTransactionData) {
@@ -110,7 +61,7 @@ func (p *Player) interactMob(o *Mob, d *protocol.UseItemOnEntityTransactionData)
 		p.mobInteractions(r, o)
 		return
 	}
-	it := interaction{markVariant: mark}
+	it := mob.Interaction{MarkVariant: mark}
 	if err := json.Unmarshal(raw, &it); err != nil {
 		p.s.log.Debug("mob interact", "err", err)
 		return
@@ -147,15 +98,16 @@ func (p *Player) mobInteractions(r *world.Region, o *Mob) {
 
 // runInteraction does the item work of a minecraft:interact that applied: spawn_items,
 // play_sounds, hurt_item, transform_to_item or use_item, then add_items, and swing.
-func (p *Player) runInteraction(r *world.Region, o *Mob, it interaction) {
+func (p *Player) runInteraction(r *world.Region, o *Mob, it mob.Interaction) {
 	at := o.entity.Position()
+	p.swapHands(o, it)
 	p.spawnInteractItems(r, o, it)
 	p.dropInteractSlot(r, o, it)
 	p.repairInteractSlot(o, it)
 	if it.HealthAmount != 0 && !o.m.Dead() {
 		o.m.SetHealth(o.m.HealthValue() + it.HealthAmount)
 	}
-	for _, name := range it.sounds() {
+	for _, name := range it.Sounds() {
 		playSound(r, world.BlockAt(at), soundEvent{name: name, pos: at, extra: -1, entity: o.m.Type(), actor: o.entity.UniqueID()}, nil)
 	}
 	if it.HurtItem > 0 && !p.creative() {
@@ -170,6 +122,11 @@ func (p *Player) runInteraction(r *world.Region, o *Mob, it interaction) {
 		p.useUpHeld()
 	}
 	p.addInteractItems(o, it)
+	o.m.InteractVibration(it.Vibration)
+	if n, ok := particle.TypeID(it.Particles.Type); ok {
+		at := mglVec(o.m.InteractParticlesAt(it.Particles.YOffset, it.Particles.Towards, vec(p.AttachPos(AttachHead))))
+		levelEvent(r, world.BlockAt(at), at, packet.LevelEventParticleGenericSpawn, n)
+	}
 	if it.Swing {
 		r.Broadcast(p.eyeBlock(), &packet.Animate{
 			ActionType: packet.AnimateActionSwingArm, EntityRuntimeID: p.runtimeID, SwingSource: packet.AnimateSwingSourceInteract,
@@ -177,9 +134,27 @@ func (p *Player) runInteraction(r *world.Region, o *Mob, it interaction) {
 	}
 }
 
+// swapHands gives the mob one of what the player holds, or the player with an empty hand what the mob
+// holds and carries.
+func (p *Player) swapHands(o *Mob, it mob.Interaction) {
+	held, has := p.inventory.Held(), o.items.stacks[mob.EquipMainhand]
+	switch {
+	case it.GiveItem && !held.Empty() && has.Empty():
+		held.Count = 1
+		o.SetSlot(o.m, mob.EquipMainhand, mobItem(held))
+		p.useUpHeld()
+		o.m.HandGiven(behavior.ID(p.uniqueID))
+	case it.TakeItem && held.Empty() && !has.Empty():
+		o.SetSlot(o.m, mob.EquipMainhand, behavior.Item{})
+		p.giveOrDrop(has)
+		o.dropInventory(p.entity.Region())
+		o.m.HandTaken()
+	}
+}
+
 // spawnInteractItems rolls the interaction's spawn_items table and throws the items out
 // above the mob.
-func (p *Player) spawnInteractItems(r *world.Region, o *Mob, it interaction) {
+func (p *Player) spawnInteractItems(r *world.Region, o *Mob, it mob.Interaction) {
 	if it.SpawnItems == nil || it.SpawnItems.Table == "" {
 		return
 	}
@@ -192,12 +167,12 @@ func (p *Player) spawnInteractItems(r *world.Region, o *Mob, it interaction) {
 
 // addInteractItems rolls the interaction's add_items table for the player, after the used item
 // is gone, so a last bowl leaves its slot free for the stew. What does not fit is dropped.
-func (p *Player) addInteractItems(o *Mob, it interaction) {
+func (p *Player) addInteractItems(o *Mob, it mob.Interaction) {
 	if it.AddItems.Table == "" || p.s.entityLoot == nil {
 		return
 	}
 	c := o.lootContext()
-	c.MarkVariant = it.markVariant
+	c.MarkVariant = it.MarkVariant
 	for _, d := range p.s.entityLoot.Roll(it.AddItems.Table, c, nil) {
 		for _, st := range p.s.lootStacks(d) {
 			p.giveOrDrop(p.s.freshStack(st))
@@ -252,7 +227,7 @@ func (p *Player) nameMob(o *Mob) bool {
 // equipInteractSlot is equip_item_slot: one of the held item goes into the mob's inventory
 // slot, which runs the equip slot's on_equip (a saddle saddles a horse). The held item is
 // used up as use_item does; whether BDS keeps it in creative was not read.
-func (p *Player) equipInteractSlot(o *Mob, it interaction) bool {
+func (p *Player) equipInteractSlot(o *Mob, it mob.Interaction) bool {
 	held := p.inventory.Held()
 	if it.EquipItemSlot == "" || held.Empty() {
 		return false
@@ -282,7 +257,7 @@ func (p *Player) equipInteractSlot(o *Mob, it interaction) bool {
 
 // repairInteractSlot is repair_entity_item: the worn item in the named slot loses amount
 // damage (armadillo scutes on wolf armour).
-func (p *Player) repairInteractSlot(o *Mob, it interaction) {
+func (p *Player) repairInteractSlot(o *Mob, it mob.Interaction) {
 	rep := it.RepairEntityItem
 	if rep == nil {
 		return
@@ -298,7 +273,7 @@ func (p *Player) repairInteractSlot(o *Mob, it interaction) {
 // dropInteractSlot is drop_item_slot: what the mob's inventory slot holds drops
 // drop_item_y_offset above its feet (BDS 1.26.60's interact runtime through the
 // container's slot drop), and the emptied slot runs on_unequip.
-func (p *Player) dropInteractSlot(r *world.Region, o *Mob, it interaction) {
+func (p *Player) dropInteractSlot(r *world.Region, o *Mob, it mob.Interaction) {
 	if it.DropItemSlot == "" {
 		return
 	}
@@ -340,6 +315,11 @@ func (p *Player) dyeMob(o *Mob) bool {
 		return false
 	}
 	o.m.SetColor(c)
+	if r := p.entity.Region(); r != nil {
+		at := o.entity.Position()
+		levelEvent(r, world.BlockAt(at), at, packet.LevelEventSoundDyeUsed, 0)
+		p.s.postGameEvent(r, gameevent.EntityInteract, at, p, 0, false)
+	}
 	p.useUpHeld()
 	p.flush()
 	return true

@@ -431,6 +431,9 @@ func (m *Mob) Interact(player behavior.Actor) (json.RawMessage, bool) {
 		return nil, false
 	}
 	raw := in.Config().Interactions[i].Raw
+	if m.refusesGift(raw, player) {
+		return nil, false
+	}
 	in.Run(&m.stateEnv, i, player)
 	return raw, true
 }

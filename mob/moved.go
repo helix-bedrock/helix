@@ -394,6 +394,9 @@ func InsideTesterOf(a0 inside.Key, a1 *moved.Mob, a2 behavior.Actor) definition.
 // InstanceNames is mob.InstanceNames.
 func InstanceNames() []string { return moved.InstanceNames() }
 
+// Interaction is mob.Interaction.
+type Interaction = moved.Interaction
+
 // IsBoat is mob.IsBoat.
 func IsBoat(a0 string) bool { return moved.IsBoat(a0) }
 

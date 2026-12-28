@@ -236,7 +236,7 @@ func TestMobUseAchievements(t *testing.T) {
 			t.Error("the sulfur cube refuses TNT")
 			return
 		}
-		var it interaction
+		var it mob.Interaction
 		if err := json.Unmarshal(raw, &it); err != nil {
 			t.Error(err)
 			return

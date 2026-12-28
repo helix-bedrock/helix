@@ -162,17 +162,20 @@ func (o *Mob) dropInventoryOnDeath(r *world.Region) {
 	}
 	o.inventoryDropped = true
 	chested := o.m.Flag(protocol.EntityDataFlagChested)
-	at := o.entity.Position()
 	if !o.m.InventoryPrivate() || chested {
-		for k, it := range o.m.Inventory() {
-			if it.Empty() {
-				continue
-			}
-			o.deathItem(r, realStack(it), at)
-			o.setInventorySlot(k, behavior.Item{})
-		}
+		o.dropInventory(r)
 	}
 	if chested {
-		o.deathItem(r, o.s.blockItem(blockname.Chest), at.Add(mgl32.Vec3{0, horse.ChestDropUp, 0}))
+		o.deathItem(r, o.s.blockItem(blockname.Chest), o.entity.Position().Add(mgl32.Vec3{0, horse.ChestDropUp, 0}))
+	}
+}
+
+// dropInventory drops all the mob carries in its minecraft:inventory where it is.
+func (o *Mob) dropInventory(r *world.Region) {
+	for k, it := range o.m.Inventory() {
+		if !it.Empty() {
+			o.deathItem(r, realStack(it), o.entity.Position())
+			o.setInventorySlot(k, behavior.Item{})
+		}
 	}
 }

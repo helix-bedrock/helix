@@ -61,7 +61,7 @@ func (m *Mob) BarterDone(_ *mob.Mob, giver behavior.ID, item string, targeting b
 
 // handOver runs minecraft:interact's admire and barter hand-overs of the held item, before
 // the interaction uses it up.
-func (p *Player) handOver(o *Mob, it interaction) {
+func (p *Player) handOver(o *Mob, it mob.Interaction) {
 	if !it.Admire && !it.Barter {
 		return
 	}
