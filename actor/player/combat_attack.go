@@ -5,6 +5,8 @@ import (
 
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix-data/data"
+	"github.com/helix-bedrock/helix/actor/mob"
+	"github.com/helix-bedrock/helix/actor/mob/wolf"
 	"github.com/helix-bedrock/helix/game/direction"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
@@ -78,6 +80,7 @@ type combatTable struct {
 	damage  map[string]int32
 	armor   map[string]data.ArmorValue
 	wearOne map[string]bool
+	absorbs map[string]wolf.Armour
 }
 
 func loadCombat() (*combatTable, error) {
@@ -85,7 +88,11 @@ func loadCombat() (*combatTable, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &combatTable{damage: c.Damage, armor: c.Armor, wearOne: set(c.HitWearOne)}, nil
+	absorbs, err := wolf.LoadArmour(mob.DamageCauseNamed)
+	if err != nil {
+		return nil, err
+	}
+	return &combatTable{damage: c.Damage, armor: c.Armor, wearOne: set(c.HitWearOne), absorbs: absorbs}, nil
 }
 
 // handleUseOnEntity is BDS's use on actor transaction, with its checks in order.

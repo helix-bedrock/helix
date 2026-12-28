@@ -1,8 +1,11 @@
 package player
 
 import (
+	"math"
+
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/helix/actor/mob"
+	"github.com/helix-bedrock/helix/actor/mob/wolf"
 	"github.com/helix-bedrock/helix/game/item"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
@@ -18,9 +21,13 @@ var mobArmourSlots = [...]int{mob.EquipHead, mob.EquipChest, mob.EquipLegs, mob.
 // protection and toughness, then the protection enchantments. The worn pieces
 // wear by the damage before armour, as the health change's BDS does.
 // Resistance and the absorption attribute come last, as the health delegate
-// takes them.
+// takes them. A wolf's armour takes the whole hit instead (armourTakes), which still landed.
 func (m *Mob) AfterArmor(_ *mob.Mob, v float32, cause int, by behavior.ID) float32 {
 	c := DamageCause(cause)
+	if m.armourTakes(v, c) {
+		m.absorbed += v
+		return 0
+	}
 	if !armorBypassed(c) {
 		raw := v
 		v = m.armourShare(v, c)
@@ -106,8 +113,8 @@ func (m *Mob) wearArmour(damage float32, c DamageCause) {
 	broke := false
 	for _, slot := range mobArmourSlots {
 		s := &m.items.stacks[slot]
-		if s.Empty() || fire && g.fireResistant[s.Name] {
-			continue
+		if _, absorbs := g.combat.absorbs[s.Name]; absorbs || s.Empty() || fire && g.fireResistant[s.Name] {
+			continue // armour that takes hits whole wears by those alone
 		}
 		if _, b := g.wearStack(s, n, lootRandom{}); b {
 			broke = true
@@ -180,4 +187,47 @@ func (m *Mob) witchReduction(v float32, c DamageCause, by behavior.ID) float32 {
 		v = resistanceDamage(amp, v)
 	}
 	return v * witchMagicShare
+}
+
+// armourTakes lets the mob's armour take a hit of v whole: it wears by the damage, rounded up,
+// whatever is left of it, and no enchantment spares it. It reports false when nothing the mob
+// wears takes damage of that cause. Those who see the mob are sent the worn piece by syncAttrs.
+func (m *Mob) armourTakes(v float32, c DamageCause) bool {
+	g := m.s.game
+	if g == nil || v <= 0 {
+		return false
+	}
+	for _, slot := range mobArmourSlots {
+		s := &m.items.stacks[slot]
+		a, ok := g.combat.absorbs[s.Name]
+		if s.Empty() || !ok || !a.Takes(int(c)) {
+			continue
+		}
+		left, wear := g.durabilityLeft(*s), int32(math.Ceil(float64(v)))
+		_, broke := g.applyWear(s, wear)
+		m.showWear(a, a.Cracked(left, left-wear), broke)
+		return true
+	}
+	return false
+}
+
+// durabilityLeft is how much damage s takes before it breaks.
+func (g *gameplay) durabilityLeft(s item.Stack) int32 {
+	return int32(g.durability[s.Name].MaxDamage) - s.Damage() //nolint:gosec // max damage is small
+}
+
+// showWear shows and plays armour that cracked or broke on the mob.
+func (m *Mob) showWear(a wolf.Armour, cracked, broke bool) {
+	if m.entity == nil || m.entity.Region() == nil {
+		return
+	}
+	if cracked {
+		at := m.m.BodyCentre()
+		m.s.ParticleType(m.entity.Region(), a.CrackParticle, at)
+		playSound(m.entity.Region(), world.BlockAt(mglVec(at)), soundEvent{name: a.CrackSound, pos: mglVec(at), extra: -1}, nil)
+	}
+	if broke {
+		at := m.entity.Position()
+		playSound(m.entity.Region(), world.BlockAt(at), soundEvent{name: a.BreakSound, pos: at, extra: -1}, nil)
+	}
 }
