@@ -47,7 +47,7 @@ const saveVersion = 1
 
 // The dweller roles: the values of a dweller component's role.
 const (
-	// RoleInhabitant is a villager, the only role that takes job sites.
+	// RoleInhabitant is a villager, the only role that claims points of interest.
 	RoleInhabitant = "inhabitant"
 	// RoleDefender is an iron golem.
 	RoleDefender = "defender"
@@ -360,7 +360,8 @@ func (m *Manager) restore(id uuid.UUID, s *saved) *Village {
 	return v
 }
 
-// restoreClaims gives a saved dweller back its POIs, making each POI once.
+// restoreClaims gives a saved inhabitant back its POIs, making each POI once. One saved for a dweller
+// of another role, as older Helix worlds have them, is free again.
 func (m *Manager) restoreClaims(v *Village, id behavior.ID, raw any) {
 	mem := v.member(id)
 	if mem == nil {
@@ -385,7 +386,7 @@ func (m *Manager) restoreClaims(v *Village, id behavior.ID, raw any) {
 			m.known[pos] = p
 			v.pois[d.Kind] = append(v.pois[d.Kind], p)
 		}
-		if mem.pois[p.Def.Kind] == nil && !p.full() {
+		if mem.role == roleInhabitant && mem.pois[p.Def.Kind] == nil && !p.full() {
 			mem.pois[p.Def.Kind] = p
 			p.owners = append(p.owners, id)
 		}

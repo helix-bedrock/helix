@@ -4,13 +4,13 @@ import (
 	"github.com/helix-bedrock/helix/world"
 )
 
-// claim hands free POIs to the dwellers loaded in r, one of each kind a
-// dweller lacks, matching BDS.
+// claim hands free POIs to the inhabitants loaded in r, one of each kind an inhabitant lacks,
+// matching BDS: golems, cats and raiders belong to a village and own nothing in it.
 func (m *Manager) claim(r *world.Region, v *Village) bool {
 	changed := false
 	for _, mem := range v.members {
 		d, ok := m.env.Dweller(r, mem.id)
-		if !ok {
+		if !ok || d.Role() != RoleInhabitant {
 			continue
 		}
 		for k := range Kind(kinds) {
@@ -39,7 +39,7 @@ func (m *Manager) available(v *Village, d Dweller, k Kind) *POI {
 		}
 		return nil
 	}
-	if d.Baby() || d.Role() != RoleInhabitant || d.Nitwit() {
+	if d.Baby() || d.Nitwit() {
 		return nil
 	}
 	if pref := d.Profession(); pref != "" {

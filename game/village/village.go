@@ -97,7 +97,7 @@ type Dweller interface {
 	HealthValue() float32
 	// Baby reports a baby.
 	Baby() bool
-	// Role is dweller_role; only RoleInhabitant takes job sites.
+	// Role is dweller_role; only RoleInhabitant claims points of interest.
 	Role() string
 	// Nitwit reports the family job sites are kept from (BDS's family at village).
 	Nitwit() bool
