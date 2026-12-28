@@ -21,26 +21,39 @@ type homingState struct {
 // homingFaces are the six faces as BDS numbers them: down, up, north, south, west, east.
 var homingFaces = [6]cube.Pos{{0, -1, 0}, {0, 1, 0}, {0, 0, -1}, {0, 0, 1}, {-1, 0, 0}, {1, 0, 0}}
 
-// homeTarget is the bullet's target: its shooter's target, nil if gone.
-func (t *Projectile) homeTarget(r *world.Region) (feet mgl32.Vec3, w, h float32, ok bool) {
+// homingTarget is what a homing bullet steers to.
+type homingTarget struct {
+	// pos is the target's position: a player's is at its eyes, any other's at its feet.
+	pos  mgl32.Vec3
+	w, h float32
+	// alive is false for a dead target, which no longer pulls the bullet.
+	alive bool
+	// hidden is set for a spectator: the bullet picks no way to it, as if it had no target.
+	hidden bool
+}
+
+// homeTarget is the bullet's target: its shooter's target, not ok if gone.
+func (t *Projectile) homeTarget(r *world.Region) (g homingTarget, ok bool) {
 	if t.shooter == nil || t.shooter.gone {
-		return
+		return g, false
 	}
 	switch o := t.s.entityByID(r, t.shooter.m.Target()).(type) {
 	case *Player:
-		if o.entity == nil || o.dead() || o.spectating() {
-			return
+		if o.entity == nil {
+			return g, false
 		}
-		w, h = o.bodySize()
-		return o.feet(), w, h, true
+		g = homingTarget{pos: o.entity.Position(), alive: !o.dead(), hidden: o.spectating()}
+		g.w, g.h = o.bodySize()
+		return g, true
 	case *Mob:
-		if o.gone || o.m.Dead() {
-			return
+		if o.gone {
+			return g, false
 		}
-		ww, hh := o.m.Size()
-		return mglVec(o.m.Pos()), ww, hh, true
+		g = homingTarget{pos: mglVec(o.m.Pos()), alive: !o.m.Dead()}
+		g.w, g.h = o.m.Size()
+		return g, true
 	}
-	return
+	return g, false
 }
 
 // home is the homing bullet's velocity for this tick; it reports false for any other
@@ -52,9 +65,9 @@ func (t *Projectile) home(r *world.Region, from mgl32.Vec3) bool {
 	h := &t.homeState
 	if !h.started {
 		h.started, h.axis = true, -1
-		t.homeSelect(r, from, 1)
+		t.homeSelect(r, from, h.axis)
 	}
-	if _, _, _, ok := t.homeTarget(r); ok {
+	if g, ok := t.homeTarget(r); ok && g.alive {
 		for i := range 3 {
 			h.dir[i] = min(max(h.dir[i]*homingGrow, -1), 1)
 			t.vel[i] += (h.dir[i] - t.vel[i]) * homingTurn
@@ -68,7 +81,7 @@ func (t *Projectile) home(r *world.Region, from mgl32.Vec3) bool {
 // homeAfter picks the next way after the bullet moved to pos.
 func (t *Projectile) homeAfter(r *world.Region, pos mgl32.Vec3) {
 	h := &t.homeState
-	feet, _, _, ok := t.homeTarget(r)
+	g, ok := t.homeTarget(r)
 	if !ok {
 		return
 	}
@@ -81,11 +94,8 @@ func (t *Projectile) homeAfter(r *world.Region, pos mgl32.Vec3) {
 		return
 	}
 	bp := floorBlock(pos)
-	if t.s.solidAt(r, bp.Add(homingFaces[h.axis])) {
-		t.homeSelect(r, pos, h.axis)
-		return
-	}
-	if bp[h.axis] == floorBlock(feet)[h.axis] {
+	// The row is that of the target's position, not of the block homeSelect aims at.
+	if b, ok := r.Block(bp.Add(homingFaces[h.axis]), 0); ok && t.s.solidBlocking(b) || bp[h.axis] == floorBlock(g.pos)[h.axis] {
 		t.homeSelect(r, pos, h.axis)
 	}
 }
@@ -101,14 +111,14 @@ func floorBlock(v mgl32.Vec3) cube.Pos {
 // homeHalf is BDS's aim height on a target of width w and height h.
 func homeHalf(w, h float32) float32 { return float32(math.Sqrt(float64(w*w+h*h))) * 0.5 }
 
-// homeSelect picks the bullet's next way, not along axis.
+// homeSelect picks the bullet's next way, not along axis (-1 for any).
 func (t *Projectile) homeSelect(r *world.Region, pos mgl32.Vec3, axis int32) {
 	h := &t.homeState
 	half := float32(0.5)
 	var b cube.Pos
-	if feet, w, hh, ok := t.homeTarget(r); ok {
-		half = homeHalf(w, hh)
-		b = floorBlock(feet.Add(mgl32.Vec3{0, half, 0}))
+	if g, ok := t.homeTarget(r); ok && !g.hidden {
+		half = homeHalf(g.w, g.h)
+		b = floorBlock(g.pos.Add(mgl32.Vec3{0, half, 0}))
 	} else {
 		b = floorBlock(pos).Sub(cube.Pos{0, 1, 0})
 	}

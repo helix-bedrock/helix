@@ -6,6 +6,7 @@ import (
 	"math/rand/v2"
 
 	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/entity/spawn"
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix/game/loot"
 	"github.com/helix-bedrock/helix/game/particle"
@@ -339,6 +340,12 @@ func (s *Host) waterAt(r *world.Region, pos cube.Pos) bool {
 func (s *Host) solidAt(r *world.Region, pos cube.Pos) bool {
 	b, ok := r.Block(pos, 0)
 	return ok && s.reg.Blocks.Properties(b).SolidMaterial
+}
+
+// solidBlocking reports the block id as both solid and blocking, by the flags the natural spawner has of it.
+func (s *Host) solidBlocking(id uint32) bool {
+	sg := s.spawning
+	return sg != nil && sg.blocks.Block(id).Flags&spawn.FlagSolidBlocking != 0
 }
 
 // pullBack moves an explosion whose source is inside a block back along the source's

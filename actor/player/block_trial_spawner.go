@@ -7,7 +7,6 @@ import (
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/entity/definition"
 	"github.com/helix-bedrock/entity/eventname"
-	"github.com/helix-bedrock/entity/spawn"
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/statename"
 	"github.com/helix-bedrock/helix/actor/mob"
@@ -537,7 +536,7 @@ func (t *TrialSpawner) spawnMob(r *world.Region, pos cube.Pos, now int64, cfg *s
 	if !ok {
 		return
 	}
-	if sg := s.spawning; sg != nil && sg.blocks.Block(id).Flags&spawn.FlagSolidBlocking != 0 {
+	if s.solidBlocking(id) {
 		return
 	}
 	if absInt(b[0]-pos[0])+absInt(b[1]-pos[1])+absInt(b[2]-pos[2]) > int(cfg.SpawnRange) {

@@ -40,9 +40,9 @@ func TestBulletAimsAtPose(t *testing.T) {
 			height float32
 		}{{0, 1.8}, {1 << MoveSneaking, 1.49}, {1 << MoveSwimming, 0.6}} {
 			p.move.flags = c.flags
-			feet, w, h, ok := bullet.homeTarget(r)
-			if !ok || feet != p.feet() || w != 0.6 || h != c.height {
-				t.Errorf("flags %b: aims at %v %v by %v (%v), want %v 0.6 by %v", c.flags, feet, w, h, ok, p.feet(), c.height)
+			g, ok := bullet.homeTarget(r)
+			if !ok || g.pos != p.entity.Position() || g.w != 0.6 || g.h != c.height {
+				t.Errorf("flags %b: aims at %+v (%v), want %v 0.6 by %v", c.flags, g, ok, p.entity.Position(), c.height)
 			}
 		}
 	})
