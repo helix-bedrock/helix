@@ -66,7 +66,8 @@ func (m *Mob) golemThrowMob(o *Mob) {
 // golemCracked plays the crack sound when a hurt of dealt changed the golem's crack.
 func (m *Mob) golemCracked(dealt float32) {
 	now := m.m.Health()
-	before := int32(math.Ceil(float64(m.m.HealthValue() + dealt)))
+	// What kills outright, such as /kill, deals far more than a golem has.
+	before := int32(math.Ceil(float64(min(m.m.HealthValue()+dealt, m.m.MaxHealth()))))
 	if golem.CrackLevel(now) != golem.CrackLevel(before) {
 		m.golemSound(golem.SoundCrack)
 	}
