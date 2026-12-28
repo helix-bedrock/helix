@@ -168,7 +168,8 @@ func Run(d *world.Dimension, pos mcdb.ChunkPos, fn func(r *world.Region)) {
 }
 
 // Wait runs cond on the region owning the chunk at pos in every one of its ticks until it holds. It misses no tick
-// on a busy machine, so what cond waits for may last a single one. cond may end the test (Fatal).
+// on a busy machine while something keeps the chunk loaded, so what cond waits for may last a single
+// one. cond may end the test (Fatal).
 //
 // The world sprints meanwhile: its ticks run one after the other without the time between them, so
 // a wait of hundreds of ticks costs their work only. It is back at the normal pace when the tick
@@ -177,6 +178,12 @@ func Run(d *world.Dimension, pos mcdb.ChunkPos, fn func(r *world.Region)) {
 // The sprint starts in the first look, so a frozen world (Scheduler.Freeze) runs no tick before
 // it and is frozen again after the wait: a test that freezes its world runs ticks only in its waits.
 func Wait(t testing.TB, d *world.Dimension, pos mcdb.ChunkPos, cond func(r *world.Region) bool) {
+	t.Helper()
+	sprint(t, d, pos, time.After(2*time.Minute), cond)
+}
+
+// sprint is Wait with its time limit, which may be nil for none.
+func sprint(t testing.TB, d *world.Dimension, pos mcdb.ChunkPos, limit <-chan time.Time, cond func(r *world.Region) bool) {
 	t.Helper()
 	// met is told whether cond held, or false when it ended its goroutine.
 	met := make(chan bool, 1)
@@ -189,7 +196,6 @@ func Wait(t testing.TB, d *world.Dimension, pos mcdb.ChunkPos, cond func(r *worl
 		}
 	}
 	var look func(r *world.Region)
-	var started bool
 	var err error
 	look = func(r *world.Region) {
 		if stop.Load() {
@@ -209,8 +215,8 @@ func Wait(t testing.TB, d *world.Dimension, pos mcdb.ChunkPos, cond func(r *worl
 			met <- true
 			return
 		}
-		if !started {
-			started = true
+		// The first look starts it, and a later one again if it ran out of its own time.
+		if !sched.Sprinting() {
 			if err = sched.Sprint(world.MaxTickRun, nil); err != nil {
 				met <- false
 				return
@@ -227,34 +233,29 @@ func Wait(t testing.TB, d *world.Dimension, pos mcdb.ChunkPos, cond func(r *worl
 		if !held {
 			t.FailNow()
 		}
-	case <-time.After(2 * time.Minute):
+	case <-limit:
 		stop.Store(true)
 		sched.StopSprint()
 		t.Fatal("condition not met in time")
 	}
 }
 
-// Ticks runs n ticks of the world, one after the other without the time between them, and fn on
-// the region owning the chunk at pos in each. The ticks are the only limit: a machine that stands
-// still for minutes only makes it slower. A frozen world is frozen again after it. fn may end the
-// test (Fatal).
+// Ticks runs fn on the region owning the chunk at pos in n of its ticks, once in each. They run one after the other
+// without the time between them and none is left out, so what happens only in every so many ticks happens on a busy
+// machine too. The ticks are the only limit: a machine that stands still for minutes only makes it slower. A
+// frozen world is frozen again after it. fn may end the test (Fatal).
 func Ticks(tb testing.TB, d *world.Dimension, pos mcdb.ChunkPos, n int, fn func(r *world.Region)) {
 	tb.Helper()
-	for range n {
-		ran, ticked := make(chan bool, 1), make(chan struct{})
-		d.RunAt(pos, func(r *world.Region) {
-			returned := false
-			defer func() { ran <- returned }()
+	// Without it the chunk is loaded anew for every call, which takes a tick each time.
+	held := d.KeepLoaded(world.Chunks(pos), false)
+	defer held.Release()
+	ran, last := 0, int64(-1)
+	sprint(tb, d, pos, nil, func(r *world.Region) bool {
+		if now := r.CurrentTick(); now != last {
+			last = now
 			fn(r)
-			returned = true
-		})
-		if err := d.Scheduler().Sprint(1, func(world.SprintResult) { close(ticked) }); err != nil {
-			tb.Fatal(err)
+			ran++
 		}
-		returned := <-ran
-		<-ticked
-		if !returned {
-			tb.FailNow()
-		}
-	}
+		return ran >= n
+	})
 }
