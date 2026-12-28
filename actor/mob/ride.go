@@ -115,6 +115,10 @@ func (m *Mob) Riders() []behavior.ID { return m.ride.riders }
 // Vehicle implements behavior.Actor.
 func (m *Mob) Vehicle() behavior.ID { return m.ride.vehicle }
 
+// flagServerDismount tells clients that only the server says when a rider leaves, and where it goes: with every
+// dismount_mode but the usual one. Measured on BDS 1.26.70.
+const flagServerDismount = protocol.EntityDataFlagDoesServerAuthOnlyDismount
+
 // readRideable builds the mob's seats from minecraft:rideable, keeping who sits in them.
 func (m *Mob) readRideable() {
 	if m.states == nil || m.states.Rideable == nil {
@@ -122,9 +126,11 @@ func (m *Mob) readRideable() {
 			m.do(op{kind: opEjectRiders})
 		}
 		m.ride.seats = nil
+		m.SetFlag(flagServerDismount, false)
 		return
 	}
 	rideRules(m.states.Rideable.Config(), &m.ride.rules)
+	m.SetFlag(flagServerDismount, m.ride.rules.Dismount != ride.DismountDefault)
 	if m.ride.seats == nil {
 		m.ride.seats = ride.New(&m.ride.rules)
 	}
