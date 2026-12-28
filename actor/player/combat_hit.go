@@ -526,7 +526,7 @@ func vanillaTakeHit(h *Hit) bool {
 		g.sys.Knockback(p, src.Attacker, k.Value*k.Scale)
 	}
 	if r := p.entity.Region(); r != nil {
-		r.Broadcast(p.eyeBlock(), actorEvent(p.runtimeID, packet.ActorEventHurt), nil)
+		r.Broadcast(p.eyeBlock(), actorEventData(p.runtimeID, packet.ActorEventHurt, int32(src.Cause)), nil)
 	}
 	h.afterHurt(raw)
 	p.effectsHurt(src)

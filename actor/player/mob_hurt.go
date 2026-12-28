@@ -89,7 +89,7 @@ func (m *Mob) hurtHarmless(r *world.Region, by *Player, id behavior.ID, cause Da
 	if !m.m.HurtHarmless(id, int(cause), uint64(max(r.CurrentTick(), 0))) { //nolint:gosec // clamped
 		return false
 	}
-	m.entity.Send(actorEvent(m.entity.RuntimeID(), packet.ActorEventHurt))
+	m.entity.Send(actorEventData(m.entity.RuntimeID(), packet.ActorEventHurt, int32(cause)))
 	return true
 }
 
@@ -163,7 +163,7 @@ func (m *Mob) hurtWith(amount float32, by behavior.ID, cause DamageCause, ignore
 	case m.isDragon() && cause == DamageSelfDestruct:
 		// /kill is no hurt to the dragon: only the death event below is sent.
 	default:
-		m.entity.Send(actorEvent(m.entity.RuntimeID(), packet.ActorEventHurt))
+		m.entity.Send(actorEventData(m.entity.RuntimeID(), packet.ActorEventHurt, int32(cause)))
 	}
 	if m.isGolem() {
 		m.golemCracked(dealt)
