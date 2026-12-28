@@ -25,9 +25,9 @@ func (t *Projectile) BlastBox() (lo, hi mgl32.Vec3, ok bool) {
 
 // BlastHit is BDS's hurt of a projectile by a blast: a block explosion (one with no actor
 // behind it, see Explosion.actorless) takes it away; the blast of a mob, of lit TNT or of an
-// owned source leaves it, and only pushes it.
+// owned source leaves it, and only pushes it. One whose type refuses hurt stays (unhurtProjectiles).
 func (t *Projectile) BlastHit(_ float32, src DamageSource) {
-	if src.Cause == DamageBlockExplosion && !t.gone && t.entity != nil {
+	if src.Cause == DamageBlockExplosion && !t.gone && t.entity != nil && !unhurtProjectiles[t.spec.ID] {
 		t.remove(t.entity)
 	}
 }
@@ -50,6 +50,18 @@ const projectileFireSeconds = 5
 var burningProjectiles = map[string]bool{
 	entityname.SmallFireball: true,
 	entityname.Fireball:      true,
+}
+
+// unhurtProjectiles refuse every hurt, as their type does on BDS: a hit never turns the blaze's
+// small fireball back (whatever its definition's reflect_on_hurt says) and no blast takes it away.
+var unhurtProjectiles = map[string]bool{
+	entityname.SmallFireball: true,
+}
+
+// reflects reports whether a hit now turns it back: its definition reflects on hurt, it has flown
+// its reflect immunity, and its type takes hurt at all.
+func (t *Projectile) reflects() bool {
+	return t.spec.ReflectOnHurt && t.age >= t.spec.ReflectTicks && !unhurtProjectiles[t.spec.ID]
 }
 
 // hitStandOff is how far before the face it hit a fireball that ends there counts as being.

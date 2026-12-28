@@ -217,7 +217,7 @@ func (t *Projectile) bounce() {
 // fly along that player's view, as the player's own hit does (useOnProjectile), unless it
 // only harms some family, as a snowball does. One nobody shot leaves it as it is.
 func (t *Projectile) hitProjectile(target *Projectile) {
-	if t.owner != nil && t.owner.entity != nil && t.spec.DamageOnly == "" && target.spec.ReflectOnHurt && target.age >= target.spec.ReflectTicks {
+	if t.owner != nil && t.owner.entity != nil && t.spec.DamageOnly == "" && target.reflects() {
 		_, rot := t.owner.placeFrom(t.entity.Region())
 		target.deflect(rot.Direction(), t.owner)
 	}

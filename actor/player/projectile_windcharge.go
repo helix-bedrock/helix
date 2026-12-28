@@ -128,15 +128,14 @@ func throwableCooldown(item string) (string, int32, bool) {
 }
 
 // useOnProjectile is a player hitting a projectile, BDS's ProjectileComponent hurt:
-// one whose definition reflects on hurt and that has flown at least its
-// reflect immunity turns to fly along the attacker's view at speed 1, with the attacker as
-// its owner. True if the target was a projectile.
+// one that reflects (Projectile.reflects) turns to fly along the attacker's view at speed 1,
+// with the attacker as its owner. True if the target was a projectile.
 func (p *Player) useOnProjectile(d *protocol.UseItemOnEntityTransactionData) bool {
 	t := p.projectileNear(d.TargetEntityRuntimeID)
 	if t == nil {
 		return false
 	}
-	if d.ActionType != protocol.UseItemOnEntityActionAttack || !t.spec.ReflectOnHurt || t.age < t.spec.ReflectTicks {
+	if d.ActionType != protocol.UseItemOnEntityActionAttack || !t.reflects() {
 		return true
 	}
 	if p.entity.Position().Sub(t.entity.Position()).Len() > attackRange {
