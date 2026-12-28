@@ -37,8 +37,6 @@ type DragonHooks interface {
 type dragonState struct {
 	// target is the point it flies to; zero is none.
 	target behavior.Vec3
-	// crystals is how many end crystals still stand on the pillars.
-	crystals int32
 	// flames is how many times it breathed fire since it last landed.
 	flames int32
 	// flight is how it flies there, voice when it flaps and growls.
@@ -106,7 +104,7 @@ func (d dragonView) FlyTarget() behavior.Vec3 { return d.drag.target }
 func (d dragonView) SetFlyTarget(p behavior.Vec3) { d.drag.target = p }
 
 // CrystalsAlive implements behavior.Dragon.
-func (d dragonView) CrystalsAlive() int32 { return d.drag.crystals }
+func (d dragonView) CrystalsAlive() int32 { return dragon.CrystalsKnown }
 
 // FlameCount implements behavior.Dragon.
 func (d dragonView) FlameCount() int32 { return d.drag.flames }
@@ -210,13 +208,13 @@ func (g dragonGround) SeaLevel() int32 { return goalWorld(g).SeaLevel() }
 // closestNode is the node of its graph nearest (x, y, z), node 0 when none is near.
 func (m *Mob) closestNode(x, y, z int32) int {
 	m.drag.graph.Build(dragonGround{&m.v})
-	return m.drag.graph.Closest(x, y, z, m.drag.crystals)
+	return m.drag.graph.Closest(x, y, z, dragon.CrystalsKnown)
 }
 
 // dragonPath is the path over its graph from node from to node to, see [dragon.Graph.Path].
 func (m *Mob) dragonPath(dst []behavior.Pos, from, to int, final behavior.Pos, hasFinal bool) []behavior.Pos {
 	m.drag.graph.Build(dragonGround{&m.v})
-	return m.drag.graph.Path(dst, from, to, final, hasFinal, m.drag.crystals)
+	return m.drag.graph.Path(dst, from, to, final, hasFinal, dragon.CrystalsKnown)
 }
 
 // dragonPose is how the dragon is held now, for the boxes of its parts.
@@ -284,7 +282,7 @@ func (m *Mob) dragonFly() {
 	m.yaw, m.bodyYaw, m.headYaw = f.Yaw, f.Yaw, f.Yaw
 }
 
-// dragonCrystals counts the crystals on the pillars, heals the dragon from the crystal it
+// dragonCrystals heals the dragon from the crystal it
 // is bound to, finds a new one now and then, and takes the hit when its crystal is gone.
 func (m *Mob) dragonCrystals() {
 	h, ok := m.hooks.(DragonHooks)
@@ -292,11 +290,6 @@ func (m *Mob) dragonCrystals() {
 		return
 	}
 	d := m.drag
-	if m.ticks%dragon.CountEvery == 0 {
-		rng := m.v.r.Dimension().Range()
-		d.crystalBuf = h.EndCrystals(m.v.r, d.crystalBuf[:0], dragon.PillarBox(float32(rng[0]), float32(rng[1])))
-		d.crystals = int32(len(d.crystalBuf)) //nolint:gosec // a handful of crystals
-	}
 	if d.heal != behavior.NoID {
 		d.crystalBuf = h.EndCrystals(m.v.r, d.crystalBuf[:0], dragon.CrystalBox(d.healAt))
 		alive := false

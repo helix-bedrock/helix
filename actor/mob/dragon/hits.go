@@ -70,29 +70,20 @@ const (
 	HealEvery = 10
 	// CrystalHit is the damage it takes when the crystal healing it is destroyed.
 	CrystalHit = 10
-	// CountEvery is how often the crystals still standing are counted, in ticks.
-	CountEvery = 100
+	// CrystalsKnown is how many crystals on the pillars its flight goes by. BDS 1.26.70 never counts
+	// them for it: with all ten standing it circles on the inner rings and lands as often as with none.
+	CrystalsKnown = 0
 
 	// crystalReach grows its box into the box it looks in; a crystal must be nearer than it too.
 	crystalReach = 32
 	// crystalAbout is how far around where the crystal stood it is looked for.
 	crystalAbout = 1
-	// pillarReach is how far from the origin the pillars' crystals are counted.
-	pillarReach = 48
 )
 
 // Crystal is an end crystal as the dragon sees it.
 type Crystal struct {
 	ID  behavior.ID
 	Pos behavior.Vec3
-}
-
-// PillarBox holds the crystals on the pillars of a dimension from floor to ceiling.
-func PillarBox(floor, ceiling float32) behavior.Box {
-	return behavior.Box{
-		Min: behavior.Vec3{X: -pillarReach, Y: floor, Z: -pillarReach},
-		Max: behavior.Vec3{X: pillarReach, Y: ceiling, Z: pillarReach},
-	}
 }
 
 // CrystalBox is where a crystal that stands at p is looked for.
