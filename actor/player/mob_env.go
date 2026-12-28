@@ -16,7 +16,6 @@ import (
 	"github.com/helix-bedrock/helix/internal/nbtnum"
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/helix/world"
-	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
 	"github.com/helix-bedrock/world/nbtkey"
 )
@@ -229,17 +228,16 @@ func (s *Host) LevelEvent(r *world.Region, id int32, p behavior.Vec3, block stri
 	levelEvent(r, world.BlockAt(pos), pos, id, data)
 }
 
-// BreakBlock breaks the block as a mob does (a zombie through a door): the block goes
-// with its break particles. Its drops are not built yet.
+// BreakBlock breaks the block as a mob goal does (a silverfish waking its friends, a
+// zombie stomping an egg): BDS's destroyBlock with drops, so an infested block lets its
+// silverfish out.
 func (s *Host) BreakBlock(r *world.Region, p behavior.Pos, _ behavior.ID) {
 	at := cube.Pos{int(p.X), int(p.Y), int(p.Z)}
 	b, ok := r.Block(at, 0)
 	if !ok || b == s.reg.Blocks.Air() {
 		return
 	}
-	r.SetBlock(at, 0, s.reg.Blocks.Air())
-	r.UpdateNeighbours(at)
-	levelEvent(r, at, blockCenter(at), packet.LevelEventParticlesDestroyBlock, int32(s.reg.Blocks.Hash(b))) //nolint:gosec // hashes are sent as int32
+	s.FallBlock(r, at, b)
 }
 
 // MobDestroyBlock breaks the block the mob walked into, with its drops (mob.BlockBreaker).
