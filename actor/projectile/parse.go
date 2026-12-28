@@ -352,7 +352,7 @@ func Parse(id, group string, data []byte) (Spec, error) {
 	s.FromBody = c.Anchor == anchorMiddle
 	s.ReflectTicks = int32(math.Floor(float64(c.ReflectImmunity * reflectTicksPerSecond)))
 	if p := c.OnHit.Particle; p != nil {
-		s.Particle, s.ParticleCount, s.ParticleOnEntity, s.ParticleOnOther = p.Type, p.Count, p.OnEntity, p.OnOther
+		s.Particle, s.ParticleCount, s.ParticleOnEntity, s.ParticleOnOther = p.Type, max(p.Count, 1), p.OnEntity, p.OnOther
 		s.ParticleItems = particleItems(p.Items)
 	}
 	if h := c.OnHit.SpawnChance; h != nil {

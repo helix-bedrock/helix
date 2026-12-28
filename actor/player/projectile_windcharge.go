@@ -107,14 +107,21 @@ func (t *Projectile) hitParticles(r *world.Region, pos mgl32.Vec3, kind projecti
 	}
 }
 
-// snowballPoof is the particle_type of a snowball that breaks.
-const snowballPoof = "snowballpoof"
+// The particle_type names of what vanilla projectiles show with no item: a snowball that breaks and
+// a shulker's bullet that hits a block.
+const (
+	snowballPoof = "snowballpoof"
+	largeExplode = "largeexplode"
+)
 
 // particleType is a definition's particle_type name as BDS's ParticleType. Only the names
 // vanilla projectiles use with no item are known so far.
 func particleType(name string) (int32, bool) {
-	if name == snowballPoof {
+	switch name {
+	case snowballPoof:
 		return packet.ParticleTypeSnowballPoof, true
+	case largeExplode:
+		return packet.ParticleTypeLargeExplode, true
 	}
 	return 0, false
 }
