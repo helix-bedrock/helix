@@ -50,7 +50,7 @@ type dragonState struct {
 	// heal is the end crystal healing it, healAt where it stands.
 	heal   behavior.ID
 	healAt behavior.Vec3
-	// sitDamage is the damage taken since it sat down.
+	// sitDamage is the damage taken while it sat, over every sit since it last took off for it.
 	sitDamage float32
 	// past is the yaw and height of its last ticks, which its parts trail along.
 	past dragon.History
@@ -121,9 +121,6 @@ func (d dragonView) SetFlameCount(n int32) { d.drag.flames = n }
 func (d dragonView) SetSitting(on bool) {
 	d.SetFlag(behavior.FlagSitting, on)
 	d.body.Vel = behavior.Vec3{}
-	if on {
-		d.drag.sitDamage = 0
-	}
 }
 
 // Nodes implements behavior.Dragon.

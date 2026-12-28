@@ -57,7 +57,7 @@ func WingReach(wing behavior.Box) behavior.Box {
 // BiteReach is the box in which the box of its head or neck bites.
 func BiteReach(part behavior.Box) behavior.Box { return grown(part, headGrow, headGrow, headGrow) }
 
-// TakesOff reports whether the damage taken since it sat down sends one of the maximum health off.
+// TakesOff reports whether the damage taken while it sat sends one of the maximum health off.
 func TakesOff(damage, most float32) bool { return damage > most*sitShare }
 
 // The end crystals that heal it.
