@@ -181,8 +181,8 @@ func (s *Host) buildCopperGolem(r *world.Region, head, body cube.Pos, bodyName s
 // again with minecraft:from_serialized_entity; any other click that is not waxing or
 // scraping turns the statue to its next pose.
 //
-// The events are the entity file's; the save layout, the four poses, the refusal of a
-// second golem and the pose sound are BDS's.
+// The events are the entity file's; the save layout, the four poses, and the refusal of a
+// second golem are BDS's.
 
 // GolemStatue is a copper golem statue's block entity: its pose and the golem inside, if
 // one turned into it. Runs: owner of its chunk.
@@ -276,8 +276,8 @@ func (p *Player) useGolemStatue(r *world.Region, u *BlockUse) bool {
 	g := p.s.golemStatueAt(r, u.Pos)
 	if !axe {
 		if g != nil {
+			// The client plays the pose sound by itself: as measured, BDS sends nobody one.
 			g.setPose(r, u.Pos, g.state.NextPose())
-			playSound(r, u.Pos, p.s.blockSound(golem.SoundPose, blockVec(u.Pos), u.Block), nil)
 		}
 		return true
 	}

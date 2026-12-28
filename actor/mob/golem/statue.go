@@ -8,13 +8,11 @@ import (
 	"github.com/helix-bedrock/world/nbtkey"
 )
 
-// What a copper golem's statue plays and the events between it and its golem. A fully oxidized
+// The events between a copper golem's statue and its golem. A fully oxidized
 // golem places the statue block and sends it EventSerialize; the statue takes it in and tells it
 // EventSerialized, or EventSerializeFailed when it holds one already. A golem let out again hears
 // EventReleased.
 const (
-	// SoundPose is the sound of a pose turned.
-	SoundPose = "activate"
 	// EventSerialize is what a golem sends the statue it placed.
 	EventSerialize = "minecraft:serialize_entity"
 	// EventSerialized tells the golem it is in the statue.
