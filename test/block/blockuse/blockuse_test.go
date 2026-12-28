@@ -95,6 +95,9 @@ func TestDoor(t *testing.T) {
 		if !blockuse.Use(reg.Blocks, r, upper, b, 0) || bit(reg, r, lower, "open_bit") != 1 {
 			t.Error("using the upper half did not open the door")
 		}
+		if bit(reg, r, upper, "open_bit") != 1 {
+			t.Error("the upper half did not follow the lower one")
+		}
 		r.SetBlock(lower, 0, reg.Blocks.Air())
 		r.UpdateNeighbours(lower)
 	})

@@ -167,8 +167,8 @@ func useGate(blocks *registry.Blocks, r *world.Region, pos cube.Pos, block uint3
 	sound(blocks, r, pos, choose(open, packet.SoundEventFenceGateClose, packet.SoundEventFenceGateOpen), block)
 }
 
-// useDoor flips the door's lower half, whichever half was used, and sends the
-// upper half again so clients draw it with the lower one's new state.
+// useDoor flips both halves of the door, whichever half was used. The lower one says whether the door is
+// open; the upper one follows it.
 func useDoor(blocks *registry.Blocks, r *world.Region, pos cube.Pos, block uint32) bool {
 	lower, lowerPos := block, pos
 	if bit(blocks, block, statename.UpperBlockBit) {
@@ -181,8 +181,8 @@ func useDoor(blocks *registry.Blocks, r *world.Region, pos cube.Pos, block uint3
 	open := bit(blocks, lower, statename.OpenBit)
 	setAndUpdate(r, lowerPos, with(blocks, lower, statename.OpenBit, flag(!open)))
 	upperPos := lowerPos.Side(cube.FaceUp)
-	if upper, ok := r.Block(upperPos, 0); ok {
-		r.SetBlock(upperPos, 0, upper)
+	if upper, ok := r.Block(upperPos, 0); ok && blocks.Name(upper) == blocks.Name(lower) {
+		r.SetBlock(upperPos, 0, with(blocks, upper, statename.OpenBit, flag(!open)))
 		r.UpdateNeighbours(upperPos)
 	}
 	sound(blocks, r, lowerPos, choose(open, packet.SoundEventDoorClose, packet.SoundEventDoorOpen), lower)
