@@ -523,7 +523,8 @@ func wardenReplySound(level int32) string {
 	return wardenReplies[level-1]
 }
 
-// wardenReply plays the reply sound of the level from a random place within 10 blocks.
+// wardenReply plays the reply sound of the level from a random place within 10 blocks, with the
+// shrieker as its data.
 func (s *Host) wardenReply(r *world.Region, pos cube.Pos, level int32) {
 	name := wardenReplySound(level)
 	if name == "" {
@@ -534,7 +535,8 @@ func (s *Host) wardenReply(r *world.Region, pos cube.Pos, level int32) {
 		float32(pos[1] + rand.IntN(2*replySpread+1) - replySpread), //nolint:gosec // a sound position, not a secret
 		float32(pos[2] + rand.IntN(2*replySpread+1) - replySpread), //nolint:gosec // a sound position, not a secret
 	}
-	playSound(r, pos, soundEvent{name: name, pos: at, extra: -1, entity: entityname.Warden}, nil)
+	b, _ := r.Block(pos, 0)
+	playSound(r, pos, s.blockSound(name, at, b), nil)
 }
 
 // summonWarden is BDS's warden summoning: up to 20 tries at a
@@ -550,7 +552,7 @@ func (s *Host) summonWarden(r *world.Region, pos cube.Pos) bool {
 			if !s.wardenFits(r, at) {
 				continue
 			}
-			feet := blockVec(at)
+			feet := floorCenter(at)
 			o, ok := s.newMob(entityname.Warden, feet, 0, definition.InitEvent, wardenEmerge)
 			if !ok {
 				return false
