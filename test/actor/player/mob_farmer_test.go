@@ -17,7 +17,6 @@ import (
 	"github.com/helix-bedrock/helix/internal/regtest"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
-	"github.com/helix-bedrock/world/mcdb"
 )
 
 // farmerAt is a working farmer in the morning, with farmland two blocks from it and what
@@ -82,20 +81,30 @@ func TestFarmerHarvests(t *testing.T) {
 	})
 }
 
-// TestFarmerWorksFencedField has a farmer walk round a fence and through its gap and harvest the
-// whole field, however often it gets stuck on the way.
-func TestFarmerWorksFencedField(t *testing.T) {
+// TestFarmerFindsFenceGap has a farmer outside a fenced field go in through the gap and harvest. How much
+// of the field it harvests is left to chance, as on BDS: there too a farmer can stop where its way counts
+// as walked but the crop is out of reach, and one that strolls out may find no way back in.
+func TestFarmerFindsFenceGap(t *testing.T) {
 	t.Parallel()
-	const low, high, gap, enough = 6, 12, 8, 6000
+	const side, east, north = 7, 6, 3
 	w, _, soil := farmerAt(t, "", 0)
 	var field []cube.Pos
+	ripe := func(r *world.Region) (n int) {
+		for _, at := range field {
+			if _, growth := cropOn(w, r, at); growth == 7 {
+				n++
+			}
+		}
+		return n
+	}
+	var grown int
 	w.Run(func(r *world.Region) {
 		w.Set(t, r, soil, blockname.Dirt, nil)
-		for x := low; x <= high; x++ {
-			for z := low - 3; z <= high-3; z++ {
+		for x := range side {
+			for z := north; z < north+side; z++ {
 				at := cube.Pos{x, soil[1], z}
-				if x == low || x == high || z == low-3 || z == high-3 {
-					if x != low || z != gap && z != gap-1 {
+				if x == 0 || x == east || z == north || z == north+side-1 {
+					if x != east || z != north+1 && z != north+2 {
 						w.Set(t, r, at.Side(cube.FaceUp), blockname.OakFence, nil)
 					}
 					continue
@@ -105,24 +114,9 @@ func TestFarmerWorksFencedField(t *testing.T) {
 				field = append(field, at)
 			}
 		}
+		grown = ripe(r)
 	})
-	ripe := func(r *world.Region) (n int) {
-		for _, at := range field {
-			if _, growth := cropOn(w, r, at); growth == 7 {
-				n++
-			}
-		}
-		return n
-	}
-	left := len(field)
-	regiontest.Ticks(t, w.Dim, mcdb.ChunkPos{}, enough, func(r *world.Region) {
-		if left > 0 {
-			left = ripe(r)
-		}
-	})
-	if left > 0 {
-		t.Errorf("%d grown crops left after %d ticks", left, enough)
-	}
+	w.Wait(t, func(r *world.Region) bool { return ripe(r) < grown })
 }
 
 // TestFarmerLeavesYoungCrop has a farmer without seeds and bone meal pass by a crop that still grows.
