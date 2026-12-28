@@ -14,6 +14,7 @@ import (
 	"github.com/helix-bedrock/helix-data/enchantname"
 	"github.com/helix-bedrock/helix-data/identifier"
 	"github.com/helix-bedrock/helix-data/itemname"
+	"github.com/helix-bedrock/helix/game/weather"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/world/cube"
@@ -449,15 +450,16 @@ func intComponent(c definition.Group, name string) int32 {
 }
 
 // weatherIs is the weather tests' values: clear, precipitation (rain or snow), rain, snow
-// and thunderstorm. Rain and snow are not told apart by biome yet.
+// and thunderstorm. Rain and snow are not told apart by biome yet. Weather that fades out is clear
+// before its level is 0, when the bees leave their hives.
 func weatherIs(v string, rain, thunder float32) bool {
 	switch v {
 	case filtername.WeatherClear:
-		return rain <= 0
+		return !weather.RainsAt(rain) && !weather.StormsAt(rain, thunder)
 	case filtername.WeatherPrecipitation, filtername.WeatherRain, filtername.WeatherSnow:
-		return rain > 0
+		return weather.RainsAt(rain)
 	case filtername.WeatherThunderstorm:
-		return thunder > 0
+		return weather.StormsAt(rain, thunder)
 	}
 	return false
 }

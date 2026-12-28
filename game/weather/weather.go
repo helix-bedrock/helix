@@ -28,7 +28,15 @@ const (
 	eventScale = 65535
 	// RainingLevel is the rain level above which it rains on blocks.
 	RainingLevel = 0.2
+	// StormLevel is the product of the rain and thunder levels above which it is a thunderstorm.
+	StormLevel = 0.9
 )
+
+// RainsAt reports whether it rains at a rain level.
+func RainsAt(rain float32) bool { return rain > RainingLevel }
+
+// StormsAt reports whether it is a thunderstorm at a rain and thunder level.
+func StormsAt(rain, thunder float32) bool { return rain*thunder > StormLevel }
 
 // Levels is the weather as level.dat keeps it.
 type Levels struct {
