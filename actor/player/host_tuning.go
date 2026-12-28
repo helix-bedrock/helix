@@ -445,11 +445,12 @@ func timerDone(timer int32, every float32) bool {
 }
 
 // tickMaxes follows the most health and hunger the player may have: a change from
-// any of the three levels of Tune tells the client, and takes what no longer fits.
+// any of the three levels of Tune tells the client, and takes what no longer fits. What Health Boost adds
+// is no such change.
 func (p *Player) tickMaxes() {
 	h, f := max(p.Tuning(TuneMaxHealth), 1), max(p.Tuning(TuneMaxHunger), 1)
 	a := &p.attributes
-	if a.maximum(attrHealth) == h && a.maximum(attrHunger) == f {
+	if a[attrHealth].DefaultMax() == h && a[attrHunger].DefaultMax() == f {
 		return
 	}
 	a[attrHealth].SetDefaultMax(h)
