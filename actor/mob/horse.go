@@ -8,6 +8,7 @@ import (
 	"github.com/helix-bedrock/entity/definition"
 	"github.com/helix-bedrock/entity/eventname"
 	"github.com/helix-bedrock/entity/state"
+	"github.com/helix-bedrock/helix-data/commandword"
 	"github.com/helix-bedrock/helix-data/entityname"
 	"github.com/helix-bedrock/protocol"
 
@@ -75,19 +76,68 @@ func (m *Mob) EquipSlots() []state.EquipSlot {
 	return m.states.Equippable.Config().Slots
 }
 
-// containerSize is the number of slots minecraft:inventory gives: a horse container's
-// equip slots and chest, any other its inventory_size.
+// containerSize is the number of slots minecraft:inventory gives: its inventory_size, also for a horse
+// container no window shows whole (WindowSlots).
 func (m *Mob) containerSize() int {
+	size := int(max(m.states.Inventory.Size, 0))
+	if m.HorseInventory() {
+		size = max(size, m.WindowSlots())
+	}
+	return size
+}
+
+// ChestSlots is how many slots the chest of a horse container has, 0 while the mob carries none.
+func (m *Mob) ChestSlots() int {
+	if !m.HorseInventory() || !m.flags.Has(flagChested) {
+		return 0
+	}
 	inv := m.states.Inventory
-	if !m.HorseInventory() {
-		return int(max(inv.Size, 0))
-	}
-	equip := len(m.EquipSlots())
-	if !m.flags.Has(flagChested) {
-		return equip
-	}
 	chest := horse.Chest{Size: inv.Size, Strength: m.intData(dataStrength), PerStrength: inv.AdditionalSlotsPerStrength}
-	return equip + chest.Slots(equip)
+	return chest.Slots(len(m.EquipSlots()))
+}
+
+// WindowSlots is how many of a horse container's slots its window shows: what it wears and its chest.
+func (m *Mob) WindowSlots() int { return len(m.EquipSlots()) + m.ChestSlots() }
+
+// NamedSlots are the slots of a mob's container that a word of /replaceitem names.
+type NamedSlots struct {
+	// First is the container's slot that slot 0 is, Count how many the command takes, and Last the number it
+	// calls the last one: as on BDS a chest's last slot is refused.
+	First, Count, Last int
+	// Worn is one slot for a piece the mob wears: whatever number comes with it, and only for items it takes.
+	Worn bool
+}
+
+// The numbers minecraft:equippable gives a saddle's slot and an armour's.
+const (
+	saddleSlot = 0
+	armorSlot  = 1
+)
+
+// NamedSlots are the slots a word of /replaceitem names; ok is false for a mob without them.
+func (m *Mob) NamedSlots(word string) (s NamedSlots, ok bool) {
+	if !m.HasInventory() {
+		return s, false
+	}
+	switch word {
+	case commandword.SlotInventory:
+		n := len(m.inv.slots)
+		return NamedSlots{Count: n, Last: n - 1}, true
+	case commandword.SlotChest:
+		n := m.ChestSlots()
+		return NamedSlots{First: len(m.EquipSlots()), Count: n - 1, Last: n - 1}, m.class.chests
+	case commandword.SlotSaddle:
+		return m.wornSlot(saddleSlot)
+	case commandword.SlotArmor:
+		return m.wornSlot(armorSlot)
+	}
+	return s, false
+}
+
+// wornSlot is the equip slot with a number.
+func (m *Mob) wornSlot(number byte) (NamedSlots, bool) {
+	k, ok := horse.Slot(m.EquipSlots(), protocol.ContainerHorseEquip, number)
+	return NamedSlots{First: k, Count: 1, Worn: true}, ok && m.class.tack
 }
 
 // showContainer writes the container actor data. Runs: rebuild.

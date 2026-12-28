@@ -84,6 +84,7 @@ func (p *Player) mayOpenMob(o *Mob) bool {
 // syncHorseInv copies the mob's slots into its window inventory, resized to them.
 func (o *Mob) syncHorseInv() {
 	slots := o.m.Inventory()
+	slots = slots[:min(o.m.WindowSlots(), len(slots))]
 	if o.horseView == nil {
 		o.horseView = &horseHolder{o: o}
 	}

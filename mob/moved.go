@@ -471,6 +471,9 @@ type MovingActor = moved.MovingActor
 // MusicReach is mob.MusicReach.
 const MusicReach = moved.MusicReach
 
+// NamedSlots is mob.NamedSlots.
+type NamedSlots = moved.NamedSlots
+
 // NewBlocks is mob.NewBlocks.
 func NewBlocks(a0 *registry.Blocks) *moved.Blocks { return moved.NewBlocks(a0) }
 

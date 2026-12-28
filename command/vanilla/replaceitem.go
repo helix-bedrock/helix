@@ -12,6 +12,7 @@ import (
 	"github.com/helix-bedrock/helix-data/commandword"
 	"github.com/helix-bedrock/helix-data/identifier"
 	"github.com/helix-bedrock/helix-data/messagekey"
+	"github.com/helix-bedrock/helix/actor/mob"
 	"github.com/helix-bedrock/helix/actor/player"
 	"github.com/helix-bedrock/helix/command"
 	"github.com/helix-bedrock/world/cube"
@@ -51,8 +52,8 @@ var equipmentSlots = map[entitySlotType]player.TargetSlot{
 	"slot.armor.body": player.TargetBody,
 }
 
-// entitySlotType is the word for a kind of slot an entity has. BDS lists slot.saddle, slot.armor,
-// slot.chest and slot.equippable too, but takes none of them.
+// entitySlotType is the word for a kind of slot an entity has. BDS lists slot.equippable too, but takes it for
+// no entity.
 type entitySlotType string
 
 // Type is the enum's name in BDS.
@@ -298,6 +299,11 @@ func (w replacement) on(t command.Target, word entitySlotType, it player.ItemSta
 		player.SetTargetEquipment(t, s, it)
 		return "", nil
 	}
+	if e, ok := t.(player.EntityTarget); ok {
+		if s, ok := e.MobSlots(string(word)); ok {
+			return w.onMob(e, s, it, failed)
+		}
+	}
 	var inv *player.Inventory
 	first, size := 0, 0
 	p, isPlayer := t.(*player.Player)
@@ -330,5 +336,22 @@ func (w replacement) on(t command.Target, word entitySlotType, it player.ItemSta
 		return messagekey.CommandsReplaceitemFailed, failed
 	}
 	inv.SetItem(at, it)
+	return "", nil
+}
+
+// onMob puts the item in one of a mob's own slots, giving what on gives. As on BDS a worn slot takes any slot
+// number, and the command says it did it also for an item the mob does not wear there.
+func (w replacement) onMob(e player.EntityTarget, s mob.NamedSlots, it player.ItemStack, failed []string) (key string, params []string) {
+	at := s.First
+	if !s.Worn {
+		at += int(w.slot)
+		if at < 0 || int(w.slot) >= s.Count {
+			return messagekey.CommandsReplaceitemBadSlotNumber, []string{strconv.Itoa(int(w.slot)), "0", strconv.Itoa(s.Last)}
+		}
+	}
+	if w.keep && !e.MobItem(at).Empty() {
+		return messagekey.CommandsReplaceitemFailed, failed
+	}
+	e.SetMobItem(at, it, s.Worn)
 	return "", nil
 }

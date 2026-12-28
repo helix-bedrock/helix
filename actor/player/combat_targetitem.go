@@ -79,6 +79,30 @@ func SetTargetEquipment(t command.Target, slot TargetSlot, it ItemStack) {
 	}
 }
 
+// MobSlots are the slots of its own container a word of /replaceitem names on a mob; ok is false for a mob
+// without them and for anything else. Runs: the target's region.
+func (t EntityTarget) MobSlots(word string) (s mob.NamedSlots, ok bool) {
+	if m, is := t.e.Owner().(*Mob); is {
+		return m.m.NamedSlots(word)
+	}
+	return s, false
+}
+
+// MobItem is what a mob has in slot k of its own container. Runs: the target's region.
+func (t EntityTarget) MobItem(k int) ItemStack {
+	return realStack(t.e.Owner().(*Mob).m.Inventory()[k])
+}
+
+// SetMobItem puts an item in slot k of a mob's own container; one it wears must be an item the mob takes
+// there, else nothing changes. Runs: the target's region.
+func (t EntityTarget) SetMobItem(k int, it ItemStack, worn bool) {
+	m := t.e.Owner().(*Mob)
+	if worn && !it.Empty() && !m.m.EquipSlotTakes(k, it.Name) {
+		return
+	}
+	m.setInventorySlot(k, mobItem(it))
+}
+
 // equipmentSlot is where a player keeps an equipment slot: which of its inventories, and the
 // slot there.
 func (p *Player) equipmentSlot(slot TargetSlot) (*Inventory, int) {

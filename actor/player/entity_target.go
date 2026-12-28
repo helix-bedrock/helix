@@ -139,11 +139,11 @@ func (t EntityTarget) lookInside(d *seenDetail) bool {
 type entityItems struct {
 	// equip is what it wears and holds, by mob equipment slot; nil when it has nothing there.
 	equip []seenItem
-	// slots are its own slots, the first equipped of them for what it wears; horse is whether
-	// a chest follows them.
-	slots    []seenItem
-	equipped int
-	horse    bool
+	// slots are its own slots, the first equipped of them for what it wears; chestSize is how
+	// many of a chest follow them.
+	slots     []seenItem
+	equipped  int
+	chestSize int
 	// chest is the chest of a cart or boat.
 	chest []seenItem
 }
@@ -182,7 +182,7 @@ func (t EntityTarget) items() entityItems {
 			}
 		}
 		slots := m.m.Inventory()
-		v.equipped, v.horse = min(len(m.m.EquipSlots()), len(slots)), m.m.HorseInventory()
+		v.equipped, v.chestSize = min(len(m.m.EquipSlots()), len(slots)), m.m.ChestSlots()
 		for i := range slots {
 			v.slots = append(v.slots, seenMobItem(&slots[i]))
 		}
@@ -209,7 +209,7 @@ func (t EntityTarget) sameItems(v *entityItems) bool {
 			}
 		}
 		slots := m.m.Inventory()
-		if len(slots) != len(v.slots) || len(slots) > 0 && v.equipped != min(len(m.m.EquipSlots()), len(slots)) || len(slots) > 0 && v.horse != m.m.HorseInventory() {
+		if len(slots) != len(v.slots) || len(slots) > 0 && v.equipped != min(len(m.m.EquipSlots()), len(slots)) || len(slots) > 0 && v.chestSize != m.m.ChestSlots() {
 			return false
 		}
 		for i := range slots {
@@ -251,7 +251,7 @@ func (v *entityItems) count(f *command.ItemFilter) int32 {
 			v.equip[slot].add(f, 0, &n)
 		}
 	}
-	if first, last, ok := containerPart(f.Location, len(v.slots), v.equipped, v.horse); ok {
+	if first, last, ok := containerPart(f.Location, len(v.slots), v.equipped, v.chestSize); ok {
 		for i := first; i < last; i++ {
 			v.slots[i].add(f, i-first, &n)
 		}
