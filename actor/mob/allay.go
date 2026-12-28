@@ -99,7 +99,7 @@ func (m *Mob) Double(now uint64) {
 	if !ok {
 		return
 	}
-	m.hooks.ActorEvent(m, packet.ActorEventLoveHearts)
+	m.hooks.ActorEvent(m, packet.ActorEventLoveHearts, 0)
 	m.playSoundNamed(packet.SoundEventAmethystBlockChime, m.Eyes())
 	m.allay.doubles = now + doubleEvery
 	if c := h.SpawnEntity(m, m.typ, "", SpawnSummoned); c != nil {

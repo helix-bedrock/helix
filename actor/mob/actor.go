@@ -429,7 +429,7 @@ func (m *Mob) Attack(a behavior.Actor, then behavior.AttackResult) {
 // --- BlockEater (behavior.eat_block, a sheep growing its wool back) ---
 
 // ActorEvent sends an actor event about the mob; the eat goal's head-down animation.
-func (m *Mob) ActorEvent(id, _ int32) { m.do(op{kind: opActorEvent, n: id}) }
+func (m *Mob) ActorEvent(id, data int32) { m.do(op{kind: opActorEvent, n: id, data: data}) }
 
 // standProbe is how far under its box BDS looks for what a mob stands on.
 const standProbe = 0.2

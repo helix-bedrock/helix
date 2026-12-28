@@ -595,12 +595,12 @@ func (m *Mob) Splash(_ *mob.Mob, at behavior.Vec3, data int32) {
 	m.entity.Send(soundEvent{name: packet.SoundEventSplash, pos: mglVec(at), extra: data, entity: m.m.Type()}.packet())
 }
 
-// ActorEvent sends an actor event about the mob to those who see it.
-func (m *Mob) ActorEvent(_ *mob.Mob, id int) {
+// ActorEvent sends an actor event about the mob, with its data, to those who see it.
+func (m *Mob) ActorEvent(_ *mob.Mob, id int, data int32) {
 	if m.entity == nil || m.entity.Region() == nil || id < 0 || id > math.MaxUint8 {
 		return
 	}
-	m.entity.Send(actorEvent(m.entity.RuntimeID(), uint8(id)))
+	m.entity.Send(actorEventData(m.entity.RuntimeID(), uint8(id), data))
 }
 
 // --- player hits mob ---

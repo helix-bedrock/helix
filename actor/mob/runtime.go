@@ -160,7 +160,7 @@ type Hooks interface {
 	// does, at power when above 0, playing sound (a level sound event, NoSound for none).
 	Shoot(m *Mob, target behavior.ID, def string, aux int32, power float32, sound int)
 	// ActorEvent sends an actor event about the mob.
-	ActorEvent(m *Mob, id int)
+	ActorEvent(m *Mob, id int, data int32)
 	// Hurt hurts the mob through the engine's hurt (its packets included) with no attacker.
 	Hurt(m *Mob, amount float32, cause int)
 	// Born makes the baby of a mating beside the parent m (as BDS's breeding

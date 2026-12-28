@@ -130,8 +130,10 @@ type ShowHooks interface {
 
 // op is one queued change. Only the fields its kind uses are set.
 type op struct {
-	kind   opKind
-	n      int32
+	kind opKind
+	n    int32
+	// data is the data of opActorEvent's event.
+	data   int32
 	id     behavior.ID
 	other  behavior.ID
 	at     behavior.Vec3
@@ -295,7 +297,7 @@ func (m *Mob) run(o op) {
 		}
 	case opActorEvent:
 		if m.hooks != nil {
-			m.hooks.ActorEvent(m, int(o.n))
+			m.hooks.ActorEvent(m, int(o.n), o.data)
 		}
 	case opHurt:
 		if m.hooks != nil {

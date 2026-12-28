@@ -166,10 +166,11 @@ func (m *Mob) HasGoal(id behavior.ID, name string) bool {
 	return s != nil && s.comps[name] != nil
 }
 
-// OfferFlower implements behavior.FlowerOfferer.
+// OfferFlower implements behavior.FlowerOfferer. The event tells the clients how long the offer may last.
 func (m *Mob) OfferFlower() {
 	m.transport.offering, m.transport.offerTicks = true, 0
-	m.do(op{kind: opActorEvent, n: actorEventOffer})
+	ticks, _ := m.OfferDuration(m.id)
+	m.do(op{kind: opActorEvent, n: actorEventOffer, data: ticks})
 }
 
 // OfferFlowerTicks implements behavior.FlowerOfferer.
@@ -209,11 +210,9 @@ func (m *Mob) OfferDuration(id behavior.ID) (int32, bool) {
 	return int32(c.Seconds * 20), true
 }
 
-// stopOffer ends this mob's offer and shows it. Runs: Apply.
+// stopOffer ends this mob's offer and shows it: as on BDS once when the flower is taken and again when the
+// golem's goal ends. Runs: Apply.
 func (m *Mob) stopOffer(event int32) {
-	if !m.transport.offering {
-		return
-	}
 	m.transport.offering = false
 	m.do(op{kind: opActorEvent, n: event})
 }
