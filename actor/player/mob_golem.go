@@ -75,7 +75,7 @@ func (m *Mob) golemCracked(dealt float32) {
 // Building a golem, matching BDS: placing a carved or lit pumpkin looks for the snow golem's
 // pattern first, then the copper golem's, then the iron golem's. A match spawns the golem at the
 // bottom block's centre, the iron one with its from_player event, and breaks the pattern's blocks
-// with their break particles. Patterns lying on their side are not built.
+// with their break particles and no sound. Patterns lying on their side are not built.
 
 // buildGolem builds a golem if the pumpkin placed at head completes one.
 func (s *Host) buildGolem(r *world.Region, head cube.Pos) {
@@ -120,11 +120,11 @@ func (s *Host) breakForGolem(r *world.Region, pos cube.Pos) {
 		return
 	}
 	r.UpdateNeighbours(pos)
-	levelEvent(r, pos, blockCenter(pos), packet.LevelEventParticlesDestroyBlock, int32(s.reg.Blocks.Hash(b))) //nolint:gosec // hashes are sent as int32
+	levelEvent(r, pos, blockVec(pos), packet.LevelEventParticlesDestroyBlockNoSound, int32(s.reg.Blocks.Hash(b))) //nolint:gosec // hashes are sent as int32
 }
 
 // The copper golem: a pumpkin on one copper block of any oxidation stage, waxed or not. The
-// golem starts at the block's stage through its from_player event, the pumpkin breaks, and
+// golem stands on the chest, starts at the block's stage through its from_player event, the pumpkin breaks, and
 // the block becomes a copper chest of the same stage and wax, facing as the pumpkin did.
 // The pattern and events are the entity file's; that the golem itself never starts waxed
 // and where the chest faces are assumed, not read from BDS.
@@ -158,14 +158,14 @@ func (s *Host) buildCopperGolem(r *world.Region, head, body cube.Pos, bodyName s
 			yaw = facingYaw(facing)
 		}
 	}
-	pos := mgl32.Vec3{float32(body[0]) + 0.5, float32(body[1]), float32(body[2]) + 0.5}
+	pos := mgl32.Vec3{float32(body[0]) + 0.5, float32(head[1]), float32(body[2]) + 0.5}
 	o, ok := s.newMob(entityname.CopperGolem, pos, yaw, definition.InitEvent, copper.Event())
 	if !ok || !o.spawnAllowed(r, SpawnBuilt) {
 		return true
 	}
 	s.breakForGolem(r, head)
 	if b, ok := r.Block(body, 0); ok {
-		levelEvent(r, body, blockCenter(body), packet.LevelEventParticlesDestroyBlock, int32(blocks.Hash(b))) //nolint:gosec // hashes are sent as int32
+		levelEvent(r, body, blockVec(body), packet.LevelEventParticlesDestroyBlockNoSound, int32(blocks.Hash(b))) //nolint:gosec // hashes are sent as int32
 	}
 	if r.SetBlock(body, 0, chest) {
 		r.UpdateNeighbours(body)
