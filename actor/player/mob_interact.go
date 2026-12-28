@@ -367,7 +367,7 @@ func (p *Player) eggOnMob(o *Mob) bool {
 		return false
 	}
 	_, yaw, _, _ := o.m.Rotation()
-	baby, ok := p.s.newMob(typ, o.entity.Position(), yaw, definition.InitBorn, "")
+	baby, ok := p.s.newMob(typ, o.birthPlace(), yaw, definition.InitBorn, "")
 	if !ok {
 		return false
 	}

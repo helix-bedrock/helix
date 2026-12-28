@@ -1,6 +1,7 @@
 package player
 
 import (
+	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/entity/definition"
 	"github.com/helix-bedrock/entity/state"
@@ -21,14 +22,14 @@ import (
 const flagTamed = 28
 
 // Born makes a baby beside its parent with minecraft:entity_born, persistent as
-// createBornActor makes every baby, and tame with the parent's owner when the birth says so.
+// createBornActor makes every baby, in the middle of the parent's block, and tame with the parent's owner when the birth says so.
 func (m *Mob) Born(_ *mob.Mob, b state.Birth) behavior.Actor {
 	r := m.entity.Region()
 	if r == nil || b.Baby == "" {
 		return nil
 	}
 	_, yaw, _, _ := m.m.Rotation()
-	baby, ok := m.s.newMob(b.Baby, m.entity.Position(), yaw, definition.InitBorn, "")
+	baby, ok := m.s.newMob(b.Baby, m.birthPlace(), yaw, definition.InitBorn, "")
 	if !ok {
 		return nil
 	}
@@ -51,6 +52,9 @@ func (m *Mob) Born(_ *mob.Mob, b state.Birth) behavior.Actor {
 	}
 	return baby.m.Snapshot()
 }
+
+// birthPlace is where a baby of the mob starts, bred or from a spawn egg: the middle of its block.
+func (m *Mob) birthPlace() mgl32.Vec3 { return blockCenter(world.BlockAt(m.entity.Position())) }
 
 // Experience drops experience orbs at the mob. It needs the doMobLoot game rule.
 func (m *Mob) Experience(_ *mob.Mob, amount int32) {
