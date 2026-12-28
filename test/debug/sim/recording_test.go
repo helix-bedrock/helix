@@ -19,6 +19,7 @@ import (
 	"github.com/helix-bedrock/helix/actor/player"
 	"github.com/helix-bedrock/helix/block/blockuse"
 	"github.com/helix-bedrock/helix/debug/sim"
+	"github.com/helix-bedrock/helix/internal/inside"
 	"github.com/helix-bedrock/helix/server/form"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
@@ -246,6 +247,7 @@ func TestRecording(t *testing.T) {
 	}
 	bots := []*sim.Bot{join("alpha"), join("bravo")}
 	runLines(t, w, []string{"tp alpha 0 -60 0", "tp bravo 1 -60 0", "gamemode survival @a"})
+	host := player.InsideHost(inside.Open(), w.Host)
 	// settle waits until everything the server had to send is on its way, then ends the step for both bots.
 	settle := func(mark string) {
 		for range 3 {
@@ -255,6 +257,8 @@ func TestRecording(t *testing.T) {
 			}
 			time.Sleep(100 * time.Millisecond)
 		}
+		// The mark goes straight to the players: it must not overtake what still waits for its turn.
+		host.Queued()
 		w.Host.Broadcast(&packet.Text{TextType: packet.TextTypeRaw, Message: recordingMark + mark})
 		for _, b := range bots {
 			eventually(t, mark, func() bool {

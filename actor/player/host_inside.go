@@ -34,6 +34,8 @@ type HostInside struct {
 	EntityLoot **loot.EntityTables
 	// SetUpMobs gives the host its mobs and its villages.
 	SetUpMobs func()
+	// Queued waits until what was queued for all players, such as one's new abilities, is sent.
+	Queued func()
 	// MobLog has the host's mobs log to l. Call it before a mob is made.
 	MobLog func(l *slog.Logger)
 	// StartGlobal starts the goroutine that owns the player list; panicked is told of its panics, and
@@ -151,6 +153,7 @@ func InsideHost(k inside.Key, s *Host) *HostInside {
 	}
 	return &HostInside{
 		Difficulty: s.difficulty.Store, Overworld: &s.overworld, EntityLoot: &s.entityLoot, SetUpMobs: s.setUpMobs, MobLog: func(l *slog.Logger) { s.mobs.Log = l },
+		Queued: func() { s.global.call(func() {}) },
 		StartGlobal: func(panicked func(v any, stack []byte)) func() {
 			s.global = newGlobal(panicked)
 			if s.game != nil {
