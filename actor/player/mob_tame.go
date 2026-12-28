@@ -123,6 +123,10 @@ func (p *Player) sitMob(o *Mob) bool {
 
 var _ mob.TreasureEnv = (*Host)(nil)
 
+// treasureHeight is the height a dolphin swims to on its way to a structure. BDS's search does not
+// know how high a structure lies and gives every one of them this height.
+const treasureHeight = 64
+
 // SeekStructures implements mob.TreasureEnv: as /locate finds them, off the tick, since the search
 // generates terrain.
 func (s *Host) SeekStructures(d *world.Dimension, kinds []string, from behavior.Pos, found func(at []behavior.Pos)) {
@@ -142,7 +146,7 @@ func (s *Host) SeekStructures(d *world.Dimension, kinds []string, from behavior.
 		}()
 		for _, k := range kinds {
 			if l, ok := d.LocateStructure(k, from.X, from.Z, nil); ok {
-				at = append(at, goalPos(l.Pos))
+				at = append(at, behavior.Pos{X: int32(l.Pos[0]), Y: treasureHeight, Z: int32(l.Pos[2])}) //nolint:gosec // block coordinates fit
 			}
 		}
 	})
