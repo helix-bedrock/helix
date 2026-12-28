@@ -18,6 +18,8 @@ const (
 	noteKept = 600
 	// doubleEvery is how many ticks an allay and its double wait before either doubles again.
 	doubleEvery = 6000
+	// allayHealEvery is how many ticks apart an allay heals by one health.
+	allayHealEvery = 10
 )
 
 // allay is what an allay remembers.
@@ -71,6 +73,9 @@ func (m *Mob) HeardMusic(p behavior.Vec3, on bool) {
 
 // allayTick heals the allay and stops the dance of one that has got too far from the music.
 func (m *Mob) allayTick() {
+	if m.ticks%allayHealEvery == 0 && !m.Dead() {
+		m.hp.SetValue(min(m.hp.Value()+1, m.hp.Max()))
+	}
 	if m.Flag(protocol.EntityDataFlagDancing) && !m.near(m.allay.music, MusicReach) {
 		m.SetFlag(protocol.EntityDataFlagDancing, false)
 	}
