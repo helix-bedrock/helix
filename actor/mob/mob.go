@@ -384,6 +384,8 @@ type Mob struct {
 	hijackable, persistSit bool
 	// aggroedByPlayer is EnderMan's mAggroedByPlayer: a player's hit made it angry.
 	aggroedByPlayer bool
+	// growlIn is how many ticks are left until a zombified piglin growls, 0 for no growl.
+	growlIn int32
 	// shulker is where a shulker sits (shulker.go).
 	shulker   shulker.State
 	moveTrack moveTrack

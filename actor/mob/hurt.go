@@ -97,8 +97,7 @@ func (m *Mob) hurt(amount float32, by behavior.ID, cause int, tick uint64, mode 
 	}
 	m.lastCause = cause
 	if by != behavior.NoID {
-		m.lastHurtBy, m.lastHurtTick = by, tick
-		m.lastHurtByTime = lastHurtByTicks
+		m.rememberHurtBy(by, tick)
 	}
 	m.noActionTime = 0
 	m.fire(componentname.OnHurt, attacker)
@@ -120,6 +119,12 @@ func (m *Mob) hurt(amount float32, by behavior.ID, cause int, tick uint64, mode 
 	m.postGameEvent(gameEventDamage, m.body.Pos)
 	m.snapshot()
 	return dealt
+}
+
+// rememberHurtBy sets what last hurt the mob, at the tick.
+func (m *Mob) rememberHurtBy(by behavior.ID, tick uint64) {
+	m.lastHurtBy, m.lastHurtTick = by, tick
+	m.lastHurtByTime = lastHurtByTicks
 }
 
 // lastHurtByTicks is how long a mob remembers what hurt it: Mob's setLastHurtByMob sets

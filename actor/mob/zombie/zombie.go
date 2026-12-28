@@ -27,6 +27,14 @@ const (
 	Frostbite = 5
 )
 
+const (
+	// PigmanCallReach is how far beyond a hurt zombified piglin's box the others that turn on whoever
+	// hurt it are looked for.
+	PigmanCallReach = 12
+	// PigmanSoundDelay is how many ticks at most each of them waits before it growls.
+	PigmanSoundDelay = 40
+)
+
 // Leaves reports whether a zombie on the mount (its entity type) leaves the item where it lies: one
 // that rides a chicken never picks up an egg.
 func Leaves(item, mount string) bool {

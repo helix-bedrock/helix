@@ -19,6 +19,7 @@ import (
 	"github.com/helix-bedrock/helix/actor/mob/slime"
 	"github.com/helix-bedrock/helix/actor/mob/squid"
 	"github.com/helix-bedrock/helix/actor/mob/wither"
+	"github.com/helix-bedrock/helix/actor/mob/zombie"
 	"github.com/helix-bedrock/helix/server/registry"
 )
 
@@ -450,6 +451,41 @@ func (m *Mob) wolfHurt(attacker behavior.Actor, _ float32, landed bool) {
 		m.RestartAngry()
 	case tamed && attacker.Owner() == m.owner:
 		m.lastHurtBy, m.lastHurtByTime = behavior.NoID, 0
+	}
+}
+
+// pigmanHurt turns every zombified piglin near a hurt one that lives on whoever hurt it, whatever
+// they were after. One of them that did it is turned on itself, which calms it, so a group whose
+// members hit each other fights the last that did.
+func (m *Mob) pigmanHurt(attacker behavior.Actor, _ float32, _ bool) {
+	r := m.v.r
+	if attacker == nil || r == nil || m.Dead() {
+		return
+	}
+	g := behavior.Vec3{X: zombie.PigmanCallReach, Y: zombie.PigmanCallReach, Z: zombie.PigmanCallReach}
+	b := m.Box()
+	for _, a := range m.rt.Env.Entities(r, nil, m.id, behavior.Box{Min: sub3(b.Min, g), Max: add3(b.Max, g)}) {
+		if a.Type() != m.typ {
+			continue
+		}
+		o := m.rt.Env.Mob(r, a.ID())
+		if o == nil || o.Dead() {
+			continue
+		}
+		o.SetTarget(attacker.ID())
+		o.growlIn = o.rnd.NextInt(zombie.PigmanSoundDelay)
+		o.rememberHurtBy(attacker.ID(), uint64(r.CurrentTick())) //nolint:gosec // ticks are not negative
+		o.snapshot()
+	}
+}
+
+// pigmanTick plays the growl of a zombified piglin that was turned on somebody. Runs: think.
+func (m *Mob) pigmanTick() {
+	if m.growlIn <= 0 {
+		return
+	}
+	if m.growlIn--; m.growlIn == 0 {
+		m.PlaySoundAt(SoundMad, m.AttachPos(attachHead))
 	}
 }
 
