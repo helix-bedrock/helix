@@ -154,7 +154,8 @@ func blastAim(o *world.Entity) mgl32.Vec3 {
 }
 
 // damageAt is the explosion's damage to an entity it reaches with impact, reach being twice
-// its radius: fixed, or BDS's formula, none from a source under water unless allowed.
+// its radius: fixed, or BDS's formula, none from a source (lit TNT, a fireball) under water
+// unless allowed.
 // hurts is false when the damage scale is too small to hurt at all.
 func (e *Explosion) damageAt(impact, reach float32, underwater bool) (hurts bool, damage float32) {
 	if float32(math.Abs(float64(e.DamageScale))) <= noDamageScale {
@@ -164,7 +165,7 @@ func (e *Explosion) damageAt(impact, reach float32, underwater bool) (hurts bool
 	if !e.HasFixedDamage {
 		damage = ((impact*impact+impact)/2*damageMultiplier*reach + 1) * e.DamageScale
 	}
-	if e.Source != nil && underwater && !e.AllowUnderwater {
+	if e.sourced() && underwater && !e.AllowUnderwater {
 		damage = 0
 	}
 	return true, damage

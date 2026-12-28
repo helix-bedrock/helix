@@ -162,6 +162,10 @@ func (e *Explosion) blastBy() string {
 	return ""
 }
 
+// sourced reports that the blast has something that blew up: a Source, or the projectile of a
+// projectile's blast.
+func (e *Explosion) sourced() bool { return e.Source != nil || e.byProjectile }
+
 // actorless reports that BDS hurts with this blast as a block explosion: one with no actor
 // behind it. That is one with no source (a bed, a respawn anchor, a command's), or whose source
 // is neither a mob nor lit TNT and has no owner; a blast of a mob, of lit TNT or of an owned
