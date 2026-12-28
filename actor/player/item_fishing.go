@@ -289,6 +289,7 @@ func (h *FishingHook) hangOnTarget(r *world.Region) (mgl32.Vec3, bool) {
 // flyOrFish is the free hook's part of the tick: the hit check, then, if it hit nothing,
 // the move and, in water, fishing. It returns where the hook is now.
 func (h *FishingHook) flyOrFish(r *world.Region, pos mgl32.Vec3) mgl32.Vec3 {
+	start := pos
 	h.setGravity(true)
 	h.inGround = false
 	if moved := h.hitCheck(r, pos); !moved {
@@ -299,13 +300,14 @@ func (h *FishingHook) flyOrFish(r *world.Region, pos mgl32.Vec3) mgl32.Vec3 {
 	} else if h.target != nil {
 		return pos
 	}
-	return h.fly(r, pos)
+	return h.fly(r, pos, start)
 }
 
 // fly is every projectile's move after the hook's own (BDS runs both each tick): to the first
-// block in the way, stuck in it at rest for this tick, else drag and gravity. One on the ground
-// stops, and stays on it only while a block holds it from below, as on BDS 1.26.70.
-func (h *FishingHook) fly(r *world.Region, from mgl32.Vec3) mgl32.Vec3 {
+// block in the way, stuck in it at rest for this tick, else drag and gravity, with the liquid's
+// drag when the middle of its box was in water at start, where the tick began. One on the
+// ground stops, and stays on it only while a block holds it from below, as on BDS 1.26.70.
+func (h *FishingHook) fly(r *world.Region, from, start mgl32.Vec3) mgl32.Vec3 {
 	spec, _ := h.s.projectileSpec(entityname.FishingHook, "")
 	if h.onGround {
 		h.vel = mgl32.Vec3{}
@@ -322,7 +324,7 @@ func (h *FishingHook) fly(r *world.Region, from mgl32.Vec3) mgl32.Vec3 {
 		return pos
 	}
 	inertia := spec.Inertia
-	if h.s.inWater(r, from.Add(mgl32.Vec3{0, spec.Height / 2, 0})) {
+	if h.s.inWater(r, start.Add(mgl32.Vec3{0, spec.Height / 2, 0})) {
 		inertia = spec.LiquidInertia
 	}
 	h.vel = h.vel.Mul(inertia)
