@@ -118,7 +118,11 @@ func summonAt(src command.Source, out *command.Output, entity command.EntityType
 		return
 	}
 	add := func(src command.Source, out *command.Output) {
-		h.Summon(player.SourcePlace(src, d), typ, pos, yaw, string(o.SpawnEvent.Value), o.NameTag.Value)
+		if made := h.Summon(player.SourcePlace(src, d), typ, pos, yaw, string(o.SpawnEvent.Value), o.NameTag.Value); made {
+			if p, ok := player.SourcePlayer(src); ok {
+				p.Summoned(typ)
+			}
+		}
 		out.Success(messagekey.CommandsSummonSuccess)
 	}
 	at := world.BlockAt(pos)

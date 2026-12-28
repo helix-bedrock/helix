@@ -9,6 +9,7 @@ import (
 	"github.com/helix-bedrock/helix-data/itemname"
 	"github.com/helix-bedrock/helix/actor/projectile"
 	"github.com/helix-bedrock/helix/world"
+	"github.com/helix-bedrock/protocol/packet"
 )
 
 const (
@@ -65,6 +66,27 @@ func (s *Host) Summon(w world.Place, typ string, pos mgl32.Vec3, yaw float32, ev
 		}
 	})
 	return made
+}
+
+// The ways a player spawned a mob, as clients are told (tellSpawned). Measured on BDS 1.26.70.
+const (
+	spawnedByEgg     = 1
+	spawnedByCommand = 2
+)
+
+// tellSpawned tells the player's client that the player spawned a mob of typ, and how.
+func (p *Player) tellSpawned(typ string, how int32) {
+	if t, ok := p.s.reg.EntityTypes.ByName(typ); ok {
+		p.send(actorEventData(p.runtimeID, packet.ActorEventPlayerSpawnedMob, int32(uint8(t.RuntimeID))<<16|how))
+		p.flush()
+	}
+}
+
+// Summoned tells the player's client that a command of the player's made what typ names. Clients are only told of mobs.
+func (p *Player) Summoned(typ string) {
+	if p.entity != nil && !isVehicle(typ) && summonActors[typ] == nil && p.s.CanSpawnMob(typ) {
+		p.tellSpawned(typ, spawnedByCommand)
+	}
 }
 
 // placeActor adds an actor that is no mob to w at pos, as /summon and a spawner make it: a projectile at

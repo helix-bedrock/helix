@@ -364,9 +364,7 @@ func (p *Player) eggOnMob(o *Mob) bool {
 	if !baby.spawn(r, SpawnEgg) {
 		return false
 	}
-	if t, ok := p.s.reg.EntityTypes.ByName(typ); ok {
-		p.entity.Send(actorEventData(p.runtimeID, packet.ActorEventPlayerSpawnedMob, int32(uint8(t.RuntimeID))<<16|1))
-	}
+	p.tellSpawned(typ, spawnedByEgg)
 	p.useUpHeld()
 	p.flush()
 	return true

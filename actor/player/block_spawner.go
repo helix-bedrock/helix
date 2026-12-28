@@ -398,6 +398,7 @@ func (p *Player) useSpawnEgg(r *world.Region, clicked cube.Pos, face int32, held
 	if !o.spawn(r, SpawnEgg) {
 		return false
 	}
+	p.tellSpawned(typ, spawnedByEgg)
 	p.useUpHeld()
 	return true
 }
