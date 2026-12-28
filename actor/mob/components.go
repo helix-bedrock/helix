@@ -223,7 +223,8 @@ func (m *Mob) readAttributes(comps definition.Group) {
 	m.persistent = m.persistent || comps[componentname.Persistent] != nil
 }
 
-// attributeValue reads an attribute component: value and max, value as a number or a range.
+// attributeValue reads an attribute component: value and max, value as a number or a range, or the
+// value alone.
 func attributeValue(raw json.RawMessage) (v, mx float32, ok bool) {
 	if raw == nil {
 		return 0, 0, false
@@ -232,7 +233,11 @@ func attributeValue(raw json.RawMessage) (v, mx float32, ok bool) {
 		Value json.RawMessage `json:"value"`
 		Max   *float32        `json:"max"`
 	}
-	if json.Unmarshal(raw, &a) != nil || a.Value == nil {
+	if json.Unmarshal(raw, &a) != nil {
+		// The short form is the value alone, as the warden's follow_range.
+		a.Value = raw
+	}
+	if a.Value == nil {
 		return 0, 0, false
 	}
 	var rg behavior.Range[float32]
