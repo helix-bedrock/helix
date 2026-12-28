@@ -23,7 +23,9 @@ import (
 
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/google/uuid"
+	"github.com/helix-bedrock/helix/block/sculk"
 	"github.com/helix-bedrock/helix/game/effect"
+	"github.com/helix-bedrock/helix/game/gameevent"
 	"github.com/helix-bedrock/helix/game/scoreboard"
 	"github.com/helix-bedrock/helix/server/network"
 	"github.com/helix-bedrock/helix/world"
@@ -194,8 +196,8 @@ type Player struct {
 	pastBuf []mgl32.Vec3
 	move    moveState
 	// steps tracks walking for vibrations, warden the shriekers' warnings (block_sculk.go).
-	steps  vibrationSteps
-	warden wardenTracker
+	steps  gameevent.Steps
+	warden sculk.WardenTracker
 	// raid is the player's omen and the bar of the raid around it.
 	raid raidSight
 	// death is where the player last died, for the recovery compass (combat_death.go).

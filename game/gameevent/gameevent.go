@@ -7,7 +7,12 @@
 // API: advanced (may change with Minecraft versions).
 package gameevent
 
-import "github.com/helix-bedrock/helix-data/identifier"
+import (
+	"math"
+
+	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/helix-data/identifier"
+)
 
 // ID is a game event's number, as BDS 1.26.70's table has it. 0 is no event.
 type ID int32
@@ -258,4 +263,48 @@ func (id ID) Frequency() int32 {
 		return 0
 	}
 	return frequencies[id-1]
+}
+
+// stepScale is how much each block moved counts, squared: three steps a block.
+const stepScale = 9
+
+// Steps counts how far something has moved, for the entity_move and swim events it makes on its
+// way. The zero value is ready to use.
+type Steps struct {
+	last         mgl32.Vec3
+	walked, next float32
+	started      bool
+}
+
+// Start sets where the first move begins, if it has not begun.
+func (s *Steps) Start(pos mgl32.Vec3) {
+	if !s.started {
+		s.last, s.next, s.started = pos, 1, true
+	}
+}
+
+// Moved adds the move to pos, up and down too with vertical, and reports a step reached. It is
+// not called in the air: that way counts once there is ground again.
+func (s *Steps) Moved(pos mgl32.Vec3, vertical bool) bool {
+	d := pos.Sub(s.last)
+	if !vertical {
+		d[1] = 0
+	}
+	s.walked += float32(math.Sqrt(float64(stepScale * d.LenSqr())))
+	s.last = pos
+	if s.walked < s.next {
+		return false
+	}
+	s.next = float32(math.Floor(float64(s.walked + 1)))
+	return true
+}
+
+// Falling watches for something coming down. The zero value is ready to use.
+type Falling struct{ fell bool }
+
+// Landed takes a tick's move up and whether it ended on the ground, and reports a fall ended.
+func (f *Falling) Landed(up float32, onGround bool) bool {
+	fell := up < 0 || f.fell && up == 0
+	f.fell = fell && !onGround
+	return fell && onGround
 }

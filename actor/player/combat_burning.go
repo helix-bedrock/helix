@@ -10,6 +10,7 @@ import (
 	"github.com/helix-bedrock/helix/actor/mob"
 	"github.com/helix-bedrock/helix/block/shape"
 	"github.com/helix-bedrock/helix/game/effect"
+	"github.com/helix-bedrock/helix/game/gameevent"
 	"github.com/helix-bedrock/helix/game/item"
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/helix/world"
@@ -298,6 +299,7 @@ func (i *ItemActor) tickBurning(r *world.Region, e *world.Entity, inWater bool) 
 
 // loseHealth takes damage from the item's health; it is gone at none left.
 func (i *ItemActor) loseHealth(e *world.Entity, damage float32) {
+	i.s.postEntityGameEvent(e.Region(), gameevent.EntityDamage, e.Position(), i)
 	i.health -= int32(damage)
 	if i.health <= 0 {
 		i.taken = true

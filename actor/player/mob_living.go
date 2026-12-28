@@ -8,6 +8,7 @@ import (
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix/actor/mob"
+	"github.com/helix-bedrock/helix/game/gameevent"
 	"github.com/helix-bedrock/helix/game/item"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
@@ -297,6 +298,7 @@ func (m *Mob) tickHazards(r *world.Region) {
 			land = own
 		}
 		land(m.s, r, m, mglVec(b.Pos), b.LandedFall, m.m.Type())
+		m.s.postEntityGameEvent(r, gameevent.HitGround, mglVec(b.Pos), m)
 	}
 }
 

@@ -7,6 +7,7 @@ import (
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix/actor/mob"
 	"github.com/helix-bedrock/helix/block/shape"
+	"github.com/helix-bedrock/helix/game/gameevent"
 	"github.com/helix-bedrock/helix/game/item"
 	"github.com/helix-bedrock/helix/internal/nbtnum"
 	"github.com/helix-bedrock/helix/server/registry"
@@ -233,6 +234,7 @@ func (o *Mob) standHurt(by *Player, cause DamageCause) float32 {
 	case DamageFireTick:
 		return o.standBurn(r, armorStandTickBurn)
 	case DamageBlockExplosion, DamageEntityExplosion, DamageSelfDestruct:
+		o.postDeathEvent(r)
 		o.standDropEquipment(r)
 		o.remove(o.entity)
 		return 1
@@ -240,25 +242,26 @@ func (o *Mob) standHurt(by *Player, cause DamageCause) float32 {
 		o.remove(o.entity)
 		return 1
 	case causeProjectile:
-		o.standBreak(r, true)
+		o.standBreak(r, by, true)
 		return 1
 	}
 	if by == nil || by.entity == nil {
 		return 0
 	}
 	if by.creative() {
-		o.standBreak(r, false)
+		o.standBreak(r, by, false)
 		return 1
 	}
 	pos := o.entity.Position()
 	levelEvent(r, world.BlockAt(pos), pos, levelEventArmorStandHit, 0)
 	now := r.CurrentTick()
 	if now-o.stand.lastHit > armorStandHitWindow {
+		o.s.postEntityGameEvent(r, gameevent.EntityDamage, pos, by)
 		o.stand.lastHit = now
 		o.standWobble()
 		return 1
 	}
-	o.standBreak(r, true)
+	o.standBreak(r, by, true)
 	return 1
 }
 
@@ -266,6 +269,7 @@ func (o *Mob) standHurt(by *Player, cause DamageCause) float32 {
 func (o *Mob) standBurn(r *world.Region, amount float32) float32 {
 	h := o.m.HealthValue() - amount
 	if h <= 0 {
+		o.postDeathEvent(r)
 		o.standDropEquipment(r)
 		o.remove(o.entity)
 		return amount
@@ -288,8 +292,13 @@ func (o *Mob) standWobble() {
 // standBreak takes the stand down with BDS's particles and sound. With drops, as a second
 // hit in survival, its own item and what it holds come out if doentitydrops is on; a
 // creative player's break leaves nothing.
-func (o *Mob) standBreak(r *world.Region, drops bool) {
+func (o *Mob) standBreak(r *world.Region, by *Player, drops bool) {
 	pos := o.entity.Position()
+	var src any = o
+	if by != nil {
+		src = by
+	}
+	o.s.postEntityGameEvent(r, gameevent.EntityDie, pos, src)
 	if drops && o.s.rules().DoEntityDrops {
 		o.s.spawnMobDrop(r, ItemStack{Name: armorStandID, Count: 1}, pos.Add(mgl32.Vec3{0, armorStandDropUp, 0}))
 		o.standDropEquipment(r)

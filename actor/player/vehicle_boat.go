@@ -11,6 +11,7 @@ import (
 	"github.com/helix-bedrock/helix-data/itemname"
 	"github.com/helix-bedrock/helix/actor/vehicle"
 	"github.com/helix-bedrock/helix/block/shape"
+	"github.com/helix-bedrock/helix/game/gameevent"
 	"github.com/helix-bedrock/helix/game/item"
 	"github.com/helix-bedrock/helix/game/ride"
 	"github.com/helix-bedrock/helix/world"
@@ -157,6 +158,7 @@ type Boat struct {
 	stay portalStay
 	// water is whether it is in water, for the splash it makes getting in.
 	water waterEntry
+	noise vehicle.Noise
 }
 
 // Entity returns the boat's entity.
@@ -339,7 +341,9 @@ func (b *Boat) tick(e *world.Entity) {
 		return
 	}
 	lo, hi = vehicle.BoatBox(e.Position())
-	b.water.look(b.s, e, b.s.bodyInWater(r, lo, hi), lo.Add(hi).Mul(0.5), speed)
+	inWater := b.s.bodyInWater(r, lo, hi)
+	b.water.look(b.s, e, inWater, lo.Add(hi).Mul(0.5), speed)
+	b.s.vehicleHeard(r, b, &b.noise, vehicle.BottomOf(lo, hi), b.moved[1], vehicle.Footing{Ground: e.OnGround(), Water: inWater})
 	if len(b.seats.Riders()) == 0 && b.s.vehiclePortal(r, e, lo, hi, &b.stay) {
 		return
 	}
@@ -403,6 +407,7 @@ func (b *Boat) Hurt(r *world.Region, damage float32, by *Player) bool {
 	if !ok {
 		return false
 	}
+	b.s.postEntityGameEvent(r, gameevent.EntityDamage, b.entity.Position(), b)
 	b.hurtSide = -b.hurtSide
 	if b.hurtSide == 0 {
 		b.hurtSide = 1
@@ -425,6 +430,7 @@ func (b *Boat) Break(r *world.Region, drops bool) {
 		return
 	}
 	pos := b.entity.Position()
+	b.s.postEntityGameEvent(r, gameevent.EntityDie, pos, b)
 	if b.chest != nil {
 		size := b.chest.halfSize()
 		b.s.spillSlots(r, b.chest.items[:size], pos, false, boatDropDelay)

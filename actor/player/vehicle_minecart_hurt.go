@@ -5,6 +5,7 @@ import (
 
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix/actor/vehicle"
+	"github.com/helix-bedrock/helix/game/gameevent"
 	"github.com/helix-bedrock/helix/game/ride"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
@@ -95,6 +96,7 @@ func (m *Minecart) Hurt(r *world.Region, damage float32, by *Player) bool {
 	if !ok {
 		return false
 	}
+	m.s.postEntityGameEvent(r, gameevent.EntityDamage, m.entity.Position(), m)
 	m.hurtSide = -m.hurtSide
 	if m.hurtSide == 0 {
 		m.hurtSide = 1
@@ -117,6 +119,7 @@ func (m *Minecart) Break(r *world.Region, drops bool) {
 		return
 	}
 	pos := m.entity.Position()
+	m.s.postEntityGameEvent(r, gameevent.EntityDie, pos, m)
 	if m.chest != nil {
 		m.unpackLoot(nil)
 		size := m.chest.halfSize()

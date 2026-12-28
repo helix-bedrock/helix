@@ -4,6 +4,7 @@ import (
 	"math"
 
 	"github.com/helix-bedrock/helix/command"
+	"github.com/helix-bedrock/helix/game/gameevent"
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/helix/world"
 )
@@ -129,6 +130,9 @@ func Kill(t command.Target) {
 			// Only what is in its chest spills.
 			o.Break(t.e.Region(), false)
 			return
+		}
+		if r := t.e.Region(); r != nil {
+			r.PostGameEvent(world.GameEvent{ID: int32(gameevent.EntityDie), Pos: t.e.Position(), Source: t.e.Owner()})
 		}
 		t.e.Remove()
 	}

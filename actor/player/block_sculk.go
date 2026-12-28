@@ -8,6 +8,7 @@ import (
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/entity/definition"
 	"github.com/helix-bedrock/helix/block/circuit"
+	"github.com/helix-bedrock/helix/block/sculk"
 	"github.com/helix-bedrock/helix/block/shape"
 	"github.com/helix-bedrock/helix/game/gameevent"
 	"github.com/helix-bedrock/helix/game/particle"
@@ -60,16 +61,6 @@ const (
 	wardenEmerge = "minecraft:spawn_emerging"
 	// wardenHeight is the cells a summoned warden needs free.
 	wardenHeight = 3
-)
-
-// The warden spawn tracker's numbers (WardenSpawnTrackerComponent).
-const (
-	maxThreatLevel      = 4
-	threatCooldownTicks = 200
-	threatDecreaseTicks = 12000
-	wardenThreatTag     = "WardenThreatLevel"
-	wardenCooldownTag   = "WardenThreatLevelIncreaseCooldown"
-	wardenDecreaseTag   = "WardenThreatDecreaseTimer"
 )
 
 // The fields of the particles of a shrieker and a catalyst: the block they come from.
@@ -189,7 +180,7 @@ func (s *Host) activateSensor(r *world.Region, pos cube.Pos, v vibration.Vibrati
 		playSound(r, pos, soundEvent{name: packet.SoundEventSculkSensorPowerOn, pos: blockVec(pos), extra: -1}, nil)
 	}
 	freq := v.Event.Frequency()
-	by, _ := v.By.(*Player)
+	by := playerBehind(v.By)
 	for _, f := range sculkFaces {
 		at := pos.Side(f)
 		if b, ok := r.Block(at, 0); ok && s.reg.Blocks.Name(b) == blockname.AmethystBlock {
@@ -197,6 +188,27 @@ func (s *Host) activateSensor(r *world.Region, pos cube.Pos, v vibration.Vibrati
 		}
 	}
 	s.postBlockGameEvent(r, gameevent.TendrilsClicking, pos, by, 0, false)
+}
+
+// playerBehind is the player a shrieker blames for a vibration src caused: the player itself,
+// the first rider of what moved, or who shot the projectile. nil for none.
+func playerBehind(src any) *Player {
+	switch v := src.(type) {
+	case *Player:
+		return v
+	case *Mob:
+		if seats := v.m.Seats(); seats != nil {
+			p, _ := seats.First().(*Player)
+			return p
+		}
+	case *Boat:
+		return v.Driver()
+	case *Minecart:
+		return v.rider()
+	case *Projectile:
+		return v.ownerOnline()
+	}
+	return nil
 }
 
 // resonate is an amethyst block beside an activated sensor: the resonate event of the frequency
@@ -387,22 +399,22 @@ func (s *Host) warn(r *world.Region, pos cube.Pos, by *Player) (int32, bool) {
 	players := append(s.playersNear(r, centre, warnRange, by), by)
 	top := players[0]
 	for _, o := range players[1:] {
-		if o.warden.level > top.warden.level {
+		if o.warden.Level > top.warden.Level {
 			top = o
 		}
 	}
 	for _, o := range players {
-		if o.warden.cooldown > 0 {
+		if o.warden.Cooldown > 0 {
 			return 0, false
 		}
 	}
-	top.warden.raise()
+	top.warden.Raise()
 	for _, o := range players {
 		if o != top {
 			o.warden = top.warden
 		}
 	}
-	return top.warden.level, true
+	return top.warden.Level, true
 }
 
 // wardenNear reports a warden in the 48 block box around centre.
@@ -499,7 +511,7 @@ func (e *SculkShrieker) respond(r *world.Region, pos cube.Pos) {
 	if !e.s.canRespond(r, pos) {
 		return
 	}
-	if level <= maxThreatLevel-1 || !e.s.summonWarden(r, pos) {
+	if level <= sculk.MaxThreatLevel-1 || !e.s.summonWarden(r, pos) {
 		e.s.wardenReply(r, pos, level)
 	}
 	for _, p := range e.s.playersNear(r, blockCenter(pos), darknessRange, nil) {
@@ -622,45 +634,4 @@ func (p *Player) standOnSculk(r *world.Region, at cube.Pos) {
 			}
 		}
 	}
-}
-
-// wardenTracker is BDS's WardenSpawnTrackerComponent on a player: the warning level, the
-// cooldown before it may rise again, and the timer that brings it down.
-type wardenTracker struct {
-	level, cooldown, timer int32
-}
-
-// raise is tryIncreaseThreatLevel, called only when the cooldown is over.
-func (w *wardenTracker) raise() {
-	w.level = min(max(w.level, -1)+1, maxThreatLevel)
-	w.cooldown, w.timer = threatCooldownTicks, threatDecreaseTicks
-}
-
-// tick counts the cooldown down and lowers the level when its timer runs out.
-func (w *wardenTracker) tick() {
-	if w.level > 0 {
-		if w.timer > 0 {
-			w.timer--
-		}
-		if w.timer <= 0 {
-			w.level = min(max(w.level-1, 0), maxThreatLevel)
-			w.timer = threatDecreaseTicks
-		}
-	}
-	if w.cooldown > 0 {
-		w.cooldown--
-	}
-}
-
-// load and save use BDS's keys.
-func (w *wardenTracker) load(saved map[string]any) {
-	w.level, _ = saved[wardenThreatTag].(int32)
-	w.cooldown, _ = saved[wardenCooldownTag].(int32)
-	w.timer, _ = saved[wardenDecreaseTag].(int32)
-}
-
-func (w *wardenTracker) save(saved map[string]any) {
-	saved[wardenThreatTag] = w.level
-	saved[wardenCooldownTag] = w.cooldown
-	saved[wardenDecreaseTag] = w.timer
 }

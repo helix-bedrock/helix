@@ -237,7 +237,7 @@ func (s *Host) MobDestroyBlock(r *world.Region, p behavior.Pos, by *mob.Mob) {
 		return
 	}
 	s.FallBlock(r, at, b)
-	if m, ok := s.entityByID(r, by.ID()).(*Mob); ok && !s.vibrationIgnored(r, gameevent.BlockDestroy, nil, b, true) {
+	if m, ok := s.entityByID(r, by.ID()).(*Mob); ok && !s.vibrationIgnored(r, gameevent.BlockDestroy, footing{}, b, true) {
 		r.PostGameEvent(world.GameEvent{ID: int32(gameevent.BlockDestroy), Pos: blockCenter(at), Source: m})
 	}
 }

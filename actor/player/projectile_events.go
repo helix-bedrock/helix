@@ -87,7 +87,7 @@ func (t *Projectile) landed(r *world.Region, hit projectileHit, kind projectileH
 
 // postGameEvent posts a game event the projectile caused, unless its shooter sneaks past.
 func (t *Projectile) postGameEvent(r *world.Region, ev world.GameEvent) {
-	if t.s.vibrationIgnored(r, gameevent.ID(ev.ID), t.owner, ev.Block, ev.HasBlock) {
+	if t.s.vibrationIgnored(r, gameevent.ID(ev.ID), t.owner.footing(), ev.Block, ev.HasBlock) {
 		return
 	}
 	ev.Source = t

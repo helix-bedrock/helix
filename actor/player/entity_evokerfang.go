@@ -219,9 +219,7 @@ func (m *Mob) Summon(o *mob.Mob, s behavior.Summon) {
 	place := gameevent.EntityPlace
 	if s.EntityType == nameEvokerFang {
 		f := m.s.SpawnEvokerFang(r, mglVec(s.Pos), o.ID(), s.Lifespan)
-		if !m.s.vibrationIgnored(r, place, nil, 0, false) {
-			r.PostGameEvent(world.GameEvent{ID: int32(place), Pos: mglVec(o.Pos()), Source: f})
-		}
+		m.s.postEntityGameEvent(r, place, mglVec(o.Pos()), f)
 		return
 	}
 	init, ev, ok := mob.SpawnInit(mob.SpawnSummoned, s.Event)
@@ -237,7 +235,7 @@ func (m *Mob) Summon(o *mob.Mob, s behavior.Summon) {
 		return
 	}
 	c.m.SetLifespan(s.Lifespan)
-	m.s.postMobGameEvent(r, place, mglVec(o.Pos()), c)
+	m.s.postEntityGameEvent(r, place, mglVec(o.Pos()), c)
 }
 
 var _ mob.SummonHooks = (*Mob)(nil)

@@ -640,3 +640,58 @@ func absInt(v int) int {
 	}
 	return v
 }
+
+// The warden spawn tracker's numbers.
+const (
+	// MaxThreatLevel is the highest warning level, at which a warden comes.
+	MaxThreatLevel      = 4
+	threatCooldownTicks = 200
+	threatDecreaseTicks = 12000
+	wardenThreatTag     = "WardenThreatLevel"
+	wardenCooldownTag   = "WardenThreatLevelIncreaseCooldown"
+	wardenDecreaseTag   = "WardenThreatDecreaseTimer"
+)
+
+// WardenTracker is how often shriekers warned a player: the warning level, the
+// cooldown before it may rise again, and the timer that brings it down.
+type WardenTracker struct {
+	// Level is the warning level, Cooldown the ticks before it may rise again.
+	Level, Cooldown int32
+	timer           int32
+}
+
+// Raise puts the level up, called only when the cooldown is over.
+func (w *WardenTracker) Raise() {
+	w.Level = min(max(w.Level, -1)+1, MaxThreatLevel)
+	w.Cooldown, w.timer = threatCooldownTicks, threatDecreaseTicks
+}
+
+// Tick counts the cooldown down and lowers the level when its timer runs out.
+func (w *WardenTracker) Tick() {
+	if w.Level > 0 {
+		if w.timer > 0 {
+			w.timer--
+		}
+		if w.timer <= 0 {
+			w.Level = min(max(w.Level-1, 0), MaxThreatLevel)
+			w.timer = threatDecreaseTicks
+		}
+	}
+	if w.Cooldown > 0 {
+		w.Cooldown--
+	}
+}
+
+// Load takes the tracker from a player's save.
+func (w *WardenTracker) Load(saved map[string]any) {
+	w.Level, _ = saved[wardenThreatTag].(int32)
+	w.Cooldown, _ = saved[wardenCooldownTag].(int32)
+	w.timer, _ = saved[wardenDecreaseTag].(int32)
+}
+
+// Save writes the tracker to a player's save.
+func (w *WardenTracker) Save(saved map[string]any) {
+	saved[wardenThreatTag] = w.Level
+	saved[wardenCooldownTag] = w.Cooldown
+	saved[wardenDecreaseTag] = w.timer
+}

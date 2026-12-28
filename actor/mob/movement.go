@@ -13,8 +13,11 @@ import (
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/world/cube"
 
+	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix/actor/mob/dragon"
 	"github.com/helix-bedrock/helix/block/liquid"
+	"github.com/helix-bedrock/helix/block/shape"
+	"github.com/helix-bedrock/helix/game/gameevent"
 )
 
 // move is TickPhysics' work; it leaves tickAI set when the AI half should run.
@@ -346,5 +349,71 @@ func (m *Mob) SetSprinting(on bool) {
 		m.speedAttr.AddModifier(sprintModifier())
 	} else {
 		m.speedAttr.RemoveModifier(sprintID)
+	}
+}
+
+// Movement game events (minecraft:game_event_movement_tracking), as BDS 1.21.3 posts them
+// each tick for every living mob; the component only sets which:
+//   - on the ground, in a liquid, climbing, in scaffolding, powder snow or cobweb it adds
+//     its move to a distance: 3 times the horizontal distance, plus 3 times the vertical one
+//     when in a liquid or climbing. Each time the distance reaches the next step (one more
+//     than it then is), it posts swim in a liquid or entity_move otherwise.
+//   - anywhere else (in the air) it posts flap every 10 ticks.
+const (
+	gameEventMove     = "entity_move"
+	gameEventSwim     = "swim"
+	gameEventFlap     = "flap"
+	moveTrackFlapTick = 10
+)
+
+// moveTrack is the mob's movement tracking state.
+type moveTrack struct {
+	steps    gameevent.Steps
+	nextFlap int32
+}
+
+// CanSeeInvisible reports a mob invisibility does not hide players from: BDS gives only
+// guardians and elder guardians this.
+func (m *Mob) CanSeeInvisible() bool {
+	return m.isGuardian()
+}
+
+// trackMovement posts the mob's movement game events. Runs: move, after the body moved.
+func (m *Mob) trackMovement() {
+	if m.states == nil || m.Dead() || m.v.r == nil {
+		return
+	}
+	cfg, t := state.DefaultGameEventMovementTracking(), &m.moveTrack
+	if own := m.states.GameEventMovementTracking; own != nil {
+		cfg = *own
+	}
+	pos := m.body.Pos
+	at := mgl32.Vec3{pos.X, pos.Y, pos.Z}
+	t.steps.Start(at)
+	travel := m.body.Travel()
+	liquid := travel == physics.TravelWater || travel == physics.TravelLava
+	feet := m.v.blocks.Physics(m.v.block(blockOf(pos), 0))
+	name := m.rt.Blocks.reg.Name(m.v.block(blockOf(pos), 0))
+	climb := feet.Climbable
+	held := shape.HoldsFeet(name)
+	if !m.body.OnGround && !liquid && !climb && !held {
+		if tick := m.ticks; tick >= t.nextFlap {
+			t.nextFlap = tick + moveTrackFlapTick
+			if cfg.EmitFlap {
+				m.postGameEvent(gameEventFlap, pos)
+			}
+		}
+		return
+	}
+	if !t.steps.Moved(at, liquid || climb || held) {
+		return
+	}
+	switch {
+	case liquid:
+		if cfg.EmitSwim {
+			m.postGameEvent(gameEventSwim, pos)
+		}
+	case cfg.EmitMove:
+		m.postGameEvent(gameEventMove, pos)
 	}
 }

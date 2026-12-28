@@ -12,6 +12,7 @@ import (
 	"github.com/helix-bedrock/helix/block/attach"
 	"github.com/helix-bedrock/helix/block/liquid"
 	"github.com/helix-bedrock/helix/block/shape"
+	"github.com/helix-bedrock/helix/game/gameevent"
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
@@ -91,4 +92,35 @@ func (w World) ColumnsIn(r *world.Region, lo, hi mgl32.Vec3) (down, up bool, top
 		}
 	}
 	return down, up, tops
+}
+
+// Footing is what a vehicle moves on in a tick, and whether its way up and down in water counts.
+type Footing struct{ Ground, Rail, Water, Vertical bool }
+
+// Noise is what a boat or minecart is heard by: its way over ground or through water, and its
+// landings. The zero value is one not on the ground yet: the first time it is there is a landing.
+type Noise struct {
+	steps   gameevent.Steps
+	falling gameevent.Falling
+	settled bool
+}
+
+// Moved takes the tick's move, up being how far it came up, and reports a landing and the event
+// its way makes, 0 for none.
+func (n *Noise) Moved(feet mgl32.Vec3, up float32, on Footing) (landed bool, way gameevent.ID) {
+	n.steps.Start(feet)
+	landed = n.falling.Landed(up, on.Ground) || on.Ground && !n.settled
+	n.settled = n.settled || on.Ground
+	if !on.Ground && !on.Rail && !on.Water || !n.steps.Moved(feet, on.Vertical && on.Water) {
+		return landed, 0
+	}
+	if on.Water {
+		return landed, gameevent.Swim
+	}
+	return landed, gameevent.EntityMove
+}
+
+// BottomOf is the middle of the underside of a box.
+func BottomOf(lo, hi mgl32.Vec3) mgl32.Vec3 {
+	return mgl32.Vec3{(lo[0] + hi[0]) / 2, lo[1], (lo[2] + hi[2]) / 2}
 }

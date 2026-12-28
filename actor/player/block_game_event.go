@@ -1,10 +1,10 @@
 package player
 
 import (
-	"math"
 	"slices"
 
 	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/helix/actor/vehicle"
 	"github.com/helix-bedrock/helix/block/attach"
 	"github.com/helix-bedrock/helix/block/shape"
 	"github.com/helix-bedrock/helix/game/gameevent"
@@ -42,7 +42,7 @@ func (s *Host) occludesVibrations(block uint32) bool {
 // for nothing), about block when hasBlock is set. One that no listener would hear is dropped
 // here: every listener so far is a vibration listener. Runs: owner of the region.
 func (s *Host) postGameEvent(r *world.Region, id gameevent.ID, at mgl32.Vec3, src *Player, block uint32, hasBlock bool) {
-	if s.vibrationIgnored(r, id, src, block, hasBlock) {
+	if s.vibrationIgnored(r, id, src.footing(), block, hasBlock) {
 		return
 	}
 	ev := world.GameEvent{ID: int32(id), Pos: at, Block: block, HasBlock: hasBlock}
@@ -57,23 +57,56 @@ func (s *Host) postBlockGameEvent(r *world.Region, id gameevent.ID, pos cube.Pos
 	s.postGameEvent(r, id, blockCenter(pos), src, block, hasBlock)
 }
 
+// footing is where what causes a vibration stands and whether it sneaks; the zero value is a
+// cause that stands nowhere.
+type footing struct {
+	feet            mgl32.Vec3
+	known, sneaking bool
+}
+
+// footing is where the player stands, nowhere for nil.
+func (p *Player) footing() footing {
+	if p == nil {
+		return footing{}
+	}
+	return footing{feet: p.feet(), known: true, sneaking: p.Moving(MoveSneaking)}
+}
+
+// postEntityGameEvent is postGameEvent for one of an entity that is no player, at its feet.
+func (s *Host) postEntityGameEvent(r *world.Region, id gameevent.ID, feet mgl32.Vec3, src any) {
+	if r == nil || s.vibrationIgnored(r, id, footing{feet: feet, known: true}, 0, false) {
+		return
+	}
+	r.PostGameEvent(world.GameEvent{ID: int32(id), Pos: feet, Source: src})
+}
+
+// vehicleHeard posts the game events of a boat's or minecart's tick.
+func (s *Host) vehicleHeard(r *world.Region, v any, n *vehicle.Noise, feet mgl32.Vec3, up float32, on vehicle.Footing) {
+	landed, way := n.Moved(feet, up, on)
+	if landed {
+		s.postEntityGameEvent(r, gameevent.HitGround, feet, v)
+	}
+	if way != 0 {
+		s.postEntityGameEvent(r, way, feet, v)
+	}
+}
+
 // vibrationIgnored is BDS's _shouldIgnoreVibration, by the event's flags.
-func (s *Host) vibrationIgnored(r *world.Region, id gameevent.ID, src *Player, block uint32, hasBlock bool) bool {
+func (s *Host) vibrationIgnored(r *world.Region, id gameevent.ID, on footing, block uint32, hasBlock bool) bool {
 	flags := id.Flags()
 	if flags&gameevent.DampedBlock != 0 && hasBlock && s.dampsVibrations(block) {
 		return true
 	}
-	if src == nil {
+	if !on.known {
 		return false
 	}
-	if flags&gameevent.SneakQuiet != 0 && src.Moving(MoveSneaking) {
+	if flags&gameevent.SneakQuiet != 0 && on.sneaking {
 		return true
 	}
 	if flags&gameevent.DampedUnder == 0 {
 		return false
 	}
-	feet := src.feet()
-	for _, at := range [...]cube.Pos{shape.StandingOn(feet), world.BlockAt(feet)} {
+	for _, at := range [...]cube.Pos{shape.StandingOn(on.feet), world.BlockAt(on.feet)} {
 		if b, ok := r.Block(at, 0); ok && s.dampsVibrations(b) {
 			return true
 		}
@@ -81,29 +114,16 @@ func (s *Host) vibrationIgnored(r *world.Region, id gameevent.ID, src *Player, b
 	return false
 }
 
-// vibrationSteps is a player's minecraft:game_event_movement_tracking, which BDS gives every mob
-// in code (vertical tracking on): moving on the ground, climbing or
-// in liquid adds three times the distance moved, and each time it passes the next step an
-// entity_move (swim in liquid) is posted at the feet. Players do not flap.
-type vibrationSteps struct {
-	last    mgl32.Vec3
-	walked  float32
-	next    float32
-	started bool
-}
-
 // trackVibrations matches BDS for a player after it
-// moved, and BDS's landing (a block's onFallOn posts hit_ground at the feet) and standing on
+// moved: its minecraft:game_event_movement_tracking, which every mob has too
+// (gameevent.Steps), BDS's landing (a block's onFallOn posts hit_ground at the feet) and standing on
 // sculk (onStandOn). Runs: the player's region.
 func (p *Player) trackVibrations(r *world.Region, m *MoveInfo) {
 	if p.dead() || p.spectating() {
 		return
 	}
 	feet := p.feet()
-	st := &p.steps
-	if !st.started {
-		st.last, st.next, st.started = feet, 1, true
-	}
+	p.steps.Start(feet)
 	if m.OnGround && p.move.fall > 0 {
 		p.s.postGameEvent(r, gameevent.HitGround, feet, p, 0, false)
 	}
@@ -114,17 +134,9 @@ func (p *Player) trackVibrations(r *world.Region, m *MoveInfo) {
 	if !m.OnGround && !m.Climbing && !held && !m.InWater {
 		return
 	}
-	d := feet.Sub(st.last)
-	vertical := float32(0)
-	if m.InWater || m.Climbing || held {
-		vertical = 9
-	}
-	st.walked += float32(math.Sqrt(float64(9*(d[0]*d[0]+d[2]*d[2]) + vertical*d[1]*d[1])))
-	st.last = feet
-	if st.walked < st.next {
+	if !p.steps.Moved(feet, m.InWater || m.Climbing || held) {
 		return
 	}
-	st.next = float32(math.Floor(float64(st.walked + 1)))
 	if m.InWater {
 		p.s.postGameEvent(r, gameevent.Swim, feet, p, 0, false)
 		return

@@ -57,18 +57,10 @@ func (m *Mob) Teleported(o *mob.Mob, from behavior.Vec3) {
 		r.Broadcast(end, pk, nil)
 	}
 	levelEvent(r, world.BlockAt(start), start, packet.LevelEventSoundEndermanTeleport, 0)
-	m.s.postMobGameEvent(r, gameevent.Teleport, start, m)
+	m.s.postEntityGameEvent(r, gameevent.Teleport, start, m)
 	if !o.Flag(behavior.FlagSilent) {
 		levelEvent(r, end, to, packet.LevelEventSoundEndermanTeleport, 0)
 	}
-}
-
-// postMobGameEvent posts a game event a mob caused.
-func (s *Host) postMobGameEvent(r *world.Region, id gameevent.ID, at mgl32.Vec3, src *Mob) {
-	if s.vibrationIgnored(r, id, nil, 0, false) {
-		return
-	}
-	r.PostGameEvent(world.GameEvent{ID: int32(id), Pos: at, Source: src})
 }
 
 // GameEvent implements mob.GameEventHooks.
@@ -78,7 +70,7 @@ func (m *Mob) GameEvent(_ *mob.Mob, name string, p behavior.Vec3) {
 	if r == nil || !ok {
 		return
 	}
-	m.s.postMobGameEvent(r, id, mglVec(p), m)
+	m.s.postEntityGameEvent(r, id, mglVec(p), m)
 }
 
 // SpawnItem implements mob.SpawnHooks: one of the item thrown out at the mob, with its 10

@@ -130,6 +130,7 @@ type Minecart struct {
 	stay portalStay
 	// water is whether it is in water, for the splash it makes getting in.
 	water waterEntry
+	noise vehicle.Noise
 	// fall is how far it has fallen (countFall).
 	fall float32
 }
@@ -289,7 +290,10 @@ func (m *Minecart) tick(e *world.Entity) {
 	}
 	m.railSensor(r, pos)
 	lo, hi = vehicle.CartBox(pos)
-	m.water.look(m.s, e, m.s.bodyInWater(r, lo, hi), lo.Add(hi).Mul(0.5), m.cart.Vel)
+	inWater := m.s.bodyInWater(r, lo, hi)
+	m.water.look(m.s, e, inWater, lo.Add(hi).Mul(0.5), m.cart.Vel)
+	m.s.vehicleHeard(r, m, &m.noise, vehicle.BottomOf(lo, hi), m.moved[1],
+		vehicle.Footing{Ground: m.cart.OnGround, Rail: vehicle.OnRail(m.s.vehicles(), r, pos), Water: inWater, Vertical: true})
 	if m.cart.OnGround {
 		m.s.restOnOre(r, pos, lo[1])
 	}
@@ -329,7 +333,7 @@ func (m *Minecart) think(e *world.Entity) {
 	m.next = thought{pos: m.cart.Finish(w, r, st, m.stackedAt), ok: true}
 }
 
-// slowDown is what the cart keeps of its speed on a rail: a rider barely slows it, slots
+// slowDown is what the cart keeps of its speed on a Rail: a rider barely slows it, slots
 // slow it by how full they are.
 func (m *Minecart) slowDown(r *world.Region) float32 {
 	switch {

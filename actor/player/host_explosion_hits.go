@@ -320,12 +320,7 @@ func (i *ItemActor) BlastHit(damage float32, _ DamageSource) {
 	if i.stack.Name == itemname.NetherStar {
 		return
 	}
-	i.health -= int32(damage)
-	if i.health <= 0 {
-		i.taken = true
-		i.spillStored(i.entity)
-		i.entity.Remove()
-	}
+	i.loseHealth(i.entity, damage)
 }
 
 // BlastPush adds to the item's speed.

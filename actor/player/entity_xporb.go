@@ -7,6 +7,7 @@ import (
 
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix-data/entityname"
+	"github.com/helix-bedrock/helix/game/gameevent"
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
@@ -104,7 +105,9 @@ type XPOrb struct {
 	// youngest orb it took in; it leaves at xpOrbLifetime.
 	value, age int32
 	// ticks counts the orb's own ticks since it spawned or loaded, which time its merging.
-	ticks int32
+	// falling tells when it lands.
+	falling gameevent.Falling
+	ticks   int32
 	// target is the player it follows, and lastSeek its clock (see seekDue) when it last looked
 	// for one.
 	target   *Player
@@ -329,6 +332,9 @@ func (o *XPOrb) tick(e *world.Entity) {
 	onGround := hitY && vel[1] < 0
 	if hitY {
 		vel[1] = 0
+	}
+	if o.falling.Landed(pos[1]-e.Position()[1], onGround) {
+		o.s.postEntityGameEvent(r, gameevent.HitGround, pos, o)
 	}
 	if !e.Apply(world.Movement{Pos: pos, Rot: e.Rotation(), OnGround: onGround, Tick: e.Tick()}) {
 		*vel = mgl32.Vec3{}

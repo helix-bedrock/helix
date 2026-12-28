@@ -10,6 +10,7 @@ import (
 	"github.com/helix-bedrock/helix-data/itemname"
 	"github.com/helix-bedrock/helix-data/statename"
 	"github.com/helix-bedrock/helix/actor/mob"
+	"github.com/helix-bedrock/helix/game/gameevent"
 	"github.com/helix-bedrock/helix/game/item"
 	"github.com/helix-bedrock/helix/server/plugin"
 	"github.com/helix-bedrock/helix/server/registry"
@@ -72,6 +73,8 @@ type ItemActor struct {
 
 	age, pickupDelay, throwTime int32
 	onGround, taken             bool
+	// falling tells when it lands.
+	falling gameevent.Falling
 	// noClip is its collision being off while it rises out of closed-in blocks.
 	noClip bool
 	// thinking is set in its think step, when a change of noClip waits for Input to be sent
@@ -593,6 +596,9 @@ func (i *ItemActor) place(r *world.Region, e *world.Entity, pos mgl32.Vec3, hitY
 		i.vel[1] = i.s.shapes().Bounce(r, pos.Sub(mgl32.Vec3{0, ItemHalfSize, 0}), i.vel[1])
 	}
 	i.onGround = onGround
+	if i.falling.Landed(pos[1]-e.Position()[1], onGround) {
+		i.s.postEntityGameEvent(r, gameevent.HitGround, pos.Sub(mgl32.Vec3{0, ItemHalfSize, 0}), i)
+	}
 	if !e.Apply(world.Movement{Pos: pos, Rot: e.Rotation(), OnGround: onGround, Tick: e.Tick()}) {
 		i.vel = mgl32.Vec3{}
 		return

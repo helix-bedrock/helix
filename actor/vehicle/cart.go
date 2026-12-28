@@ -122,11 +122,13 @@ func (c *Cart) Fall(w World, r *world.Region, pos mgl32.Vec3) bool {
 	lo, hi := CartBox(pos)
 	c.Vel = c.Vel.Add(w.current(r, lo, hi))
 	c.Vel[1] -= cartGravity
+	return OnRail(w, r, pos)
+}
+
+// OnRail reports a rail in the block at pos or in the one below.
+func OnRail(w World, r *world.Region, pos mgl32.Vec3) bool {
 	at := world.BlockAt(pos)
-	if !w.IsRail(r, at) && w.IsRail(r, at.Side(cube.FaceDown)) {
-		at = at.Side(cube.FaceDown)
-	}
-	return w.IsRail(r, at)
+	return w.IsRail(r, at) || w.IsRail(r, at.Side(cube.FaceDown))
 }
 
 // Slow is the natural slow down on a rail: the cart keeps scale of its speed (SlowEmpty,
