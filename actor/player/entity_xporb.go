@@ -473,7 +473,6 @@ func (o *XPOrb) touch(r *world.Region, e *world.Entity, p *Player) {
 	if rand.IntN(xpOrbTakeOneIn) != 0 { //nolint:gosec // an orb's timing, not a secret
 		return
 	}
-	e.Send(&packet.TakeItemActor{ItemEntityRuntimeID: e.RuntimeID(), TakerEntityRuntimeID: p.runtimeID})
 	levelEvent(r, world.BlockAt(e.Position()), e.Position(), packet.LevelEventSoundExperienceOrbPickup, 0)
 	o.remove(e)
 	if rest := p.mend(o.value); rest > 0 {
