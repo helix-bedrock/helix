@@ -50,6 +50,10 @@ type GeneratedMob struct {
 	// Variant is the saved variant of the entity: a cushion's colour in dye
 	// order (black 0 ... white 15); 0 for entities without one.
 	Variant int32
+	// Saved is the whole save of a mob the structure's template holds (a bastion's piglins),
+	// its places and turn already the world's but its unique IDs the template's; nil for a mob
+	// made new by its Event.
+	Saved map[string]any
 }
 
 // SourceEndPillar is the Source of the End crystals the End generator stands on top of its

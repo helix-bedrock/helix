@@ -6,6 +6,7 @@ import (
 	"github.com/helix-bedrock/helix-data/entityname"
 	"github.com/helix-bedrock/helix/actor/mob"
 	"github.com/helix-bedrock/helix/world"
+	"github.com/helix-bedrock/world/chunk"
 	"github.com/helix-bedrock/world/mcdb"
 )
 
@@ -163,16 +164,13 @@ func (r SpawnReason) persists() bool {
 type StructureMobFunc func(s *Host, r *world.Region, m world.GeneratedMob) *Mob
 
 // vanillaStructureMob spawns the mob as BDS's structure pieces do (1.26.60): with its spawn
-// event and persistent, only while the doMobSpawning game rule is on.
+// event and persistent, or as its template saved it (a bastion's piglins), only while the
+// doMobSpawning game rule is on.
 func vanillaStructureMob(s *Host, r *world.Region, m world.GeneratedMob) *Mob {
 	if !s.naturalSpawning() {
 		return nil
 	}
-	method := definition.InitSpawned
-	if m.Event != "" {
-		method = definition.InitEvent
-	}
-	o, ok := s.newMob(m.Identifier, mgl32.Vec3{m.X, m.Y, m.Z}, m.Yaw, method, m.Event)
+	o, ok := s.generatedMob(m)
 	if !ok {
 		return nil
 	}
@@ -183,6 +181,21 @@ func vanillaStructureMob(s *Host, r *world.Region, m world.GeneratedMob) *Mob {
 		return nil
 	}
 	return o
+}
+
+// generatedMob makes the mob a structure placed, not yet in the world: from its save when its
+// template holds one, else new by its spawn event. False for a type the mob runtime does not run.
+func (s *Host) generatedMob(m world.GeneratedMob) (*Mob, bool) {
+	if m.Saved != nil {
+		data, id := newStructureIDs(s, []map[string]any{m.Saved}, 0).entity(m.Saved)
+		o, _, _, ok := s.restoreMob(chunk.Entity{ID: id, Data: data}, m.Identifier)
+		return o, ok
+	}
+	method := definition.InitSpawned
+	if m.Event != "" {
+		method = definition.InitEvent
+	}
+	return s.newMob(m.Identifier, mgl32.Vec3{m.X, m.Y, m.Z}, m.Yaw, method, m.Event)
 }
 
 // spawnStructureMobs spawns the mobs the generator placed in the chunk at pos (and the End

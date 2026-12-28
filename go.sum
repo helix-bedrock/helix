@@ -32,10 +32,10 @@ github.com/helix-bedrock/raknet v0.0.0-20261203184535-bc6f52a13018 h1:1viZX8G474
 github.com/helix-bedrock/raknet v0.0.0-20261203184535-bc6f52a13018/go.mod h1:yQ1PGHcnA4woFMDY+OWLn49Rwp81/oZzcceMTNYCRms=
 github.com/helix-bedrock/redstone v0.0.0-20261226193521-236d3544029a h1:p5i4N/9beW4s3+ke6rHLv1unLANa8SGuGdPSmrsOdI4=
 github.com/helix-bedrock/redstone v0.0.0-20261226193521-236d3544029a/go.mod h1:DHX0DtqUbmhrktDRhZDJPd2nEQ1wdkbpLEB3ur/TBIs=
-github.com/helix-bedrock/world v0.0.0-20261227133602-979f7a261b60 h1:41btudyJlyrB/naSb09OT4f0oIk6gX55bhNbtp45vhU=
-github.com/helix-bedrock/world v0.0.0-20261227133602-979f7a261b60/go.mod h1:jqDdFokinRZfWP/oOIu8TqD0+zRGS67sLzKg+q3vDWA=
-github.com/helix-bedrock/worldgen v0.0.0-20261227075646-6940983c67e0 h1:MIrLqyIRWn8lKRkipyw3fVmbI8b4Ka1j08c61T/X9EU=
-github.com/helix-bedrock/worldgen v0.0.0-20261227075646-6940983c67e0/go.mod h1:+BZQg3vulwX7GAtAa34yWveayr1kL6uZmNfTJ++ibn0=
+github.com/helix-bedrock/world v0.0.0-20261228010102-0a54a65a0975 h1:mUrjI1bEQG6TLuB7P3FWJzS8fSMmEvqDEd1Aga6WdvE=
+github.com/helix-bedrock/world v0.0.0-20261228010102-0a54a65a0975/go.mod h1:jqDdFokinRZfWP/oOIu8TqD0+zRGS67sLzKg+q3vDWA=
+github.com/helix-bedrock/worldgen v0.0.0-20261228012939-18b59257f317 h1:jXp44+kSiNJgtYrMpEWd5wmo81DbijiQ5n8u4D4hykg=
+github.com/helix-bedrock/worldgen v0.0.0-20261228012939-18b59257f317/go.mod h1:CpBkGUYQhA5BlvC5dWVUPfvmeWLUPAOBJIK0bnYzw1w=
 github.com/klauspost/compress v1.20.3 h1:zWNoFqq/lSuYQRim3dUXlXeA0IqwuZGicdG5ZTfY5j4=
 github.com/klauspost/compress v1.20.3/go.mod h1:LUdAzn7YLVvxLpc7y3V1m40wESHTgc1422pwwBSKYuI=
 github.com/nxadm/tail v1.4.8 h1:nPr65rt6Y5JFSKQO7qToXr7pePgD6Gwiw05lkbyAQTE=

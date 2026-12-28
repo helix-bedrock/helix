@@ -627,6 +627,12 @@ func (pl *structurePlacement) placeEntities(r *world.Region) {
 		data, id := ids.entity(saved)
 		data[nbtkey.Pos] = []float32{p[0], p[1], p[2]}
 		data[nbtkey.Rotation] = []float32{yaw, pl.turn.Pitch(pitch)}
+		if v, ok := floats(saved[nbtkey.HomePos]); ok && len(v) == 3 {
+			// A mob's home goes with it, turned as a position and only then floored, as BDS.
+			h, _ := pl.turn.Entity(pl.t.Size, mgl32.Vec3{v[0], v[1], v[2]}.Sub(origin), 0)
+			h = blockVec(world.BlockAt(at.Add(h)))
+			data[nbtkey.HomePos] = []float32{h[0], h[1], h[2]}
+		}
 		if v, ok := floats(saved[nbtkey.Motion]); ok && len(v) == 3 {
 			v := pl.turn.Motion(mgl32.Vec3{v[0], v[1], v[2]})
 			data[nbtkey.Motion] = []float32{v[0], v[1], v[2]}

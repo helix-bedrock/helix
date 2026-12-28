@@ -660,27 +660,25 @@ func savedAbsorption(list any) float32 {
 	return 0
 }
 
-// The minecraft:home save keys: HomePos, three floats read back floored, and HomeDimensionId.
-const (
-	mobKeyHomePos = "HomePos"
-	mobKeyHomeDim = "HomeDimensionId"
-)
+// mobKeyHomeDim is the dimension of the minecraft:home saved in nbtkey.HomePos, three floats
+// read back floored.
+const mobKeyHomeDim = "HomeDimensionId"
 
 // saveHome writes the mob's home, as BDS saves minecraft:home: a bee keeps its hive.
 func (o *Mob) saveHome(data map[string]any) {
 	p, dim, ok := o.m.HomeAt()
 	if !ok {
-		delete(data, mobKeyHomePos)
+		delete(data, nbtkey.HomePos)
 		delete(data, mobKeyHomeDim)
 		return
 	}
-	data[mobKeyHomePos] = []float32{float32(p.X), float32(p.Y), float32(p.Z)}
+	data[nbtkey.HomePos] = []float32{float32(p.X), float32(p.Y), float32(p.Z)}
 	data[mobKeyHomeDim] = int32(dim) //nolint:gosec // dimension IDs are small
 }
 
 // loadHome reads the home back, the position floored as BDS reads it.
 func (o *Mob) loadHome(data map[string]any) {
-	v, ok := floats(data[mobKeyHomePos])
+	v, ok := floats(data[nbtkey.HomePos])
 	if !ok || len(v) != 3 {
 		return
 	}
