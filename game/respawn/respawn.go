@@ -1,15 +1,18 @@
-package player
+// Package respawn looks for a place where a player can come back to life: around the world spawn,
+// or around a bed or a spawn point that is blocked.
+//
+// API: internal (the player package decides where and for whom it searches)
+package respawn
 
 import (
 	"math"
 	"math/rand/v2"
 
 	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
-
-	"github.com/helix-bedrock/helix-data/blockname"
 )
 
 // BDS 1.26.60's search for a place to respawn around the world spawn: the respawn state
@@ -39,36 +42,35 @@ import (
 
 // Numbers of the search, BDS's.
 const (
-	// spawnRadiusCap is the largest spawnradius BDS uses.
-	spawnRadiusCap = 256
+	// RadiusCap is the largest spawnradius BDS uses.
+	RadiusCap = 256
 	// spawnInnerRadius is the most the inner grid reaches around one outer cell.
 	spawnInnerRadius = 8
 	// spawnOuterStep is how far apart the outer grid's cells are, in blocks.
 	spawnOuterStep = 32
-	// fallbackRadius is the radius, in blocks, of the climbing search around the world spawn
+	// FallbackRadius is the radius, in blocks, of the climbing search around the world spawn
 	// once the normal search found nothing; BDS's, fixed whatever the spawnradius.
-	fallbackRadius = 16
+	FallbackRadius = 16
 )
 
 // noLeaf is the leaf top of a column without leaves.
 const noLeaf = math.MinInt
 
-// Materials the search looks at (BDS's MaterialType).
-const (
-	materialLeaves = 7
-	materialPortal = 16
-)
-
-// unsafeRespawnBlocks are the blocks refuses besides portals and lava: magma
+// unsafeBlocks are the blocks refused besides portals and lava: magma
 // (block property bit 22), sweet berry bushes (bits 22 and 27) and wither roses (by name).
-var unsafeRespawnBlocks = map[string]bool{
+var unsafeBlocks = map[string]bool{
 	blockname.Magma: true, blockname.SweetBerryBush: true, blockname.WitherRose: true,
 }
 
 // spawnGrid matches BDS: the cells of a square of radius r visited once each in a
 // random order, by a prime step from a random start.
 type spawnGrid struct {
-	r, n, step, start, next uint32
+	// r is the square's radius and n how many cells it has.
+	r, n uint32
+	// step is how many cells apart two visits are, start the first cell.
+	step, start uint32
+	// next counts the cells visited.
+	next uint32
 }
 
 // newSpawnGrid starts a grid of radius r. Its step is the largest prime no more than 2r
@@ -78,7 +80,7 @@ func newSpawnGrid(r uint32) spawnGrid {
 	return spawnGrid{r: r, n: n, step: largestPrimeUpTo(2 * r), start: rand.Uint32N(n)} //nolint:gosec // gameplay randomness
 }
 
-// largestPrimeUpTo is the step rule of.
+// largestPrimeUpTo is the step rule of BDS's grid: the largest prime up to v, at least 2.
 func largestPrimeUpTo(v uint32) uint32 {
 	for ; v > 2; v-- {
 		if isPrime(v) {
@@ -88,6 +90,7 @@ func largestPrimeUpTo(v uint32) uint32 {
 	return 2
 }
 
+// isPrime reports whether v, at least 2, has no divisor.
 func isPrime(v uint32) bool {
 	for d := uint32(2); d*d <= v; d++ {
 		if v%d == 0 {
@@ -113,29 +116,34 @@ func (g *spawnGrid) nextWithin(base [2]int32, scale, radius int32) ([2]int32, bo
 	return [2]int32{}, false
 }
 
-// respawnSearch is one search's state: the radius and the leaf fallback.
-type respawnSearch struct {
-	// s is the host whose block registry the search reads.
-	s *Host
-	// r is the region the columns are read from; a column whose chunk it lacks is skipped.
-	r *world.Region
-	// spawn is the world spawn; its Y is where each column's walk down starts unless onTop.
-	spawn cube.Pos
-	// onTop is set when the world spawn's Y is outside the world (unset): each column then
+// Search is one search for a place: the numbers it goes by and the fallbacks it found. Runs:
+// owner of Region.
+type Search struct {
+	// Blocks are the block states the search reads.
+	Blocks *registry.Blocks
+	// Region is what the columns are read from; a column whose chunk it lacks is skipped.
+	Region *world.Region
+	// Box is the player's box standing in the middle of a block's floor.
+	Box func(feet cube.Pos) (lo, hi mgl32.Vec3)
+	// Roof says the dimension has a roof, under which the top of a column is looked for.
+	Roof bool
+	// Spawn is the world spawn; its Y is where each column's walk down starts unless OnTop.
+	Spawn cube.Pos
+	// OnTop is set when the world spawn's Y is outside the world (unset): each column then
 	// starts at its own top instead.
-	onTop bool
-	// radius is the spawnradius game rule in blocks, capped; 0 skips the grid search.
-	radius int32
-	// raise is set when the fallback search may move a place down onto the ground under it, as
+	OnTop bool
+	// Radius is the spawnradius game rule in blocks, at most [RadiusCap]; 0 skips the grid search.
+	Radius int32
+	// Raise is set when the fallback search may move a place down onto the ground under it, as
 	// BDS does only for a survival player who is not flying. Unset, a place keeps its own Y
 	// (the world spawn's, or the climbed column's first air) and is only lifted out of blocks.
 	// The grid search always moves down onto the ground. It covers the first try at the base
-	// itself; raiseCells covers the climbing search's columns.
-	raise bool
-	// raiseCells is raise for the columns of the climbing search. As BDS, it is off whenever the
+	// itself; RaiseCells covers the climbing search's columns.
+	Raise bool
+	// RaiseCells is Raise for the columns of the climbing search. As BDS, it is off whenever the
 	// player has a saved spawn point, so a player respawning around a blocked bed keeps the
 	// height of the place above the bed and falls from there.
-	raiseCells bool
+	RaiseCells bool
 	// leaf is the first place found standing on leaves, kept while hasLeaf: the grid search
 	// uses it once an outer cell's columns all failed.
 	leaf    cube.Pos
@@ -147,41 +155,14 @@ type respawnSearch struct {
 	hasShallow, hasDeep bool
 }
 
-// worldRespawn is where a player without a bed or anchor respawns: a safe place within the
-// spawn radius around the world spawn, as BDS looks for one. Eye position, as worldSpawn.
-func (p *Player) worldRespawn(r *world.Region) mgl32.Vec3 {
-	eyes, _ := p.worldSpawn()
-	if r == nil {
-		return eyes
-	}
-	spawn := p.s.worldSpawnBlock()
-	rng := r.Dimension().Range()
-	q := respawnSearch{s: p.s, r: r, spawn: cube.Pos{int(spawn[0]), int(spawn[1]), int(spawn[2])},
-		onTop:  int(spawn[1]) < rng.Min() || int(spawn[1]) > rng.Max(),
-		radius: min(max(p.s.rules().SpawnRadius, 0), spawnRadiusCap),
-		raise:  p.GameMode() == GameModeSurvival && !p.Flying()}
-	q.raiseCells = q.raise
-	pos, ok := cube.Pos{}, false
-	if q.radius > 0 && !p.Flying() {
-		pos, ok = q.find()
-	}
-	if !ok {
-		pos, ok = q.fallback()
-	}
-	if ok {
-		return positionIn(pos)
-	}
-	return eyes
-}
-
-// find is the grid search: it tries the outer cells in their order and the inner cells
+// Find is the grid search: it tries the outer cells in their order and the inner cells
 // around each, and the leaf fallback once an outer cell's inner cells are used up. False
-// when every column failed, for fallback to take over.
-func (q *respawnSearch) find() (cube.Pos, bool) {
-	inner := min(uint32(q.radius), spawnInnerRadius)            //nolint:gosec // radius is positive
-	outer := newSpawnGrid(outerRadius(uint32(q.radius), inner)) //nolint:gosec // radius is positive
+// when every column failed, for [Search.Fallback] to take over.
+func (q *Search) Find() (cube.Pos, bool) {
+	inner := min(uint32(q.Radius), spawnInnerRadius)            //nolint:gosec // radius is positive
+	outer := newSpawnGrid(outerRadius(uint32(q.Radius), inner)) //nolint:gosec // radius is positive
 	for {
-		base, ok := outer.nextWithin([2]int32{}, spawnOuterStep, q.radius)
+		base, ok := outer.nextWithin([2]int32{}, spawnOuterStep, q.Radius)
 		if !ok {
 			return q.inWater()
 		}
@@ -195,10 +176,10 @@ func (q *respawnSearch) find() (cube.Pos, bool) {
 }
 
 // searchCell tries the inner cells around one outer cell.
-func (q *respawnSearch) searchCell(base [2]int32, inner uint32) (cube.Pos, bool) {
+func (q *Search) searchCell(base [2]int32, inner uint32) (cube.Pos, bool) {
 	cells := newSpawnGrid(inner)
 	for {
-		off, ok := cells.nextWithin(base, 1, q.radius)
+		off, ok := cells.nextWithin(base, 1, q.Radius)
 		if !ok {
 			return cube.Pos{}, false
 		}
@@ -219,22 +200,22 @@ func outerRadius(radius, inner uint32) uint32 {
 	return (past + step - 1) / step
 }
 
-// start is the block the walk down of column x, z starts at: the world spawn's Y, or the
+// Start is the block the walk down of column x, z starts at: the world spawn's Y, or the
 // column's top when that Y is unset. False if the column's chunk is not here.
-func (q *respawnSearch) start(x, z int) (cube.Pos, bool) {
-	if q.onTop {
-		top, ok := q.surface(x, z)
+func (q *Search) Start(x, z int) (cube.Pos, bool) {
+	if q.OnTop {
+		top, ok := q.Surface(x, z)
 		return cube.Pos{x, top, z}, ok
 	}
-	at := cube.Pos{x, q.spawn[1], z}
-	_, ok := q.r.Block(at, 0)
+	at := cube.Pos{x, q.Spawn[1], z}
+	_, ok := q.Region.Block(at, 0)
 	return at, ok
 }
 
 // check is for the column dx, dz from the spawn: the place to stand in it, if
 // it is safe and not on leaves. A place on leaves becomes the fallback.
-func (q *respawnSearch) check(dx, dz int32) (cube.Pos, bool) {
-	at, ok := q.start(q.spawn[0]+int(dx), q.spawn[2]+int(dz))
+func (q *Search) check(dx, dz int32) (cube.Pos, bool) {
+	at, ok := q.Start(q.Spawn[0]+int(dx), q.Spawn[2]+int(dz))
 	if !ok {
 		return cube.Pos{}, false
 	}
@@ -266,7 +247,7 @@ func (q *respawnSearch) check(dx, dz int32) (cube.Pos, bool) {
 // then lift the player's box out of leaves and block shapes. With down the feet start on that
 // ground; without it they start at at's own Y. throughLeaves is passed to ground. It also
 // gives the column's leaf top.
-func (q *respawnSearch) settle(at cube.Pos, down, throughLeaves bool) (feet cube.Pos, leafTop int, ok bool) {
+func (q *Search) settle(at cube.Pos, down, throughLeaves bool) (feet cube.Pos, leafTop int, ok bool) {
 	feet, leafTop, ok = q.ground(at, throughLeaves)
 	if !ok {
 		return cube.Pos{}, leafTop, false
@@ -278,21 +259,21 @@ func (q *respawnSearch) settle(at cube.Pos, down, throughLeaves bool) (feet cube
 	return feet, leafTop, ok
 }
 
-// fallback is where BDS respawns a player once the grid search is skipped or found nothing,
+// Fallback is where BDS respawns a player once the grid search is skipped or found nothing,
 // and around a bed with no room to get up beside it: a safe place in the base's own column, else the first safe place of the climbing
 // search within 16 blocks, else the world spawn as it is. Leaves under the feet reject a place
 // here and water does not. False only when the spawn's column is not loaded here.
-func (q *respawnSearch) fallback() (cube.Pos, bool) {
-	base, ok := q.start(q.spawn[0], q.spawn[2])
+func (q *Search) Fallback() (cube.Pos, bool) {
+	base, ok := q.Start(q.Spawn[0], q.Spawn[2])
 	if !ok {
 		return cube.Pos{}, false
 	}
-	if feet, ok := q.safe(base, q.raise); ok {
+	if feet, ok := q.safe(base, q.Raise); ok {
 		return feet, true
 	}
-	grid := newSpawnGrid(fallbackRadius)
+	grid := newSpawnGrid(FallbackRadius)
 	for {
-		off, ok := grid.nextWithin([2]int32{}, 1, fallbackRadius)
+		off, ok := grid.nextWithin([2]int32{}, 1, FallbackRadius)
 		if !ok {
 			return base, true
 		}
@@ -300,7 +281,7 @@ func (q *respawnSearch) fallback() (cube.Pos, bool) {
 		if !ok {
 			continue
 		}
-		if feet, ok := q.safe(at, q.raiseCells); ok {
+		if feet, ok := q.safe(at, q.RaiseCells); ok {
 			return feet, true
 		}
 	}
@@ -308,7 +289,7 @@ func (q *respawnSearch) fallback() (cube.Pos, bool) {
 
 // safe settles the player at at, moved down onto the ground only when down is set, and
 // reports whether it stands there clear of leaves.
-func (q *respawnSearch) safe(at cube.Pos, down bool) (cube.Pos, bool) {
+func (q *Search) safe(at cube.Pos, down bool) (cube.Pos, bool) {
 	feet, leafTop, ok := q.settle(at, down, false)
 	if !ok || q.onLeaves(feet, leafTop) {
 		return cube.Pos{}, false
@@ -319,18 +300,18 @@ func (q *respawnSearch) safe(at cube.Pos, down bool) (cube.Pos, bool) {
 // climb goes up the column of from, starting one block above its Y (kept inside the world),
 // to the first block that is air with air above it: BDS counts only air, so water, leaves
 // and plants are climbed past. False if the column's chunk is not here or it has no such gap.
-func (q *respawnSearch) climb(from cube.Pos) (cube.Pos, bool) {
-	rng := q.r.Dimension().Range()
-	air := q.s.reg.Blocks.Air()
+func (q *Search) climb(from cube.Pos) (cube.Pos, bool) {
+	rng := q.Region.Dimension().Range()
+	air := q.Blocks.Air()
 	for at := (cube.Pos{from[0], max(from[1], rng.Min()+1) + 1, from[2]}); at[1] < rng.Max(); at[1]++ {
-		b, ok := q.r.Block(at, 0)
+		b, ok := q.Region.Block(at, 0)
 		if !ok {
 			return cube.Pos{}, false
 		}
 		if b != air {
 			continue
 		}
-		if above, _ := q.r.Block(at.Add(cube.Pos{0, 1, 0}), 0); above == air {
+		if above, _ := q.Region.Block(at.Add(cube.Pos{0, 1, 0}), 0); above == air {
 			return at, true
 		}
 	}
@@ -339,9 +320,9 @@ func (q *respawnSearch) climb(from cube.Pos) (cube.Pos, bool) {
 
 // water reports water at pos in either block layer, as BDS checks the block and its liquid
 // layer.
-func (q *respawnSearch) water(pos cube.Pos) bool {
+func (q *Search) water(pos cube.Pos) bool {
 	for layer := range uint8(2) {
-		if b, ok := q.r.Block(pos, layer); ok && q.s.reg.Blocks.Properties(b).Material == registry.MaterialWater {
+		if b, ok := q.Region.Block(pos, layer); ok && q.Blocks.Properties(b).Material == registry.MaterialWater {
 			return true
 		}
 	}
@@ -350,7 +331,7 @@ func (q *respawnSearch) water(pos cube.Pos) bool {
 
 // inWater is the search's last resort once every column failed, as BDS: the first place with
 // water only at the feet, else the first with water above them too; false with neither.
-func (q *respawnSearch) inWater() (cube.Pos, bool) {
+func (q *Search) inWater() (cube.Pos, bool) {
 	switch {
 	case q.hasShallow:
 		return q.shallow, true
@@ -360,11 +341,11 @@ func (q *respawnSearch) inWater() (cube.Pos, bool) {
 	return cube.Pos{}, false
 }
 
-// surface is BDS's getAboveTopSolidBlock with water and leaves: the Y above the highest
+// Surface is BDS's getAboveTopSolidBlock with water and leaves: the Y above the highest
 // block of the column that is solid material, water or leaves. False if the column's chunk
 // is not here.
-func (q *respawnSearch) surface(x, z int) (int, bool) {
-	return q.s.columnTop(q.r, x, z, true)
+func (q *Search) Surface(x, z int) (int, bool) {
+	return ColumnTop(q.Blocks, q.Region, x, z, q.Roof, true)
 }
 
 // ground walks the column down from top: through leaves when throughLeaves is set,
@@ -372,16 +353,16 @@ func (q *respawnSearch) surface(x, z int) (int, bool) {
 // reaches something unsafe or the bottom stands on its leaves, if it had any. As BDS, only the
 // grid search walks through leaves; the fallback search stops on them as on any block (their
 // top still counts as the leaf top), and the leaf test then rejects the place.
-func (q *respawnSearch) ground(top cube.Pos, throughLeaves bool) (feet cube.Pos, leafTop int, ok bool) {
+func (q *Search) ground(top cube.Pos, throughLeaves bool) (feet cube.Pos, leafTop int, ok bool) {
 	leafTop = noLeaf
-	minY := q.r.Dimension().Range().Min()
+	minY := q.Region.Dimension().Range().Min()
 	for at := top; at[1] >= minY; at[1]-- {
-		b, _ := q.r.Block(at, 0)
+		b, _ := q.Region.Block(at, 0)
 		if q.unsafe(b) {
 			break
 		}
-		props := q.s.reg.Blocks.Properties(b)
-		if props.Material == materialLeaves {
+		props := q.Blocks.Properties(b)
+		if props.Material == registry.MaterialLeaves {
 			if leafTop == noLeaf {
 				leafTop = at[1] + 1
 			}
@@ -400,19 +381,19 @@ func (q *respawnSearch) ground(top cube.Pos, throughLeaves bool) (feet cube.Pos,
 	return cube.Pos{}, leafTop, false
 }
 
-// unsafe is: portals, lava, magma, sweet berry bushes and wither roses.
-func (q *respawnSearch) unsafe(b uint32) bool {
-	props := q.s.reg.Blocks.Properties(b)
-	return props.Material == materialPortal || props.Material == registry.MaterialLava ||
-		unsafeRespawnBlocks[q.s.reg.Blocks.Name(b)]
+// unsafe reports what the search never stands in or on: portals, lava, magma, sweet berry bushes and wither roses.
+func (q *Search) unsafe(b uint32) bool {
+	props := q.Blocks.Properties(b)
+	return props.Material == registry.MaterialPortal || props.Material == registry.MaterialLava ||
+		unsafeBlocks[q.Blocks.Name(b)]
 }
 
 // fit raises the player's box out of leaves and block shapes, as BDS steps it up. False if
 // the box holds something unsafe, cannot rise or leaves the world.
-func (q *respawnSearch) fit(feet cube.Pos) (cube.Pos, bool) {
-	maxY := q.r.Dimension().Range().Max()
+func (q *Search) fit(feet cube.Pos) (cube.Pos, bool) {
+	maxY := q.Region.Dimension().Range().Max()
 	for feet[1] <= maxY {
-		lo, hi := respawnBox(feet)
+		lo, hi := q.Box(feet)
 		if q.boxHas(lo, hi, q.unsafe) {
 			return cube.Pos{}, false
 		}
@@ -432,21 +413,17 @@ func (q *respawnSearch) fit(feet cube.Pos) (cube.Pos, bool) {
 	return cube.Pos{}, false
 }
 
-// respawnBox is the player's box standing at the centre of the block feet.
-func respawnBox(feet cube.Pos) (lo, hi mgl32.Vec3) {
-	return uprightBox(floorCenter(feet))
-}
-
-func (q *respawnSearch) isLeaves(b uint32) bool {
-	return q.s.reg.Blocks.Properties(b).Material == materialLeaves
+// isLeaves reports whether a block is leaves.
+func (q *Search) isLeaves(b uint32) bool {
+	return q.Blocks.Properties(b).Material == registry.MaterialLeaves
 }
 
 // boxHas reports whether any block the box touches matches.
-func (q *respawnSearch) boxHas(lo, hi mgl32.Vec3, match func(uint32) bool) bool {
+func (q *Search) boxHas(lo, hi mgl32.Vec3, match func(uint32) bool) bool {
 	for x := floorInt(lo[0]); x <= floorInt(hi[0]); x++ {
 		for y := floorInt(lo[1]); y < ceilInt(hi[1]); y++ {
 			for z := floorInt(lo[2]); z <= floorInt(hi[2]); z++ {
-				if b, ok := q.r.Block(cube.Pos{int(x), int(y), int(z)}, 0); ok && match(b) {
+				if b, ok := q.Region.Block(cube.Pos{x, y, z}, 0); ok && match(b) {
 					return true
 				}
 			}
@@ -457,22 +434,22 @@ func (q *respawnSearch) boxHas(lo, hi mgl32.Vec3, match func(uint32) bool) bool 
 
 // shapeTop is the block Y the player must stand at to clear the highest block shape its box
 // overlaps, and whether it overlaps any.
-func (q *respawnSearch) shapeTop(lo, hi mgl32.Vec3) (int, bool) {
+func (q *Search) shapeTop(lo, hi mgl32.Vec3) (int, bool) {
 	top, hit := 0, false
 	for x := floorInt(lo[0]); x <= floorInt(hi[0]); x++ {
 		for y := floorInt(lo[1]); y < ceilInt(hi[1]); y++ {
 			for z := floorInt(lo[2]); z <= floorInt(hi[2]); z++ {
-				b, ok := q.r.Block(cube.Pos{int(x), int(y), int(z)}, 0)
+				b, ok := q.Region.Block(cube.Pos{x, y, z}, 0)
 				if !ok {
 					continue
 				}
-				props := q.s.reg.Blocks.Properties(b)
-				for _, box := range props.CollisionAt(int(x), int(z)) {
+				props := q.Blocks.Properties(b)
+				for _, box := range props.CollisionAt(x, z) {
 					if !boxOverlaps(box, x, y, z, lo, hi) {
 						continue
 					}
-					if t := ceilInt(float32(y) + box[4]); !hit || int(t) > top {
-						top, hit = int(t), true
+					if t := ceilInt(float32(y) + box[4]); !hit || t > top {
+						top, hit = t, true
 					}
 				}
 			}
@@ -482,7 +459,7 @@ func (q *respawnSearch) shapeTop(lo, hi mgl32.Vec3) (int, bool) {
 }
 
 // boxOverlaps reports whether a block shape at x, y, z overlaps the box lo..hi.
-func boxOverlaps(box registry.Box, x, y, z int32, lo, hi mgl32.Vec3) bool {
+func boxOverlaps(box registry.Box, x, y, z int, lo, hi mgl32.Vec3) bool {
 	bx, by, bz := float32(x), float32(y), float32(z)
 	return bx+box[0] < hi[0] && bx+box[3] > lo[0] &&
 		by+box[1] < hi[1] && by+box[4] > lo[1] &&
@@ -491,18 +468,38 @@ func boxOverlaps(box registry.Box, x, y, z int32, lo, hi mgl32.Vec3) bool {
 
 // onLeaves is BDS's leaf test after the fit: the block under the feet is leaves, or the
 // column's leaves are at or under them.
-func (q *respawnSearch) onLeaves(feet cube.Pos, leafTop int) bool {
+func (q *Search) onLeaves(feet cube.Pos, leafTop int) bool {
 	if leafTop != noLeaf && leafTop <= feet[1] {
 		return true
 	}
-	b, ok := q.r.Block(cube.Pos{feet[0], feet[1] - 1, feet[2]}, 0)
+	b, ok := q.Region.Block(cube.Pos{feet[0], feet[1] - 1, feet[2]}, 0)
 	return ok && q.isLeaves(b)
 }
 
-func ceilInt(f float32) int32 {
-	i := floorInt(f)
-	if float32(i) < f {
-		i++
+// floorInt is f rounded down.
+func floorInt(f float32) int { return int(math.Floor(float64(f))) }
+
+// ceilInt is f rounded up.
+func ceilInt(f float32) int { return int(math.Ceil(float64(f))) }
+
+// ColumnTop is the Y above the highest solid block of a column in r, the lowest of the world for
+// an empty one. With roof it is looked for under the roof the column starts with, and wet counts
+// water and leaves as solid. False if the column is not loaded in r. Runs: owner of r.
+func ColumnTop(blocks *registry.Blocks, r *world.Region, x, z int, roof, wet bool) (int, bool) {
+	rng := r.Dimension().Range()
+	for y := rng.Max(); y >= rng.Min(); y-- {
+		b, ok := r.Block(cube.Pos{x, y, z}, 0)
+		if !ok {
+			return 0, false
+		}
+		props := blocks.Properties(b)
+		solid := props.SolidMaterial || wet && (props.Material == registry.MaterialWater || props.Material == registry.MaterialLeaves)
+		switch {
+		case !solid:
+			roof = false
+		case !roof:
+			return y + 1, true
+		}
 	}
-	return i
+	return rng.Min(), true
 }

@@ -4,6 +4,8 @@ import (
 	"math"
 	"math/rand/v2"
 
+	"github.com/helix-bedrock/helix/server/registry"
+
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/entity/definition"
@@ -213,7 +215,7 @@ func (s *Host) raidSpot(r *world.Region, at cube.Pos, reach int) (cube.Pos, bool
 // raidGround reports a block to stand on that is no leaves, with two free blocks over it.
 func (s *Host) raidGround(r *world.Region, p cube.Pos) bool {
 	b, ok := r.Block(p, 0)
-	if !ok || !s.standable(r, p) || s.reg.Blocks.Properties(b).Material == materialLeaves {
+	if !ok || !s.standable(r, p) || s.reg.Blocks.Properties(b).Material == registry.MaterialLeaves {
 		return false
 	}
 	for up := 1; up <= 2; up++ {

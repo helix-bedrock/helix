@@ -3,6 +3,8 @@ package player
 import (
 	"testing"
 
+	"github.com/helix-bedrock/helix/game/respawn"
+
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix/world"
@@ -40,7 +42,7 @@ func TestRespawnFallbackLeavesOverSpawn(t *testing.T) {
 	if int(got[0]) == 10 && got[2] >= 0 && got[2] < 16 {
 		ground++ // on top of cartWorld's row of stone
 	}
-	if dx, dz := got[0]-8.5, got[2]-8.5; dx*dx+dz*dz > fallbackRadius*fallbackRadius || floorInt(feet+0.01) != ground {
+	if dx, dz := got[0]-8.5, got[2]-8.5; dx*dx+dz*dz > respawn.FallbackRadius*respawn.FallbackRadius || floorInt(feet+0.01) != ground {
 		t.Fatalf("respawn %v is not on the ground within 16 blocks (ground top %d)", got, ground)
 	}
 }
@@ -98,7 +100,7 @@ func TestRespawnBlockedBedKeepsHeight(t *testing.T) {
 	if int(got[0]) == 8 && int(got[2]) == 8 {
 		t.Fatalf("respawned in the leaves above the bed at %v", got)
 	}
-	if dx, dz := got[0]-8.5, got[2]-8.5; dx*dx+dz*dz > fallbackRadius*fallbackRadius {
+	if dx, dz := got[0]-8.5, got[2]-8.5; dx*dx+dz*dz > respawn.FallbackRadius*respawn.FallbackRadius {
 		t.Fatalf("respawn %v is not within 16 blocks of the bed", got)
 	}
 	if feet := got[1] - posHeight; floorInt(feet+0.01) != int32(y+12) { //nolint:gosec // small test height

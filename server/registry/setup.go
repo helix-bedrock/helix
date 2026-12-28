@@ -132,8 +132,10 @@ type Properties struct {
 
 // The Materials liquids look at.
 const (
-	MaterialWater        = 5
-	MaterialLava         = 6
+	MaterialWater = 5
+	MaterialLava  = 6
+	// MaterialLeaves is the material of every kind of leaves.
+	MaterialLeaves       = 7
 	MaterialPowderSnow   = 14
 	MaterialPortal       = 16
 	MaterialBubbleColumn = 18

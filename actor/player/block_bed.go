@@ -439,9 +439,9 @@ func (p *Player) bedBase(r *world.Region) cube.Pos {
 // The climbing search keeps the height of the place it found and does not move the player
 // down onto the ground under it, so over a block far below the player falls. Eye position.
 func (p *Player) bedSearch(r *world.Region, base cube.Pos) mgl32.Vec3 {
-	q := respawnSearch{s: p.s, r: r, spawn: base,
-		raise: p.GameMode() == GameModeSurvival && !p.Flying() && p.s.rules().SpawnRadius != 0}
-	if pos, ok := q.fallback(); ok {
+	q := p.s.respawnSearch(r, base)
+	q.Raise = p.GameMode() == GameModeSurvival && !p.Flying() && p.s.rules().SpawnRadius != 0
+	if pos, ok := q.Fallback(); ok {
 		base = pos
 	}
 	return positionIn(base)

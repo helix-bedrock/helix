@@ -437,9 +437,9 @@ func (p *Player) respawnShown(found mgl32.Vec3) mgl32.Vec3 {
 	if !p.spawn.set || p.spawn.dim != spawnOverworld || p.dim != p.s.overworld || r == nil {
 		return found
 	}
-	q := respawnSearch{s: p.s, r: r}
 	stand := p.spawn.stand
-	top, ok := q.surface(stand[0], stand[2])
+	q := p.s.respawnSearch(r, stand)
+	top, ok := q.Surface(stand[0], stand[2])
 	if !ok {
 		return found
 	}
