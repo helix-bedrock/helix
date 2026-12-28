@@ -532,7 +532,8 @@ func vanillaTakeHit(h *Hit) bool {
 	if k := h.Part(PartKnockback, 0); k != nil && !k.Off && src.Attacker != nil {
 		g.sys.Knockback(p, src.Attacker, k.Value*k.Scale)
 	}
-	if r := p.entity.Region(); r != nil {
+	// What kills shows as the death alone.
+	if r := p.entity.Region(); r != nil && !p.dead() {
 		r.Broadcast(p.eyeBlock(), actorEventData(p.runtimeID, packet.ActorEventHurt, int32(src.Cause)), nil)
 	}
 	h.afterHurt(raw)

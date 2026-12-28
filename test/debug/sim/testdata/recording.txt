@@ -170,8 +170,7 @@ alpha -- beds
     2 "" "tile.bed.respawnSet" []
   UpdateBlock 12
 alpha -- death
-  ActorEvent 2
-    2
+  ActorEvent 1
     3
   Text 1
     2 "" "death.attack.generic" ["bravo"]
@@ -350,8 +349,7 @@ bravo -- beds
     2 "" "tile.bed.respawnSet" []
   UpdateBlock 12
 bravo -- death
-  ActorEvent 2
-    2
+  ActorEvent 1
     3
   DeathInfo 1
   Event 1
