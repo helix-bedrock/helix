@@ -20,15 +20,16 @@ func TestTeleportEntities(t *testing.T) {
 		{"tp @e[type=armor_stand] @s", `+tp.success ["Armor Stand" "Probe"]`},
 		{"execute as @e[type=armor_stand] at @s run tp ~2 ~ ~", `+tp.success.coordinates ["Armor Stand" "2.50" "-60.00" "0.50"]`},
 		{"tp @e[tag=nobody] 0 0 0", `-generic.noTargetMatch`},
+		// It leaves on the next tick of its region.
 		{"tp @e[type=armor_stand] 5000 -60 5000", `+tp.success.coordinates ["Armor Stand" "5000.50" "-60.00" "5000.50"]`},
 		{"list", ""},
-		{"testfor @e[type=armor_stand]", `-generic.noTargetMatch`},
+		{"testfor @e[type=armor_stand]", until + `-generic.noTargetMatch`},
 		{"tp @s 5000 -60 5000", ""},
 		{"list", ""}, {"list", ""}, {"list", ""}, {"list", ""}, {"list", ""}, {"list", ""},
 		{"testfor @e[type=armor_stand,tag=a]", `+testfor.success ["Armor Stand"]`},
 		{"execute in nether run tp @e[type=armor_stand] 0 100 0", `+tp.success.coordinates ["Armor Stand" "0.50" "100.00" "0.50"]`},
 		{"list", ""},
-		{"testfor @e[type=armor_stand]", `-generic.noTargetMatch`},
+		{"testfor @e[type=armor_stand]", until + `-generic.noTargetMatch`},
 		// It arrives once the chunk there is made.
 		{"execute in nether run tp @s 0 100 0", ""},
 		{"testfor @e[type=armor_stand,tag=a]", until + `+testfor.success ["Armor Stand"]`},
