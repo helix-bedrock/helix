@@ -408,10 +408,11 @@ func (m *Mob) LootChest(b behavior.Box) (behavior.Pos, bool) {
 	return behavior.Pos{}, false
 }
 
-// ResetTreasureTimer implements behavior.TreasureHunter: the bribe is over.
+// ResetTreasureTimer implements behavior.TreasureHunter: the bribe is over, and the mob takes no
+// other until its cooldown is.
 func (m *Mob) ResetTreasureTimer() {
 	if m.states != nil && m.states.Bribeable != nil {
-		m.states.Bribeable.SetTime(0)
+		m.states.Bribeable.End()
 	}
 }
 
