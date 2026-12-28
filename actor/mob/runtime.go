@@ -144,7 +144,7 @@ type Hooks interface {
 	// Swing swings the mob's arm for those who see it.
 	Swing(m *Mob)
 	// Sound plays a level sound event at p.
-	Sound(m *Mob, sound int, p behavior.Vec3)
+	Sound(m *Mob, name string, p behavior.Vec3)
 	// FlagsChanged tells those who see the mob that its actor flags or air changed.
 	FlagsChanged(m *Mob)
 	// Shoot fires the projectile def (aux value aux) at the target as minecraft:shooter

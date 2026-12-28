@@ -4,7 +4,6 @@ import (
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/helix-data/itemname"
-	"github.com/helix-bedrock/helix/actor/mob"
 	"github.com/helix-bedrock/helix/actor/vehicle"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
@@ -132,7 +131,7 @@ func (p *Player) leashToBoat(r *world.Region, b *Boat) bool {
 		moved = true
 	}
 	if moved {
-		b.entity.Send(soundEvent{name: mob.SoundName(soundLeash), pos: mglVec(hc), extra: -1, entity: b.id(), actor: b.entity.UniqueID()}.packet())
+		b.entity.Send(soundEvent{name: soundLeash, pos: mglVec(hc), extra: -1, entity: b.id(), actor: b.entity.UniqueID()}.packet())
 	}
 	return moved
 }

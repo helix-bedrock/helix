@@ -324,7 +324,7 @@ func knotBox(pos behavior.Vec3) behavior.Box {
 // centre to box centre), and the lead sound plays at the entity once any moved.
 
 // soundLeash is the lead's level sound.
-const soundLeash = 557
+const soundLeash = packet.SoundEventLeadLeash
 
 // leashToMob is the leashable_to interaction; false when it did nothing.
 func (p *Player) leashToMob(o *Mob) bool {

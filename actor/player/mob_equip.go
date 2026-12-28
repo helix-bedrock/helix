@@ -586,7 +586,7 @@ func (m *Mob) Shoot(_ *mob.Mob, target behavior.ID, def string, aux int32, power
 		return
 	}
 	if sound != behavior.NoSound {
-		m.Sound(m.m, sound, m.m.AttachPos(int(AttachWeapon)))
+		m.Sound(m.m, mob.SoundName(sound), m.m.AttachPos(int(AttachWeapon)))
 	}
 }
 

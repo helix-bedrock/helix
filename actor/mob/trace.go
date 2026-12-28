@@ -201,9 +201,9 @@ func (m *Mob) traceOp(o *op, what string, ok bool) {
 }
 
 // traceSound records a sound the mob plays.
-func (m *Mob) traceSound(n int, at behavior.Vec3) {
+func (m *Mob) traceSound(name string, at behavior.Vec3) {
 	if m.trace.Wants(trace.KindSound) {
-		m.trace.Add(trace.Record{Kind: trace.KindSound, What: "sound", Name: SoundName(n), N: int64(n), V: [3]float32{at.X, at.Y, at.Z}})
+		m.trace.Add(trace.Record{Kind: trace.KindSound, What: "sound", Name: name, V: [3]float32{at.X, at.Y, at.Z}})
 	}
 }
 

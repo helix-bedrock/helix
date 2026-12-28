@@ -29,11 +29,11 @@ import (
 const (
 	// tradeWindowType is UpdateTrade's window type.
 	tradeWindowType = 15
-	// tradeOpenSound is the level sound the villager plays when the window opens (121), and
+	// tradeOpenSound is the level sound the villager plays when the window opens, and
 	// tradeSound / tradeSoundAlone the one after a trade, with and without a trading player.
-	tradeOpenSound  = 121
-	tradeSound      = 122
-	tradeSoundAlone = 124
+	tradeOpenSound  = packet.SoundEventHaggle
+	tradeSound      = packet.SoundEventHaggleYes
+	tradeSoundAlone = packet.SoundEventHaggleIdle
 	// tradeSlotA and tradeSlotB are the trade window's two ingredient slots in the UI.
 	tradeSlotA = 4
 	tradeSlotB = 5

@@ -145,7 +145,7 @@ func (a stateActions) Spawn(e state.SpawnEntry) {
 // entry. Runs: Apply.
 func (m *Mob) spawnEntry(e *state.SpawnEntry) {
 	if n := (resolver{m}).Sound(e.Sound); n != behavior.NoSound && m.hooks != nil {
-		m.hooks.Sound(m, n, m.bodyCentre())
+		m.hooks.Sound(m, SoundName(n), m.bodyCentre())
 	}
 	h, ok := m.hooks.(SpawnHooks)
 	if !ok {

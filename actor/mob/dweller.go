@@ -285,11 +285,9 @@ func (m *Mob) RainingAt(p behavior.Pos) bool {
 	return m.rt.Env.RainingAt(m.v.r, cube.Pos{int(p.X), int(p.Y), int(p.Z)})
 }
 
-// PlayWorkSound plays a job site's sound at the mob.
-func (m *Mob) PlayWorkSound(sound string) {
-	if n := (resolver{m}).Sound(sound); n != behavior.NoSound {
-		m.do(op{kind: opSound, n: int32(n), at: m.Eyes()}) //nolint:gosec // sound numbers are small
-	}
+// PlayWorkSound plays a job site's sound at p. The sounds of work have names only, no numbers.
+func (m *Mob) PlayWorkSound(sound string, p behavior.Vec3) {
+	m.do(op{kind: opSound, name: sound, at: p})
 }
 
 // InBlocks reports the mob's box in the shape of a block. Runs: once Ready gave it its region.

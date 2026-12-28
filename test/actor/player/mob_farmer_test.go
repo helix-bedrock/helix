@@ -12,6 +12,7 @@ import (
 	"github.com/helix-bedrock/helix/actor/player"
 	"github.com/helix-bedrock/helix/block/farm"
 	"github.com/helix-bedrock/helix/game/daytime"
+	"github.com/helix-bedrock/helix/game/village"
 	"github.com/helix-bedrock/helix/internal/playertest"
 	"github.com/helix-bedrock/helix/internal/regiontest"
 	"github.com/helix-bedrock/helix/internal/regtest"
@@ -175,5 +176,26 @@ func TestFarmerFillsComposter(t *testing.T) {
 		if !b.EmptyComposter(p) || level(r) != 0 {
 			t.Errorf("the full composter is at level %d after the farmer emptied it", level(r))
 		}
+	})
+}
+
+// TestFarmerWorksAfterClaim runs the event a claimed composter runs on a villager that is a farmer
+// already. It takes the farmer's work goals; the schedule it adds again has to give them back.
+func TestFarmerWorksAfterClaim(t *testing.T) {
+	t.Parallel()
+	w, o, soil := farmerAt(t, "", 0)
+	at := soil.Side(cube.FaceUp)
+	w.Run(func(r *world.Region) {
+		w.Set(t, r, at, blockname.Composter, map[string]any{statename.ComposterFillLevel: int32(8)})
+		b := playertest.Mob(o).Brain
+		b.Fire("minecraft:become_farmer")
+	})
+	job := behavior.POI{Pos: behavior.Pos{X: int32(at[0]), Y: int32(at[1]), Z: int32(at[2])}, Radius: 2} //nolint:gosec // a small world
+	w.Wait(t, func(r *world.Region) bool {
+		// The world has no beds and so no village, which takes the job site away again.
+		playertest.Mob(o).Brain.SetPOI(village.Job, job, true)
+		b, _ := r.Block(at, 0)
+		n, _ := w.Blocks.States(b)[statename.ComposterFillLevel].(int32)
+		return n == 0
 	})
 }

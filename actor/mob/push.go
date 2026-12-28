@@ -228,7 +228,7 @@ func (pushWorld) Push(a, _ behavior.Actor, v behavior.Vec3) {
 
 func (w pushWorld) PlaySound(a behavior.Actor, event int, p behavior.Vec3) {
 	if o := mobOf(a); o != nil && o.hooks != nil {
-		o.hooks.Sound(o, event, p)
+		o.hooks.Sound(o, SoundName(event), p)
 	}
 }
 

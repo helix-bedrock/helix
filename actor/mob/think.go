@@ -214,9 +214,13 @@ func (m *Mob) run(o op) {
 	}
 	switch o.kind {
 	case opSound:
-		m.traceSound(int(o.n), o.at)
+		name := o.name
+		if name == "" {
+			name = SoundName(int(o.n))
+		}
+		m.traceSound(name, o.at)
 		if m.hooks != nil {
-			m.hooks.Sound(m, int(o.n), o.at)
+			m.hooks.Sound(m, name, o.at)
 		}
 	case opSwing:
 		m.traceOp(&o, "swing", true)
