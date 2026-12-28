@@ -482,18 +482,12 @@ func (f *Furnace) Window() FurnaceWindow {
 
 // All calls send with every value and its key, for a player who just opened the window.
 func (w FurnaceWindow) All(send func(key, value int32)) {
-	for i, v := range w {
-		send(furnaceWindowKeys[i], v)
-	}
+	sendAllData(furnaceWindowKeys[:], w[:], send)
 }
 
 // Since calls send with the values that are not as in was, each with its key.
 func (w FurnaceWindow) Since(was FurnaceWindow, send func(key, value int32)) {
-	for i, v := range w {
-		if v != was[i] {
-			send(furnaceWindowKeys[i], v)
-		}
-	}
+	sendNewData(furnaceWindowKeys[:], was[:], w[:], send)
 }
 
 // FurnaceSlotFrom is BDS's rule for where a hopper or dropper puts an item: from above in the
@@ -522,4 +516,21 @@ func RoundExperience(v float32) int32 {
 		whole++
 	}
 	return whole
+}
+
+// sendAllData calls send with every value of a window and its key, for a player who just opened
+// it. keys has a key for each value.
+func sendAllData(keys, values []int32, send func(key, value int32)) {
+	for i, v := range values {
+		send(keys[i], v)
+	}
+}
+
+// sendNewData calls send with the values of a window that are not as in was, each with its key.
+func sendNewData(keys, was, values []int32, send func(key, value int32)) {
+	for i, v := range values {
+		if v != was[i] {
+			send(keys[i], v)
+		}
+	}
 }

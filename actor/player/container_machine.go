@@ -82,7 +82,7 @@ func (s *Host) loadMachine(pos cube.Pos, saved map[string]any, spec *machineSpec
 	c.hopper.Load(c.saved)
 	c.crafter.Load(c.saved)
 	if c.brewing != nil {
-		c.brewing.load(saved)
+		c.brewing.Load(c.saved)
 	}
 	dropReadTags(c.saved, nbtkey.Items)
 	return c

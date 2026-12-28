@@ -67,7 +67,9 @@ func (s *Host) newMachine(pos cube.Pos, spec *machineSpec) *Chest {
 		c.furnace = f
 	}
 	if spec.brewing {
-		c.brewing = &BrewingStand{c: c}
+		b := &BrewingStand{c: c}
+		b.BrewingStand = container.NewBrewingStand((*brewingSide)(b))
+		c.brewing = b
 	}
 	return c
 }

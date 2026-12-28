@@ -8,6 +8,7 @@ import (
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/itemname"
+	"github.com/helix-bedrock/helix/game/container"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
@@ -168,14 +169,14 @@ func TestViewersSeeTheSame(t *testing.T) {
 					did = "open boat"
 				case rng.IntN(20) == 0:
 					// Brewing uses items up, so the count starts again.
-					for range rng.IntN(2 * brewTicks) {
+					for range rng.IntN(2 * container.BrewTicks) {
 						stand.tickBrewing(r, stand.pos)
-						brewed = brewed || stand.items[brewBottleA].Meta != 0
+						brewed = brewed || stand.items[container.BrewBottleA].Meta != 0
 					}
 					was = total()
 					did = "brew"
 				case rng.IntN(60) == 0:
-					for slot, s := range [...]ItemStack{brewIngredient: {Name: blockname.NetherWart, Count: 9}, brewBottleA: {Name: itemname.Potion, Count: 1}, brewFuel: {Name: itemname.BlazePowder, Count: 3}} {
+					for slot, s := range [...]ItemStack{container.BrewIngredient: {Name: blockname.NetherWart, Count: 9}, container.BrewBottleA: {Name: itemname.Potion, Count: 1}, container.BrewFuel: {Name: itemname.BlazePowder, Count: 3}} {
 						if !s.Empty() {
 							s.NetID = p.s.nextStackID()
 							stand.Inventory(r).SetItem(slot, s)

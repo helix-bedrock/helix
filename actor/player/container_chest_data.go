@@ -354,7 +354,7 @@ func (c *Chest) SaveData(pos cube.Pos) map[string]any {
 			c.furnace.Save(m)
 		}
 		if c.brewing != nil {
-			c.brewing.save(m)
+			c.brewing.Save(m)
 		}
 	}
 	return m

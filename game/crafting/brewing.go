@@ -103,7 +103,7 @@ func (t *Table) HasBrew(in, reagent BrewItem) bool {
 }
 
 // BrewIngredient matches BDS as far as the recipes say: the reagent of
-// any mix. BDS also takes pufferfish whatever the recipes are; the player package adds that.
+// any mix. BDS also takes pufferfish whatever the recipes are; container.IsBrewIngredient adds that.
 func (t *Table) BrewIngredient(it BrewItem) bool {
 	b := t.brew()
 	for _, r := range b.containers {
