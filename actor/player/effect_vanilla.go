@@ -362,7 +362,14 @@ func instantHealth(p *Player, amplifier int32, scale float32) {
 func instantDamage(p *Player, amplifier int32, scale float32) {
 	src := p.effectBy
 	src.Cause, src.Potion = DamageMagic, true
-	p.TakeDamage(instantAmount(instantDamageBase, amplifier, scale), src)
+	amount := instantAmount(instantDamageBase, amplifier, scale)
+	if !p.TakeDamage(amount, src) || src.By == nil || src.By.gone {
+		return
+	}
+	// A mob's harm knocks back from the mob, as its melee does.
+	if r := p.entity.Region(); r != nil {
+		src.By.knockPlayer(r, p, amount)
+	}
 }
 
 // saturationApply is BDS's Saturation: hunger goes up by the level, up to its maximum.

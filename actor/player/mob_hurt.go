@@ -245,22 +245,27 @@ func (m *Mob) hitPlayerCause(r *world.Region, p *Player, damage float32, cause D
 		return false
 	}
 	p.hurtByMob(m.m.ID())
-	if knock && !p.dead() {
-		feet := p.feet()
-		away := feet.Sub(m.entity.Position())
-		resist, ok := p.knockbackLeft()
-		if !ok {
-			return true
-		}
-		resist *= p.Tuning(TuneKnockbackTakenScale)
-		def := hitPush{push: p.Tuning(TuneKnockbackPush), lift: p.Tuning(TuneKnockbackLift), liftCap: p.Tuning(TuneKnockbackCap), retain: p.Tuning(TuneKnockbackRetain)}
-		k := m.hitKnockback(r, behavior.ID(p.entity.UniqueID()), feet, playerHeight, damage, def)
-		vel := knockbackOf(p.move.velocity, away[0], away[2], k.push*resist, k.lift*resist, k.retain, p.Tuning(TuneKnockbackLiftScale), k.liftCap)
-		p.move.velocity = vel
-		p.send(&packet.SetActorMotion{EntityRuntimeID: p.runtimeID, Velocity: vel, Tick: p.entity.Tick()})
-		p.flush()
+	if knock {
+		m.knockPlayer(r, p, damage)
 	}
 	return true
+}
+
+// knockPlayer knocks a player the mob hurt by damage back from it.
+func (m *Mob) knockPlayer(r *world.Region, p *Player, damage float32) {
+	resist, ok := p.knockbackLeft()
+	if p.dead() || !ok {
+		return
+	}
+	feet := p.feet()
+	away := feet.Sub(m.entity.Position())
+	resist *= p.Tuning(TuneKnockbackTakenScale)
+	def := hitPush{push: p.Tuning(TuneKnockbackPush), lift: p.Tuning(TuneKnockbackLift), liftCap: p.Tuning(TuneKnockbackCap), retain: p.Tuning(TuneKnockbackRetain)}
+	k := m.hitKnockback(r, behavior.ID(p.entity.UniqueID()), feet, playerHeight, damage, def)
+	vel := knockbackOf(p.move.velocity, away[0], away[2], k.push*resist, k.lift*resist, k.retain, p.Tuning(TuneKnockbackLiftScale), k.liftCap)
+	p.move.velocity = vel
+	p.send(&packet.SetActorMotion{EntityRuntimeID: p.runtimeID, Velocity: vel, Tick: p.entity.Tick()})
+	p.flush()
 }
 
 // attackMob is the mob's melee hit on another mob (a zombie on a villager): its attack
