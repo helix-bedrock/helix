@@ -51,6 +51,9 @@ func (m *Mob) Respond(r definition.Response, _ definition.Tester) {
 	case responseDropItem:
 		m.respondDropItem(r)
 		return
+	case responseStopMovement:
+		m.respondStopMovement(r)
+		return
 	}
 	m.rt.Log.Debug("mob event response not run", "type", m.typ, "response", r.Name)
 }

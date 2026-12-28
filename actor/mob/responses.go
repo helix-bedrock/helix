@@ -22,6 +22,29 @@ const (
 // a sheared sulfur cube drops its block.
 const responseDropItem = "drop_item"
 
+// responseStopMovement is the event response that takes a mob's motion, as a happy ghast's does when a player
+// steps on it.
+const responseStopMovement = "stop_movement"
+
+// respondStopMovement runs stop_movement: level and up and down each stop unless the JSON says no.
+func (m *Mob) respondStopMovement(r definition.Response) {
+	j := struct {
+		Horizontal bool `json:"stop_horizontal_movement"`
+		Vertical   bool `json:"stop_vertical_movement"`
+	}{Horizontal: true, Vertical: true}
+	if len(r.Data) > 0 && json.Unmarshal(r.Data, &j) != nil {
+		return
+	}
+	v := m.Velocity()
+	if j.Horizontal {
+		v.X, v.Z = 0, 0
+	}
+	if j.Vertical {
+		v.Y = 0
+	}
+	m.SetVelocity(v)
+}
+
 // The numbers of an item a mob drops in front of it, those of a player's drop: it starts
 // dropBelow under the mob's position, at dropForward blocks per tick the way it looks, off by
 // up to dropScatter to any side.
