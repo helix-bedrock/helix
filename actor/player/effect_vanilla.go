@@ -3,6 +3,8 @@ package player
 import (
 	"math"
 
+	"github.com/helix-bedrock/helix/game/effect"
+
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/entity/attribute"
 	"github.com/helix-bedrock/helix/actor/mob"
@@ -112,44 +114,44 @@ const (
 
 // Vanilla effect IDs (BDS 1.26.60's initEffects).
 const (
-	EffectSpeed               int32 = 1
-	EffectSlowness            int32 = 2
-	EffectHaste               int32 = 3
-	EffectMiningFatigue       int32 = 4
-	EffectStrength            int32 = 5
-	EffectInstantHealth       int32 = 6
-	EffectInstantDamage       int32 = 7
-	EffectJumpBoost           int32 = 8
-	EffectNausea              int32 = 9
-	EffectRegeneration        int32 = 10
-	EffectResistance          int32 = 11
-	EffectFireResistance      int32 = 12
-	EffectWaterBreathing      int32 = 13
-	EffectInvisibility        int32 = 14
-	EffectBlindness           int32 = 15
-	EffectNightVision         int32 = 16
-	EffectHunger              int32 = 17
-	EffectWeakness            int32 = 18
-	EffectPoison              int32 = 19
-	EffectWither              int32 = 20
-	EffectHealthBoost         int32 = 21
-	EffectAbsorption          int32 = 22
-	EffectSaturation          int32 = 23
-	EffectLevitation          int32 = 24
-	EffectFatalPoison         int32 = 25
-	EffectConduitPower        int32 = 26
-	EffectSlowFalling         int32 = 27
-	EffectBadOmen             int32 = 28
-	EffectVillageHero         int32 = 29
-	EffectDarkness            int32 = 30
-	EffectTrialOmen           int32 = 31
-	EffectWindCharged         int32 = 32
-	EffectWeaving             int32 = 33
-	EffectOozing              int32 = 34
-	EffectInfested            int32 = 35
-	EffectRaidOmen            int32 = 36
-	EffectBreathOfTheNautilus int32 = 37
-	EffectFreezing            int32 = 38
+	EffectSpeed               = effect.Speed
+	EffectSlowness            = effect.Slowness
+	EffectHaste               = effect.Haste
+	EffectMiningFatigue       = effect.MiningFatigue
+	EffectStrength            = effect.Strength
+	EffectInstantHealth       = effect.InstantHealth
+	EffectInstantDamage       = effect.InstantDamage
+	EffectJumpBoost           = effect.JumpBoost
+	EffectNausea              = effect.Nausea
+	EffectRegeneration        = effect.Regeneration
+	EffectResistance          = effect.Resistance
+	EffectFireResistance      = effect.FireResistance
+	EffectWaterBreathing      = effect.WaterBreathing
+	EffectInvisibility        = effect.Invisibility
+	EffectBlindness           = effect.Blindness
+	EffectNightVision         = effect.NightVision
+	EffectHunger              = effect.Hunger
+	EffectWeakness            = effect.Weakness
+	EffectPoison              = effect.Poison
+	EffectWither              = effect.Wither
+	EffectHealthBoost         = effect.HealthBoost
+	EffectAbsorption          = effect.Absorption
+	EffectSaturation          = effect.Saturation
+	EffectLevitation          = effect.Levitation
+	EffectFatalPoison         = effect.FatalPoison
+	EffectConduitPower        = effect.ConduitPower
+	EffectSlowFalling         = effect.SlowFalling
+	EffectBadOmen             = effect.BadOmen
+	EffectVillageHero         = effect.VillageHero
+	EffectDarkness            = effect.Darkness
+	EffectTrialOmen           = effect.TrialOmen
+	EffectWindCharged         = effect.WindCharged
+	EffectWeaving             = effect.Weaving
+	EffectOozing              = effect.Oozing
+	EffectInfested            = effect.Infested
+	EffectRaidOmen            = effect.RaidOmen
+	EffectBreathOfTheNautilus = effect.BreathOfTheNautilus
+	EffectFreezing            = effect.Freezing
 )
 
 // The UUIDs of BDS's effect modifiers (helix-memory research note attributes-modifiers).

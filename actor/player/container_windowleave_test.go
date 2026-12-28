@@ -30,7 +30,7 @@ var stationScenes = []stationScene{
 	{ContainerLoom, "minecraft:loom", protocol.ContainerTypeLoom, protocol.ContainerLoomInput, loomBannerSlot},
 	{ContainerStonecutter, "minecraft:stonecutter_block", protocol.ContainerTypeStonecutter, protocol.ContainerStonecutterInput, stonecutterSlot},
 	{ContainerCartography, "minecraft:cartography_table", protocol.ContainerTypeCartography, protocol.ContainerCartographyInput, cartographyInputSlot},
-	{ContainerBeacon, "minecraft:beacon", protocol.ContainerTypeBeacon, protocol.ContainerBeaconPayment, beaconPaymentSlot},
+	{ContainerBeacon, "minecraft:beacon", protocol.ContainerTypeBeacon, protocol.ContainerBeaconPayment, container.BeaconPayment},
 }
 
 // open places the block at at and opens its screen with a diamond in the slot.

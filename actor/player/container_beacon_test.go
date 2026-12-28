@@ -3,11 +3,19 @@ package player
 import (
 	"testing"
 
+	"github.com/helix-bedrock/helix/game/container"
+
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/world/cube"
 )
+
+// chosen is a beacon's primary effect.
+func chosen(b *Beacon) int32 {
+	primary, _ := b.Effects()
+	return primary
+}
 
 // TestBeaconPaymentUsedUp pays a beacon as its screen does, and with the payment taken back
 // in the same request, which must change nothing.
@@ -17,7 +25,8 @@ func TestBeaconPaymentUsedUp(t *testing.T) {
 	p.flush = func() {}
 	at := cube.Pos{4, 0, 4}
 	runIn(t, d, func(r *world.Region) {
-		b := &Beacon{s: p.s, levels: beaconLayers}
+		b := &Beacon{s: p.s}
+		b.SetLevels(container.BeaconLayers)
 		if !r.SetBlockEntity(at, b) {
 			t.Error("no beacon")
 			return
@@ -25,8 +34,8 @@ func TestBeaconPaymentUsedUp(t *testing.T) {
 		p.window.open, p.window.kind, p.window.pos = true, ContainerBeacon, at
 		pay := func(useUp bool) uint8 {
 			ingot := p.s.freshStack(ItemStack{Name: "minecraft:iron_ingot", Count: 1})
-			p.inventory.ui[beaconPaymentSlot] = ingot
-			from := slotInfo(protocol.ContainerBeaconPayment, beaconPaymentSlot, ingot.NetID)
+			p.inventory.ui[container.BeaconPayment] = ingot
+			from := slotInfo(protocol.ContainerBeaconPayment, container.BeaconPayment, ingot.NetID)
 			var after protocol.StackRequestAction
 			if useUp {
 				after = &protocol.ConsumeStackRequestAction{DestroyStackRequestAction: protocol.DestroyStackRequestAction{Count: 1, Source: from}}
@@ -36,14 +45,14 @@ func TestBeaconPaymentUsedUp(t *testing.T) {
 				after = take
 			}
 			return p.stackRequest(protocol.ItemStackRequest{RequestID: 1, Actions: []protocol.StackRequestAction{
-				&protocol.BeaconPaymentStackRequestAction{PrimaryEffect: 1}, after,
+				&protocol.BeaconPaymentStackRequestAction{PrimaryEffect: EffectSpeed}, after,
 			}}).Status
 		}
-		if s := pay(false); s == protocol.ItemStackResponseStatusOK || b.primary != 0 || p.inventory.ui[beaconPaymentSlot].Empty() {
-			t.Errorf("payment taken back: status %d, effect %d", s, b.primary)
+		if s := pay(false); s == protocol.ItemStackResponseStatusOK || chosen(b) != 0 || p.inventory.ui[container.BeaconPayment].Empty() {
+			t.Errorf("payment taken back: status %d, effect %d", s, chosen(b))
 		}
-		if s := pay(true); s != protocol.ItemStackResponseStatusOK || b.primary != 1 || !p.inventory.ui[beaconPaymentSlot].Empty() {
-			t.Errorf("payment used up: status %d, effect %d", s, b.primary)
+		if s := pay(true); s != protocol.ItemStackResponseStatusOK || chosen(b) != EffectSpeed || !p.inventory.ui[container.BeaconPayment].Empty() {
+			t.Errorf("payment used up: status %d, effect %d", s, chosen(b))
 		}
 	})
 }
@@ -54,14 +63,16 @@ func TestBeaconLeavesSpectatorsOut(t *testing.T) {
 	p, d := apiWorldOf(t, func(*Setup) {}, true)
 	p.flush = func() {}
 	runIn(t, d, func(r *world.Region) {
-		b := &Beacon{s: p.s, primary: beaconTiers[0][0], levels: 1}
+		b := &Beacon{s: p.s}
+		b.SetLevels(1)
+		b.Choose(EffectSpeed, 0)
 		for mode, want := range map[int32]bool{
 			GameModeSurvival: true, GameModeCreative: true, GameModeAdventure: true, GameModeSpectator: false,
 		} {
 			p.gameMode = mode
 			p.ClearEffects()
 			b.applyEffects(r, cube.Pos{4, 0, 4})
-			if _, got := p.Effect(b.primary); got != want {
+			if _, got := p.Effect(chosen(b)); got != want {
 				t.Errorf("game mode %d has the effect: %v, want %v", mode, got, want)
 			}
 		}

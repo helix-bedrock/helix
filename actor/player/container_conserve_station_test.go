@@ -236,7 +236,7 @@ func TestStationsConserve(t *testing.T) {
 		protocol.ContainerEnchantingInput, protocol.ContainerEnchantingMaterial, protocol.ContainerTradeTwoIngredientOne, protocol.ContainerTradeTwoIngredientTwo, protocol.ContainerCraftingInput,
 		protocol.ContainerStonecutterInput, protocol.ContainerBeaconPayment}
 	slots := []byte{container.AnvilFirst, container.AnvilSecond, container.GrindstoneFirst, container.GrindstoneSecond, 51, 52, 53, loomBannerSlot, loomDyeSlot, loomMaterialSlot,
-		cartographyInputSlot, cartographyAdditionalSlot, enchantInputSlot, enchantLapisSlot, tradeSlotA, tradeSlotB, 35, stonecutterSlot, beaconPaymentSlot}
+		cartographyInputSlot, cartographyAdditionalSlot, enchantInputSlot, enchantLapisSlot, tradeSlotA, tradeSlotB, 35, stonecutterSlot, container.BeaconPayment}
 	p.s.rules().DoTileDrops = false
 	did, crafts := map[string]int{}, 0
 	for seed := range conserveSeeds {

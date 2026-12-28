@@ -303,7 +303,7 @@ func (w *windowState) holds(containerID, slot byte) bool {
 	case protocol.ContainerTradeTwoIngredientTwo:
 		return kind == ContainerTrade && slot == tradeSlotB
 	case protocol.ContainerBeaconPayment:
-		return kind == ContainerBeacon && slot == beaconPaymentSlot
+		return kind == ContainerBeacon && slot == container.BeaconPayment
 	}
 	return false
 }
