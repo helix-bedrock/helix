@@ -116,7 +116,7 @@ func (s *Host) BlowEndCrystal(r *world.Region, id int64, at mgl32.Vec3) {
 	c.setBeam(nil)
 	c.gone = true
 	x := NewExplosion(c.entity.Position(), respawnCrystalPower)
-	x.Source, x.Cause, x.Kind, x.BreaksBlocks = c.entity, DamageEntityExplosion, ExplosionEndCrystal, false
+	x.Source, x.Cause, x.Kind, x.BreaksBlocks = c.entity, DamageBlockExplosion, ExplosionEndCrystal, false
 	s.Explode(r, x)
 	c.entity.Remove()
 }

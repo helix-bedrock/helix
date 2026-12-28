@@ -162,7 +162,7 @@ func (c *EndCrystal) tick(e *world.Entity) {
 func (c *EndCrystal) explode(r *world.Region, e *world.Entity) {
 	c.gone = true
 	x := NewExplosion(e.Position(), crystalPower)
-	x.Source, x.Attacker, x.Cause, x.Kind = e, c.attacker, DamageEntityExplosion, ExplosionEndCrystal
+	x.Source, x.Attacker, x.Cause, x.Kind = e, c.attacker, DamageBlockExplosion, ExplosionEndCrystal
 	x.BreaksBlocks = c.s.rules().MobGriefing
 	c.s.Explode(r, x)
 	e.Remove()
