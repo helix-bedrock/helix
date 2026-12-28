@@ -550,7 +550,7 @@ func (m *Mob) soundNamed(name string, at behavior.Vec3) {
 	if name == "" || m.entity == nil || m.entity.Region() == nil {
 		return
 	}
-	m.entity.Send(soundEvent{name: name, pos: mglVec(at), extra: -1, entity: m.m.Type(), actor: m.entity.UniqueID()}.packet())
+	m.entity.Send(soundEvent{name: name, pos: mglVec(at), extra: -1, entity: m.m.Type(), actor: m.entity.UniqueID(), baby: m.m.Baby()}.packet())
 }
 
 // Splash implements mob.SplashHooks: the splash sound of the mob getting into water, with
