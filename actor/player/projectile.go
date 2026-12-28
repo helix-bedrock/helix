@@ -217,7 +217,9 @@ type Projectile struct {
 	// made and visible at the end of its second tick.
 	ticked, shown bool
 
-	gone  bool
+	gone bool
+	// saved is the save it was read from, kept so what Helix does not read is written back;
+	// nil for one thrown or shot since it was last loaded.
 	saved map[string]any
 	found []*world.Entity
 }

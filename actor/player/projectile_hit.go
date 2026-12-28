@@ -275,10 +275,11 @@ func (p *Player) projectileKnockback(away, flight mgl32.Vec3, k hitPush, punch f
 
 // teleportOwner moves who threw it to where it landed, with BDS's fall damage. BDS finds the
 // thrower anywhere in the pearl's dimension, however far: one in another region by now is
-// moved at its own next tick.
+// moved at its own next tick. One read from a save (after a restart, or its chunk was
+// unloaded since) moves nobody, as on BDS, even with its thrower online.
 func (t *Projectile) teleportOwner(r *world.Region, at mgl32.Vec3) {
 	p := t.owner
-	if p == nil || p.dead() || p.entity == nil {
+	if p == nil || p.dead() || p.entity == nil || t.saved != nil {
 		return
 	}
 	if p.entity.Region() == r {

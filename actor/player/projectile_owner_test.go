@@ -160,3 +160,30 @@ func TestMobArrowDamageByDifficulty(t *testing.T) {
 		}
 	}
 }
+
+// TestLoadedPearlMovesNobody checks a pearl moves its thrower where it lands, and that one saved and loaded since
+// (a restart, or its chunk unloaded and loaded again) moves nobody, its thrower online, as on BDS.
+func TestLoadedPearlMovesNobody(t *testing.T) {
+	t.Parallel()
+	p, d := ownerWorld(t)
+	onRegion(d, func(r *world.Region) {
+		spec, _ := p.s.projectileSpec(entityname.EnderPearl, "")
+		start := p.entity.Position()
+		shot := p.s.SpawnProjectile(r.Dimension(), spec, start, mgl32.Vec3{0, -1, 0}, spec.Power, p)
+		back := reloaded(t, r, shot, world.BlockAt(start))
+		back.findOwner(r)
+		if back.owner != p {
+			t.Fatal("the loaded pearl does not know its thrower")
+		}
+		back.teleportOwner(r, start.Add(mgl32.Vec3{3, 0, 0}))
+		if got := p.entity.Position(); got != start {
+			t.Errorf("a loaded pearl moved its thrower to %v", got)
+		}
+		fresh := p.s.SpawnProjectile(r.Dimension(), spec, start, mgl32.Vec3{0, -1, 0}, spec.Power, p)
+		to := start.Add(mgl32.Vec3{3, 0, 0})
+		fresh.teleportOwner(r, to)
+		if got := p.entity.Position(); got == start {
+			t.Errorf("a thrown pearl left its thrower at %v, want near %v", got, to)
+		}
+	})
+}
