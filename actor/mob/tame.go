@@ -7,6 +7,8 @@ import (
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/entity/componentname"
 	"github.com/helix-bedrock/entity/state"
+	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix/actor/mob/horse"
 	"github.com/helix-bedrock/helix/game/item"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
@@ -122,6 +124,7 @@ func (m *Mob) ToggleSit(player behavior.Actor) bool {
 const (
 	flagStanding   = protocol.EntityDataFlagStanding
 	dataHorseFlags = protocol.EntityDataKeyHorseFlags
+	horseFlagGraze = 32
 	horseFlagMad   = 128
 	madTicks       = 30
 )
@@ -192,11 +195,25 @@ func (m *Mob) standTick() {
 	}
 }
 
+// horseThink is a horse's own AI step: it heals now and then, and grazes where it stands on grass.
+func (m *Mob) horseThink() {
+	if m.Dead() || m.v.r == nil {
+		return
+	}
+	if horse.Heals(m.v.rnd) {
+		m.hp.SetValue(min(m.hp.Value()+horse.Heal, m.hp.Max()))
+	}
+	below := blockOf(m.body.Pos)
+	below.Y--
+	may := len(m.Riders()) == 0 && m.rt.Blocks.reg.Name(m.v.block(below, 0)) == blockname.GrassBlock
+	m.setHorseFlags(horseFlagGraze, m.graze.Tick(m.v.rnd, may, m.nv != nil && !m.nv.Done()))
+}
+
 // setHorseFlags sets or clears bits of actor data 16, the horse flags.
-func (m *Mob) setHorseFlags(bits int32, on bool) {
-	var cur int32
+func (m *Mob) setHorseFlags(bits int64, on bool) {
+	var cur int64
 	for _, d := range m.data {
-		if v, ok := d.Value.(int32); ok && d.Key == dataHorseFlags {
+		if v, ok := d.Value.(int64); ok && d.Key == dataHorseFlags {
 			cur = v
 		}
 	}

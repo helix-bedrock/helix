@@ -8,6 +8,7 @@
 package horse
 
 import (
+	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/entity/state"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/world/nbtkey"
@@ -91,3 +92,35 @@ func Equipment(equip []state.EquipSlot, named func(d string) string) map[string]
 	}
 	return map[string]any{keySlots: slots}
 }
+
+// The odds a tick of a horse starting to graze and of one healing by Heal, and the longest graze in
+// ticks.
+const (
+	grazeOdds = 300
+	healOdds  = 900
+	grazeLong = 50
+	// Heal is the health a horse gets back at a time.
+	Heal = 1
+)
+
+// Graze is a horse's own grazing: now and then it lowers its head to the grass it stands on. It eats
+// nothing.
+type Graze struct{ ticks uint8 }
+
+// Tick runs one tick of a horse that may start to graze, being on grass with no rider, or that walks
+// somewhere, which ends it. It reports whether the horse grazes now.
+func (g *Graze) Tick(rnd behavior.Random, may, walks bool) bool {
+	if g.ticks == 0 {
+		if !may || rnd.NextInt(grazeOdds) != 0 {
+			return false
+		}
+	}
+	g.ticks++
+	if walks || g.ticks > grazeLong {
+		g.ticks = 0
+	}
+	return g.ticks > 0
+}
+
+// Heals draws whether a horse heals this tick.
+func Heals(rnd behavior.Random) bool { return rnd.NextInt(healOdds) == 0 }

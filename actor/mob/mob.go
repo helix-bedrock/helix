@@ -31,6 +31,7 @@ import (
 	"github.com/helix-bedrock/helix/actor/mob/blaze"
 	"github.com/helix-bedrock/helix/actor/mob/camel"
 	"github.com/helix-bedrock/helix/actor/mob/creeper"
+	"github.com/helix-bedrock/helix/actor/mob/horse"
 	"github.com/helix-bedrock/helix/actor/mob/molang"
 	"github.com/helix-bedrock/helix/actor/mob/npc"
 	"github.com/helix-bedrock/helix/actor/mob/panda"
@@ -216,6 +217,8 @@ type Mob struct {
 	hurtSwallowed bool
 	// inWall is how long its breathing point has been in a block.
 	inWall WallTime
+	// graze is a horse's grazing.
+	graze horse.Graze
 	// playerHitTime counts down from playerHitTicks after a player hurt the mob: Molang's
 	// query.last_hit_by_player.
 	playerHitTime int32
