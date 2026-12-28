@@ -48,8 +48,8 @@ type shieldState struct {
 	// swing is the ticks of the arm swing so far; swinging while it runs.
 	swing    int32
 	swinging bool
-	// The actor flags: up, going up or down, blocked a hit, and broke blocking it.
-	blocking, transition, blocked, broke bool
+	// The actor flags: up, going up or down, blocked a hit, and wore blocking it.
+	blocking, transition, blocked, worn bool
 }
 
 // PlayerBlockEvent fires when a player's shield is about to stop a hit. Cancel lets
@@ -118,7 +118,7 @@ func (p *Player) tickShield() {
 		sh.cooldown--
 	}
 	p.tickSwing()
-	sh.blocked, sh.broke = false, false
+	sh.blocked, sh.worn = false, false
 	held := p.heldShield()
 	if held != nil {
 		sh.transition = sh.raisedAt != sh.seenAt
@@ -206,7 +206,7 @@ func (p *Player) shieldFlags() int64 {
 	if sh.blocked {
 		f |= 1 << (protocol.EntityDataFlagBlockedUsingShield - flagsPerSet)
 	}
-	if sh.broke {
+	if sh.worn {
 		f |= 1 << (protocol.EntityDataFlagBlockedUsingDamagedShield - flagsPerSet)
 	}
 	return f
@@ -216,7 +216,7 @@ func (p *Player) shieldFlags() int64 {
 func (p *Player) lowerShield() {
 	before := p.shieldFlags()
 	sh := &p.shield
-	sh.blocking, sh.transition, sh.blocked, sh.broke = false, false, false, false
+	sh.blocking, sh.transition, sh.blocked, sh.worn = false, false, false, false
 	sh.raisedAt, sh.seenAt, sh.raisedID, sh.swing, sh.swinging = 0, 0, 0, 0, false
 	if before != 0 {
 		p.sendShieldFlags()
@@ -294,7 +294,7 @@ func vanillaShieldBlock(p *Player, damage float32, src DamageSource) bool {
 	if s := p.heldShield(); s != nil && !p.creative() {
 		offhand := s == &p.inventory.offhand[0]
 		changed, broke := p.wearStack(s, int32(math.Floor(float64(damage)))+1)
-		p.shield.broke = broke
+		p.shield.worn = changed || broke
 		if broke && !offhand {
 			playSound(r, at, soundEvent{name: packet.SoundEventBreak, pos: pos, extra: -1}, nil)
 		}
