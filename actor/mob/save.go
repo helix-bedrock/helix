@@ -76,8 +76,22 @@ func (m *Mob) Name(name string) bool {
 	if m.states.Nameable.Config().AlwaysShow {
 		m.SetNameVisible(true)
 	}
-	m.states.Nameable.Named(&m.stateEnv, name)
+	m.named(name)
 	return true
+}
+
+// SummonNamed names a mob a command makes: the name and its event, as Name, but the mob may still go
+// away. Its components must be read (Ready). Runs: the mob's region, outside its think.
+func (m *Mob) SummonNamed(name string) {
+	m.SetNameTag(name)
+	m.named(name)
+}
+
+// named fires the event the mob has for its new name (a vindicator called Johnny).
+func (m *Mob) named(name string) {
+	if m.states != nil && m.states.Nameable != nil {
+		m.states.Nameable.Named(&m.stateEnv, name)
+	}
 }
 
 // SetRotation puts back a saved yaw and pitch before the first tick.

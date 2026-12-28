@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/entity/componentname"
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/entityname"
 	"github.com/helix-bedrock/helix-data/itemname"
@@ -337,6 +338,31 @@ func TestSummonKnot(t *testing.T) {
 			if playertest.Loose(k).Step(r); !playertest.Loose(k).Gone() {
 				t.Error("the knot stayed when its fence went")
 			}
+		}
+	})
+}
+
+// TestSummonJohnny has a vindicator summoned as Johnny hunt what others leave alone, and one with another name not.
+func TestSummonJohnny(t *testing.T) {
+	t.Parallel()
+	w := summonWorld(t, nil)
+	w.Run(func(r *world.Region) {
+		targets := map[string]string{}
+		for i, name := range []string{"Johnny", "Jonny"} {
+			at := mgl32.Vec3{5 + float32(i), -50, 8}
+			if !w.Host.Summon(r, entityname.Vindicator, at, 0, "", name) {
+				t.Fatalf("no vindicator called %s", name)
+			}
+		}
+		for _, target := range w.HostIn.CommandSource(r, cube.Pos{1, -50, 8}).Targets(command.Selector{Kind: "e"}) {
+			if e, ok := target.(player.EntityTarget); ok {
+				if m, ok := e.Entity().Owner().(*player.Mob); ok {
+					targets[m.NameTag()] = string(playertest.Mob(m).Brain.GoalComponent(componentname.BehaviorNearestAttackableTarget))
+				}
+			}
+		}
+		if len(targets) != 2 || targets["Johnny"] == targets["Jonny"] {
+			t.Errorf("Johnny and Jonny look for the same targets: %v", targets)
 		}
 	})
 }

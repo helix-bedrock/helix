@@ -359,7 +359,7 @@ func (s *Host) SummonAt(t command.Target, typ, event, name string) (command.Targ
 	// Its components are read now, so seats can test its size and families.
 	o.m.Ready(r)
 	if name != "" {
-		o.m.SetNameTag(name)
+		o.m.SummonNamed(name)
 	}
 	if !o.spawnNow(r, SpawnCommand) {
 		return nil, false

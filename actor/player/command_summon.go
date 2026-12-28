@@ -52,13 +52,14 @@ func (s *Host) Summon(w world.Place, typ string, pos mgl32.Vec3, yaw float32, ev
 	if !ok {
 		return false
 	}
-	if name != "" {
-		o.m.SetNameTag(name)
-	}
 	at := world.BlockAt(pos)
 	// What another region decides later is not known here: the answer is then that of a mob that joins.
 	made := true
 	w.RunAt(chunkPosOf(at[0], at[2]), func(r *world.Region) {
+		if name != "" {
+			o.m.Ready(r)
+			o.m.SummonNamed(name)
+		}
 		if ok := o.spawn(r, SpawnCommand); r == w {
 			made = ok
 		}
