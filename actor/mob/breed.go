@@ -364,6 +364,11 @@ func (m *Mob) LeashInteract(player behavior.Actor, h state.Hand) (state.LeashAct
 		return a, false
 	}
 	m.states.Leashable.Run(&m.stateEnv, a, player)
+	name := packet.SoundEventLeadUnleash
+	if a == state.LeashAttach {
+		name = packet.SoundEventLeadLeash
+	}
+	m.do(op{kind: opBodySound, name: name})
 	return a, true
 }
 
@@ -387,22 +392,46 @@ func (m *Mob) LeashMaxDistance(holder behavior.Actor) float32 {
 // Leashable reports minecraft:leashable.
 func (m *Mob) Leashable() bool { return m.states != nil && m.states.Leashable != nil }
 
-// Unleash takes the leash off as BDS, dropping the lead when asked. Runs: the
+// What opDropLeash is told: the lead drops, and the leash broke by itself.
+const (
+	leashDrops = 1 << iota
+	leashBroke
+)
+
+// leashOff shows a leash that came off, and drops its lead.
+func (m *Mob) leashOff(how int32) {
+	if h, ok := m.hooks.(ActorEventDataHooks); ok {
+		h.ActorEventData(m, packet.ActorEventLeashDestroyed, int32(flagByte(how&leashBroke != 0)))
+	}
+	if m.hooks != nil {
+		m.hooks.LeashDropped(m, how&leashDrops != 0)
+	}
+}
+
+// DropLeash takes the leash off as BDS, dropping the lead when asked. Clients learn of it from an actor
+// event, which tells whether it broke; one that breaks with its lead is heard at the holder. Runs: the
 // mob's region.
-func (s stateMob) DropLeash(dropItem, _ bool) {
+func (s stateMob) DropLeash(dropItem, broke bool) {
 	if s.leashHolder == behavior.NoID {
 		return
 	}
+	h := s.leashActor()
 	s.SetLeashHolder(behavior.NoID)
 	n := int32(0)
 	if dropItem {
-		n = 1
+		n |= leashDrops
+	}
+	if broke {
+		n |= leashBroke
 	}
 	s.do(op{kind: opDropLeash, n: n})
+	if broke && dropItem && h != nil {
+		s.playSoundNamed(packet.SoundEventLeadBreak, boxCentre(h.Box()))
+	}
 }
 
 // Unleash drops the mob's leash, the lead with it when dropLead is set.
-func (m *Mob) Unleash(dropLead bool) { stateMob{m}.DropLeash(dropLead, true) }
+func (m *Mob) Unleash(dropLead bool) { stateMob{m}.DropLeash(dropLead, false) }
 
 func (s stateMob) LeashHolder() behavior.ID      { return s.leashHolder }
 func (s stateMob) SetLeashHolder(id behavior.ID) { s.Mob.SetLeashHolder(id) }
@@ -413,9 +442,7 @@ func (m *Mob) Leash() (behavior.Vec3, float32, bool) {
 	if h == nil {
 		return behavior.Vec3{}, 0, false
 	}
-	b := h.Box()
-	c := behavior.Vec3{X: (b.Min.X + b.Max.X) / 2, Y: (b.Min.Y + b.Max.Y) / 2, Z: (b.Min.Z + b.Max.Z) / 2}
-	return c, m.LeashMaxDistance(h), true
+	return boxCentre(h.Box()), m.LeashMaxDistance(h), true
 }
 
 // LeashStretched reports the holder past the preset's hard distance.

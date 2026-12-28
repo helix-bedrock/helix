@@ -196,8 +196,10 @@ func (m *Mob) rideNewborn(c *Mob) {
 }
 
 // bodyCentre is attach point 1, the body: the middle of the mob's box.
-func (m *Mob) bodyCentre() behavior.Vec3 {
-	b := m.body.Box
+func (m *Mob) bodyCentre() behavior.Vec3 { return boxCentre(m.body.Box) }
+
+// boxCentre is the middle of a box.
+func boxCentre(b behavior.Box) behavior.Vec3 {
 	return behavior.Vec3{X: (b.Min.X + b.Max.X) / 2, Y: (b.Min.Y + b.Max.Y) / 2, Z: (b.Min.Z + b.Max.Z) / 2}
 }
 

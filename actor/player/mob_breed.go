@@ -10,6 +10,7 @@ import (
 	"github.com/helix-bedrock/helix/actor/mob"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
+	"github.com/helix-bedrock/protocol/packet"
 )
 
 // Breeding, feeding and leashes on the engine side: the mob package decides (breed.go),
@@ -141,6 +142,7 @@ func (m *Mob) dropLeashOnDeath(r *world.Region) {
 	if r == nil {
 		return
 	}
+	m.ActorEventData(m.m, packet.ActorEventLeashDestroyed, 0)
 	at := m.entity.Position()
 	k := m.s.knotByID(r, holder)
 	if k != nil {

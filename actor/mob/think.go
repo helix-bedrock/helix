@@ -297,9 +297,7 @@ func (m *Mob) run(o op) {
 	case opLovePartner, opLoveLeader, opWilling, opUseBreedFood, opSpawnBaby:
 		m.runLoveOp(&o)
 	case opDropLeash:
-		if m.hooks != nil {
-			m.hooks.LeashDropped(m, o.n != 0)
-		}
+		m.leashOff(o.n)
 	case opCarried:
 		if h, ok := m.hooks.(ShowHooks); ok {
 			h.Carried(m)
