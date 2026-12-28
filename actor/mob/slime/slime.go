@@ -31,6 +31,21 @@ const (
 	groupLarge  = "minecraft:slime_large"
 )
 
+// The client events a slime or magma cube sends in its actor data as it lands or leaves the
+// ground: the client squishes it and draws the land particles from them.
+const (
+	clientEventLanded byte = 1
+	clientEventJumped byte = 2
+)
+
+// ClientEvent is the client event of a landing, or of a jump when landed is false.
+func ClientEvent(landed bool) byte {
+	if landed {
+		return clientEventLanded
+	}
+	return clientEventJumped
+}
+
 // Squish is the level sound event it plays at its feet when it leaves the ground, or lands, with
 // the size it has; false for none. landSize is the size it must be above to be heard landing.
 func Squish(size, landSize int32, landed bool) (sound string, ok bool) {

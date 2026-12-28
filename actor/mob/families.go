@@ -102,11 +102,13 @@ func (m *Mob) BreakHorn() (aux int32, ok bool) {
 	return goat.HornKind(int64(m.id), m.screamer()), true
 }
 
-// slimeSounds plays the jump and land squish. Runs: move, after the body moved.
+// slimeSounds tells the client of the jump or landing, then plays its squish. Runs: move, after
+// the body moved.
 func (m *Mob) slimeSounds() {
 	if !m.class.slime || m.body.OnGround == m.wasOnGround {
 		return
 	}
+	m.setData(protocol.EntityDataKeyClientEvent, slime.ClientEvent(m.body.OnGround))
 	if sound, ok := slime.Squish(m.Variant(), m.class.landSize, m.body.OnGround); ok {
 		m.playSoundNamed(sound, m.body.Pos)
 	}
