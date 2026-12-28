@@ -521,24 +521,10 @@ func (e *SculkShrieker) respond(r *world.Region, pos cube.Pos) {
 	}
 }
 
-// wardenReplies are the warden's reply sounds by warning level.
-var wardenReplies = [...]string{
-	packet.SoundEventWardenNearbyClose, packet.SoundEventWardenNearbyCloser,
-	packet.SoundEventWardenNearbyClosest, packet.SoundEventListeningAngry,
-}
-
-// wardenReplySound is the warden's reply sound at a warning level, empty for none.
-func wardenReplySound(level int32) string {
-	if level <= 0 || int(level) > len(wardenReplies) {
-		return ""
-	}
-	return wardenReplies[level-1]
-}
-
 // wardenReply plays the reply sound of the level from a random place within 10 blocks, with the
 // shrieker as its data.
 func (s *Host) wardenReply(r *world.Region, pos cube.Pos, level int32) {
-	name := wardenReplySound(level)
+	name := sculk.WardenReply(level)
 	if name == "" {
 		return
 	}

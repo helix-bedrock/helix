@@ -695,3 +695,17 @@ func (w *WardenTracker) Save(saved map[string]any) {
 	saved[wardenCooldownTag] = w.Cooldown
 	saved[wardenDecreaseTag] = w.timer
 }
+
+// wardenReplies are the warden's reply sounds by warning level.
+var wardenReplies = [...]string{
+	packet.SoundEventWardenNearbyClose, packet.SoundEventWardenNearbyCloser,
+	packet.SoundEventWardenNearbyClosest, packet.SoundEventListeningAngry,
+}
+
+// WardenReply is the warden's reply sound at a warning level, empty for none.
+func WardenReply(level int32) string {
+	if level <= 0 || int(level) > len(wardenReplies) {
+		return ""
+	}
+	return wardenReplies[level-1]
+}
