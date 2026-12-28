@@ -216,7 +216,7 @@ func hitboxOf(e *world.Entity) (lo, hi, eye, look mgl32.Vec3, ok bool) {
 	case *FallingBlock:
 		lo, hi, ok = o.BuildBox()
 	case *FishingHook:
-		lo, hi = hookBox(e.Position())
+		lo, hi = o.box(e.Position())
 		ok = true
 	}
 	if !ok {

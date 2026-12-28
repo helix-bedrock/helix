@@ -21,10 +21,6 @@ import (
 // does) and its pull ([PullVelocity]).
 const (
 
-	// hookHalf and hookHeight are its box: reloadHardcoded sets 0.5 by 0.5,
-	// over the definition's 0.15.
-	hookHalf   = 0.25
-	hookHeight = 0.5
 	// hookWaterSlices is how many slices of its box the water share is counted in.
 	hookWaterSlices = 5
 
@@ -189,9 +185,10 @@ func (h *FishingHook) targetID() int64 {
 // spawnPackets show it to a player, with its angler as owner so the line is drawn. Not yet
 // compared with what BDS sends.
 func (h *FishingHook) spawnPackets(e *world.Entity) []packet.Packet {
+	spec, _ := h.s.projectileSpec(entityname.FishingHook, "")
 	meta := protocol.EntityMetadata{
-		protocol.EntityDataKeyFlags: h.flags(), protocol.EntityDataKeyWidth: float32(hookHalf * 2),
-		protocol.EntityDataKeyHeight: float32(hookHeight), protocol.EntityDataKeyScale: float32(1),
+		protocol.EntityDataKeyFlags: h.flags(), protocol.EntityDataKeyWidth: spec.Width,
+		protocol.EntityDataKeyHeight: spec.Height, protocol.EntityDataKeyScale: float32(1),
 		protocol.EntityDataKeyTarget: h.targetID(),
 	}
 	if h.owner != nil && h.owner.entity != nil {
@@ -324,7 +321,7 @@ func (h *FishingHook) fly(r *world.Region, from mgl32.Vec3) mgl32.Vec3 {
 	}
 	spec, _ := h.s.projectileSpec(entityname.FishingHook, "")
 	inertia := spec.Inertia
-	if h.s.inWater(r, from.Add(mgl32.Vec3{0, hookHeight / 2, 0})) {
+	if h.s.inWater(r, from.Add(mgl32.Vec3{0, spec.Height / 2, 0})) {
 		inertia = spec.LiquidInertia
 	}
 	h.vel = h.vel.Mul(inertia)
@@ -373,15 +370,17 @@ func (h *FishingHook) float(r *world.Region, pos mgl32.Vec3) bool {
 	return false
 }
 
-// box is its box at pos, its feet.
-func hookBox(pos mgl32.Vec3) (lo, hi mgl32.Vec3) {
-	return mgl32.Vec3{pos[0] - hookHalf, pos[1], pos[2] - hookHalf}, mgl32.Vec3{pos[0] + hookHalf, pos[1] + hookHeight, pos[2] + hookHalf}
+// box is its collision box from its definition, at pos, its feet.
+func (h *FishingHook) box(pos mgl32.Vec3) (lo, hi mgl32.Vec3) {
+	spec, _ := h.s.projectileSpec(entityname.FishingHook, "")
+	half := spec.Width / 2
+	return mgl32.Vec3{pos[0] - half, pos[1], pos[2] - half}, mgl32.Vec3{pos[0] + half, pos[1] + spec.Height, pos[2] + half}
 }
 
 // waterShare is _getWaterPercentage: of hookWaterSlices slices of its box from
 // the bottom, the share that touch water.
 func (h *FishingHook) waterShare(r *world.Region, pos mgl32.Vec3) float32 {
-	lo, hi := hookBox(pos)
+	lo, hi := h.box(pos)
 	var share float32
 	step := (hi[1] - lo[1]) / hookWaterSlices
 	for n := range hookWaterSlices {
@@ -498,7 +497,7 @@ func (h *FishingHook) hitOrigin(r *world.Region, at mgl32.Vec3) {
 func (h *FishingHook) move(r *world.Region, pos mgl32.Vec3) mgl32.Vec3 {
 	h.onGround, h.against = false, false
 	for _, axis := range [...]int{1, 0, 2} {
-		lo, hi := hookBox(pos)
+		lo, hi := h.box(pos)
 		d := h.s.shapes().Sweep(r, lo, hi, axis, h.vel[axis])
 		if d != h.vel[axis] {
 			if axis == 1 {

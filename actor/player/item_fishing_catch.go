@@ -251,7 +251,7 @@ func (h *FishingHook) newLureTime(r *world.Region, pos mgl32.Vec3) {
 
 // waterAnimalsNear reports a water animal within hookLureCrowd of the hook's box.
 func (h *FishingHook) waterAnimalsNear(r *world.Region, pos mgl32.Vec3) bool {
-	lo, hi := hookBox(pos)
+	lo, hi := h.box(pos)
 	grow := mgl32.Vec3{hookLureCrowd, hookLureCrowd, hookLureCrowd}
 	lo, hi = lo.Sub(grow), hi.Add(grow)
 	h.found = r.AppendEntitiesIn(h.found[:0], lo[0], lo[2], hi[0], hi[2])
