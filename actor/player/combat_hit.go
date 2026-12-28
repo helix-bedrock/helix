@@ -7,6 +7,8 @@ import (
 	"github.com/helix-bedrock/protocol/packet"
 
 	"github.com/helix-bedrock/helix-data/itemname"
+
+	"github.com/helix-bedrock/helix/game/gameevent"
 )
 
 // A Hit is one hurt of a player as the engine works it out, from any source: a melee
@@ -498,6 +500,10 @@ func vanillaTakeHit(h *Hit) bool {
 		if e.Cancelled() {
 			return false
 		}
+	}
+	if r := p.entity.Region(); r != nil {
+		// Heard whatever the hurt takes, also when the hurt time swallows it.
+		defer p.s.postGameEvent(r, gameevent.EntityDamage, p.feet(), p, 0, false)
 	}
 	raw := h.addBonuses(h.Base)
 	damage := h.reduce(raw)

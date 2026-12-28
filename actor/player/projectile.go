@@ -623,6 +623,7 @@ func (t *Projectile) apply(r *world.Region, e *world.Entity, hit projectileHit, 
 		// An enderman teleported away: BDS's onHit stops before any of the hit's effects.
 		return true
 	}
+	defer t.landed(r, hit, kind)
 	t.hitSound(r, hit.pos, kind)
 	if kind == projectileHitEntity && hit.projectile != nil && t.spec.ID == entityname.ShulkerBullet && hit.projectile.spec.ID == entityname.ShulkerBullet {
 		// Shulker bullets that hit each other are both destroyed.

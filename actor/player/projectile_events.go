@@ -2,6 +2,7 @@ package player
 
 import (
 	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/helix/game/gameevent"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
 )
@@ -65,7 +66,32 @@ func (t *Projectile) launch(r *world.Region) bool {
 		return false
 	}
 	t.add(r)
+	t.launched(r)
 	return true
+}
+
+// launched is the vibration of the projectile being shot.
+func (t *Projectile) launched(r *world.Region) {
+	t.postGameEvent(r, world.GameEvent{ID: int32(gameevent.ProjectileShoot), Pos: t.start})
+}
+
+// landed is the vibration of the projectile hitting something: a block it hit counts as the
+// block of the event, so wool hides it.
+func (t *Projectile) landed(r *world.Region, hit projectileHit, kind projectileHitKind) {
+	ev := world.GameEvent{ID: int32(gameevent.ProjectileLand), Pos: hit.pos}
+	if kind == projectileHitBlock {
+		ev.Block, ev.HasBlock = r.Block(hit.block, 0)
+	}
+	t.postGameEvent(r, ev)
+}
+
+// postGameEvent posts a game event the projectile caused, unless its shooter sneaks past.
+func (t *Projectile) postGameEvent(r *world.Region, ev world.GameEvent) {
+	if t.s.vibrationIgnored(r, gameevent.ID(ev.ID), t.owner, ev.Block, ev.HasBlock) {
+		return
+	}
+	ev.Source = t
+	r.PostGameEvent(ev)
 }
 
 // hitAllowed fires the ProjectileHitEvent of hit: false if a listener refused it, and then an
