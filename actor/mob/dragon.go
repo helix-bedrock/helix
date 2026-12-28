@@ -437,7 +437,7 @@ func (m *Mob) dragonHurt(amount float32, cause int, attacker behavior.Actor) (fl
 	if m.Flag(behavior.FlagSitting) && cause == CauseProjectile {
 		return 0, false
 	}
-	return amount, true
+	return dragon.BodyHit(amount), true
 }
 
 // dragonSatHurt adds the health the sitting dragon really lost to a hit (after the hurt

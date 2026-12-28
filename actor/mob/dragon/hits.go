@@ -10,6 +10,10 @@ const (
 	HeadDamage = 10
 	// MinDamage is the least damage it notices.
 	MinDamage = 0.01
+	// bodyWhole is the damage of a hit it takes whole, and bodyShare the share of all of it that comes
+	// on top.
+	bodyWhole = 1
+	bodyShare = 0.25
 	// DeathTicks is how long its death lasts.
 	DeathTicks = 200
 	// DeathSoundAt is the death tick its death sound plays on.
@@ -29,6 +33,10 @@ const (
 	// sitShare is the share of its health that, taken while it sits, sends it off.
 	sitShare = 0.25
 )
+
+// BodyHit is what a hit of amount deals. It counts as a hit on its body wherever it lands, as in BDS;
+// only the crystal that heals it hurts its head, in full.
+func BodyHit(amount float32) float32 { return min(amount, bodyWhole) + amount*bodyShare }
 
 // grown is the box grown to the sides, down and up.
 func grown(b behavior.Box, side, down, up float32) behavior.Box {

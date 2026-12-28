@@ -178,6 +178,15 @@ func TestNearest(t *testing.T) {
 	}
 }
 
+// TestBodyHit checks what hits deal, as measured on BDS 1.26.70.
+func TestBodyHit(t *testing.T) {
+	for amount, want := range map[float32]float32{1: 1.25, 2: 1.5, 4: 2, 10: 3.5, 20: 6} {
+		if got := dragon.BodyHit(amount); got != want {
+			t.Errorf("a hit of %v deals %v, want %v", amount, got, want)
+		}
+	}
+}
+
 // TestHits checks where its wings and head reach, the wings' push and when damage sends it off.
 func TestHits(t *testing.T) {
 	b := behavior.Box{Max: behavior.Vec3{X: 1, Y: 1, Z: 1}}
