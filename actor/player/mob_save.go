@@ -275,7 +275,7 @@ func (s *Host) restoreMob(saved chunk.Entity, typ string) (*Mob, mgl32.Vec3, wor
 	o.loadTrades(saved.Data)
 	o.loadDweller(saved.Data)
 	rot := world.Rotation{Yaw: yaw, Pitch: pitch, HeadYaw: yaw}
-	o.moves.start(feet, rot, actorMoveDropped, actorMoveFar)
+	o.moves.start(feet, rot, o.moveDropped(), actorMoveFar)
 	o.moves.head = true
 	o.loadHome(saved.Data)
 	o.m.SetLifespan(loadLimitedLife(saved.Data))

@@ -294,7 +294,7 @@ func (o *Mob) start() (mgl32.Vec3, world.Rotation) {
 	pos := mglVec(o.m.Pos())
 	_, yaw, head, _ := o.m.Rotation()
 	rot := world.Rotation{Yaw: yaw, HeadYaw: head}
-	o.moves.start(pos, rot, actorMoveDropped, actorMoveFar)
+	o.moves.start(pos, rot, o.moveDropped(), actorMoveFar)
 	o.moves.head = true
 	return pos, rot
 }
@@ -332,6 +332,15 @@ func (o *Mob) staySeen() func(*world.Entity) bool {
 // other mob is when it was loaded with the IsGlobal flag set.
 func (o *Mob) isGlobal() bool {
 	return o.global || o.isDragon()
+}
+
+// moveDropped is how many ticks a move of the mob may wait for a far player: none for the ender
+// dragon, whose moves BDS sends every tick however far it is.
+func (o *Mob) moveDropped() int32 {
+	if o.isDragon() {
+		return 0
+	}
+	return actorMoveDropped
 }
 
 // savedGlobal reports whether an actor's saved data has BDS's IsGlobal flag set.
