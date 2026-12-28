@@ -440,13 +440,13 @@ func (m *Mob) wolfTick() {
 // wild wolf hurt by an entity restarts its minecraft:angry timer, and a tame wolf hit by an
 // entity with the same owner (another of its owner's pets) forgets who hurt it, so it does
 // not turn on it.
-func (m *Mob) wolfHurt(attacker behavior.Actor, _ float32, landed bool) {
+func (m *Mob) wolfHurt(attacker behavior.Actor, _ float32) {
 	if attacker == nil {
 		return
 	}
 	tamed := m.Flag(behavior.FlagTamed)
 	switch {
-	case landed && !tamed:
+	case !tamed:
 		m.RestartAngry()
 	case tamed && attacker.Owner() == m.owner:
 		m.lastHurtBy, m.lastHurtByTime = behavior.NoID, 0
@@ -456,7 +456,7 @@ func (m *Mob) wolfHurt(attacker behavior.Actor, _ float32, landed bool) {
 // pigmanHurt turns every zombified piglin near a hurt one that lives on whoever hurt it, whatever
 // they were after. One of them that did it is turned on itself, which calms it, so a group whose
 // members hit each other fights the last that did.
-func (m *Mob) pigmanHurt(attacker behavior.Actor, _ float32, _ bool) {
+func (m *Mob) pigmanHurt(attacker behavior.Actor, _ float32) {
 	r := m.v.r
 	if attacker == nil || r == nil || m.Dead() {
 		return

@@ -185,7 +185,7 @@ type Mob struct {
 	effectBy DamageSource
 	// absorption is the mob's absorption attribute (Absorption's extra health); absorbed is
 	// what the hurt being run took off it (mob_effects.go).
-	absorption, absorbed float32
+	absorption float32
 	// trades are a villager's offers (container_trade.go), nil without a trade table.
 	trades *villagerTrades
 	// persisting are offers kept on the actor through a transformation into a mob without a

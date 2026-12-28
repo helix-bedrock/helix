@@ -295,6 +295,9 @@ const EquipSlots = moved.EquipSlots
 // ExplodeHooks is mob.ExplodeHooks.
 type ExplodeHooks = moved.ExplodeHooks
 
+// FallDamage is mob.FallDamage.
+func FallDamage(a0 int) bool { return moved.FallDamage(a0) }
+
 // Familied is mob.Familied.
 type Familied = moved.Familied
 

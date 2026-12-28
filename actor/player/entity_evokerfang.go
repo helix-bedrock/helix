@@ -186,7 +186,10 @@ func (f *EvokerFang) hitAlone(at mgl32.Vec3, l Living) {
 		o.send(&packet.SetActorMotion{EntityRuntimeID: o.runtimeID, Velocity: vel, Tick: o.entity.Tick()})
 		o.flush()
 	case *Mob:
-		if o.stand != nil || o.hurtBy(evoker.Damage, behavior.NoID, DamageMagic) <= 0 || o.Dead() {
+		if o.stand != nil {
+			return
+		}
+		if _, landed := o.hurtBy(evoker.Damage, behavior.NoID, DamageMagic); !landed || o.Dead() {
 			return
 		}
 		o.knockAway(at, tunedPush(s), s.Tuning(TuneKnockbackLiftScale))

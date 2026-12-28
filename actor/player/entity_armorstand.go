@@ -215,42 +215,42 @@ func (o *Mob) setStandPose(pose int32) {
 }
 
 // standHurt is ArmorStand's hurt: what each cause does to a stand, which never takes
-// damage the way mobs do. It reports the damage it took, 1 when it broke or wobbled.
-func (o *Mob) standHurt(by *Player, cause DamageCause) float32 {
+// damage the way mobs do. It reports whether it broke, burned or wobbled.
+func (o *Mob) standHurt(by *Player, cause DamageCause) bool {
 	r := o.entity.Region()
 	if r == nil || o.gone {
-		return 0
+		return false
 	}
 	switch cause {
 	case DamageFall:
 		pos := o.entity.Position()
 		levelEvent(r, world.BlockAt(pos), pos, levelEventArmorStandFall, 0)
-		return 0
+		return false
 	case DamageFire:
 		if o.m.FireTicks() <= 0 {
 			o.SetOnFire(armorStandFireSeconds)
 		}
-		return o.standBurn(r, armorStandFireBurn)
+		o.standBurn(r, armorStandFireBurn)
+		return true
 	case DamageFireTick:
-		return o.standBurn(r, armorStandTickBurn)
+		o.standBurn(r, armorStandTickBurn)
+		return true
 	case DamageBlockExplosion, DamageEntityExplosion, DamageSelfDestruct:
 		o.postDeathEvent(r)
 		o.standDropEquipment(r)
 		o.remove(o.entity)
-		return 1
+		return true
 	case DamageVoid:
 		o.remove(o.entity)
-		return 1
-	case causeProjectile:
-		o.standBreak(r, by, true)
-		return 1
+		return true
 	}
-	if by == nil || by.entity == nil {
-		return 0
+	shot := cause == causeProjectile
+	if !shot && (by == nil || by.entity == nil) {
+		return false
 	}
-	if by.creative() {
-		o.standBreak(r, by, false)
-		return 1
+	if shot || by.creative() {
+		o.standBreak(r, by, shot)
+		return true
 	}
 	pos := o.entity.Position()
 	levelEvent(r, world.BlockAt(pos), pos, levelEventArmorStandHit, 0)
@@ -259,23 +259,22 @@ func (o *Mob) standHurt(by *Player, cause DamageCause) float32 {
 		o.s.postEntityGameEvent(r, gameevent.EntityDamage, pos, by)
 		o.stand.lastHit = now
 		o.standWobble()
-		return 1
+		return true
 	}
 	o.standBreak(r, by, true)
-	return 1
+	return true
 }
 
 // standBurn takes health off; at none the stand drops what it holds and goes.
-func (o *Mob) standBurn(r *world.Region, amount float32) float32 {
+func (o *Mob) standBurn(r *world.Region, amount float32) {
 	h := o.m.HealthValue() - amount
 	if h <= 0 {
 		o.postDeathEvent(r)
 		o.standDropEquipment(r)
 		o.remove(o.entity)
-		return amount
+		return
 	}
 	o.m.SetHealth(h)
-	return amount
 }
 
 // standWobble shows a first hit: hurt time 10, the hurt direction turned over.

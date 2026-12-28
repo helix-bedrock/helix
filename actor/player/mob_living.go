@@ -174,7 +174,7 @@ func fireCause(c DamageCause) bool {
 
 // TakeDamage hurts the mob through its damage sensors and hurt time.
 func (m *Mob) TakeDamage(damage float32, src DamageSource) bool {
-	return m.hurtPushed(damage, src.Attacker, src.Cause, !src.NoPush) > 0
+	return m.hurtPushed(damage, src.Attacker, src.Cause, !src.NoPush)
 }
 
 // Dead reports the mob out of health or gone.

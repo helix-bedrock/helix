@@ -473,15 +473,14 @@ func mobAbsorptionRemoved(o *Mob) { o.absorption = 0 }
 
 // absorb takes damage of the cause off the mob's absorption first, as BDS's health delegate
 // does after Resistance; self-destruct damage goes past it. It returns the
-// damage left and adds what was taken to absorbed.
-func (o *Mob) absorb(v float32, c DamageCause) float32 {
+// damage left and what was taken.
+func (o *Mob) absorb(v float32, c DamageCause) (left, absorbed float32) {
 	if v <= 0 || o.absorption <= 0 || c == DamageSelfDestruct {
-		return v
+		return v, 0
 	}
 	used := min(o.absorption, v)
 	o.absorption -= used
-	o.absorbed += used
-	return v - used
+	return v - used, used
 }
 
 // effectsHurt runs the Hurt hooks of the mob's effects after a hurt landed.
@@ -710,7 +709,7 @@ func (o *Mob) magicHurt(amount float32) {
 	case by.Attacker != nil:
 		o.hurt(amount, by.Attacker, DamageMagic)
 	case by.By != nil:
-		o.hurtBy(amount, by.By.m.ID(), DamageMagic)
+		o.hurtFrom(o.entity.Region(), by.By, amount, DamageMagic)
 	default:
 		o.hurtBy(amount, behavior.NoID, DamageMagic)
 	}

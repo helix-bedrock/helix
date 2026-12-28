@@ -41,7 +41,6 @@ const (
 	causesFire        = 0x4001C0
 	causesNoProtect   = 0x13000
 	causeMagicLimit   = 32
-	causeFalling      = mob.CauseStalagmite
 	causeEnchantsSkip = mob.CauseSonicBoom
 	causeResistedFrom = 17
 	causeFallingLimit = 29
@@ -135,7 +134,7 @@ func resistanceDamage(amplifier int32, damage float32) float32 {
 
 // armorBypassed reports whether armour does nothing against cause.
 func armorBypassed(cause DamageCause) bool {
-	return cause >= 0 && cause < causeMagicLimit && causesNoArmor>>cause&1 != 0 || cause == DamageFall || cause == causeFalling
+	return cause >= 0 && cause < causeMagicLimit && causesNoArmor>>cause&1 != 0 || mob.FallDamage(int(cause))
 }
 
 // enchantsBypassed reports whether the enchantments of armour do nothing against cause.
@@ -143,7 +142,7 @@ func enchantsBypassed(cause DamageCause) bool { return cause == causeEnchantsSki
 
 // resisted reports whether effects apply to cause.
 func resisted(cause DamageCause) bool {
-	return cause >= causeResistedFrom || cause >= 0 && causesResisted>>cause&1 != 0
+	return cause < 0 || cause >= causeResistedFrom || causesResisted>>cause&1 != 0
 }
 
 // protectionKind is BDS's armour enchantment of one kind: its level, times what the
@@ -162,7 +161,7 @@ func protectionKind(kind int) func(level int16, cause DamageCause) int32 {
 				scale = protectFireScale
 			}
 		case protectFall:
-			if cause == DamageFall || cause == causeFalling {
+			if mob.FallDamage(int(cause)) {
 				scale = protectFallScale
 			}
 		case protectBlast:

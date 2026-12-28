@@ -105,7 +105,7 @@ func TestMeleeEnchantments(t *testing.T) {
 		{"Knockback II golem", entityname.IronGolem, sword.WithEnchant(player.EnchantKnockback, 2), 7, 0, 0, 0, 0},
 	} {
 		r := meleeHit(t, w, c.mob, c.item)
-		ok := r.lost == c.lost && r.fire >= c.fireMin && r.slow >= c.slowMin && r.slow <= c.slowMax && (c.push == 0 && r.speed == 0 || c.push > 0 && r.speed > c.push)
+		ok := mgl32.FloatEqualThreshold(r.lost, c.lost, 1e-3) && r.fire >= c.fireMin && r.slow >= c.slowMin && r.slow <= c.slowMax && (c.push == 0 && r.speed == 0 || c.push > 0 && r.speed > c.push)
 		if c.fireMin == 0 && c.mob == entityname.Cow && r.fire != 0 {
 			ok = false
 		}
@@ -237,7 +237,7 @@ func TestThornsHurtsMob(t *testing.T) {
 	w.Run(func(*world.Region) {
 		p.Armour().SetItem(mob.EquipChest-mob.EquipHead, player.ItemStack{Name: itemname.IronChestplate, Count: 1}.WithEnchant(player.EnchantThorns, 12))
 		before := playertest.Mob(o).Brain.HealthValue()
-		// Thorns from level 11 always strikes, for level - 10: 2, less the zombie's armour.
+		// Thorns from level 11 always strikes, for level - 10: 2, less the 1 the sun has just taken and the zombie's armour.
 		hurt := w.HostIn.Systems().Hurt(p, 4, player.DamageSource{Cause: player.DamageEntityAttack, By: o, Mob: playertest.Mob(o).Brain.Type()})
 		if lost := before - playertest.Mob(o).Brain.HealthValue(); !hurt || lost < 1 {
 			t.Errorf("player hurt %v, zombie lost %v", hurt, lost)

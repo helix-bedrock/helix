@@ -236,14 +236,14 @@ func (s *Host) spearHurt(r *world.Region, w spearWielder, t kineticTarget, damag
 		return s.game.sys.TakeHit(h)
 	}
 	if !knock {
-		dealt := t.m.hurtBy(damage, behavior.ID(p.entity.UniqueID()), DamageEntityAttack)
-		if dealt > 0 {
+		_, landed := t.m.hurtBy(damage, behavior.ID(p.entity.UniqueID()), DamageEntityAttack)
+		if landed {
 			t.m.lastPlayer = p
 			p.hurtMob(t.m.m.ID())
 		}
-		return dealt > 0
+		return landed
 	}
-	if t.m.hurt(damage, p, DamageEntityAttack) <= 0 {
+	if !t.m.hurt(damage, p, DamageEntityAttack) {
 		return false
 	}
 	t.m.pushExtra(p.entity.Rotation().Yaw, p.knockbackOf())

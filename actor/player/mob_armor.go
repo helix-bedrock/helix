@@ -22,11 +22,10 @@ var mobArmourSlots = [...]int{mob.EquipHead, mob.EquipChest, mob.EquipLegs, mob.
 // wear by the damage before armour, as the health change's BDS does.
 // Resistance and the absorption attribute come last, as the health delegate
 // takes them. A wolf's armour takes the whole hit instead (armourTakes), which still landed.
-func (m *Mob) AfterArmor(_ *mob.Mob, v float32, cause int, by behavior.ID) float32 {
+func (m *Mob) AfterArmor(_ *mob.Mob, v float32, cause int, by behavior.ID) (left, absorbed float32) {
 	c := DamageCause(cause)
 	if m.armourTakes(v, c) {
-		m.absorbed += v
-		return 0
+		return 0, v
 	}
 	if !armorBypassed(c) {
 		raw := v

@@ -33,7 +33,7 @@ func TestWolfArmourTakesHits(t *testing.T) {
 			{1, DamageEntityAttack, 1, 0, false},
 		} {
 			before := o.m.HealthValue()
-			if o.hurtWith(hit.amount, behavior.NoID, hit.cause, true) <= 0 {
+			if _, landed := o.hurtWith(hit.amount, behavior.NoID, hit.cause, true); !landed {
 				t.Errorf("a hit of %v by %v did not land", hit.amount, hit.cause)
 			}
 			if lost := before - o.m.HealthValue(); lost != hit.lost {

@@ -16,20 +16,20 @@ import (
 )
 
 // hurt takes damage from an attacker (nil for none), shows the hurt or death and pushes
-// the mob away from the attacker. It reports the damage taken.
-func (m *Mob) hurt(amount float32, by *Player, cause DamageCause) float32 {
+// the mob away from the attacker. It reports whether the hit landed.
+func (m *Mob) hurt(amount float32, by *Player, cause DamageCause) bool {
 	return m.hurtPushed(amount, by, cause, true)
 }
 
 // hurtPushed is hurt, with the push only if push is set.
-func (m *Mob) hurtPushed(amount float32, by *Player, cause DamageCause, push bool) float32 {
+func (m *Mob) hurtPushed(amount float32, by *Player, cause DamageCause, push bool) bool {
 	if m.entity == nil {
 		// Not in the world yet: a plugin holding a mob its MobSpawnEvent was about.
-		return 0
+		return false
 	}
 	r := m.entity.Region()
 	if r == nil || m.gone {
-		return 0
+		return false
 	}
 	if m.stand != nil {
 		return m.standHurt(by, cause)
@@ -48,12 +48,12 @@ func (m *Mob) hurtPushed(amount float32, by *Player, cause DamageCause, push boo
 		m.m.SetFarPlayer(id)
 		defer m.m.SetFarPlayer(behavior.NoID)
 	}
-	dealt := m.hurtBy(amount, id, cause)
+	_, landed := m.hurtBy(amount, id, cause)
 	if returned {
 		by.runFrom(r, func(by *Player) { by.awardAchievement(protocol.AchievementReturnToSender) })
 	}
-	if dealt <= 0 {
-		return 0
+	if !landed {
+		return false
 	}
 	if m.sniped(r, by, cause) {
 		by.runFrom(r, func(by *Player) { by.awardAchievement(protocol.AchievementSniperDuel) })
@@ -69,7 +69,7 @@ func (m *Mob) hurtPushed(amount float32, by *Player, cause DamageCause, push boo
 		feet, _ := by.placeFrom(r)
 		m.knockAway(feet, tunedPush(by), by.Tuning(TuneKnockbackLiftScale))
 	}
-	return dealt
+	return true
 }
 
 // hurtHarmless is a hit that does no damage, by a player or by the entity with ID id (behavior.NoID
@@ -122,31 +122,26 @@ func (m *Mob) knockAway(from mgl32.Vec3, k hitPush, liftScale float32) {
 }
 
 // hurtBy hurts the mob by the entity with ID by (behavior.NoID for none) and shows the
-// hurt, or the death and its drops. It reports the damage taken, absorption's share too.
-func (m *Mob) hurtBy(amount float32, by behavior.ID, cause DamageCause) float32 {
+// hurt, or the death and its drops. It reports the damage taken and whether the hit landed.
+func (m *Mob) hurtBy(amount float32, by behavior.ID, cause DamageCause) (dealt float32, landed bool) {
 	return m.hurtWith(amount, by, cause, false)
 }
 
 // hurtWith is hurtBy, with the mob's hurt time skipped when ignoreCooldown is set.
-func (m *Mob) hurtWith(amount float32, by behavior.ID, cause DamageCause, ignoreCooldown bool) float32 {
+func (m *Mob) hurtWith(amount float32, by behavior.ID, cause DamageCause, ignoreCooldown bool) (dealt float32, landed bool) {
 	r := m.entity.Region()
 	if r == nil || m.gone {
-		return 0
+		return 0, false
 	}
 	m.spikes(r, by, cause)
 	tick := uint64(max(r.CurrentTick(), 0)) //nolint:gosec // clamped
-	var dealt float32
 	wasDying := m.m.DragonDying()
-	m.absorbed = 0
+	hurt := m.m.Hurt
 	if ignoreCooldown {
-		dealt = m.m.HurtIgnoringCooldown(amount, by, int(cause), tick)
-	} else {
-		dealt = m.m.Hurt(amount, by, int(cause), tick)
+		hurt = m.m.HurtIgnoringCooldown
 	}
-	// A hurt that absorption took whole still landed.
-	dealt += m.absorbed
-	if dealt <= 0 {
-		return 0
+	if dealt, landed = hurt(amount, by, int(cause), tick); !landed {
+		return 0, false
 	}
 	if cause == DamageFall && m.m.Type() == entityname.Pig {
 		m.awardPigFall(r)
@@ -176,7 +171,7 @@ func (m *Mob) hurtWith(amount float32, by behavior.ID, cause DamageCause, ignore
 		m.effectsDied()
 		if m.witherDied(cause) {
 			m.bossFact(r)
-			return dealt
+			return dealt, true
 		}
 		m.entity.Send(actorEvent(m.entity.RuntimeID(), packet.ActorEventDeath))
 		m.dropsOfDeath(r, cause)
@@ -189,7 +184,7 @@ func (m *Mob) hurtWith(amount float32, by behavior.ID, cause DamageCause, ignore
 		}
 		m.helpKiller(r, by)
 	}
-	return dealt
+	return dealt, true
 }
 
 // --- mob.Hooks ---
@@ -293,8 +288,8 @@ func (m *Mob) hitMob(r *world.Region, o *Mob, damage float32, knock bool) bool {
 
 // hitMobCause is hitMob with another cause than an entity attack (an evoker's fangs).
 func (m *Mob) hitMobCause(r *world.Region, o *Mob, damage float32, cause DamageCause, knock bool) bool {
-	dealt := o.hurtBy(damage, behavior.ID(m.entity.UniqueID()), cause)
-	if dealt <= 0 {
+	dealt, landed := o.hurtBy(damage, behavior.ID(m.entity.UniqueID()), cause)
+	if !landed {
 		return o.m.HurtSwallowed()
 	}
 	if knock && !o.Dead() {
@@ -304,6 +299,16 @@ func (m *Mob) hitMobCause(r *world.Region, o *Mob, damage float32, cause DamageC
 		o.knockAway(m.entity.Position(), k, s.Tuning(TuneKnockbackLiftScale))
 	}
 	return true
+}
+
+// hurtFrom hurts the mob by another mob, pushed away from it as by its melee; what a mob does to
+// itself only hurts.
+func (m *Mob) hurtFrom(r *world.Region, attacker *Mob, amount float32, cause DamageCause) bool {
+	if attacker == m {
+		_, landed := m.hurtBy(amount, m.m.ID(), cause)
+		return landed
+	}
+	return attacker.hitMobCause(r, m, amount, cause, true)
 }
 
 // Hurt is damage the mob's own state deals it (drowning, burning, hurt_on_condition).
@@ -330,7 +335,7 @@ func (p *Player) attackMob(o *Mob) {
 	sound := packet.SoundEventAttackNoDamage
 	if h != nil {
 		critical := h.Critical()
-		if o.hurt(h.addBonuses(h.Base), p, DamageEntityAttack) > 0 {
+		if o.hurt(h.addBonuses(h.Base), p, DamageEntityAttack) {
 			sound = packet.SoundEventAttackStrong
 			if critical {
 				sound = packet.SoundEventAttackCritical

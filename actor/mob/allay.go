@@ -69,7 +69,7 @@ func (m *Mob) HeardMusic(p behavior.Vec3, on bool) {
 	m.SetFlag(protocol.EntityDataFlagDancing, on)
 }
 
-// allayTick stops the dance of one that has got too far from the music.
+// allayTick heals the allay and stops the dance of one that has got too far from the music.
 func (m *Mob) allayTick() {
 	if m.Flag(protocol.EntityDataFlagDancing) && !m.near(m.allay.music, MusicReach) {
 		m.SetFlag(protocol.EntityDataFlagDancing, false)

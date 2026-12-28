@@ -7,89 +7,89 @@ import (
 )
 
 // Hurt takes damage from the attacker (NoID for none) with a cause. It applies BDS's hurt
-// time: within it only damage above the last hurt counts. It reports the damage dealt.
-func (m *Mob) Hurt(amount float32, by behavior.ID, cause int, tick uint64) float32 {
-	return m.hurt(amount, by, cause, tick, hurtPlain)
+// time: within it only damage above the last hurt counts. It reports the damage dealt,
+// what absorption took of it included, and whether the hit landed: one whose damage is taken away whole still does, but for a fall.
+func (m *Mob) Hurt(amount float32, by behavior.ID, cause int, tick uint64) (dealt float32, landed bool) {
+	return m.hurt(amount, by, cause, tick, false)
 }
 
 // HurtHarmless is a hit that does no damage, as a snowball's or a fishing hook's: the mob is hurt
 // all the same, with its hurt time, its triggers and who did it. It reports whether the hit landed.
 func (m *Mob) HurtHarmless(by behavior.ID, cause int, tick uint64) bool {
-	if m.hurtTime > 0 {
-		return false
-	}
-	m.hurt(0, by, cause, tick, hurtHarmless)
-	return m.hurtTime > 0
+	_, landed := m.hurt(0, by, cause, tick, false)
+	return landed
 }
 
-// hurtMode is what a hurt leaves out of BDS's order.
-type hurtMode uint8
+// FallDamage reports the damage causes of a landing: BDS shows nothing of one that does no damage.
+func FallDamage(cause int) bool { return cause == CauseFall || cause == CauseStalagmite }
 
-const (
-	// hurtPlain is a hurt with everything.
-	hurtPlain hurtMode = iota
-	// hurtNoCooldown skips the hurt time.
-	hurtNoCooldown
-	// hurtHarmless lands with no damage.
-	hurtHarmless
-)
+// breathesThrough reports suffocation of a mob that can breathe where it is, which does nothing.
+func (m *Mob) breathesThrough(cause int) bool {
+	return cause == CauseSuffocation && m.states != nil && m.states.Breathable != nil && m.stateEnv.Self != nil &&
+		m.states.Breathable.CanBreathe(m.stateEnv.Self)
+}
 
 // HurtIgnoringCooldown is Hurt with the hurt time skipped, as BDS's hurt cooldown bypass
 // does for the guardian's magic hit: the damage counts in full and a new hurt
 // time starts.
-func (m *Mob) HurtIgnoringCooldown(amount float32, by behavior.ID, cause int, tick uint64) float32 {
-	return m.hurt(amount, by, cause, tick, hurtNoCooldown)
+func (m *Mob) HurtIgnoringCooldown(amount float32, by behavior.ID, cause int, tick uint64) (dealt float32, landed bool) {
+	return m.hurt(amount, by, cause, tick, true)
 }
 
-func (m *Mob) hurt(amount float32, by behavior.ID, cause int, tick uint64, mode hurtMode) float32 {
-	ignoreCooldown, harmless := mode == hurtNoCooldown, mode == hurtHarmless
+func (m *Mob) hurt(amount float32, by behavior.ID, cause int, tick uint64, ignoreCooldown bool) (dealt float32, landed bool) {
 	m.hurtSwallowed = false
-	if m.Dead() || amount <= 0 && !harmless || m.parrotShielded(cause) || m.inGround(cause) {
-		return 0
+	if m.Dead() || amount < 0 || m.breathesThrough(cause) || m.parrotShielded(cause) || m.inGround(cause) {
+		return 0, false
 	}
 	if m.class.voidTakes && (cause == CauseVoid || cause == CauseSelfDestruct && amount < m.hp.Value()) {
 		m.Remove()
-		return 0
+		return 0, false
 	}
 	attacker := m.actor(by)
 	if m.isDragon() {
 		var ok bool
 		if amount, ok = m.dragonHurt(amount, cause, attacker); !ok {
-			return 0
+			return 0, false
 		}
 	}
 	amount, ok := m.damageSensed(amount, cause, attacker)
-	if !ok || amount <= 0 && !harmless {
+	if !ok {
 		m.traceHurt("hurt stopped by damage sensor", amount, cause)
-		return 0
+		return 0, false
 	}
 	if h, ok := m.hooks.(HurtingHooks); ok && (m.hurtTime <= 0 || ignoreCooldown || amount > m.lastHurtAmount) {
-		if amount, ok = h.Hurting(m, amount, cause, by); !ok || amount <= 0 && !harmless {
+		if amount, ok = h.Hurting(m, amount, cause, by); !ok {
 			m.traceHurt("hurt refused by the engine", amount, cause)
-			return 0
+			return 0, false
 		}
 	}
 	if own := m.class.hurt; own != nil && own(m, cause, amount, attacker) {
 		m.traceHurt("hurt stopped by the mob's own rules", amount, cause)
-		return 0
+		return 0, false
 	}
-	dealt := amount
+	dealt = amount
+	var absorbed float32
 	if m.hurtTime > 0 && !ignoreCooldown {
 		if amount <= m.lastHurtAmount {
 			m.traceHurt("hurt ignored in hurt time", amount, cause)
 			m.postGameEvent(gameEventDamage, m.body.Pos)
 			m.hurtSwallowed = true
-			return 0
+			return 0, false
 		}
 		dealt = amount - m.lastHurtAmount
-	} else {
+	}
+	if h, ok := m.hooks.(ArmorHooks); ok {
+		dealt, absorbed = h.AfterArmor(m, dealt, cause, by)
+		if dealt+absorbed <= 0 && FallDamage(cause) {
+			m.traceHurt("fall taken away whole", amount, cause)
+			return 0, false
+		}
+	}
+	if m.hurtTime <= 0 || ignoreCooldown {
 		m.hurtTime = hurtTicks
 	}
 	m.hurtThisTick, m.hurtAt = true, tick
 	m.lastHurtAmount = amount
-	if h, ok := m.hooks.(ArmorHooks); ok {
-		dealt = h.AfterArmor(m, dealt, cause, by)
-	}
 	m.traceHurt("hurt", dealt, cause)
 	before := m.hp.Value()
 	m.hp.SetValue(max(m.hp.Value()-dealt, 0))
@@ -116,11 +116,11 @@ func (m *Mob) hurt(amount float32, by behavior.ID, cause int, tick uint64, mode 
 	}
 	m.dragonSatHurt(before)
 	if own := m.class.hurtDone; own != nil {
-		own(m, attacker, dealt, dealt > 0 || harmless)
+		own(m, attacker, dealt)
 	}
 	m.postGameEvent(gameEventDamage, m.body.Pos)
 	m.snapshot()
-	return dealt
+	return dealt + absorbed, true
 }
 
 // rememberHurtBy sets what last hurt the mob, at the tick.

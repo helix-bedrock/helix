@@ -106,7 +106,7 @@ const (
 // wardenHurt makes the warden angry enough at once at who hurt it, and has it go for them
 // without the roar when it has no target. A shooter further off only makes it angry, and a hit
 // that takes nothing, as a snowball's, does neither.
-func (m *Mob) wardenHurt(attacker behavior.Actor, dealt float32, _ bool) {
+func (m *Mob) wardenHurt(attacker behavior.Actor, dealt float32) {
 	g := m.anger()
 	if g == nil || attacker == nil || dealt <= 0 {
 		return

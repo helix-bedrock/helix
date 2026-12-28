@@ -47,19 +47,20 @@ func TestWitherLife(t *testing.T) {
 	waitRegion(t, d, func(*world.Region) bool { return w.Spawn < wither.SpawnTicks-10 })
 	var fail string
 	onRegion(d, func(*world.Region) {
-		if o.hurtBy(50, behavior.NoID, DamageMagic) != 0 {
+		if _, landed := o.hurtBy(50, behavior.NoID, DamageMagic); landed {
 			fail = "a charging wither was hurt"
 			return
 		}
 		// Skip the rest of the charge-up.
 		w.Spawn = 0
 		o.m.SetHealth(o.m.MaxHealth())
+		_, landed := o.hurtBy(o.m.MaxHealth()/2+1, behavior.NoID, DamageMagic)
 		switch {
-		case o.hurtBy(o.m.MaxHealth()/2+1, behavior.NoID, DamageMagic) <= 0:
+		case !landed:
 			fail = "the wither took no damage"
 		case w.Aerial || !w.Landing || !o.m.Flag(behavior.FlagPowered):
 			fail = fmt.Sprintf("the wither did not turn armoured at half health: health %v of %v", o.m.HealthValue(), o.m.MaxHealth())
-		case arrowHurt(o, nameArrow) != 0 || arrowHurt(o, entityname.LlamaSpit) != 0 || arrowHurt(o, "") != 0:
+		case arrowHurt(o, nameArrow) || arrowHurt(o, entityname.LlamaSpit) || arrowHurt(o, ""):
 			fail = "a projectile hurt the armoured wither"
 		}
 	})
@@ -81,11 +82,12 @@ func TestWitherLife(t *testing.T) {
 }
 
 // arrowHurt hurts the mob as projectile by does ("" for a projectile hurt with no projectile, as
-// /damage gives) and reports the damage it took.
-func arrowHurt(o *Mob, by string) float32 {
+// /damage gives) and reports whether the hit landed.
+func arrowHurt(o *Mob, by string) bool {
 	o.struckBy = by
 	defer func() { o.struckBy = "" }()
-	return o.hurtBy(10, behavior.NoID, causeProjectile)
+	_, landed := o.hurtBy(10, behavior.NoID, causeProjectile)
+	return landed
 }
 
 // TestWitherFirstViewerAfterLoad checks the phase and countdown in the first
@@ -277,7 +279,7 @@ func TestWitherOwnArmour(t *testing.T) {
 			hit, want float32
 			cause     DamageCause
 		}{{5, 4.7, DamageEntityAttack}, {320, 309.76, DamageEntityAttack}, {5, 5, DamageMagic}} {
-			if got := o.AfterArmor(o.m, c.hit, int(c.cause), behavior.NoID); math.Abs(float64(got-c.want)) > 1e-3 {
+			if got, _ := o.AfterArmor(o.m, c.hit, int(c.cause), behavior.NoID); math.Abs(float64(got-c.want)) > 1e-3 {
 				t.Errorf("hit %v of cause %d leaves %v, want %v", c.hit, c.cause, got, c.want)
 			}
 		}

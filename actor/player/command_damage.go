@@ -113,11 +113,8 @@ func (m *Mob) commandHurt(r *world.Region, amount float32, cause DamageCause, pl
 		}
 		recent = m.m.InHurtTime() && !m.isDragon()
 	}
-	switch attacker {
-	case nil:
-		return m.hurt(amount, player, cause) > 0 || recent
-	case m:
-		return m.hurtBy(amount, m.m.ID(), cause) > 0 || recent
+	if attacker == nil {
+		return m.hurt(amount, player, cause) || recent
 	}
-	return attacker.hitMobCause(r, m, amount, cause, true) || recent
+	return m.hurtFrom(r, attacker, amount, cause) || recent
 }

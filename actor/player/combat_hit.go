@@ -8,6 +8,7 @@ import (
 
 	"github.com/helix-bedrock/helix-data/itemname"
 
+	"github.com/helix-bedrock/helix/actor/mob"
 	"github.com/helix-bedrock/helix/game/gameevent"
 )
 
@@ -510,8 +511,8 @@ func vanillaTakeHit(h *Hit) bool {
 	}
 	raw := h.addBonuses(h.Base)
 	damage := h.reduce(raw)
-	// A hit taken away whole still shows and pushes; a fall does not.
-	if raw <= 0 || damage <= 0 && src.Cause == DamageFall {
+	// A hit for nothing or taken away whole still shows and pushes; a fall does not.
+	if damage <= 0 && mob.FallDamage(int(src.Cause)) {
 		return false
 	}
 	if t := h.Part(PartHurtTime, 0); t != nil && !t.Off && p.hurt.ticks > 0 {

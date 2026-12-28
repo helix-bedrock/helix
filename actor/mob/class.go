@@ -31,11 +31,10 @@ type class struct {
 	// think runs with the AI, after the navigation.
 	think func(m *Mob)
 	// hurt runs before damage lands; true stops the damage. hurtEffects runs once dealt was
-	// taken off, and hurtDone last with the same, landed telling whether the hit counted: one
-	// for no damage may.
+	// taken off, and hurtDone last with the same: a hit may land with no damage.
 	hurt        func(m *Mob, cause int, amount float32, attacker behavior.Actor) (stop bool)
 	hurtEffects func(m *Mob, dealt float32)
-	hurtDone    func(m *Mob, attacker behavior.Actor, dealt float32, landed bool)
+	hurtDone    func(m *Mob, attacker behavior.Actor, dealt float32)
 	// wholeDamage makes each swing's damage a whole number.
 	wholeDamage bool
 	// struck runs after each of its melee swings, whether it hit or not, and touched for each

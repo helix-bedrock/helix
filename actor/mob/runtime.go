@@ -102,9 +102,10 @@ func (rt *Runtime) Has(typ string) bool { _, ok := rt.defs[typ]; return ok }
 
 // ArmorHooks is what an engine that knows the mob's armour implements on its Hooks: what
 // the armour leaves of damage amount of cause from by, as BDS's Mob hurt (armour, protection
-// enchantments, Resistance, then absorption), after the hurt time has taken its part.
+// enchantments, Resistance, then absorption), after the hurt time has taken its part. absorbed is
+// what something else than the mob's health took of it, such as absorption.
 type ArmorHooks interface {
-	AfterArmor(m *Mob, amount float32, cause int, by behavior.ID) float32
+	AfterArmor(m *Mob, amount float32, cause int, by behavior.ID) (left, absorbed float32)
 }
 
 // DepthStriderHooks is what an engine whose mobs wear enchanted boots implements on its
