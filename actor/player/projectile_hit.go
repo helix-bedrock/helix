@@ -88,8 +88,7 @@ func (t *Projectile) impactDamage() float32 {
 
 // hitPlayer hurts and pushes a player. A definition that damages only one family, as a
 // snowball does blazes, does no damage to a player but still pushes. The push is the first
-// push of a melee hit along its flight, with Punch's extra; BDS's knockback for this was
-// not read line by line. A hit in a game with no pvp does nothing to a player shot by one.
+// push of a melee hit, away from where pushesFrom says, with Punch's extra along its flight. A hit in a game with no pvp does nothing to a player shot by one.
 func (t *Projectile) hitPlayer(target *Player, at mgl32.Vec3) {
 	if t.owner != nil && t.owner != target && !t.s.rules().PVP {
 		return
@@ -119,8 +118,24 @@ func (t *Projectile) hitPlayer(target *Player, at mgl32.Vec3) {
 		return
 	}
 	if (hurt || damage <= 0) && t.spec.Knockback {
-		target.projectileKnockback(target.feet().Sub(at), t.vel, t.push(target), t.punch)
+		from := at
+		if damage > 0 {
+			from = t.pushesFrom(target.entity.Region(), at)
+		}
+		target.projectileKnockback(target.feet().Sub(from), t.vel, t.push(target), t.punch)
 	}
+}
+
+// pushesFrom is where a hit at at that hurt pushes away from, as measured on BDS 1.26.70: whoever
+// shot it, or at when nobody did or that mob is gone. Runs: owner of r.
+func (t *Projectile) pushesFrom(r *world.Region, at mgl32.Vec3) mgl32.Vec3 {
+	switch {
+	case t.owner != nil:
+		at, _ = t.owner.placeFrom(r)
+	case t.shooter != nil && !t.shooter.gone:
+		at = t.shooter.entity.Position()
+	}
+	return at
 }
 
 // hitEffectMinTicks is the length a hit effect must pass to be given: a difficulty's length
@@ -166,9 +181,9 @@ func (t *Projectile) hitMob(target *Mob, at mgl32.Vec3) {
 	var hurt bool
 	target.struckBy = t.spec.ID
 	defer func() { target.struckBy = "" }()
-	shooter, from := behavior.NoID, at
+	shooter := behavior.NoID
 	if t.owner == nil && t.shooter != nil && !t.shooter.gone {
-		shooter, from = t.shooter.m.ID(), t.shooter.entity.Position()
+		shooter = t.shooter.m.ID()
 	}
 	switch {
 	case damage <= 0:
@@ -184,7 +199,7 @@ func (t *Projectile) hitMob(target *Mob, at mgl32.Vec3) {
 		hurt = target.TakeDamage(damage, DamageSource{Cause: causeProjectile, Attacker: t.owner, NoPush: !t.spec.Knockback})
 	}
 	if hurt && t.owner == nil && t.spec.Knockback && target.stand == nil && !target.Dead() {
-		target.knockAway(from, tunedPush(t.s), t.s.Tuning(TuneKnockbackLiftScale))
+		target.knockAway(t.pushesFrom(target.entity.Region(), at), tunedPush(t.s), t.s.Tuning(TuneKnockbackLiftScale))
 	}
 	if hurt && t.spec.StopOnHurt {
 		t.tridentHurt()
