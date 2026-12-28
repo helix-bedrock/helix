@@ -8,9 +8,9 @@ import (
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix/game/loot"
+	"github.com/helix-bedrock/helix/game/particle"
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/helix/world"
-	"github.com/helix-bedrock/protocol/nbt"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
 )
@@ -53,8 +53,6 @@ const (
 	blastTagZ      = "originZ"
 	blastTagSize   = "size"
 	blastTagPos    = "pos%d%c"
-	// nbtWrapper is the compound's two bytes in front of a generic event's tags.
-	nbtWrapper = 2
 
 	// The damage causes of explosions.
 	DamageBlockExplosion  DamageCause = causeBlockBlast
@@ -555,7 +553,7 @@ func (s *Host) lightBlast(r *world.Region, blocks []cube.Pos) {
 
 // blockExplosionPacket is what shows smoke at the broken blocks: tags with no compound
 // around them.
-func blockExplosionPacket(e *Explosion, smoke []cube.Pos) packet.Packet {
+func blockExplosionPacket(e *Explosion, smoke []cube.Pos) *packet.LevelEventGeneric {
 	tags := map[string]any{
 		blastTagRadius: e.Radius, blastTagX: e.Pos[0], blastTagY: e.Pos[1], blastTagZ: e.Pos[2], blastTagSize: int32(len(smoke)), //nolint:gosec // a few blocks
 	}
@@ -564,9 +562,5 @@ func blockExplosionPacket(e *Explosion, smoke []cube.Pos) packet.Packet {
 		tags[fmt.Sprintf(blastTagPos, i, 'y')] = float32(pos[1])
 		tags[fmt.Sprintf(blastTagPos, i, 'z')] = float32(pos[2])
 	}
-	data, err := nbt.MarshalEncoding(tags, nbt.NetworkLittleEndian)
-	if err != nil || len(data) <= nbtWrapper {
-		return nil
-	}
-	return &packet.LevelEventGeneric{EventID: packet.LevelEventParticlesBlockExplosion, SerialisedEventData: data[nbtWrapper : len(data)-1]}
+	return particle.Generic(packet.LevelEventParticlesBlockExplosion, tags)
 }

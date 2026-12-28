@@ -7,6 +7,7 @@ import (
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix/block/circuit"
 	"github.com/helix-bedrock/helix/game/gameevent"
+	"github.com/helix-bedrock/helix/game/particle"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
@@ -330,7 +331,7 @@ func (p *Player) potInsertFeedback(r *world.Region, pos cube.Pos, item ItemStack
 	pitch := int32((float32(item.Count)*0.5/most + potPitchBase) * potPitchScale)
 	playSound(r, pos, soundEvent{name: packet.SoundEventDecoratedPotInsert, pos: blockVec(pos), extra: pitch}, nil)
 	at := blockVec(pos).Add(mgl32.Vec3{0.5, potParticleUp, 0.5})
-	if pk := levelEventGeneric(packet.LevelEventDustPlume, map[string]any{"x": at[0], "y": at[1], "z": at[2]}); pk != nil {
+	if pk := particle.Generic(packet.LevelEventDustPlume, map[string]any{"x": at[0], "y": at[1], "z": at[2]}); pk != nil {
 		r.Broadcast(pos, pk, nil)
 	}
 }

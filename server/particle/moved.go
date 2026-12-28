@@ -9,6 +9,7 @@ package particle
 
 import (
 	moved "github.com/helix-bedrock/helix/game/particle"
+	"github.com/helix-bedrock/protocol/packet"
 )
 
 // ArrowSpellEmitter is particle.ArrowSpellEmitter.
@@ -232,6 +233,9 @@ const FishHook = moved.FishHook
 
 // FishPos is particle.FishPos.
 const FishPos = moved.FishPos
+
+// Generic is particle.Generic.
+func Generic(a0 int32, a1 map[string]any) *packet.LevelEventGeneric { return moved.Generic(a0, a1) }
 
 // GeyserBase is particle.GeyserBase.
 const GeyserBase = moved.GeyserBase

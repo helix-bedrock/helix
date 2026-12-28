@@ -11,6 +11,8 @@ import (
 	"sync"
 
 	"github.com/helix-bedrock/helix-data/data"
+	"github.com/helix-bedrock/protocol/nbt"
+	"github.com/helix-bedrock/protocol/packet"
 )
 
 // Vanilla returns every vanilla particle effect's name, sorted. Runs: anywhere.
@@ -35,4 +37,16 @@ func TypeID(name string) (int32, bool) {
 	}
 	id, ok := numbers[name]
 	return id, ok
+}
+
+// nbtWrapper is the compound's two bytes in front of a generic event's tags.
+const nbtWrapper = 2
+
+// Generic is the level event that carries tags, nil if they do not encode.
+func Generic(event int32, tags map[string]any) *packet.LevelEventGeneric {
+	data, err := nbt.MarshalEncoding(tags, nbt.NetworkLittleEndian)
+	if err != nil || len(data) <= nbtWrapper {
+		return nil
+	}
+	return &packet.LevelEventGeneric{EventID: event, SerialisedEventData: data[nbtWrapper : len(data)-1]}
 }

@@ -268,7 +268,7 @@ const (
 
 // particles shows the trail's particles: some at the creaking and some at the heart.
 func (h *CreakingHeart) particles(r *world.Region, pos cube.Pos, body mgl32.Vec3, atCreaking, atHeart int32) {
-	pk := levelEventGeneric(packet.LevelEventParticleCreakingHeartTrail, map[string]any{
+	pk := particle.Generic(packet.LevelEventParticleCreakingHeartTrail, map[string]any{
 		heartKeyCreakingX: body[0], heartKeyCreakingY: body[1], heartKeyCreakingZ: body[2],
 		heartKeyHeartX: float32(pos[0]), heartKeyHeartY: float32(pos[1]), heartKeyHeartZ: float32(pos[2]),
 		heartKeyCreakingAmount: atCreaking, heartKeyHeartAmount: atHeart,

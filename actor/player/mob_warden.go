@@ -4,6 +4,7 @@ import (
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/helix/actor/mob"
+	"github.com/helix-bedrock/helix/game/particle"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
 )
@@ -23,7 +24,7 @@ func (s *Host) LevelEventXYZ(r *world.Region, id int32, p behavior.Vec3) {
 	if r == nil {
 		return
 	}
-	if pk := levelEventGeneric(id, map[string]any{"x": p.X, "y": p.Y, "z": p.Z}); pk != nil {
+	if pk := particle.Generic(id, map[string]any{"x": p.X, "y": p.Y, "z": p.Z}); pk != nil {
 		r.Broadcast(world.BlockAt(mglVec(p)), pk, nil)
 	}
 }

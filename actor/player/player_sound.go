@@ -8,6 +8,7 @@ import (
 
 	"github.com/helix-bedrock/helix-data/entityname"
 	"github.com/helix-bedrock/helix/actor/mob"
+	"github.com/helix-bedrock/helix/game/particle"
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
@@ -68,7 +69,7 @@ func (m Music) tags() map[string]any {
 
 // sendMusic tells every player online a music event.
 func (h *Host) sendMusic(event int32, tags map[string]any) {
-	if pk := levelEventGeneric(event, tags); pk != nil {
+	if pk := particle.Generic(event, tags); pk != nil {
 		h.Broadcast(pk)
 	}
 }

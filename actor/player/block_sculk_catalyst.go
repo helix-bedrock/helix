@@ -10,6 +10,7 @@ import (
 
 	"github.com/go-gl/mathgl/mgl32"
 
+	"github.com/helix-bedrock/helix/game/particle"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
@@ -165,7 +166,7 @@ func (s *Host) bloomCatalyst(r *world.Region, pos cube.Pos) {
 	}
 	r.ScheduleTick(pos, on, catalystBloomTicks, 0)
 	tags := sculkOrigin(pos)
-	if pk := levelEventGeneric(packet.LevelEventSculkCatalystBloom, tags); pk != nil {
+	if pk := particle.Generic(packet.LevelEventSculkCatalystBloom, tags); pk != nil {
 		r.Broadcast(pos, pk, nil)
 	}
 	playSound(r, pos, s.blockSound(packet.SoundEventSculkCatalystBloom, blockCenter(pos), on), nil)

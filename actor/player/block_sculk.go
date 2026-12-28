@@ -10,9 +10,10 @@ import (
 	"github.com/helix-bedrock/helix/block/circuit"
 	"github.com/helix-bedrock/helix/block/shape"
 	"github.com/helix-bedrock/helix/game/gameevent"
+	"github.com/helix-bedrock/helix/game/particle"
+	"github.com/helix-bedrock/helix/game/vibration"
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/helix/world"
-	"github.com/helix-bedrock/protocol/nbt"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
 	"github.com/helix-bedrock/world/nbtkey"
@@ -32,20 +33,13 @@ import (
 // clicking set off by a player, and shrieks). Players carry BDS's warden spawn tracker. The sensor's
 // block and power are block/circuit/sculk.go.
 const (
-	vibrationListenerTag = "VibrationListener"
-	vibrationSelectorTag = "selector"
-	vibrationEventTag    = "event"
-	queuedThreatTag      = "QueuedResponseThreatLevel"
-	sculkPhaseActive     = 1
-	sculkPhaseCooldown   = 2
+	queuedThreatTag    = "QueuedResponseThreatLevel"
+	sculkPhaseActive   = 1
+	sculkPhaseCooldown = 2
 	// sensorRange and calibratedRange are how far each hears; shriekerRange the shrieker.
 	sensorRange     = 8
 	calibratedRange = 16
 	shriekerRange   = 8
-	// vibrationSpeed turns distance into seconds of flight (0.05) and seconds into ticks (20).
-	vibrationSpeed     = 0.05
-	vibrationTicksSec  = 20
-	vibrationParticleV = 20
 	// maxPower is the strongest a sensor gives.
 	maxPower = 15
 	// shriekTicks is how long a shrieker shrieks before it responds.
@@ -78,91 +72,6 @@ const (
 	wardenDecreaseTag   = "WardenThreatDecreaseTimer"
 )
 
-// vibration is one heard vibration: its event, the block it came from, the distance and what
-// set it off.
-type vibration struct {
-	event gameevent.ID
-	from  cube.Pos
-	dist  float32
-	src   *Player
-}
-
-// vibrationListener is BDS's VibrationListener with its VibrationSelector: one candidate per
-// tick, the nearest (on a tie the higher frequency), sent on the next tick and travelling one
-// tick a block.
-type vibrationListener struct {
-	rng      int32
-	cand     vibration
-	hasCand  bool
-	candTick int64
-	flight   vibration
-	inFlight bool
-	ticks    int32
-	// latest is the event of the last vibration that arrived, 0 for none.
-	latest gameevent.ID
-}
-
-// consider offers the listener at pos a game event of this tick.
-func (l *vibrationListener) consider(r *world.Region, pos cube.Pos, ev world.GameEvent) {
-	src, _ := ev.Source.(*Player)
-	l.offer(r.CurrentTick(), pos, vibration{event: gameevent.ID(ev.ID), from: world.BlockAt(ev.Pos), src: src})
-}
-
-// offer makes v, heard at tick now by the listener at pos, the candidate if it beats the one
-// there is, matching BDS.
-func (l *vibrationListener) offer(now int64, pos cube.Pos, v vibration) {
-	if l.hasCand && l.candTick != now {
-		return
-	}
-	from := v.from
-	dx, dy, dz := int64(pos[0]-from[0]), int64(pos[1]-from[1]), int64(pos[2]-from[2])
-	dist := float32(math.Sqrt(float64(dx*dx + dy*dy + dz*dz)))
-	if l.hasCand {
-		if diff := l.cand.dist - dist; diff <= 0.005 && diff >= -0.005 {
-			if l.cand.event.Frequency() >= v.event.Frequency() {
-				return
-			}
-		} else if dist > l.cand.dist {
-			return
-		}
-	}
-	v.dist = dist
-	l.cand = v
-	l.hasCand, l.candTick = true, now
-}
-
-// tick matches BDS: a candidate from an earlier tick takes flight, and one in
-// flight arrives when its ticks run out, handed to arrive.
-func (l *vibrationListener) tick(r *world.Region, pos cube.Pos, arrive func(v vibration)) {
-	if !l.inFlight && l.hasCand && l.candTick != r.CurrentTick() {
-		l.flight, l.inFlight, l.hasCand = l.cand, true, false
-		secs := l.flight.dist * vibrationSpeed
-		l.ticks = int32(secs * vibrationTicksSec)
-		vibrationParticle(r, l.flight.from, pos, secs)
-	}
-	if !l.inFlight {
-		return
-	}
-	l.ticks--
-	if l.ticks > 0 {
-		return
-	}
-	l.inFlight = false
-	l.latest = l.flight.event
-	arrive(l.flight)
-}
-
-// The fields of a vibration's particle, and of the place one of its ends is.
-const (
-	vibrationKeyOrigin = "origin"
-	vibrationKeyTarget = "target"
-	vibrationKeySpeed  = "speed"
-	vibrationKeyTime   = "timeToLive"
-	// vibrationKeyType is the kind of place, vibrationPlace for a fixed one.
-	vibrationKeyType = "type"
-	vibrationPlace   = "vec3"
-)
-
 // The fields of the particles of a shrieker and a catalyst: the block they come from.
 const (
 	sculkKeyX = "originX"
@@ -175,59 +84,13 @@ func sculkOrigin(pos cube.Pos) map[string]any {
 	return map[string]any{sculkKeyX: int32(pos[0]), sculkKeyY: int32(pos[1]), sculkKeyZ: int32(pos[2])} //nolint:gosec // block coordinates fit int32
 }
 
-// vibrationParticle is BDS's _requestVibrationParticle: LevelEventGeneric 2027 from the
-// vibration's block to the listener, at speed 20 for its flight time.
-func vibrationParticle(r *world.Region, from, to cube.Pos, secs float32) {
-	tags := map[string]any{
-		vibrationKeyOrigin: vec3Source(blockCenter(from)),
-		vibrationKeyTarget: vec3Source(blockCenter(to)),
-		vibrationKeySpeed:  float32(vibrationParticleV),
-		vibrationKeyTime:   secs,
-	}
-	if pk := levelEventGeneric(packet.LevelEventParticlesVibrationSignal, tags); pk != nil {
-		r.Broadcast(to, pk, nil)
-	}
-}
-
-// vec3Source is a fixed position as BDS writes it.
-func vec3Source(v mgl32.Vec3) map[string]any {
-	return map[string]any{vibrationKeyType: vibrationPlace, "x": v[0], "y": v[1], "z": v[2]}
-}
-
-// levelEventGeneric is a LevelEventGeneric carrying tags, nil if they do not encode.
-func levelEventGeneric(event int32, tags map[string]any) *packet.LevelEventGeneric {
-	data, err := nbt.MarshalEncoding(tags, nbt.NetworkLittleEndian)
-	if err != nil || len(data) <= nbtWrapper {
-		return nil
-	}
-	return &packet.LevelEventGeneric{EventID: event, SerialisedEventData: data[nbtWrapper : len(data)-1]}
-}
-
-// save writes the listener as BDS saves it: an empty selector and the last event. A vibration
-// in flight is not saved (BDS's pending and ticks tags were not read).
-func (l *vibrationListener) save() map[string]any {
-	m := map[string]any{vibrationSelectorTag: map[string]any{}}
-	if l.latest != 0 {
-		m[vibrationEventTag] = int32(l.latest)
-	}
-	return m
-}
-
-// load takes back the last event.
-func (l *vibrationListener) load(saved map[string]any) {
-	if m, ok := saved[vibrationListenerTag].(map[string]any); ok {
-		latest, _ := m[vibrationEventTag].(int32)
-		l.latest = gameevent.ID(latest)
-	}
-}
-
 // SculkSensor is a sculk sensor's or calibrated sculk sensor's block entity. Runs: owner of its
 // chunk.
 type SculkSensor struct {
 	s          *Host
 	saved      map[string]any
 	calibrated bool
-	l          vibrationListener
+	l          vibration.Listener
 	chunk      world.ChunkHandle
 }
 
@@ -237,30 +100,30 @@ func (s *Host) newSculkSensor(calibrated bool) *SculkSensor {
 	if calibrated {
 		rng = calibratedRange
 	}
-	return &SculkSensor{s: s, calibrated: calibrated, l: vibrationListener{rng: rng}}
+	return &SculkSensor{s: s, calibrated: calibrated, l: vibration.Listener{Range: rng}}
 }
 
 // loadSculkSensor brings back a saved sensor.
 func (s *Host) loadSculkSensor(saved map[string]any, calibrated bool) *SculkSensor {
 	e := s.newSculkSensor(calibrated)
 	e.saved = maps.Clone(saved)
-	delete(e.saved, vibrationListenerTag)
-	e.l.load(saved)
+	delete(e.saved, vibration.Tag)
+	e.l.Load(saved)
 	return e
 }
 
 // GameEventRange is how far the sensor hears.
-func (e *SculkSensor) GameEventRange() int32 { return e.l.rng }
+func (e *SculkSensor) GameEventRange() int32 { return e.l.Range }
 
 // HearGameEvent is SculkSensorVibrationConfig's checks, then the listener's.
 func (e *SculkSensor) HearGameEvent(r *world.Region, pos cube.Pos, ev world.GameEvent) {
-	if e.l.inFlight || gameevent.ID(ev.ID).Flags()&gameevent.Heard == 0 || !e.listens(r, pos, ev) {
+	if e.l.Busy() || gameevent.ID(ev.ID).Flags()&gameevent.Heard == 0 || !e.listens(r, pos, ev) {
 		return
 	}
 	if e.s.vibrationOccluded(r, world.BlockAt(ev.Pos), pos) {
 		return
 	}
-	e.l.consider(r, pos, ev)
+	e.l.Consider(r, pos, ev)
 }
 
 // listens is the config's shouldListen: not its own block breaking or being placed, sculk_touch
@@ -299,17 +162,17 @@ func (e *SculkSensor) phase(r *world.Region, pos cube.Pos) int32 {
 
 // TickBlockEntity moves the heard vibration along.
 func (e *SculkSensor) TickBlockEntity(r *world.Region, pos cube.Pos) {
-	e.l.tick(r, pos, func(v vibration) { e.receive(r, pos, v) })
+	e.l.Tick(r, pos, func(v vibration.Vibration) { e.receive(r, pos, v) })
 }
 
 // receive matches BDS: an inactive sensor turns on with power
 // by distance, max(1, 15 - floor(distance / range * 15)).
-func (e *SculkSensor) receive(r *world.Region, pos cube.Pos, v vibration) {
+func (e *SculkSensor) receive(r *world.Region, pos cube.Pos, v vibration.Vibration) {
 	e.chunk.Changed()
 	if e.phase(r, pos) == sculkPhaseActive {
 		return
 	}
-	power := maxPower - int32(math.Floor(float64(v.dist/float32(e.l.rng)*maxPower)))
+	power := maxPower - int32(math.Floor(float64(v.Dist/float32(e.l.Range)*maxPower)))
 	power = max(1, power)
 	e.s.activateSensor(r, pos, v, power)
 }
@@ -317,7 +180,7 @@ func (e *SculkSensor) receive(r *world.Region, pos cube.Pos, v vibration) {
 // activateSensor matches BDS past the block and its power: the
 // power on sound unless waterlogged, amethyst blocks on any side resonating at the vibration's
 // frequency, and the tendrils clicking event a shrieker hears.
-func (s *Host) activateSensor(r *world.Region, pos cube.Pos, v vibration, power int32) {
+func (s *Host) activateSensor(r *world.Region, pos cube.Pos, v vibration.Vibration, power int32) {
 	fn := s.circuits.ActivateSculk
 	if fn == nil || !fn(r, pos, power) {
 		return
@@ -325,14 +188,15 @@ func (s *Host) activateSensor(r *world.Region, pos cube.Pos, v vibration, power 
 	if !s.waterlogged(r, pos) {
 		playSound(r, pos, soundEvent{name: packet.SoundEventSculkSensorPowerOn, pos: blockVec(pos), extra: -1}, nil)
 	}
-	freq := v.event.Frequency()
+	freq := v.Event.Frequency()
+	by, _ := v.By.(*Player)
 	for _, f := range sculkFaces {
 		at := pos.Side(f)
 		if b, ok := r.Block(at, 0); ok && s.reg.Blocks.Name(b) == blockname.AmethystBlock {
-			s.resonate(r, at, v.src, freq)
+			s.resonate(r, at, by, freq)
 		}
 	}
-	s.postBlockGameEvent(r, gameevent.TendrilsClicking, pos, v.src, 0, false)
+	s.postBlockGameEvent(r, gameevent.TendrilsClicking, pos, by, 0, false)
 }
 
 // resonate is an amethyst block beside an activated sensor: the resonate event of the frequency
@@ -365,7 +229,7 @@ func (e *SculkSensor) ComparatorSignal(r *world.Region, pos cube.Pos) int32 {
 	if e.phase(r, pos) != sculkPhaseActive {
 		return 0
 	}
-	return e.l.latest.Frequency()
+	return e.l.Latest().Frequency()
 }
 
 // BindBlockEntity keeps the chunk the sensor is in.
@@ -382,7 +246,7 @@ func (e *SculkSensor) SaveData(pos cube.Pos) map[string]any {
 		m[nbtkey.ID] = nbtkey.BlockEntityCalibratedSculkSensor
 	}
 	m[nbtkey.X], m[nbtkey.Y], m[nbtkey.Z] = int32(pos[0]), int32(pos[1]), int32(pos[2]) //nolint:gosec // block coordinates fit int32
-	m[vibrationListenerTag] = e.l.save()
+	m[vibration.Tag] = e.l.Save()
 	return m
 }
 
@@ -425,7 +289,7 @@ func (s *Host) vibrationOccluded(r *world.Region, from, to cube.Pos) bool {
 type SculkShrieker struct {
 	s     *Host
 	saved map[string]any
-	l     vibrationListener
+	l     vibration.Listener
 	// queued is the warning level to answer when the shriek ends, if hasQueued.
 	queued    int32
 	hasQueued bool
@@ -434,23 +298,23 @@ type SculkShrieker struct {
 
 // loadShrieker brings back a saved shrieker.
 func (s *Host) loadShrieker(saved map[string]any) *SculkShrieker {
-	e := &SculkShrieker{s: s, l: vibrationListener{rng: shriekerRange}, saved: maps.Clone(saved)}
-	e.l.load(saved)
+	e := &SculkShrieker{s: s, l: vibration.Listener{Range: shriekerRange}, saved: maps.Clone(saved)}
+	e.l.Load(saved)
 	if v, ok := saved[queuedThreatTag].(int32); ok {
 		e.queued, e.hasQueued = v, true
 	}
-	delete(e.saved, vibrationListenerTag)
+	delete(e.saved, vibration.Tag)
 	delete(e.saved, queuedThreatTag)
 	return e
 }
 
 // GameEventRange is how far the shrieker hears.
-func (e *SculkShrieker) GameEventRange() int32 { return e.l.rng }
+func (e *SculkShrieker) GameEventRange() int32 { return e.l.Range }
 
 // HearGameEvent is SculkShriekerVibrationConfig's checks: only a sensor's tendrils clicking set
 // off by a player, while not shrieking.
 func (e *SculkShrieker) HearGameEvent(r *world.Region, pos cube.Pos, ev world.GameEvent) {
-	if e.l.inFlight || gameevent.ID(ev.ID) != gameevent.TendrilsClicking || e.shrieking(r, pos) {
+	if e.l.Busy() || gameevent.ID(ev.ID) != gameevent.TendrilsClicking || e.shrieking(r, pos) {
 		return
 	}
 	if _, ok := ev.Source.(*Player); !ok {
@@ -459,7 +323,7 @@ func (e *SculkShrieker) HearGameEvent(r *world.Region, pos cube.Pos, ev world.Ga
 	if e.s.vibrationOccluded(r, world.BlockAt(ev.Pos), pos) {
 		return
 	}
-	e.l.consider(r, pos, ev)
+	e.l.Consider(r, pos, ev)
 }
 
 // shrieking reports the shrieker's active state.
@@ -475,10 +339,10 @@ func (e *SculkShrieker) shrieking(r *world.Region, pos cube.Pos) bool {
 // TickBlockEntity moves the heard vibration along; on arrival the player who set it off makes
 // the shrieker shriek.
 func (e *SculkShrieker) TickBlockEntity(r *world.Region, pos cube.Pos) {
-	e.l.tick(r, pos, func(v vibration) {
+	e.l.Tick(r, pos, func(v vibration.Vibration) {
 		e.chunk.Changed()
-		if v.src != nil {
-			e.tryShriek(r, pos, v.src)
+		if by, ok := v.By.(*Player); ok {
+			e.tryShriek(r, pos, by)
 		}
 	})
 }
@@ -583,7 +447,7 @@ func (s *Host) shriek(r *world.Region, pos cube.Pos, p *Player) {
 	r.ScheduleTick(pos, on, shriekTicks, 0)
 	r.SetBlock(pos, 0, on)
 	tags := sculkOrigin(pos)
-	if pk := levelEventGeneric(packet.LevelEventParticleSculkShriek, tags); pk != nil {
+	if pk := particle.Generic(packet.LevelEventParticleSculkShriek, tags); pk != nil {
 		r.Broadcast(pos, pk, nil)
 	}
 	if !s.waterlogged(r, pos) {
@@ -732,7 +596,7 @@ func (e *SculkShrieker) SaveData(pos cube.Pos) map[string]any {
 	if e.hasQueued {
 		m[queuedThreatTag] = e.queued
 	}
-	m[vibrationListenerTag] = e.l.save()
+	m[vibration.Tag] = e.l.Save()
 	return m
 }
 

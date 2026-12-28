@@ -10,6 +10,7 @@ import (
 	"github.com/helix-bedrock/helix/block/blockuse"
 	"github.com/helix-bedrock/helix/game/direction"
 	"github.com/helix-bedrock/helix/game/item"
+	"github.com/helix-bedrock/helix/game/vibration"
 	"github.com/helix-bedrock/helix/internal/nbtnum"
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/helix/world"
@@ -143,7 +144,7 @@ func (e chestEntities) New(block uint32) world.BlockEntity {
 	case blockname.SculkSensor, blockname.CalibratedSculkSensor:
 		return e.s.newSculkSensor(name == blockname.CalibratedSculkSensor)
 	case blockname.SculkShrieker:
-		return &SculkShrieker{s: e.s, l: vibrationListener{rng: shriekerRange}}
+		return &SculkShrieker{s: e.s, l: vibration.Listener{Range: shriekerRange}}
 	case blockname.SculkCatalyst:
 		return e.s.newSculkCatalyst()
 	case blockname.EnchantingTable:

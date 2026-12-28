@@ -8,6 +8,7 @@ import (
 	"github.com/helix-bedrock/helix/actor/mob"
 	"github.com/helix-bedrock/helix/game/gameevent"
 	"github.com/helix-bedrock/helix/game/item"
+	"github.com/helix-bedrock/helix/game/particle"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
 )
@@ -48,7 +49,7 @@ func (m *Mob) Teleported(o *mob.Mob, from behavior.Vec3) {
 	start := mglVec(from)
 	end := world.BlockAt(to)
 	w, h := o.Size()
-	if pk := levelEventGeneric(packet.LevelEventParticlesTeleportTrail, map[string]any{
+	if pk := particle.Generic(packet.LevelEventParticlesTeleportTrail, map[string]any{
 		trailKeyStartx: start[0], trailKeyStarty: start[1], trailKeyStartz: start[2],
 		trailKeyEndx: float32(end[0]) + 0.5, trailKeyEndy: float32(end[1]) + 0.5, trailKeyEndz: float32(end[2]) + 0.5,
 		trailKeyVariationx: w, trailKeyVariationy: h, trailKeyDirScale: float32(teleportDirScale), trailKeyCount: teleportCount,
