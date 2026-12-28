@@ -56,6 +56,9 @@ type Interaction struct {
 		Type    string  `json:"particle_type"`
 		YOffset float32 `json:"particle_y_offset"`
 		Towards bool    `json:"particle_offset_towards_interactor"`
+		// Copper is what happened to a copper golem's skin, shown in place of a particle type: wax_on,
+		// wax_off or scrape.
+		Copper string `json:"copper_event"`
 	} `json:"particle_on_start"`
 	// MarkVariant is the mob's mark variant before on_interact ran, which takes the flower a
 	// mooshroom was fed; add_items still gives that flower's stew.

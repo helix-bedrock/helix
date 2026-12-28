@@ -18,6 +18,13 @@ import (
 	"github.com/helix-bedrock/protocol/packet"
 )
 
+// copperEvents are the level events of an interaction's copper_event.
+var copperEvents = map[string]int32{
+	"wax_on":  packet.LevelEventWaxOn,
+	"wax_off": packet.LevelEventWaxOff,
+	"scrape":  packet.LevelEventScrape,
+}
+
 // A player using an item on a mob: the mob's minecraft:interact (the entity library picks
 // the interaction, starts its cooldown and fires on_interact, so a sheep turns sheared), then
 // the item work the interaction's JSON asks for, which is the engine's. Shearing sheep, snow
@@ -126,6 +133,10 @@ func (p *Player) runInteraction(r *world.Region, o *Mob, it mob.Interaction) {
 	if n, ok := particle.TypeID(it.Particles.Type); ok {
 		at := mglVec(o.m.InteractParticlesAt(it.Particles.YOffset, it.Particles.Towards, vec(p.AttachPos(AttachHead))))
 		levelEvent(r, world.BlockAt(at), at, packet.LevelEventParticleGenericSpawn, n)
+	}
+	if event, ok := copperEvents[it.Particles.Copper]; ok {
+		at := mglVec(o.m.InteractParticlesAt(it.Particles.YOffset, it.Particles.Towards, vec(p.AttachPos(AttachHead))))
+		levelEvent(r, world.BlockAt(at), at, event, 0)
 	}
 	if it.Swing {
 		r.Broadcast(p.eyeBlock(), &packet.Animate{
