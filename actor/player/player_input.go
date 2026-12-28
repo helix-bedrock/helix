@@ -303,9 +303,6 @@ func handlePlayerAuthInput(p *Player, pk *packet.PlayerAuthInput) {
 	before := flatSpeed(p.move.velocity)
 	p.move.velocity = pk.Delta
 	p.move.forward = pk.MoveVector[1]
-	if p.vehicle != nil && pk.InputData.Load(packet.InputFlagStartSneaking) {
-		p.getOff()
-	}
 	collided := pk.InputData.Load(packet.InputFlagVerticalCollision)
 	var from mgl32.Vec3
 	if p.entity != nil {

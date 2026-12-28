@@ -72,7 +72,8 @@ func mount(v seatOwner, p *Player) {
 	p.sit(v)
 }
 
-// getOff is the player asking to get off what it rides, by sneaking or the leave button. A
+// getOff is the player asking to get off what it rides, as its client does for the sneak key or the leave
+// button. Holding the key alone, as a client whose dismounting is locked does, leaves it seated, as on BDS. A
 // listener may refuse it: the client, which got off by itself, is told it still rides. Asked apart from the
 // vehicle, it waits until the two are together again. Runs: owner.
 func (p *Player) getOff() {

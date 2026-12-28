@@ -186,7 +186,7 @@ func TestMountAndLeashEvents(t *testing.T) {
 	rp.set("mount", false)
 	use(boat.Entity().RuntimeID())
 	eventually(t, "alpha in the boat", func() bool { return driver() != nil })
-	// Getting off refused, by the leave button and by sneaking: alpha stays in, told so.
+	// Getting off refused: alpha stays in, told so. Holding the sneak key alone asks for nothing.
 	rp.set("dismount", true)
 	links := len(alpha.Received(packet.IDSetActorLink))
 	leave(boat.Entity().RuntimeID())
@@ -204,13 +204,15 @@ func TestMountAndLeashEvents(t *testing.T) {
 		t.Fatal(err)
 	}
 	alpha.NextInput.InputData.Unset(packet.InputFlagStopSneaking)
-	eventually(t, "the sneak's dismount heard", heardMore("dismount", 1))
 	time.Sleep(300 * time.Millisecond)
+	if n := len(rp.of("dismount")); n != 1 {
+		t.Errorf("%d dismounts heard after the sneak key alone, want 1", n)
+	}
 	if driver() == nil {
 		t.Error("refused, alpha got out")
 	}
-	if n := len(alpha.Received(packet.IDSetActorLink)); n < links+2 {
-		t.Errorf("%d seat links sent again for two refused dismounts", n-links)
+	if n := len(alpha.Received(packet.IDSetActorLink)); n == links {
+		t.Error("no seat link sent again for a refused dismount")
 	}
 	rp.set("dismount", false)
 	leave(boat.Entity().RuntimeID())
