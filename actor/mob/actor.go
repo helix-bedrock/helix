@@ -1,9 +1,11 @@
 package mob
 
 import (
+	"encoding/json"
 	"math"
 
 	"github.com/helix-bedrock/entity/behavior"
+	"github.com/helix-bedrock/entity/component"
 	"github.com/helix-bedrock/entity/definition"
 	"github.com/helix-bedrock/entity/path"
 )
@@ -23,6 +25,22 @@ func (m *Mob) Pos() behavior.Vec3 { return m.body.Pos }
 
 // Box is the entity's collision box.
 func (m *Mob) Box() behavior.Box { return m.body.Box }
+
+// BaseBox is the collision box the mob's type gives it where it stands, before any event or
+// scale: the space it needs to spawn.
+func (m *Mob) BaseBox() behavior.Box {
+	w, h := m.body.Width, m.body.Height
+	if def := m.Definition(); def != nil {
+		var o component.Object
+		if raw, ok := def.Components[component.CollisionBoxName]; ok && json.Unmarshal(raw, &o) == nil {
+			w, h = new(component.Context).CollisionBoxConfig(o).Size()
+		}
+	}
+	return boxAt(m.body.Pos, w, h)
+}
+
+// Obstructed reports whether b meets the shape of a block or of an entity as solid as one.
+func (m *Mob) Obstructed(b behavior.Box) bool { return goalWorld{&m.v}.BoxCollides(b) }
 
 // FallDistance is how many blocks the mob has fallen since it last stood, was in water or was
 // held.

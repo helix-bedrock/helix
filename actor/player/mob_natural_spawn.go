@@ -401,7 +401,8 @@ type spawnedMob struct {
 	r *world.Region
 }
 
-func (m *spawnedMob) Box() path.Box      { return m.o.m.Box() }
+func (m *spawnedMob) Box() path.Box      { return m.o.m.BaseBox() }
+func (m *spawnedMob) Obstructed() bool   { return m.o.m.Obstructed(m.Box()) }
 func (m *spawnedMob) Pos() path.Vec3     { return m.o.m.Pos() }
 func (m *spawnedMob) SetPos(p path.Vec3) { m.o.m.SetPos(p) }
 func (m *spawnedMob) FireImmune() bool   { return m.o.m.Flags().Has(behavior.FlagFireImmune) }
