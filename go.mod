@@ -14,7 +14,7 @@ require (
 	github.com/helix-bedrock/raknet v0.0.0-20261203184535-bc6f52a13018
 	github.com/helix-bedrock/redstone v0.0.0-20261226193521-236d3544029a
 	github.com/helix-bedrock/world v0.0.0-20261228010102-0a54a65a0975
-	github.com/helix-bedrock/worldgen v0.0.0-20261228024129-292865d968bf
+	github.com/helix-bedrock/worldgen v0.0.0-20261228040316-5d03323bb980
 	github.com/pion/ice/v4 v4.4.9
 	github.com/pion/webrtc/v4 v4.2.29
 	golang.org/x/net v0.63.0
