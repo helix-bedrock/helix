@@ -238,7 +238,6 @@ func (t *PrimedTNT) teleportStop() { t.vel, t.next = mgl32.Vec3{}, thought{} }
 // BlastPush adds to its speed.
 func (t *PrimedTNT) BlastPush(push mgl32.Vec3) {
 	t.vel = t.vel.Add(push)
-	pushed(t.entity, t.vel)
 }
 
 func (t *PrimedTNT) saveEntity(e *world.Entity) (chunk.Entity, bool) {

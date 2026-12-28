@@ -251,7 +251,7 @@ func (m *Mob) BlastHit(damage float32, src DamageSource) {
 	}
 }
 
-// BlastPush adds to the mob's speed, less what its knockback resistance takes, and shows it.
+// BlastPush adds to the mob's speed, less what its knockback resistance takes.
 func (m *Mob) BlastPush(push mgl32.Vec3) {
 	if m.Dead() {
 		return
@@ -263,7 +263,6 @@ func (m *Mob) BlastPush(push mgl32.Vec3) {
 	push = push.Mul(left)
 	b := m.m.Body()
 	b.Vel = behavior.Vec3{X: b.Vel.X + push[0], Y: b.Vel.Y + push[1], Z: b.Vel.Z + push[2]}
-	m.entity.Send(&packet.SetActorMotion{EntityRuntimeID: m.entity.RuntimeID(), Velocity: mglVec(b.Vel), Tick: m.entity.Tick()})
 }
 
 // tickHazards runs the shared hazards on the mob, then its landing. Runs: Apply.

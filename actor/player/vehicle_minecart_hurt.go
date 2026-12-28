@@ -186,7 +186,6 @@ func (m *Minecart) BlastHit(damage float32, _ DamageSource) {
 // BlastPush adds to its speed.
 func (m *Minecart) BlastPush(push mgl32.Vec3) {
 	m.cart.Vel = m.cart.Vel.Add(push)
-	pushed(m.entity, m.cart.Vel)
 }
 
 // vehicleFire is the damage a boat or cart with the box lo..hi takes this tick from the fire

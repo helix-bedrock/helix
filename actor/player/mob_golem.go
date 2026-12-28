@@ -61,7 +61,6 @@ func (m *Mob) golemThrowMob(o *Mob) {
 	v := o.m.Body().Vel
 	v.Y += golem.Lift(o.m.KnockbackResistance())
 	o.m.Knock(v)
-	o.entity.Send(&packet.SetActorMotion{EntityRuntimeID: o.entity.RuntimeID(), Velocity: mgl32.Vec3{v.X, v.Y, v.Z}, Tick: o.entity.Tick()})
 }
 
 // golemCracked plays the crack sound when a hurt of dealt changed the golem's crack.

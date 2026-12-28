@@ -119,7 +119,6 @@ func (t *PrimedTNT) Velocity() mgl32.Vec3 { return t.vel }
 // SetVelocity replaces the TNT's speed and shows it. Runs: its region.
 func (t *PrimedTNT) SetVelocity(v mgl32.Vec3) {
 	t.vel = v
-	pushed(t.entity, v)
 }
 
 // Pull sets the TNT's speed toward to (see [PullVelocity]). Runs: its region.

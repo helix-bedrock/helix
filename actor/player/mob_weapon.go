@@ -61,7 +61,6 @@ func (o *Mob) pushExtra(yaw, extra float32) {
 		extra*s.Tuning(TuneKnockbackExtraPush), extra*s.Tuning(TuneKnockbackExtraLift),
 		s.Tuning(TuneKnockbackRetain), s.Tuning(TuneKnockbackLiftScale), s.Tuning(TuneKnockbackCap))
 	o.m.Knock(vec(v))
-	o.entity.Send(&packet.SetActorMotion{EntityRuntimeID: o.entity.RuntimeID(), Velocity: v, Tick: o.entity.Tick()})
 }
 
 // weaponKnockback is BDS's push from the Knockback on the mob's weapon, level L, which

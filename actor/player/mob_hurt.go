@@ -109,7 +109,8 @@ func (m *Mob) knockbackLeft() (left float32, ok bool) {
 	return knockbackLeft(m.m.KnockbackResistance())
 }
 
-// knockAway pushes the mob away from from by k, less what it resists, and shows it.
+// knockAway pushes the mob away from from by k, less what it resists. Clients learn it from the mob's next moves: BDS
+// sends the speed of players only.
 func (m *Mob) knockAway(from mgl32.Vec3, k hitPush, liftScale float32) {
 	away := m.entity.Position().Sub(from)
 	left, ok := m.knockbackLeft()
@@ -118,7 +119,6 @@ func (m *Mob) knockAway(from mgl32.Vec3, k hitPush, liftScale float32) {
 	}
 	v := knockbackOf(mglVec(m.m.Body().Vel), away[0], away[2], k.push*left, k.lift*left, k.retain, liftScale, k.liftCap)
 	m.m.Knock(vec(v))
-	m.entity.Send(&packet.SetActorMotion{EntityRuntimeID: m.entity.RuntimeID(), Velocity: v, Tick: m.entity.Tick()})
 }
 
 // hurtBy hurts the mob by the entity with ID by (behavior.NoID for none) and shows the

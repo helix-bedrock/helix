@@ -330,7 +330,6 @@ func (i *ItemActor) BlastPush(push mgl32.Vec3) {
 		return
 	}
 	i.vel = i.vel.Add(push)
-	pushed(i.entity, i.vel)
 }
 
 // BlastBox is the orb's box.
@@ -360,10 +359,4 @@ func (o *XPOrb) BlastPush(push mgl32.Vec3) {
 		return
 	}
 	o.body.vel = o.body.vel.Add(push)
-	pushed(o.entity, o.body.vel)
-}
-
-// pushed tells those who see an entity its new speed.
-func pushed(e *world.Entity, vel mgl32.Vec3) {
-	e.Send(&packet.SetActorMotion{EntityRuntimeID: e.RuntimeID(), Velocity: vel, Tick: e.Tick()})
 }

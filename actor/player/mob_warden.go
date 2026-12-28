@@ -66,7 +66,6 @@ func (m *Mob) Knockback(_ *mob.Mob, target behavior.ID, k behavior.Knockback) {
 		}
 		v := knockbackParams(mglVec(e.m.Body().Vel), k, resist)
 		e.m.Knock(vec(v))
-		e.entity.Send(&packet.SetActorMotion{EntityRuntimeID: e.entity.RuntimeID(), Velocity: v, Tick: e.entity.Tick()})
 	case *Player:
 		if e.entity == nil || e.dead() {
 			return

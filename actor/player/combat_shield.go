@@ -360,7 +360,6 @@ func (m *Mob) blockedByShield(p *Player) {
 		v := knockbackOf(mglVec(m.m.Body().Vel), away[0], away[2], s.Tuning(TuneShieldPush)*resist, s.Tuning(TuneShieldLift)*resist,
 			s.Tuning(TuneKnockbackRetain), s.Tuning(TuneKnockbackLiftScale), s.Tuning(TuneKnockbackCap))
 		m.m.Knock(vec(v))
-		m.entity.Send(&packet.SetActorMotion{EntityRuntimeID: m.entity.RuntimeID(), Velocity: v, Tick: m.entity.Tick()})
 		return
 	}
 	away := p.entity.Position().Sub(m.entity.Position())
