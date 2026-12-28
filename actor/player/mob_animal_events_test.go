@@ -2,14 +2,12 @@ package player
 
 import (
 	"testing"
-	"time"
 
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/entity/definition"
 	"github.com/helix-bedrock/entity/state"
 	"github.com/helix-bedrock/helix/game/trade"
-	"github.com/helix-bedrock/helix/internal/testwait"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
 )
@@ -69,13 +67,10 @@ func TestAnimalTradeAndCombustEvents(t *testing.T) {
 				return
 			}
 		})
-		for end := time.Now().Add(testwait.Limit); o.entity.Region() == nil; time.Sleep(10 * time.Millisecond) {
-			if time.Now().After(end) {
-				t.Fatalf("%s never reached a region", typ)
-			}
-		}
+		waitRegion(t, d, func(r *world.Region) bool { return o.entity.Region() == r })
 		return o
 	}
+	freeze(d) // the mobs spawn high above the ground: none falls to its death on a slow machine
 	wolf, cow, bull, villager := spawn("minecraft:wolf"), spawn("minecraft:cow"), spawn("minecraft:cow"), spawn("minecraft:villager_v2")
 
 	runIn(t, d, func(r *world.Region) {
