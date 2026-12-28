@@ -79,11 +79,11 @@ type Entity struct {
 	// entered is when the entity came into its chunk, in the world's count of such entries
 	// (Scheduler.entries): its chunk's lists are ordered by it.
 	entered uint64
-	// box is the actor's box as its owner last set it (SetActorBox). actors and targets are
-	// its places in the region's chunk indexes of actors and of projectile targets; the
+	// box is the actor's box as its owner last set it (SetActorBox). actors, targets and hearers are
+	// its places in the region's chunk indexes of actors, of projectile targets and of what hears; the
 	// actors' list keeps a copy of box with the others' for AppendActorsTouching.
-	box             actorBox
-	actors, targets listSlot
+	box                      actorBox
+	actors, targets, hearers listSlot
 	// past are its earlier positions (AppendPast).
 	past pastMoves
 	// keepTick is the region tick (Region.ticks) the entity ticks in although the world's
@@ -151,6 +151,10 @@ type EntityConfig struct {
 	// kind of thing a projectile may hit, so flights skip the stuck arrows and items around
 	// them. It is read when the entity is added.
 	Target bool
+	// Hear is told every game event of the chunks within 16 blocks of it, after the block
+	// entities of its chunk that listen; it checks the distance itself (GameEventInReach). Nil
+	// hears nothing. It is read when the entity is added.
+	Hear func(r *Region, ev GameEvent)
 	// Spawn returns the packets that show the entity to a player seeing it
 	// for the first time. Built once per tick and shared by every player. In a
 	// crowded region players are shown entities in parallel, so Spawn, SpawnFor,
@@ -372,7 +376,7 @@ func (e *Entity) ActorBox() (minimum, maximum mgl32.Vec3, ok bool) {
 // (which no search runs in).
 func (e *Entity) SetActorBox(minimum, maximum mgl32.Vec3) {
 	e.box = actorBox{lo: minimum, hi: maximum, set: true}
-	for _, s := range [2]*listSlot{&e.actors, &e.targets} {
+	for _, s := range [3]*listSlot{&e.actors, &e.targets, &e.hearers} {
 		if s.list != nil {
 			s.list.boxes[s.at] = e.box
 		}

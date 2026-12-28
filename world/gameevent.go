@@ -5,12 +5,14 @@ import (
 
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/world/cube"
+	"github.com/helix-bedrock/world/mcdb"
 )
 
 // Game events as BDS 1.26.60 sends them (its block form): an
 // event at a position reaches the listeners kept by the chunks within 16 blocks of it, each
 // that is within its own range and 16 blocks, in chunk then registration order. Listeners are
-// block entities (sculk sensors and shriekers); what an event means is the caller's.
+// block entities (sculk sensors and shriekers) and entities with a Hear (the warden); what an
+// event means is the caller's.
 const (
 	// gameEventReach is the farthest any listener hears, in blocks: BDS walks the chunks
 	// within it and drops listeners further than its square.
@@ -50,6 +52,7 @@ func (r *Region) PostGameEvent(ev GameEvent) {
 				continue
 			}
 			r.postInChunk(c, ev)
+			r.postToEntities(mcdb.ChunkPos{x, z}, ev)
 		}
 	}
 }
@@ -65,6 +68,26 @@ func (r *Region) postInChunk(c *Chunk, ev GameEvent) {
 		}
 		l.HearGameEvent(r, pos, ev)
 	}
+}
+
+// postToEntities tells the entities of the chunk at pos that hear about ev. Hearing adds and moves
+// no entities, so the list stays as it is.
+func (r *Region) postToEntities(pos mcdb.ChunkPos, ev GameEvent) {
+	l := r.hearersByChunk.lists[pos]
+	if l == nil {
+		return
+	}
+	for _, e := range l.ents {
+		if !e.gone {
+			e.conf.Hear(r, ev)
+		}
+	}
+}
+
+// GameEventInReach reports that a listener at ear hears an event at at: within 16 blocks.
+func GameEventInReach(ear, at mgl32.Vec3) bool {
+	d := at.Sub(ear)
+	return d.Dot(d) <= gameEventReach*gameEventReach
 }
 
 // gameEventHeard is BDS's distance test: the square distance from the listener's centre,

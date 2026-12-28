@@ -150,9 +150,9 @@ type Region struct {
 	// who sees an entity walks only the players, however many entities the region holds.
 	players []*Entity
 	byChunk map[mcdb.ChunkPos][]*Entity
-	// actorsByChunk and targetsByChunk are the entities of byChunk added with
-	// EntityConfig.Actor and with EntityConfig.Target, in the same order.
-	actorsByChunk, targetsByChunk chunkIndex
+	// actorsByChunk, targetsByChunk and hearersByChunk are the entities of byChunk added with
+	// EntityConfig.Actor, with EntityConfig.Target and with EntityConfig.Hear, in the same order.
+	actorsByChunk, targetsByChunk, hearersByChunk chunkIndex
 	// blockWrites counts the blocks set in the region (BlockWrites).
 	blockWrites uint64
 	// leaving are the entities that moved out of the region's sections this

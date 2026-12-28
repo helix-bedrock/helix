@@ -70,16 +70,20 @@ type listSlot struct {
 }
 
 // newChunkIndexes makes the region's chunk indexes, empty.
-func newChunkIndexes() (actors, targets chunkIndex) {
+func newChunkIndexes() (actors, targets, hearers chunkIndex) {
 	actors = chunkIndex{lists: map[mcdb.ChunkPos]*actorList{},
 		picks: func(c *EntityConfig) bool { return c.Actor }, slot: func(e *Entity) *listSlot { return &e.actors }}
 	targets = chunkIndex{lists: map[mcdb.ChunkPos]*actorList{},
 		picks: func(c *EntityConfig) bool { return c.Target }, slot: func(e *Entity) *listSlot { return &e.targets }}
-	return actors, targets
+	hearers = chunkIndex{lists: map[mcdb.ChunkPos]*actorList{},
+		picks: func(c *EntityConfig) bool { return c.Hear != nil }, slot: func(e *Entity) *listSlot { return &e.hearers }}
+	return actors, targets, hearers
 }
 
 // indexes are the region's chunk indexes besides byChunk.
-func (r *Region) indexes() [2]*chunkIndex { return [2]*chunkIndex{&r.actorsByChunk, &r.targetsByChunk} }
+func (r *Region) indexes() [3]*chunkIndex {
+	return [3]*chunkIndex{&r.actorsByChunk, &r.targetsByChunk, &r.hearersByChunk}
+}
 
 // add puts e in its chunk's list, in the order they came into the chunk.
 func (x *chunkIndex) add(e *Entity) {
