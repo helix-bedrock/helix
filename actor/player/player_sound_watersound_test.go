@@ -104,7 +104,7 @@ func TestWaterSounds(t *testing.T) {
 			}
 			switch s.SoundType {
 			case packet.SoundEventSplash:
-				if s.ExtraData != mob.SplashData(0, -1, 0) || s.EntityType != "" {
+				if s.ExtraData != mob.SplashData(0, -1, 0) || s.EntityType != entityname.Player {
 					t.Fatalf("%s: splash data %d type %q", st.name, s.ExtraData, s.EntityType)
 				}
 			default:
