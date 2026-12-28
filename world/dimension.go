@@ -679,11 +679,36 @@ func (d *Dimension) resolveBiome(b uint32) uint32 {
 // chunksInRadius returns the chunk positions within r of centre, nearest
 // first: BDS's view is a disc.
 func chunksInRadius(dst []mcdb.ChunkPos, centre mcdb.ChunkPos, r int32) []mcdb.ChunkPos {
+	return chunksAround(dst, centre, r, inDisc)
+}
+
+// chunksSimulated returns the chunk positions that tick round a player in the chunk centre at
+// simulation distance r, nearest first.
+func chunksSimulated(dst []mcdb.ChunkPos, centre mcdb.ChunkPos, r int32) []mcdb.ChunkPos {
+	return chunksAround(dst, centre, r, inSimulation)
+}
+
+// inDisc reports whether the chunk at pos is within r of centre.
+func inDisc(pos, centre mcdb.ChunkPos, r int32) bool {
+	return dist2(pos, centre) <= int64(r)*int64(r)
+}
+
+// inSimulation reports whether the chunk at pos ticks for a player in the chunk centre at
+// simulation distance r: the zone is a diamond one wider than r with its four tips cut off at r,
+// 57 chunks at a distance of 4.
+func inSimulation(pos, centre mcdb.ChunkPos, r int32) bool {
+	x, z := max(pos[0]-centre[0], centre[0]-pos[0]), max(pos[1]-centre[1], centre[1]-pos[1])
+	return x <= r && z <= r && x+z <= r+1
+}
+
+// chunksAround returns the chunk positions of the square of radius r round centre that in accepts,
+// nearest first.
+func chunksAround(dst []mcdb.ChunkPos, centre mcdb.ChunkPos, r int32, in func(pos, centre mcdb.ChunkPos, r int32) bool) []mcdb.ChunkPos {
 	dst = dst[:0]
 	for x := -r; x <= r; x++ {
 		for z := -r; z <= r; z++ {
-			if x*x+z*z <= r*r {
-				dst = append(dst, mcdb.ChunkPos{centre[0] + x, centre[1] + z})
+			if pos := (mcdb.ChunkPos{centre[0] + x, centre[1] + z}); in(pos, centre, r) {
+				dst = append(dst, pos)
 			}
 		}
 	}

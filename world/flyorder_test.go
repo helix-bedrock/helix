@@ -140,7 +140,7 @@ func TestZonesOfJoinersInTurn(t *testing.T) {
 		})
 	})
 	for i, v := range views {
-		zone := chunksInRadius(nil, mcdb.ChunkPos{int32(i * apart), 0}, d.conf.SimulationDistance)
+		zone := chunksSimulated(nil, mcdb.ChunkPos{int32(i * apart), 0}, d.conf.SimulationDistance)
 		last := 0
 		for _, pos := range zone {
 			last = max(last, gen.made[pos])

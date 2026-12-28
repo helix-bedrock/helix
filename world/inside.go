@@ -104,6 +104,15 @@ func InsideView(k inside.Key, centre mcdb.ChunkPos, r int32) []mcdb.ChunkPos {
 	return chunksInRadius(nil, centre, r)
 }
 
+// InsideZone gives the engine's own tests the chunks that tick round a player in the chunk centre at
+// simulation distance r, nil for a Key that is not valid. Runs: anywhere.
+func InsideZone(k inside.Key, centre mcdb.ChunkPos, r int32) []mcdb.ChunkPos {
+	if !k.Valid() {
+		return nil
+	}
+	return chunksSimulated(nil, centre, r)
+}
+
 // chunkReport tells of every chunk that is loaded and not in want, or in want and not loaded,
 // what its region and the players waiting for it know of it.
 func chunkReport(d *Dimension, v *Viewer, want []mcdb.ChunkPos) string {

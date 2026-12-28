@@ -330,7 +330,7 @@ func (r *Region) planViewer(i int) {
 		return
 	}
 	v.nextQueue = chunksInRadius(v.nextQueue, centre, radius)
-	v.nextScratch = chunksInRadius(v.nextScratch, centre, min(r.d.conf.SimulationDistance, radius))
+	v.nextScratch = chunksSimulated(v.nextScratch, centre, min(r.d.conf.SimulationDistance, radius))
 	v.planCentre, v.planRadius, v.planned = centre, radius, true
 }
 
@@ -358,7 +358,7 @@ func (r *Region) updateViewer(v *Viewer) bool {
 	}
 	v.planned = false
 	r.sendQueued(v)
-	if !v.readyDone && simulationSent(v, centre, sim) {
+	if !v.readyDone && simulationSent(v) {
 		v.readyDone = true
 		close(v.ready)
 	}
@@ -426,7 +426,7 @@ func (r *Region) rezone(v *Viewer, centre mcdb.ChunkPos, radius, sim int32) {
 		v.scratch, v.nextScratch = v.nextScratch, v.scratch
 	} else {
 		v.queue = chunksInRadius(v.queue, centre, radius)
-		v.scratch = chunksInRadius(v.scratch, centre, sim)
+		v.scratch = chunksSimulated(v.scratch, centre, sim)
 	}
 	inSim := make(map[mcdb.ChunkPos]bool, len(v.scratch))
 	for _, pos := range v.scratch {
@@ -462,7 +462,7 @@ func (v *Viewer) loadDist(pos mcdb.ChunkPos) int64 {
 // need not wait for the last; then the nearest to any player.
 func (v *Viewer) zonePriority(pos mcdb.ChunkPos) priority {
 	turn := int64(maxTurn)
-	if sim := int64(v.d.conf.SimulationDistance); !v.readyDone && dist2(pos, v.lastCentre) <= sim*sim {
+	if !v.readyDone && inSimulation(pos, v.lastCentre, v.d.conf.SimulationDistance) {
 		turn = int64(min(v.id, maxTurn-1)) //nolint:gosec // below maxTurn
 	}
 	return zonePriority(turn, v.loadDist(pos))
@@ -644,15 +644,12 @@ func (r *Region) arriveViewer(v *Viewer, e *Entity) {
 	}
 }
 
-// simulationSent reports whether every chunk of v's simulation zone around
-// centre was sent.
-func simulationSent(v *Viewer, centre mcdb.ChunkPos, sim int32) bool {
-	for x := -sim; x <= sim; x++ {
-		for z := -sim; z <= sim; z++ {
-			pos := mcdb.ChunkPos{centre[0] + x, centre[1] + z}
-			if x*x+z*z <= sim*sim && (!v.known[pos] || v.waiting[pos]) {
-				return false
-			}
+// simulationSent reports whether every chunk of v's simulation zone (v.scratch) that is in its
+// view was sent. A view no wider than the zone leaves out the corners of its tips.
+func simulationSent(v *Viewer) bool {
+	for _, pos := range v.scratch {
+		if inDisc(pos, v.lastCentre, v.lastRadius) && (!v.known[pos] || v.waiting[pos]) {
+			return false
 		}
 	}
 	return true

@@ -149,7 +149,7 @@ func TestUntickedTicketKeepsAsleep(t *testing.T) {
 // heldChunks are the chunks a lone viewer at chunk 0, 0 with view radius radius keeps
 // loaded: its simulation zone of radius sim and the ring of chunks beside it in the view.
 func heldChunks(sim, radius int32) []mcdb.ChunkPos {
-	zone := world.InsideView(inside.Open(), mcdb.ChunkPos{}, sim)
+	zone := world.InsideZone(inside.Open(), mcdb.ChunkPos{}, sim)
 	held := slices.Clone(zone)
 	for x := -radius; x <= radius; x++ {
 		for z := -radius; z <= radius; z++ {

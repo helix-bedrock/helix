@@ -102,7 +102,7 @@ func everyHeldChunkComes(t *testing.T, seed uint64) {
 	}
 	for i, v := range views {
 		defer v.Close()
-		for _, pos := range world.InsideView(inside.Open(), at[i], d.SimulationDistance()) {
+		for _, pos := range world.InsideZone(inside.Open(), at[i], d.SimulationDistance()) {
 			regiontest.Poll(t, "a zone's chunk to tick", func() bool { return ticks(pos) })
 		}
 		regiontest.Poll(t, "a view to be sent", func() bool {
