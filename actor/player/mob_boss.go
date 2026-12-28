@@ -190,24 +190,3 @@ func (m *Mob) bossBarGone(b *mobBossBar) {
 	}
 	b.viewers = nil
 }
-
-// tickDragonBar keeps the ender dragon's boss bar: its health, which
-// stays at 1 while a killed dragon flies to the podium.
-func (m *Mob) tickDragonBar(r *world.Region) {
-	if !m.isDragon() || m.entity == nil || r == nil || m.gone {
-		return
-	}
-	if m.dragonBar == nil {
-		m.dragonBar = &mobBossBar{}
-	}
-	b := m.dragonBar
-	b.age++
-	m.bossBarTick(r, b, b.age, dragonBarRange, packet.BossEventColourPurple, m.m.HealthValue())
-}
-
-// dragonGone takes the dragon's bar from everyone as it leaves.
-func (m *Mob) dragonGone() {
-	if m.dragonBar != nil {
-		m.bossBarGone(m.dragonBar)
-	}
-}

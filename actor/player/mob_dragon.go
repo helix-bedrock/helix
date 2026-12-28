@@ -10,8 +10,8 @@ import (
 	"github.com/helix-bedrock/protocol/packet"
 )
 
-// The ender dragon's side of the engine: the end crystals it heals from, the push of its
-// wings and the breath it leaves where it breathes fire (mob.DragonHooks), and its death.
+// The ender dragon's side of the engine: the end crystals it heals from and the
+// breath it leaves where it breathes fire (mob.DragonHooks), its death and its boss bar.
 
 // dragonBreath is the cloud the dragon's flame leaves, as the dragon fireball's
 // spawn_aoe_cloud in the definition: harming (potion 23), the dragonbreath particle, a
@@ -46,21 +46,6 @@ func (m *Mob) EndCrystals(r *world.Region, dst []mob.Crystal, b behavior.Box) []
 	return dst
 }
 
-// PushPlayer implements mob.DragonHooks: v is added to the player's velocity.
-func (m *Mob) PushPlayer(_ *mob.Mob, id behavior.ID, v behavior.Vec3) {
-	r := m.entity.Region()
-	if r == nil {
-		return
-	}
-	p, ok := m.s.entityByID(r, id).(*Player)
-	if !ok || p.entity == nil || p.dead() {
-		return
-	}
-	p.move.velocity = p.move.velocity.Add(mglVec(v))
-	p.send(&packet.SetActorMotion{EntityRuntimeID: p.runtimeID, Velocity: p.move.velocity, Tick: p.entity.Tick()})
-	p.flush()
-}
-
 // SpawnDragonBreath implements mob.DragonHooks: the breath cloud, radius wide for duration
 // ticks.
 func (m *Mob) SpawnDragonBreath(_ *mob.Mob, p behavior.Vec3, radius float32, duration int32) {
@@ -90,5 +75,26 @@ func (m *Mob) dragonDeathTick(e *world.Entity) {
 	}
 	if r := e.Region(); r != nil {
 		m.s.SpawnExperience(r, e.Position(), dragon.Burst(m.s.dragonXP()))
+	}
+}
+
+// tickDragonBar keeps the ender dragon's boss bar: its health, which
+// stays at 1 while a killed dragon flies to the podium.
+func (m *Mob) tickDragonBar(r *world.Region) {
+	if !m.isDragon() || m.entity == nil || r == nil || m.gone {
+		return
+	}
+	if m.dragonBar == nil {
+		m.dragonBar = &mobBossBar{}
+	}
+	b := m.dragonBar
+	b.age++
+	m.bossBarTick(r, b, b.age, dragonBarRange, packet.BossEventColourPurple, m.m.HealthValue())
+}
+
+// dragonGone takes the dragon's bar from everyone as it leaves.
+func (m *Mob) dragonGone() {
+	if m.dragonBar != nil {
+		m.bossBarGone(m.dragonBar)
 	}
 }

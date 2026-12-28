@@ -187,7 +187,7 @@ func TestBodyHit(t *testing.T) {
 	}
 }
 
-// TestHits checks where its wings and head reach, the wings' push and when damage sends it off.
+// TestHits checks where its wings and head reach and when damage sends it off.
 func TestHits(t *testing.T) {
 	b := behavior.Box{Max: behavior.Vec3{X: 1, Y: 1, Z: 1}}
 	if got, want := dragon.WingReach(b), (behavior.Box{Min: behavior.Vec3{X: -4, Y: -4, Z: -4}, Max: behavior.Vec3{X: 5, Y: 1, Z: 5}}); got != want {
@@ -195,9 +195,6 @@ func TestHits(t *testing.T) {
 	}
 	if got, want := dragon.BiteReach(b), (behavior.Box{Min: behavior.Vec3{X: -1, Y: -1, Z: -1}, Max: behavior.Vec3{X: 2, Y: 2, Z: 2}}); got != want {
 		t.Errorf("head reaches %v, want %v", got, want)
-	}
-	if got := dragon.WingPush(2, 0); got != (behavior.Vec3{X: 2, Y: 0.2}) {
-		t.Errorf("push at two blocks is %v", got)
 	}
 	if dragon.TakesOff(50, 200) || !dragon.TakesOff(51, 200) {
 		t.Error("it takes off at another share than over a quarter of its health")

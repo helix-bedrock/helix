@@ -19,15 +19,10 @@ const (
 	// DeathSoundAt is the death tick its death sound plays on.
 	DeathSoundAt = 2
 
-	// wingGrowSide and wingGrowUp grow a wing's box into the box it knocks back, which lies wingDrop
+	// wingGrowSide and wingGrowUp grow a wing's box into the box it hits in, which lies wingDrop
 	// lower.
 	wingGrowSide, wingGrowUp = 4, 2
 	wingDrop                 = 2
-	// wingPush is the push away from its body at one block, wingLift the push up and wingNear the least
-	// squared distance the push is divided by.
-	wingPush = 4
-	wingLift = 0.2
-	wingNear = 0.1
 	// headGrow grows the head and neck boxes into the box they bite in.
 	headGrow = 1
 	// sitShare is the share of its health that, taken while it sits, sends it off.
@@ -45,15 +40,9 @@ func grown(b behavior.Box, side, down, up float32) behavior.Box {
 	return b
 }
 
-// WingReach is the box in which a wing's box knocks back what is there.
+// WingReach is the box in which a wing's box hits what is there.
 func WingReach(wing behavior.Box) behavior.Box {
 	return grown(wing, wingGrowSide, wingGrowUp+wingDrop, wingGrowUp-wingDrop)
-}
-
-// WingPush is the push of its wings on something dx, dz from its body's middle.
-func WingPush(dx, dz float32) behavior.Vec3 {
-	sq := max(dx*dx+dz*dz, wingNear)
-	return behavior.Vec3{X: dx / sq * wingPush, Y: wingLift, Z: dz / sq * wingPush}
 }
 
 // BiteReach is the box in which the box of its head or neck bites.

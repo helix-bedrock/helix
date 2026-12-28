@@ -27,8 +27,6 @@ type DragonHooks interface {
 	// EndCrystals appends the end crystals in r whose boxes touch b. It only reads: it runs
 	// while mobs think.
 	EndCrystals(r *world.Region, dst []Crystal, b behavior.Box) []Crystal
-	// PushPlayer adds v to the velocity of the player id. Runs: Apply.
-	PushPlayer(m *Mob, id behavior.ID, v behavior.Vec3)
 	// SpawnDragonBreath leaves the dragon's breath cloud at p. Runs: Apply.
 	SpawnDragonBreath(m *Mob, p behavior.Vec3, radius float32, duration int32)
 }
@@ -242,11 +240,11 @@ func (m *Mob) dragonStep() {
 	pose := m.dragonPose()
 	if !pose.Sitting {
 		if m.hurtTime == 0 {
-			m.dragonWingHits(pose.Wing(1))
-			m.dragonWingHits(pose.Wing(-1))
+			m.dragonHits(dragon.WingReach(pose.Wing(1)), dragon.WingDamage)
+			m.dragonHits(dragon.WingReach(pose.Wing(-1)), dragon.WingDamage)
 		}
-		m.dragonBites(pose.Head())
-		m.dragonBites(pose.Neck())
+		m.dragonHits(dragon.BiteReach(pose.Head()), dragon.HeadDamage)
+		m.dragonHits(dragon.BiteReach(pose.Neck()), dragon.HeadDamage)
 	}
 	// Blocks break while perched too, so the torches on the exit portal pillar go.
 	d.flight.InWall = m.dragonWalls()
@@ -313,33 +311,18 @@ func (m *Mob) dragonCrystals() {
 	}
 }
 
-// dragonWingHits knocks back the players under a wing and hurts them.
-func (m *Mob) dragonWingHits(w behavior.Box) {
-	d := m.drag
-	pose := m.dragonPose()
-	cx, cz := pose.Centre()
-	d.hitBuf = m.rt.Env.Entities(m.v.r, d.hitBuf[:0], m.id, dragon.WingReach(w))
-	for _, a := range d.hitBuf {
-		if !touchable(a) {
-			continue
-		}
-		p := a.Pos()
-		m.do(op{kind: opDragonPush, id: a.ID(), at: dragon.WingPush(p.X-cx, p.Z-cz)})
-		m.do(op{kind: opHurtOther, id: a.ID(), other: m.id, n: CauseEntityAttack, amount: dragon.WingDamage})
-	}
-}
-
-// touchable reports what the dragon's wings and head push and hurt, as in BDS: a player who is
-// not in creative or spectator mode. Mobs, other dragons too, are left alone.
+// touchable reports what the dragon's wings and head hurt, as in BDS: a player who is not in
+// creative or spectator mode. Mobs, other dragons too, are left alone.
 func touchable(a behavior.Actor) bool { return a.IsPlayer() && a.Alive() && !a.Invulnerable() }
 
-// dragonBites hurts the players the head or neck touches.
-func (m *Mob) dragonBites(b behavior.Box) {
+// dragonHits hurts the players in b, which one of its parts reaches. They are knocked back as by
+// any attack; BDS adds no push of the wings' own for a player.
+func (m *Mob) dragonHits(b behavior.Box, damage float32) {
 	d := m.drag
-	d.hitBuf = m.rt.Env.Entities(m.v.r, d.hitBuf[:0], m.id, dragon.BiteReach(b))
+	d.hitBuf = m.rt.Env.Entities(m.v.r, d.hitBuf[:0], m.id, b)
 	for _, a := range d.hitBuf {
 		if touchable(a) {
-			m.do(op{kind: opHurtOther, id: a.ID(), other: m.id, n: CauseEntityAttack, amount: dragon.HeadDamage})
+			m.do(op{kind: opHurtOther, id: a.ID(), other: m.id, n: CauseEntityAttack, amount: damage})
 		}
 	}
 }

@@ -114,9 +114,7 @@ const (
 	opTransport
 	opStopOffer
 	// opDragonBreath leaves the dragon's breath cloud at at, amount wide, for n ticks;
-	// opDragonPush adds at to the velocity of id (a dragon's wing).
 	opDragonBreath
-	opDragonPush
 )
 
 // ShowHooks is what an engine that shows a mob's hand item for trade_interest implements on
@@ -377,10 +375,6 @@ func (m *Mob) run(o op) {
 	case opDragonBreath:
 		if h, ok := m.hooks.(DragonHooks); ok && !m.Dead() {
 			h.SpawnDragonBreath(m, o.at, o.amount, o.n)
-		}
-	case opDragonPush:
-		if h, ok := m.hooks.(DragonHooks); ok {
-			h.PushPlayer(m, o.id, o.at)
 		}
 	case opTellOwner:
 		env.PetSleeps(r, m.owner, m)
