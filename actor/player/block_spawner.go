@@ -25,8 +25,8 @@ import (
 // The spawner is BDS's BaseMobSpawner (constructor, tick,
 // load, save, delay). Each tick of its chunk:
 //
-//   - Nothing happens unless a player who is not in creative or spectator
-//     is within RequiredPlayerRange of the block's centre (a negative range
+//   - Nothing happens unless a player who is not a spectator, one in creative
+//     included (measured on 1.26.70), is within RequiredPlayerRange of the block's centre (a negative range
 //     reaches everywhere), measured to the player's position (its eyes, as BDS keeps it),
 //     and the spawner has a mob (EntityIdentifier not empty).
 //   - Delay counts down. At 0 it tries SpawnCount times: a spot (x + (r1-r2)*SpawnRange +
@@ -213,7 +213,7 @@ func (m *MobSpawner) TickBlockEntity(r *world.Region, pos cube.Pos) {
 	}
 }
 
-// playerNear is BDS's player search: a survival or adventure player within range of the
+// playerNear is BDS's player search: a player who is no spectator within range of the
 // block's centre.
 func (m *MobSpawner) playerNear(r *world.Region, pos cube.Pos) bool {
 	centre := blockVec(pos).Add(mgl32.Vec3{0.5, 0.5, 0.5})
@@ -226,7 +226,7 @@ func (m *MobSpawner) playerNear(r *world.Region, pos cube.Pos) bool {
 	sc.list = r.AppendEntities(sc.list)
 	for _, e := range sc.list {
 		p, ok := e.Owner().(*Player)
-		if !ok || p.entity == nil || p.dead() || p.creative() || p.spectating() {
+		if !ok || p.entity == nil || p.dead() || p.spectating() {
 			continue
 		}
 		if e.Position().Sub(centre).LenSqr() < limit {
