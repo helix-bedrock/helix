@@ -91,9 +91,10 @@ func (p *Player) tickHurt() {
 }
 
 // vanillaHurt is a hurt of damage from src with no attacker parts: a Hit with damage as
-// its base, taken by the TakeHit system. Returns whether the player was hurt.
+// its base, taken by the TakeHit system. A hurt of nothing lands and shows, as on BDS. Returns whether the
+// player was hurt.
 func vanillaHurt(p *Player, damage float32, src DamageSource) bool {
-	if damage <= 0 {
+	if damage < 0 {
 		return false
 	}
 	return p.s.game.sys.TakeHit(NewHit(p, damage, src))
