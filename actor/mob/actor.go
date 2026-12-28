@@ -122,7 +122,7 @@ const (
 	attachFeet = 0
 	// attachBody is the middle of its box.
 	attachBody = 1
-	// attachWeapon is the middle of its box too: where the crossbow sounds play.
+	// attachWeapon is the middle of its box too.
 	attachWeapon = 2
 	// attachHead is its head point (Head): ambient sounds, rams and block looks.
 	attachHead = 3

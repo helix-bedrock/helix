@@ -103,7 +103,7 @@ func (m *Mob) LoadCharge(it, _ behavior.Item) behavior.Item {
 }
 
 // ChargeTick implements behavior.Charger: the loading sounds when the use time left reaches
-// 90%, 50% and 10% of the load time, at the weapon point.
+// 90%, 50% and 10% of the load time, from the middle of the mob and with no entity type.
 func (m *Mob) ChargeTick(it behavior.Item) {
 	d := m.UseDuration(it)
 	left := m.chargeUseLeft(it, d)
@@ -121,7 +121,7 @@ func (m *Mob) ChargeTick(it behavior.Item) {
 	if d != crossbowFullLoad {
 		sound += soundCrossbowQuickOffset
 	}
-	m.PlaySoundAt(sound, m.AttachPos(attachWeapon))
+	m.do(op{kind: opBodySound, name: SoundName(sound)})
 }
 
 // chargeUseLeft matches BDS: the load time scaled by the charge
