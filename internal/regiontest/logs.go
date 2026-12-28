@@ -108,12 +108,20 @@ func WaitZone(tb testing.TB, v *world.Viewer) {
 	}
 }
 
-// WaitTicks waits until the region that owns the chunk at pos has ticked n more times.
+// WaitTicks waits until the region that owns the chunk at pos has ticked n more times. It counts the
+// ticks that ran, not the clock: a server that fell behind skips tick numbers in which nothing moved.
 func WaitTicks(tb testing.TB, d *world.Dimension, pos mcdb.ChunkPos, n uint64) {
 	tb.Helper()
-	var from uint64
-	Run(d, pos, func(r *world.Region) { from = uint64(r.CurrentTick()) })                     //nolint:gosec // ticks are positive
-	Wait(tb, d, pos, func(r *world.Region) bool { return uint64(r.CurrentTick()) >= from+n }) //nolint:gosec // ticks are positive
+	var last int64
+	Run(d, pos, func(r *world.Region) { last = r.CurrentTick() })
+	var ran uint64
+	Wait(tb, d, pos, func(r *world.Region) bool {
+		if now := r.CurrentTick(); now != last {
+			last = now
+			ran++
+		}
+		return ran >= n
+	})
 }
 
 // TickLog is a world.Ticker that notes the scheduled ticks it is given and does nothing else: no
