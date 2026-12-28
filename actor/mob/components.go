@@ -184,8 +184,13 @@ func (m *Mob) readAttributes(comps definition.Group) {
 	}
 	m.attack.SetRange(0, 0, 0)
 	m.attackEffect = attackEffect{}
+	// The plain attribute is what cats and ocelots hit with; the attack component goes before it.
+	damage, _, plain := attributeValue(comps[attribute.AttackDamage])
+	if plain {
+		m.attack.SetRange(damage, damage, damage)
+	}
 	raw, hasAttack := comps[componentname.Attack]
-	m.hasAttack = hasAttack
+	m.hasAttack = hasAttack || plain
 	if hasAttack {
 		var a struct {
 			Damage json.RawMessage `json:"damage"`
