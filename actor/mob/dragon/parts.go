@@ -133,6 +133,27 @@ func (p *Pose) Body() behavior.Box {
 	return behavior.Box{Min: behavior.Vec3{X: x - 2.5, Y: y - 1.5, Z: z - 2.5}, Max: behavior.Vec3{X: x + 2.5, Y: y + 1.5, Z: z + 2.5}}
 }
 
+// Part is a part of an ender dragon, in the order [Pose.Boxes] gives their boxes.
+type Part int
+
+// The parts told apart by a hit; the three tail parts and the two wings follow the body.
+const (
+	PartHead Part = iota
+	PartNeck
+	PartBody
+)
+
+// FirstPart is the part of boxes met first, by enters: how far along something meets a box, and whether
+// it does.
+func FirstPart(boxes *[PartCount]behavior.Box, enters func(behavior.Box) (float64, bool)) (part Part, at float64, met bool) {
+	for i, b := range boxes {
+		if a, ok := enters(b); ok && (!met || a < at) {
+			part, at, met = Part(i), a, true
+		}
+	}
+	return part, at, met
+}
+
 // PartCount is how many part boxes an ender dragon has: head, neck, body, three tail
 // parts and two wings.
 const PartCount = 8
@@ -153,14 +174,15 @@ const (
 // Boxes writes the part boxes into dst, in the order head, neck, body, the three tail parts and
 // the two wings.
 func (p *Pose) Boxes(dst *[PartCount]behavior.Box) {
-	dst[0] = p.Head()
-	dst[1] = p.Neck()
-	dst[2] = p.Body()
+	dst[PartHead] = p.Head()
+	dst[PartNeck] = p.Neck()
+	dst[PartBody] = p.Body()
+	rest := dst[PartBody+1:]
 	for i := range tails {
-		dst[3+i] = p.tail(i)
+		rest[i] = p.tail(i)
 	}
-	dst[3+tails] = p.Wing(1)
-	dst[4+tails] = p.Wing(-1)
+	rest[tails] = p.Wing(1)
+	rest[tails+1] = p.Wing(-1)
 }
 
 // tail is the box of tail part i (0 is the one next to the body): it trails the

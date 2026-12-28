@@ -29,9 +29,14 @@ const (
 	sitShare = 0.25
 )
 
-// BodyHit is what a hit of amount deals. It counts as a hit on its body wherever it lands, as in BDS;
-// only the crystal that heals it hurts its head, in full.
-func BodyHit(amount float32) float32 { return min(amount, bodyWhole) + amount*bodyShare }
+// Hit is what a hit of amount on a part deals: all of it on the head and neck, a quarter and up to one
+// point more elsewhere.
+func Hit(part Part, amount float32) float32 {
+	if part < PartBody {
+		return amount
+	}
+	return min(amount, bodyWhole) + amount*bodyShare
+}
 
 // grown is the box grown to the sides, down and up.
 func grown(b behavior.Box, side, down, up float32) behavior.Box {

@@ -6,6 +6,7 @@ import (
 	"github.com/go-gl/mathgl/mgl32"
 
 	"github.com/helix-bedrock/helix-data/entityname"
+	"github.com/helix-bedrock/helix/actor/mob/dragon"
 	"github.com/helix-bedrock/helix/block/shape"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
@@ -51,6 +52,8 @@ type projectileHit struct {
 	player *Player
 	// mob is the mob hit, when a mob and not a player was hit.
 	mob *Mob
+	// part is the part hit, when mob is an ender dragon.
+	part dragon.Part
 	// crystal is the end crystal hit, when one was.
 	crystal *EndCrystal
 	// vehicle is the boat or minecart hit, when one was.
@@ -192,6 +195,9 @@ func (t *Projectile) nearestHit() (projectileHit, projectileHitKind) {
 		}
 		grow := mgl32.Vec3{near, near, near}
 		at, hits := shape.Enters(from, to, boxLo.Sub(grow), boxHi.Add(grow))
+		if hit.mob != nil && hit.mob.isDragon() {
+			hit.part, at, hits = hit.mob.partHit(from, to, grow)
+		}
 		if hits && at == 0 && hit.projectile != nil && leaves(from, to, boxLo, boxHi) {
 			// It bounced off this one and leaves from its side.
 			continue

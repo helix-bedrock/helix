@@ -178,11 +178,31 @@ func TestNearest(t *testing.T) {
 	}
 }
 
-// TestBodyHit checks what hits deal, as measured on BDS 1.26.70.
-func TestBodyHit(t *testing.T) {
+// TestFirstPart checks that a flight hits the part it meets first, and nothing between the parts.
+func TestFirstPart(t *testing.T) {
+	var boxes [dragon.PartCount]behavior.Box
+	at := map[behavior.Box]float64{}
+	enters := func(b behavior.Box) (float64, bool) { a, ok := at[b]; return a, ok }
+	for i := range boxes {
+		boxes[i].Max.X = float32(i)
+	}
+	if _, _, met := dragon.FirstPart(&boxes, enters); met {
+		t.Error("met a part that is not in the way")
+	}
+	at[boxes[dragon.PartBody]], at[boxes[dragon.PartHead]] = 0.25, 0.5
+	if part, a, met := dragon.FirstPart(&boxes, enters); !met || part != dragon.PartBody || a != 0.25 {
+		t.Errorf("met part %d at %v %v, want the body at 0.25", part, a, met)
+	}
+}
+
+// TestHit checks what hits deal, as measured on BDS 1.26.70.
+func TestHit(t *testing.T) {
 	for amount, want := range map[float32]float32{1: 1.25, 2: 1.5, 4: 2, 10: 3.5, 20: 6} {
-		if got := dragon.BodyHit(amount); got != want {
+		if got := dragon.Hit(dragon.PartBody, amount); got != want {
 			t.Errorf("a hit of %v deals %v, want %v", amount, got, want)
+		}
+		if got := dragon.Hit(dragon.PartNeck, amount); got != amount {
+			t.Errorf("a hit of %v on the neck deals %v", amount, got)
 		}
 	}
 }

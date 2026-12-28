@@ -646,6 +646,8 @@ func (t *Projectile) apply(r *world.Region, e *world.Entity, hit projectileHit, 
 			hit.crystal.Hurt(t.owner)
 		case hit.vehicle != nil:
 			t.hitVehicle(r, hit.vehicle)
+		case hit.mob != nil && hit.mob.isDragon():
+			t.hitDragon(hit)
 		case hit.mob != nil:
 			t.hitMob(hit.mob, hit.pos)
 		case hit.projectile != nil:

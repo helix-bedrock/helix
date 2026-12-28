@@ -6,6 +6,7 @@ import (
 	"github.com/helix-bedrock/helix/actor/mob"
 	"github.com/helix-bedrock/helix/actor/mob/dragon"
 	"github.com/helix-bedrock/helix/actor/projectile"
+	"github.com/helix-bedrock/helix/block/shape"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
 )
@@ -97,4 +98,25 @@ func (m *Mob) dragonGone() {
 	if m.dragonBar != nil {
 		m.bossBarGone(m.dragonBar)
 	}
+}
+
+// partHit is the first of the dragon's parts, each grown by grow, that a flight from from to to
+// enters, and how far along it. Projectiles fly through the rest of its box.
+func (m *Mob) partHit(from, to, grow mgl32.Vec3) (part dragon.Part, at float64, hits bool) {
+	var parts [mob.DragonParts]behavior.Box
+	if !m.m.DragonPartBoxes(&parts) {
+		return part, 0, false
+	}
+	return dragon.FirstPart(&parts, func(b behavior.Box) (float64, bool) {
+		return shape.Enters(from, to, mglVec(b.Min).Sub(grow), mglVec(b.Max).Add(grow))
+	})
+}
+
+// hitDragon is hitMob for an ender dragon, by the part hit. While it sits a projectile does it no
+// harm and catches fire.
+func (t *Projectile) hitDragon(hit projectileHit) {
+	if hit.mob.m.Flag(behavior.FlagSitting) && t.impactDamage() > 0 {
+		t.fireTicks = projectileFireSeconds * ticksPerSec
+	}
+	hit.mob.m.DragonStruck(hit.part, func() { t.hitMob(hit.mob, hit.pos) })
 }

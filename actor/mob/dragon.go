@@ -54,6 +54,8 @@ type dragonState struct {
 	sitDamage float32
 	// past is the yaw and height of its last ticks, which its parts trail along.
 	past dragon.History
+	// struck is the part the next hurt lands on, its body unless a projectile says otherwise.
+	struck dragon.Part
 	// dying is set once its death started.
 	dying bool
 	// crystalBuf is scratch for the crystal searches.
@@ -70,7 +72,7 @@ func (m *Mob) dragonInit() {
 	if m.drag != nil {
 		return
 	}
-	m.drag = &dragonState{flight: dragon.NewFlight(), voice: dragon.NewVoice(), heal: behavior.NoID, past: dragon.NewHistory()}
+	m.drag = &dragonState{flight: dragon.NewFlight(), voice: dragon.NewVoice(), heal: behavior.NoID, struck: dragon.PartBody, past: dragon.NewHistory()}
 }
 
 // DragonDying reports an ender dragon whose death has started: it keeps 1 health while it
@@ -375,6 +377,14 @@ func (m *Mob) DragonPartBoxes(dst *[DragonParts]behavior.Box) bool {
 	return true
 }
 
+// DragonStruck runs hurt, a hurt by what hit one part of an ender dragon. Every other hurt, a melee
+// hit too, counts as one on its body.
+func (m *Mob) DragonStruck(part dragon.Part, hurt func()) {
+	m.drag.struck = part
+	hurt()
+	m.drag.struck = dragon.PartBody
+}
+
 // dragonBreak breaks the blocks in b. hit reports a block it could not break, broke one
 // it broke.
 func (m *Mob) dragonBreak(b behavior.Box) (hit, broke bool) {
@@ -418,7 +428,7 @@ func (m *Mob) dragonHurt(amount float32, cause int, attacker behavior.Actor) (fl
 	if m.Flag(behavior.FlagSitting) && cause == CauseProjectile {
 		return 0, false
 	}
-	return dragon.BodyHit(amount), true
+	return dragon.Hit(d.struck, amount), true
 }
 
 // dragonSatHurt adds the health the sitting dragon really lost to a hit (after the hurt
