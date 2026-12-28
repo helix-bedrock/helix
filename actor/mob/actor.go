@@ -137,6 +137,9 @@ func (m *Mob) AttachPos(loc int) behavior.Vec3 {
 	return m.Eyes()
 }
 
+// BodyCentre is the middle of the mob's box, where a transformation and its armour are heard.
+func (m *Mob) BodyCentre() behavior.Vec3 { return m.AttachPos(attachBody) }
+
 // Dimension is the ID of the mob's dimension.
 func (m *Mob) Dimension() int {
 	if m.v.r == nil {

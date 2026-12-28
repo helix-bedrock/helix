@@ -77,16 +77,23 @@ func (m *Mob) Transform(_ *mob.Mob, c state.TransformationConfig) {
 		n.m.AddGroup(g)
 	}
 	m.passTrades(n, c)
-	body := m.bodyCentre()
+	body := mglVec(m.m.BodyCentre())
 	for _, s := range c.TransformationSound {
 		if !mob.SoundKnown(s) {
 			continue
 		}
-		playSound(r, world.BlockAt(body), soundEvent{name: s, pos: body, extra: -1, entity: into}, nil)
+		playSound(r, world.BlockAt(body), soundEvent{name: s, pos: body, extra: -1}.by(m.m.Type()), nil)
 	}
 	n.add(r)
 	m.s.entityRemoved(m.entity, RemoveTransformed)
 	m.remove(m.entity)
+}
+
+// BodySound plays the sound a transformation starts with to those who see the mob.
+func (m *Mob) BodySound(_ *mob.Mob, name string) {
+	if m.entity != nil && m.entity.Region() != nil {
+		m.entity.Send(soundEvent{name: name, pos: mglVec(m.m.BodyCentre()), extra: -1}.packet())
+	}
 }
 
 // splitSpawnEvent splits "minecraft:drowned<minecraft:as_adult>" into the identifier and the
@@ -137,12 +144,6 @@ func (m *Mob) passEquipment(n *Mob) {
 			n.items.picked[slot] = m.items.picked[slot]
 		}
 	}
-}
-
-// bodyCentre is the middle of the mob's box, attach point 1.
-func (m *Mob) bodyCentre() mgl32.Vec3 {
-	b := m.m.Box()
-	return mgl32.Vec3{(b.Min.X + b.Max.X) / 2, (b.Min.Y + b.Max.Y) / 2, (b.Min.Z + b.Max.Z) / 2}
 }
 
 // Debug helpers that change the mobs near a player (/debug group, the transform test). Runs:

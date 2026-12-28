@@ -5,13 +5,11 @@ import (
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/entity/definition"
 	"github.com/helix-bedrock/entity/state"
+	"github.com/helix-bedrock/helix-data/entityname"
+	"github.com/helix-bedrock/helix-data/itemname"
 	"github.com/helix-bedrock/helix/actor/mob"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
-
-	"github.com/helix-bedrock/helix-data/entityname"
-
-	"github.com/helix-bedrock/helix-data/itemname"
 )
 
 // Breeding, feeding and leashes on the engine side: the mob package decides (breed.go),

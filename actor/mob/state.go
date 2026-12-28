@@ -11,7 +11,6 @@ import (
 	"github.com/helix-bedrock/entity/definition"
 	"github.com/helix-bedrock/entity/state"
 	"github.com/helix-bedrock/helix-data/blockname"
-	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
 	"github.com/helix-bedrock/world/mcdb"
 
@@ -450,16 +449,16 @@ func (s stateMob) CanAttack(a behavior.Actor, forced bool) bool {
 }
 
 // beginTransform plays begin_transform_sound when minecraft:transformation was just added
-// (a zombie villager's "remedy" as its cure starts). The data names the sound for the
-// transformation's start; the moment BDS plays it was not read.
+// (a zombie villager's "remedy" as its cure starts): from the middle of its body and with no
+// actor type, as BDS sends it.
 func (m *Mob) beginTransform(prev *state.Set) {
 	t := m.states.Transformation
 	if t == nil || prev != nil && prev.Transformation == t {
 		return
 	}
 	for _, name := range t.Config().BeginTransformSound {
-		if n, ok := packet.SoundEventNumber(name); ok {
-			m.PlaySound(n)
+		if SoundKnown(name) {
+			m.do(op{kind: opBodySound, name: name})
 		}
 	}
 }
@@ -476,6 +475,8 @@ type ExplodeHooks interface {
 // makes the new entity from c and removes m. It runs in m's Apply.
 type TransformHooks interface {
 	Transform(m *Mob, c state.TransformationConfig)
+	// BodySound plays the level sound event from the middle of the mob, as no one's own.
+	BodySound(m *Mob, name string)
 }
 
 // stateActions are the state components' hands (state.Actions). What they do to anything

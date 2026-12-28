@@ -3,10 +3,9 @@ package player
 import (
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/entity/state"
+	"github.com/helix-bedrock/helix-data/entityname"
 	"github.com/helix-bedrock/helix/actor/mob"
 	"github.com/helix-bedrock/helix/actor/mob/villager"
-
-	"github.com/helix-bedrock/helix-data/entityname"
 	"github.com/helix-bedrock/helix/game/trade"
 )
 

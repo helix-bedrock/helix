@@ -62,7 +62,7 @@ func (m *Mob) playEquipSound(r *world.Region, slot int, was ItemStack) {
 	if !m.s.equipHeard(was, now) {
 		return
 	}
-	at, b := m.bodyCentre(), m.m.Box()
+	at, b := mglVec(m.m.BodyCentre()), m.m.Box()
 	height := b.Max.Y - b.Min.Y
 	at[1] = b.Min.Y + equipHeight(armour, m.m.Head().Y-b.Min.Y, height)
 	playSound(r, world.BlockAt(at), soundEvent{name: equipSound(now.Name), pos: at, extra: -1, entity: m.m.Type(), actor: m.entity.UniqueID(), baby: m.m.Baby()}, nil)
