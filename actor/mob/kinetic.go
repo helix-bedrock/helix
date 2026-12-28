@@ -1,42 +1,20 @@
 package mob
 
-import "github.com/helix-bedrock/entity/behavior"
+import (
+	"github.com/helix-bedrock/entity/behavior"
+	"github.com/helix-bedrock/helix/actor/mob/spear"
+)
 
 // A kinetic weapon (a spear) as use_kinetic_weapon charges with it. The goal starts the
 // charge; the engine reads the held item's minecraft:kinetic_weapon component through
 // KineticHooks and deals the charge's hits each tick (KineticCharge), as BDS's kinetic
 // damage system does.
 
-// KineticCondition is one of a kinetic weapon's damage, knockback or dismount conditions.
-type KineticCondition struct {
-	// MinSpeed is the least speed of the wielder along its look, MinRelativeSpeed the least
-	// speed of the wielder towards the target, both in blocks a second; 0 is no limit.
-	MinSpeed, MinRelativeSpeed float32
-	// MaxDuration is how many ticks after the delay the condition still holds; negative
-	// holds for as long as the charge lasts.
-	MaxDuration int32
-}
-
-// KineticWeapon is an item's minecraft:kinetic_weapon component.
-type KineticWeapon struct {
-	// Delay is how many ticks the charge waits before it hits.
-	Delay int32
-	// Reach and CreativeReach are how far along the look the weapon hits; a mob uses Reach.
-	Reach, CreativeReach behavior.Range[float32]
-	// HitboxMargin grows each target's box by half of it.
-	HitboxMargin float32
-	// DamageMultiplier and DamageModifier make the damage: floor(multiplier * relative speed
-	// + modifier).
-	DamageMultiplier, DamageModifier float32
-	// Damage, Knockback and Dismount are nil when the weapon has no such condition.
-	Damage, Knockback, Dismount *KineticCondition
-}
-
 // KineticHooks are the Hooks of mobs that charge with kinetic weapons. KineticWeapon runs
 // in the mob's think and must only read.
 type KineticHooks interface {
 	// KineticWeapon is the item's minecraft:kinetic_weapon component, false without one.
-	KineticWeapon(m *Mob, it behavior.Item) (KineticWeapon, bool)
+	KineticWeapon(m *Mob, it behavior.Item) (spear.Weapon, bool)
 }
 
 // kineticHitGap is how many ticks a target is left alone after a charge hit it.
@@ -51,7 +29,7 @@ type kineticHit struct {
 // KineticCharge is a running charge: the weapon, with its conditions' speeds scaled as the
 // goal asked, the ticks since it started and whom it hit.
 type KineticCharge struct {
-	Weapon KineticWeapon
+	Weapon spear.Weapon
 	// Ticks counts from 0 at the start.
 	Ticks int32
 	hits  []kineticHit
@@ -83,7 +61,7 @@ func (k *KineticCharge) Hit(id behavior.ID) {
 // condition without an end keeps it going.
 func (k *KineticCharge) Done() bool {
 	var last int32
-	for _, c := range [3]*KineticCondition{k.Weapon.Damage, k.Weapon.Knockback, k.Weapon.Dismount} {
+	for _, c := range [3]*spear.Condition{k.Weapon.Damage, k.Weapon.Knockback, k.Weapon.Dismount} {
 		if c == nil {
 			continue
 		}
@@ -104,14 +82,14 @@ func (m *Mob) Kinetic() *KineticCharge {
 }
 
 // heldKinetic is the held item's kinetic weapon.
-func (m *Mob) heldKinetic() (KineticWeapon, bool) {
+func (m *Mob) heldKinetic() (spear.Weapon, bool) {
 	h, ok := m.hooks.(KineticHooks)
 	if !ok {
-		return KineticWeapon{}, false
+		return spear.Weapon{}, false
 	}
 	it := m.Equipment(EquipMainhand)
 	if it.Empty() {
-		return KineticWeapon{}, false
+		return spear.Weapon{}, false
 	}
 	return h.KineticWeapon(m, it)
 }
@@ -142,7 +120,7 @@ func (m *Mob) StartKineticCharge(reachScale, speedScale float32) {
 }
 
 // scaledCondition is a copy of c with both speeds times s.
-func scaledCondition(c *KineticCondition, s float32) *KineticCondition {
+func scaledCondition(c *spear.Condition, s float32) *spear.Condition {
 	if c == nil {
 		return nil
 	}

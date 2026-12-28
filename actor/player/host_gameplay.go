@@ -5,6 +5,7 @@ import (
 	"reflect"
 
 	"github.com/helix-bedrock/helix-data/data"
+	"github.com/helix-bedrock/helix/actor/mob/spear"
 	"github.com/helix-bedrock/helix/block/spawner"
 )
 
@@ -73,7 +74,7 @@ func (t *gameTables) load() error {
 	if err != nil {
 		return err
 	}
-	spears, err := loadKinetic()
+	spears, err := spear.Load()
 	if err != nil {
 		return err
 	}
@@ -88,10 +89,10 @@ func (t *gameTables) load() error {
 	*t = gameTables{
 		mining:         m,
 		combat:         combat,
-		kinetic:        spears.kinetic,
-		piercing:       spears.piercing,
-		swing:          spears.swing,
-		attackCooldown: spears.cooldown,
+		kinetic:        spears.Kinetic,
+		piercing:       spears.Piercing,
+		swing:          spears.Swing,
+		attackCooldown: spears.Cooldown,
 		durability:     bp.Items,
 		fireResistant:  set(flags.FireResistant),
 		handEquipped:   set(flags.HandEquipped),

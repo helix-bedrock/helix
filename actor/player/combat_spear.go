@@ -4,8 +4,8 @@ import (
 	"math"
 
 	"github.com/go-gl/mathgl/mgl32"
-	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/helix/actor/mob"
+	"github.com/helix-bedrock/helix/actor/mob/spear"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
 
@@ -61,27 +61,8 @@ type playerCharge struct {
 	on bool
 }
 
-// piercingWeapon is an item's minecraft:piercing_weapon.
-type piercingWeapon struct {
-	Reach         behavior.Range[float32] `json:"reach"`
-	CreativeReach behavior.Range[float32] `json:"creative_reach"`
-	HitboxMargin  float32                 `json:"hitbox_margin"`
-}
-
-// attackCooldown is an item's minecraft:cooldown of type attack, in ticks.
-type attackCooldown struct {
-	Category string
-	Ticks    int32
-}
-
-// swingSounds is an item's minecraft:swing_sounds.
-type swingSounds struct {
-	Miss string `json:"attack_miss"`
-	Hit  string `json:"attack_hit"`
-}
-
 // startSpear starts using a spear: the charge, with the item's kinetic weapon, begins.
-func (p *Player) startSpear(held ItemStack, w mob.KineticWeapon) {
+func (p *Player) startSpear(held ItemStack, w spear.Weapon) {
 	u := &p.using
 	slot := p.inventory.held
 	if u.active && u.slot == slot && u.item.Name == held.Name {

@@ -423,14 +423,8 @@ type ItemHooks = moved.ItemHooks
 // KineticCharge is mob.KineticCharge.
 type KineticCharge = moved.KineticCharge
 
-// KineticCondition is mob.KineticCondition.
-type KineticCondition = moved.KineticCondition
-
 // KineticHooks is mob.KineticHooks.
 type KineticHooks = moved.KineticHooks
-
-// KineticWeapon is mob.KineticWeapon.
-type KineticWeapon = moved.KineticWeapon
 
 // LeavesPeaceful is mob.LeavesPeaceful.
 func LeavesPeaceful(a0 string) bool { return moved.LeavesPeaceful(a0) }

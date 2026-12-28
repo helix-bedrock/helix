@@ -1,14 +1,12 @@
 package player
 
 import (
-	"encoding/json"
-	"fmt"
 	"math"
 
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/entity/behavior"
-	"github.com/helix-bedrock/helix-data/data"
 	"github.com/helix-bedrock/helix/actor/mob"
+	"github.com/helix-bedrock/helix/actor/mob/spear"
 	"github.com/helix-bedrock/helix/block/shape"
 	"github.com/helix-bedrock/helix/world"
 )
@@ -46,97 +44,10 @@ const kineticSpeedScale = 20
 // may stick out of its position this far.
 const kineticSearch = 3
 
-// cooldownAttack is the type of an item cooldown that starts with an attack, not with a use.
-const cooldownAttack = "attack"
-
-// kineticDef is the minecraft:kinetic_weapon JSON.
-type kineticDef struct {
-	Delay            int32                   `json:"delay"`
-	Reach            behavior.Range[float32] `json:"reach"`
-	CreativeReach    behavior.Range[float32] `json:"creative_reach"`
-	HitboxMargin     float32                 `json:"hitbox_margin"`
-	DamageMultiplier float32                 `json:"damage_multiplier"`
-	DamageModifier   float32                 `json:"damage_modifier"`
-	Damage           *kineticCondDef         `json:"damage_conditions"`
-	Knockback        *kineticCondDef         `json:"knockback_conditions"`
-	Dismount         *kineticCondDef         `json:"dismount_conditions"`
-}
-
-// kineticCondDef is one of its conditions.
-type kineticCondDef struct {
-	MinSpeed         float32 `json:"min_speed"`
-	MinRelativeSpeed float32 `json:"min_relative_speed"`
-	MaxDuration      int32   `json:"max_duration"`
-}
-
-func (c *kineticCondDef) cond() *mob.KineticCondition {
-	if c == nil {
-		return nil
-	}
-	return &mob.KineticCondition{MinSpeed: c.MinSpeed, MinRelativeSpeed: c.MinRelativeSpeed, MaxDuration: c.MaxDuration}
-}
-
-// spearItems are the vanilla items' spear components.
-type spearItems struct {
-	kinetic  map[string]mob.KineticWeapon
-	piercing map[string]piercingWeapon
-	swing    map[string]swingSounds
-	cooldown map[string]attackCooldown
-}
-
-// loadKinetic reads every vanilla item's minecraft:kinetic_weapon, minecraft:piercing_weapon,
-// minecraft:swing_sounds and attack minecraft:cooldown.
-func loadKinetic() (spearItems, error) {
-	out := spearItems{kinetic: map[string]mob.KineticWeapon{}, piercing: map[string]piercingWeapon{}, swing: map[string]swingSounds{}, cooldown: map[string]attackCooldown{}}
-	defs, err := data.ItemDefinitions()
-	if err != nil {
-		return out, fmt.Errorf("player: kinetic weapons: %w", err)
-	}
-	for name, raw := range defs {
-		var def struct {
-			Item struct {
-				Components struct {
-					Kinetic  *kineticDef     `json:"minecraft:kinetic_weapon"`
-					Piercing *piercingWeapon `json:"minecraft:piercing_weapon"`
-					Swing    *swingSounds    `json:"minecraft:swing_sounds"`
-					Cooldown *struct {
-						Category string  `json:"category"`
-						Duration float32 `json:"duration"`
-						Type     string  `json:"type"`
-					} `json:"minecraft:cooldown"`
-				} `json:"components"`
-			} `json:"minecraft:item"`
-		}
-		if err := json.Unmarshal(raw, &def); err != nil {
-			return out, fmt.Errorf("player: kinetic weapons: item %s: %w", name, err)
-		}
-		c := def.Item.Components
-		if c.Piercing != nil {
-			out.piercing[name] = *c.Piercing
-		}
-		if c.Swing != nil {
-			out.swing[name] = *c.Swing
-		}
-		if cd := c.Cooldown; cd != nil && cd.Type == cooldownAttack {
-			out.cooldown[name] = attackCooldown{Category: cd.Category, Ticks: int32(cd.Duration * ticksPerSecond)}
-		}
-		k := c.Kinetic
-		if k == nil {
-			continue
-		}
-		out.kinetic[name] = mob.KineticWeapon{
-			Delay: k.Delay, Reach: k.Reach, CreativeReach: k.CreativeReach, HitboxMargin: k.HitboxMargin,
-			DamageMultiplier: k.DamageMultiplier, DamageModifier: k.DamageModifier,
-			Damage: k.Damage.cond(), Knockback: k.Knockback.cond(), Dismount: k.Dismount.cond(),
-		}
-	}
-	return out, nil
-}
-
 // KineticWeapon implements mob.KineticHooks.
-func (o *Mob) KineticWeapon(_ *mob.Mob, it behavior.Item) (mob.KineticWeapon, bool) {
+func (o *Mob) KineticWeapon(_ *mob.Mob, it behavior.Item) (spear.Weapon, bool) {
 	if o.s.game == nil {
-		return mob.KineticWeapon{}, false
+		return spear.Weapon{}, false
 	}
 	w, ok := o.s.game.kinetic[it.Name]
 	return w, ok
@@ -340,7 +251,7 @@ func (s *Host) spearHurt(r *world.Region, w spearWielder, t kineticTarget, damag
 }
 
 // kineticHolds reports that condition c holds now.
-func kineticHolds(c *mob.KineticCondition, k *mob.KineticCharge, speed, rel float32) bool {
+func kineticHolds(c *spear.Condition, k *mob.KineticCharge, speed, rel float32) bool {
 	if c == nil {
 		return false
 	}

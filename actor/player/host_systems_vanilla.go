@@ -4,7 +4,7 @@ import (
 	"github.com/helix-bedrock/entity/state"
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/data"
-	"github.com/helix-bedrock/helix/actor/mob"
+	"github.com/helix-bedrock/helix/actor/mob/spear"
 	"github.com/helix-bedrock/helix/block/spawner"
 	"github.com/helix-bedrock/helix/game/loot"
 	"github.com/helix-bedrock/helix/game/ride"
@@ -392,10 +392,10 @@ type gameTables struct {
 	// kinetic is each item's minecraft:kinetic_weapon, piercing its minecraft:piercing_weapon,
 	// swing its minecraft:swing_sounds and attackCooldown its attack minecraft:cooldown
 	// (combat_kinetic.go, combat_spear.go).
-	kinetic        map[string]mob.KineticWeapon
-	piercing       map[string]piercingWeapon
-	swing          map[string]swingSounds
-	attackCooldown map[string]attackCooldown
+	kinetic        map[string]spear.Weapon
+	piercing       map[string]spear.Piercing
+	swing          map[string]spear.SwingSounds
+	attackCooldown map[string]spear.Cooldown
 }
 
 // gameState is the gameplay part of the Setup while it is open.
