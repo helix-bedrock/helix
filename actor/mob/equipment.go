@@ -236,7 +236,7 @@ func (m *Mob) intValue(key int, component string) int32 {
 	if v, ok := m.lookupInt(key); ok {
 		return v
 	}
-	v, _ := intComponent(m.inst.Components(), component)
+	v := intComponent(m.inst.Components(), component)
 	return v
 }
 

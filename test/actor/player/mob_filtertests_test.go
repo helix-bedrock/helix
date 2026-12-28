@@ -80,6 +80,30 @@ func TestMobStateFilters(t *testing.T) {
 	})
 }
 
+// TestMapOfferFilters asks a cow what a cartographer's map offers ask the villager: whether it is in the
+// overworld, and its mark variant, which is 0 for a mob without one.
+func TestMapOfferFilters(t *testing.T) {
+	t.Parallel()
+	w := playertest.OpenFloor(t)
+	cow := w.Settled(t, entityname.Cow)
+	w.Run(func(*world.Region) {
+		for test, want := range map[string]bool{
+			`{"test": "in_overworld", "value": true, "operator": "="}`:  true,
+			`{"test": "in_overworld", "value": false, "operator": "="}`: false,
+			`{"test": "is_mark_variant", "value": 0, "operator": "="}`:  true,
+			`{"test": "is_mark_variant", "value": 1, "operator": "="}`:  false,
+		} {
+			f, err := definition.NewParser().ParseFilter([]byte(test))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := playertest.Mob(cow).Brain.Test(f); got != want {
+				t.Errorf("%s: %v, want %v", test, got, want)
+			}
+		}
+	})
+}
+
 // TestKilledVillagerRises has a zombie kill a villager on hard: it rises as a zombie villager. One a
 // cow kills, or a zombie only hurts, does not.
 func TestKilledVillagerRises(t *testing.T) {

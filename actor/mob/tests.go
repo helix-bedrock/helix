@@ -192,8 +192,7 @@ func (t tester) more(test *definition.Test, a behavior.Actor, m *Mob, s *Snapsho
 	case filtername.Trusts:
 		return definition.CompareBool(op, trusts(t.self, a.ID()), test.Bool()), true
 	case filtername.IsVariant, filtername.IsMarkVariant, filtername.IsSkinID, filtername.IsColor:
-		v, ok := intComponent(comps(m, s), variantComponents[test.Name])
-		return ok && definition.Compare(op, v, rawInt(test)), true
+		return definition.Compare(op, intComponent(comps(m, s), variantComponents[test.Name]), rawInt(test)), true
 	case filtername.YRotation:
 		yaw := float32(math.Remainder(float64(a.BodyYaw()), 360))
 		return definition.Compare(op, yaw, test.Float()), true
@@ -227,6 +226,8 @@ func (t tester) more(test *definition.Test, a behavior.Actor, m *Mob, s *Snapsho
 		return definition.CompareBool(op, wet, test.Bool()), true
 	case filtername.InNether:
 		return definition.CompareBool(op, a.Dimension() == dimensionNether, test.Bool()), true
+	case filtername.InOverworld:
+		return definition.CompareBool(op, a.Dimension() == dimensionOverworld, test.Bool()), true
 	case filtername.WasLastHurtBy:
 		by := t.other != nil && t.other.ID() == a.LastHurtByMob()
 		return definition.CompareBool(op, by, test.Bool()), true
@@ -435,19 +436,19 @@ func comps(m *Mob, s *Snapshot) definition.Group {
 	return nil
 }
 
-// intComponent reads the "value" of a component such as minecraft:variant.
-func intComponent(c definition.Group, name string) (int32, bool) {
+// intComponent reads the "value" of a component such as minecraft:variant, 0 without it.
+func intComponent(c definition.Group, name string) int32 {
 	raw, ok := c[name]
 	if !ok {
-		return 0, false
+		return 0
 	}
 	var v struct {
 		Value *float32 `json:"value"`
 	}
 	if json.Unmarshal(raw, &v) != nil || v.Value == nil {
-		return 0, false
+		return 0
 	}
-	return int32(*v.Value), true
+	return int32(*v.Value)
 }
 
 // weatherIs is the weather tests' values: clear, precipitation (rain or snow), rain, snow
@@ -680,7 +681,7 @@ func (t tester) hasMobEffect(a behavior.Actor, m *Mob, s *Snapshot, name string)
 
 // componentValue is the whole number in a component such as minecraft:variant, 0 without it.
 func (m *Mob) componentValue(name string) float32 {
-	v, _ := intComponent(m.inst.Components(), name)
+	v := intComponent(m.inst.Components(), name)
 	return float32(v)
 }
 
