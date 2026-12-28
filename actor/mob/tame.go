@@ -7,7 +7,7 @@ import (
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/entity/componentname"
 	"github.com/helix-bedrock/entity/state"
-	"github.com/helix-bedrock/helix-data/identifier"
+	"github.com/helix-bedrock/helix/game/item"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
@@ -210,14 +210,11 @@ func (m *Mob) setHorseFlags(bits int32, on bool) {
 
 // DropItem spawns one of the item a descriptor names at the mob,
 // at Apply.
-func (s stateMob) DropItem(item string) bool {
-	name := ns(item)
-	if name == "" {
+func (s stateMob) DropItem(desc string) bool {
+	if desc == "" {
 		return false
 	}
-	if now, old := oldItemNames[identifier.Short(name)]; old {
-		name = now
-	}
+	name, _ := item.Named(desc)
 	s.Mob.DropItem(behavior.Item{Name: name, Count: 1})
 	return true
 }

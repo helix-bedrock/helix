@@ -81,7 +81,7 @@ func (t tester) more(test *definition.Test, a behavior.Actor, m *Mob, s *Snapsho
 			return definition.CompareBool(op, m.inventoryHas(test.Text(), false), true), true
 		}
 		if eq := mobEquip(m, s); eq != nil {
-			has := slices.Contains(equipmentNames(eq, domainOf(test), nil), ns(test.Text()))
+			has := slices.ContainsFunc(equipmentNames(eq, domainOf(test), nil), func(name string) bool { return HeldItem{Name: name}.Matches(test.Text()) })
 			return definition.CompareBool(op, has, true), true
 		}
 		return definition.CompareBool(op, t.equipped(p, test, false), true), true
@@ -371,34 +371,12 @@ func (t tester) equipped(p PlayerInfo, test *definition.Test, tag bool) bool {
 		return false
 	}
 	want := test.Text()
-	if !tag {
-		name, ok := itemWithoutAux(want)
-		if !ok {
-			return false
-		}
-		want = ns(name)
-	}
-	for _, item := range p.Equipment(domainOf(test), nil) {
-		if !tag && item == want || tag && slices.Contains(p.ItemTags(item), want) {
+	for _, held := range p.Equipment(domainOf(test), nil) {
+		if !tag && (HeldItem{Name: held}).Matches(want) || tag && slices.Contains(p.ItemTags(held), want) {
 			return true
 		}
 	}
 	return false
-}
-
-// itemWithoutAux reads a filter's item named the old way, "name:aux" ("bucket:0" is an empty
-// bucket): the name, and false for an aux value other than 0, which only old item numberings
-// used and nothing in the slots carries now.
-func itemWithoutAux(v string) (string, bool) {
-	i := strings.LastIndexByte(v, ':')
-	if i < 0 {
-		return v, true
-	}
-	aux, err := strconv.Atoi(v[i+1:])
-	if err != nil {
-		return v, true
-	}
-	return v[:i], aux == 0
 }
 
 // nearestPlayer is the distance to the nearest player of the region.

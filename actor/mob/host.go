@@ -15,6 +15,7 @@ import (
 	"github.com/helix-bedrock/helix-data/commandword"
 	"github.com/helix-bedrock/helix-data/identifier"
 	"github.com/helix-bedrock/helix/actor/mob/molang"
+	"github.com/helix-bedrock/helix/game/item"
 )
 
 // The Mob is its definition's Host.
@@ -246,6 +247,12 @@ func (m *Mob) blockTester(p behavior.Pos) tester {
 	return tester{m: m, self: m, pos: p, hasPos: true}
 }
 
+// ItemNamed implements component.Resolver.
+func (resolver) ItemNamed(name string) string {
+	now, _ := item.Named(name)
+	return now
+}
+
 // HoldsItem reports a player holding one of the items in its main hand or offhand, for tempt
 // and the other goals that follow an item. Mobs hold nothing yet.
 func (resolver) HoldsItem(a behavior.Actor, items []string) bool {
@@ -257,7 +264,7 @@ func (resolver) HoldsItem(a behavior.Actor, items []string) bool {
 	held := p.Equipment(filtername.DomainMainHand, buf[:0])
 	held = p.Equipment(filtername.DomainOffhand, held)
 	for _, h := range held {
-		if slices.ContainsFunc(items, func(d string) bool { return ns(d) == h }) {
+		if slices.Contains(items, h) {
 			return true
 		}
 	}

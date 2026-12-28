@@ -14,8 +14,8 @@ import (
 
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/identifier"
-	"github.com/helix-bedrock/helix-data/itemname"
 	"github.com/helix-bedrock/helix/actor/mob/molang"
+	"github.com/helix-bedrock/helix/game/item"
 )
 
 // Breeding, growing up and leashes: the entity library's breedable, ageable and leashable
@@ -289,18 +289,11 @@ func (h HeldItem) Matches(desc string) bool {
 			desc = o.Name
 		}
 	}
-	name, ok := itemWithoutAux(desc)
-	if !ok {
-		return false
-	}
-	name = strings.ToLower(name)
-	if identifier.Short(name) == oldCarpet {
+	if identifier.Short(desc) == oldCarpet {
 		return DyedCarpet(h.Name)
 	}
-	if alias, found := oldItemNames[identifier.Short(name)]; found {
-		name = alias
-	}
-	return ns(name) == h.Name
+	name, aux := item.Named(desc)
+	return name == h.Name && aux == 0
 }
 
 // oldCarpet is the carpet's name from before each colour became its own item, still used
@@ -328,24 +321,6 @@ const carpetSuffix = "_carpet"
 func colorNumber(word string) (int32, bool) {
 	i := slices.Index(dyedCarpets[:], ns(word+carpetSuffix))
 	return int32(i), i >= 0 //nolint:gosec // below 16
-}
-
-// oldItemNames are the old item names vanilla's entity files still use, by their current
-// names (BDS's item aliases).
-var oldItemNames = map[string]string{
-	"muttonraw":      itemname.Mutton,
-	"muttoncooked":   itemname.CookedMutton,
-	"appleenchanted": itemname.EnchantedGoldenApple,
-	"fish":           itemname.Cod,
-	"clownfish":      itemname.TropicalFish,
-	"cooked_fish":    itemname.CookedCod,
-	// The horse armour, by BDS 1.26.60's item alias table.
-	"horsearmorleather":  itemname.LeatherHorseArmor,
-	"horsearmoriron":     itemname.IronHorseArmor,
-	"horsearmorgold":     itemname.GoldenHorseArmor,
-	"horsearmordiamond":  itemname.DiamondHorseArmor,
-	"turtle_shell_piece": itemname.TurtleScute,
-	"carrotonastick":     itemname.CarrotOnAStick,
 }
 
 // --- leashes ---
