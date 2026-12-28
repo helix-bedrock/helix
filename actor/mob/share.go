@@ -106,7 +106,7 @@ func (m *Mob) ThrowItem(it behavior.Item, p behavior.Vec3) {
 		Z: (p.Z - from.Z) * shareThrowScale,
 	}
 	at := behavior.Vec3{X: from.X + m.body.Vel.X, Y: from.Y + m.body.Vel.Y, Z: from.Z + m.body.Vel.Z}
-	m.do(op{kind: opThrowItem, item: it, at: at, dir: vel})
+	m.do(op{kind: opThrowItem, n: ThrownDelay, item: it, at: at, dir: vel})
 }
 
 var _ behavior.Sharer = (*Mob)(nil)

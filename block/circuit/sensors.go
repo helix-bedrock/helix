@@ -11,6 +11,7 @@ import (
 	"github.com/helix-bedrock/helix-data/statename"
 	"github.com/helix-bedrock/helix/game/daytime"
 	"github.com/helix-bedrock/helix/game/direction"
+	"github.com/helix-bedrock/helix/game/gameevent"
 	"github.com/helix-bedrock/helix/game/particle"
 	"github.com/helix-bedrock/helix/game/weather"
 	"github.com/helix-bedrock/helix/world"
@@ -476,6 +477,7 @@ func (t *Ticker) playNote(r *world.Region, pos cube.Pos, note uint8) {
 		Position:  protocol.BlockPos{int32(pos[0]), int32(pos[1]), int32(pos[2])}, //nolint:gosec // block coordinates fit int32
 		EventType: int32(instrument), EventData: int32(note),
 	}, nil)
+	r.PostGameEvent(world.GameEvent{ID: int32(gameevent.NoteBlockPlay), Pos: mgl32.Vec3{float32(pos[0]) + 0.5, float32(pos[1]) + 0.5, float32(pos[2]) + 0.5}})
 	pitch := int32(note)
 	if instrument > noteMaxPitched {
 		pitch = noteFixed

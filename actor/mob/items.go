@@ -47,9 +47,16 @@ type ItemHooks interface {
 	// TakeItem shows the mob taking the item entity (TakeItemActor).
 	TakeItem(m *Mob, item behavior.ID)
 	// ThrowItem spawns the stack as an item entity at at, moving at vel, as a mob throws
-	// what it shares: a 10 tick pick-up delay and a 40 tick throw time.
-	ThrowItem(m *Mob, it behavior.Item, at, vel behavior.Vec3)
+	// what it shares: nobody picks it up for delay ticks, and its throw time is 40 ticks.
+	ThrowItem(m *Mob, it behavior.Item, at, vel behavior.Vec3, delay int32)
 }
+
+// ThrownDelay is the pick-up delay of what a mob drops or throws, and handedDelay of what an allay
+// brings.
+const (
+	ThrownDelay = 10
+	handedDelay = 5
+)
 
 // pickUpChance is what BDS multiplies the special multiplier by for the spawn
 // roll of canPickupItems.
@@ -379,9 +386,13 @@ func (m *Mob) runItemOp(r *world.Region, o *op) {
 		m.pickUp(r, o.id, o.n)
 	case opTakeOne:
 		m.takeOne(r, o.id)
+	case opAwardOwner:
+		if h, ok := m.hooks.(AllayHooks); ok {
+			h.AwardOwner(m, o.n)
+		}
 	case opThrowItem:
 		if h, ok := m.hooks.(ItemHooks); ok {
-			h.ThrowItem(m, o.item, o.at, o.dir)
+			h.ThrowItem(m, o.item, o.at, o.dir, o.n)
 		}
 	}
 }

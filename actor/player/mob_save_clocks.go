@@ -21,6 +21,8 @@ const (
 	mobKeySpawnDone = "StopSpawning"
 	// mobKeyTemper is minecraft:tamemount's temper.
 	mobKeyTemper = "Temper"
+	// mobKeyDoubles is the tick from which an allay doubles again.
+	mobKeyDoubles = "AllayDuplicationCooldown"
 	// mobKeyBribe is the ticks left of minecraft:bribeable's bribe.
 	mobKeyBribe = "BribeTime"
 	// mobKeyCrops is how many crops minecraft:grows_crop still grows.
@@ -38,7 +40,7 @@ const (
 // had for those it no longer has.
 func saveClocks(data map[string]any, c mob.SavedClocks) {
 	for _, key := range [...]string{
-		mobKeyTimerDue, mobKeyTimerFired, mobKeySpawns, mobKeyTemper, mobKeyBribe, mobKeyCrops,
+		mobKeyTimerDue, mobKeyTimerFired, mobKeySpawns, mobKeyTemper, mobKeyBribe, mobKeyCrops, mobKeyDoubles,
 		mobKeyDrying, mobKeyDryState, fuseKey, fuseLitKey,
 	} {
 		delete(data, key)
@@ -46,6 +48,9 @@ func saveClocks(data map[string]any, c mob.SavedClocks) {
 	if t := c.Timer; t != nil {
 		data[mobKeyTimerDue] = int64(t.Due) //nolint:gosec // a tick of the world
 		data[mobKeyTimerFired] = nbtnum.Bool(t.Fired)
+	}
+	if c.Doubles > 0 {
+		data[mobKeyDoubles] = int64(c.Doubles) //nolint:gosec // a tick of the world
 	}
 	if len(c.Spawns) > 0 {
 		list := make([]any, 0, len(c.Spawns))
@@ -73,6 +78,9 @@ func loadClocks(data map[string]any) mob.SavedClocks {
 	var c mob.SavedClocks
 	if due, ok := data[mobKeyTimerDue].(int64); ok {
 		c.Timer = &sensor.TimerProgress{Due: uint64(max(due, 0)), Fired: savedTrue(data[mobKeyTimerFired])} //nolint:gosec // clamped
+	}
+	if at, ok := data[mobKeyDoubles].(int64); ok {
+		c.Doubles = uint64(max(at, 0)) //nolint:gosec // clamped
 	}
 	for _, m := range compoundList(data[mobKeySpawns]) {
 		wait, _ := m[mobKeySpawnWait].(int32)

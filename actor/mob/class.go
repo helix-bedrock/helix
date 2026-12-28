@@ -74,6 +74,8 @@ type class struct {
 	llama bool
 	// hears: the engine listens for vibrations for it (HeardNoise).
 	hears bool
+	// allay: it hears note blocks, dances and doubles (allay.go).
+	allay bool
 	// monster: it counts as a monster to parrots, conduits and beds.
 	monster bool
 	// peace is what the peaceful difficulty does with it.
@@ -150,7 +152,7 @@ func startVariant(v int32) func(*Mob) {
 // classes are the mob types with a class of their own, by entity type: the one place that says
 // which types a rule is for. It only gets read.
 var classes = map[string]*class{
-	entityname.Allay:     {points: basePoints, startsAnywhere: true},
+	entityname.Allay:     {points: basePoints, startsAnywhere: true, allay: true, tick: (*Mob).allayTick},
 	entityname.Armadillo: {points: armadilloPoints},
 	entityname.Axolotl:   {points: animalPoints},
 	entityname.Bat: {

@@ -120,7 +120,7 @@ func TestJukeboxReachesPlayer(t *testing.T) {
 		if len(e.hearing) != 1 {
 			t.Errorf("listeners %v", e.hearing)
 		}
-		e.stopSong(r)
+		e.stopSong(r, at)
 		if e.hearing != nil {
 			t.Errorf("still hearing: %v", e.hearing)
 		}

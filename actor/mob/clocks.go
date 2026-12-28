@@ -13,6 +13,8 @@ type SavedClocks struct {
 	Timer *sensor.TimerProgress
 	// Spawns are minecraft:spawn_entity's entries.
 	Spawns []state.SpawnProgress
+	// Doubles is the tick from which an allay doubles again, 0 for any other mob.
+	Doubles uint64
 	// Temper is minecraft:tamemount's temper.
 	Temper *int32
 	// Bribe is how many ticks minecraft:bribeable's bribe still lasts.
@@ -46,6 +48,7 @@ func (m *Mob) saveClocks() SavedClocks {
 		p := m.sensors.Timer.Progress()
 		c.Timer = &p
 	}
+	c.Doubles = m.allay.doubles
 	s := m.states
 	if s.SpawnEntity != nil {
 		c.Spawns = s.SpawnEntity.Progress()
@@ -74,6 +77,7 @@ func (m *Mob) saveClocks() SavedClocks {
 // applyClocks gives the components just built what they had left. The timer's waits for the sensors.
 func (m *Mob) applyClocks(c SavedClocks) {
 	m.savedTimer = c.Timer
+	m.allay.doubles = c.Doubles
 	s := m.states
 	if s.SpawnEntity != nil {
 		s.SpawnEntity.SetProgress(c.Spawns)

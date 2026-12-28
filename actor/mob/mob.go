@@ -419,6 +419,8 @@ type Mob struct {
 	// tickAI is set by TickPhysics when Publish and Tick should run this tick; noAITick and
 	// stillTick are what TickPhysics found for Tick (no_ai set, and not moving by itself).
 	tickAI, noAITick, stillTick bool
+	// allay is what an allay remembers (allay.go).
+	allay allay
 	// transport is the transport_items and flower offer state.
 	transport transporting
 	// blaze is a blaze's hovering.

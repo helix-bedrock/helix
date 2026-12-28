@@ -104,6 +104,15 @@ func (p *Player) awardNetherite() {
 	p.awardAchievement(protocol.AchievementCoverMeInDebris)
 }
 
+// AwardOwner implements mob.AllayHooks.
+func (m *Mob) AwardOwner(o *mob.Mob, achievement int32) {
+	if r := m.region(); r != nil {
+		if p := m.s.ownerPlayer(r, o.Owner()); p != nil {
+			p.awardAchievement(achievement)
+		}
+	}
+}
+
 // awardPigFall awards every player on a pig that takes fall damage.
 func (m *Mob) awardPigFall(r *world.Region) {
 	for _, id := range m.m.Riders() {

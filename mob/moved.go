@@ -23,6 +23,9 @@ import (
 // ActorEventDataHooks is mob.ActorEventDataHooks.
 type ActorEventDataHooks = moved.ActorEventDataHooks
 
+// AllayHooks is mob.AllayHooks.
+type AllayHooks = moved.AllayHooks
+
 // ArmorEnchantHooks is mob.ArmorEnchantHooks.
 type ArmorEnchantHooks = moved.ArmorEnchantHooks
 
@@ -367,6 +370,9 @@ type Hooks = moved.Hooks
 // HornHooks is mob.HornHooks.
 type HornHooks = moved.HornHooks
 
+// HorseTrapHooks is mob.HorseTrapHooks.
+type HorseTrapHooks = moved.HorseTrapHooks
+
 // HurtHooks is mob.HurtHooks.
 type HurtHooks = moved.HurtHooks
 
@@ -454,22 +460,14 @@ const MinPathStep = moved.MinPathStep
 // Mob is mob.Mob.
 type Mob = moved.Mob
 
-// MolangExpr is mob.MolangExpr.
-type MolangExpr = moved.MolangExpr
-
-// MolangRandom is mob.MolangRandom.
-func MolangRandom(a0 float32, a1 float32, a2 float32) float32 { return moved.MolangRandom(a0, a1, a2) }
-
-// MolangRandomInt is mob.MolangRandomInt.
-func MolangRandomInt(a0 float32, a1 float32, a2 float32) float32 {
-	return moved.MolangRandomInt(a0, a1, a2)
-}
-
 // MonsterType is mob.MonsterType.
 func MonsterType(a0 string) bool { return moved.MonsterType(a0) }
 
 // MovingActor is mob.MovingActor.
 type MovingActor = moved.MovingActor
+
+// MusicReach is mob.MusicReach.
+const MusicReach = moved.MusicReach
 
 // NewBlocks is mob.NewBlocks.
 func NewBlocks(a0 *registry.Blocks) *moved.Blocks { return moved.NewBlocks(a0) }
@@ -487,9 +485,6 @@ func NewSpawnBlocks(a0 *registry.Blocks) (*moved.SpawnBlocks, error) { return mo
 
 // Noise is mob.Noise.
 type Noise = moved.Noise
-
-// ParseMolang is mob.ParseMolang.
-func ParseMolang(a0 string) (*moved.MolangExpr, error) { return moved.ParseMolang(a0) }
 
 // ParticleTypeEnv is mob.ParticleTypeEnv.
 type ParticleTypeEnv = moved.ParticleTypeEnv
@@ -619,6 +614,9 @@ type TeleportHooks = moved.TeleportHooks
 // Thing is mob.Thing.
 type Thing = moved.Thing
 
+// ThrownDelay is mob.ThrownDelay.
+const ThrownDelay = moved.ThrownDelay
+
 // TradeWant is mob.TradeWant.
 type TradeWant = moved.TradeWant
 
@@ -627,6 +625,9 @@ type TransformHooks = moved.TransformHooks
 
 // TransportEnv is mob.TransportEnv.
 type TransportEnv = moved.TransportEnv
+
+// TreasureEnv is mob.TreasureEnv.
+type TreasureEnv = moved.TreasureEnv
 
 // UnknownTest is mob.UnknownTest.
 const UnknownTest = moved.UnknownTest

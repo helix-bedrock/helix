@@ -42,7 +42,7 @@ import (
 // course.
 
 // mobDropDelay is the pick-up delay of a mob's drops (10 ticks).
-const mobDropDelay = 10
+const mobDropDelay = mob.ThrownDelay
 
 // lootDropBelow is how far under its feet a mob's loot appears (the loot system's -0.05).
 const lootDropBelow = -0.05

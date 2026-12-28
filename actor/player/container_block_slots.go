@@ -80,7 +80,7 @@ func (s *Host) SlotsAt(r *world.Region, pos cube.Pos) (BlockSlots, bool) {
 
 // replace puts an item in place of the record: a disc plays, anything else is only kept.
 func (e *jukeboxEntity) replace(r *world.Region, pos cube.Pos, it ItemStack) {
-	e.stopSong(r)
+	e.stopSong(r, pos)
 	if e.isDisc(it) {
 		e.insert(r, pos, it)
 		return

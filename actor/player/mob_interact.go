@@ -135,10 +135,15 @@ func (p *Player) runInteraction(r *world.Region, o *Mob, it mob.Interaction) {
 }
 
 // swapHands gives the mob one of what the player holds, or the player with an empty hand what the mob
-// holds and carries.
+// holds and carries; a dancing allay given a shard doubles instead.
 func (p *Player) swapHands(o *Mob, it mob.Interaction) {
 	held, has := p.inventory.Held(), o.items.stacks[mob.EquipMainhand]
+	r := p.entity.Region()
+	now := uint64(max(r.CurrentTick(), 0)) //nolint:gosec // clamped
 	switch {
+	case it.GiveItem && o.m.Doubles(held.Name, now):
+		o.m.Double(now)
+		p.useUpHeld()
 	case it.GiveItem && !held.Empty() && has.Empty():
 		held.Count = 1
 		o.SetSlot(o.m, mob.EquipMainhand, mobItem(held))
@@ -147,7 +152,7 @@ func (p *Player) swapHands(o *Mob, it mob.Interaction) {
 	case it.TakeItem && held.Empty() && !has.Empty():
 		o.SetSlot(o.m, mob.EquipMainhand, behavior.Item{})
 		p.giveOrDrop(has)
-		o.dropInventory(p.entity.Region())
+		o.dropInventory(r)
 		o.m.HandTaken()
 	}
 }

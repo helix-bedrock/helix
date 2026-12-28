@@ -78,7 +78,7 @@ func (it *Interaction) Sounds() []string {
 
 // refusesGift reports an interaction that would give a mob with a full hand another item: it does
 // not run, so the item is used on the mob as if the interaction were not there.
-func (m *Mob) refusesGift(raw json.RawMessage, player behavior.Actor) bool {
+func (m *Mob) refusesGift(raw json.RawMessage, player behavior.Actor, now uint64) bool {
 	var i Interaction
 	if json.Unmarshal(raw, &i) != nil || !i.GiveItem || m.Equipment(EquipMainhand).Empty() {
 		return false
@@ -86,7 +86,11 @@ func (m *Mob) refusesGift(raw json.RawMessage, player behavior.Actor) bool {
 	h, ok := player.(interface {
 		Equipment(domain string, dst []string) []string
 	})
-	return ok && len(h.Equipment(filtername.DomainMainHand, nil)) > 0
+	if !ok {
+		return false
+	}
+	held := h.Equipment(filtername.DomainMainHand, nil)
+	return len(held) > 0 && !m.Doubles(held[0], now)
 }
 
 // HandGiven is the mob taking an item a player gave it into its hand: it follows the player from now on.

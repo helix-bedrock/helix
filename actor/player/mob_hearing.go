@@ -12,7 +12,7 @@ import (
 	"github.com/helix-bedrock/helix/world"
 )
 
-// Mobs that hear vibrations (the warden), as BDS: a vibration takes a tick a block to the mob's
+// Mobs that hear vibrations (the warden, and the allay note blocks), as BDS: a vibration takes a tick a block to the mob's
 // head, and the mob gets angry at who made it (mob.Mob.HeardNoise).
 
 // noiseDelay is how long after a vibration the mob took up it hears no other, in ticks.
@@ -27,7 +27,7 @@ type mobEars struct {
 
 // hearing is the mob's EntityConfig.Hear, nil for a mob that hears nothing.
 func (o *Mob) hearing() func(*world.Region, world.GameEvent) {
-	if !o.m.HearsNoise() {
+	if !o.m.HearsNoise() && !o.m.HearsNotes() {
 		return nil
 	}
 	o.ears = &mobEars{}
@@ -57,9 +57,12 @@ func (o *Mob) hear(r *world.Region, ev world.GameEvent) {
 }
 
 // noise reports an event that mobs listen to: every vibration but wing beats, and a shrieker's
-// shriek. What it made itself, or what one it would never suspect made, is none.
+// shriek; an allay only note blocks. What it made itself, or what one it would never suspect made, is none.
 func (o *Mob) noise(ev world.GameEvent) bool {
 	id := gameevent.ID(ev.ID)
+	if o.m.HearsNotes() {
+		return id == gameevent.NoteBlockPlay
+	}
 	if id == gameevent.Flap || id != gameevent.Shriek && id.Flags()&gameevent.Heard == 0 {
 		return false
 	}
@@ -85,6 +88,10 @@ func (e *mobEars) tick(o *Mob, r *world.Region) {
 		return
 	}
 	e.l.Tick(r, world.BlockAt(o.ear()), func(v vibration.Vibration) {
+		if o.m.HearsNotes() {
+			o.m.HeardNote(goalPos(v.From), uint64(max(r.CurrentTick(), 0))) //nolint:gosec // clamped
+			return
+		}
 		o.entity.Send(actorEvent(o.entity.RuntimeID(), packet.ActorEventVibrationDetected))
 		n := mob.Noise{From: goalPos(v.From), Maker: noiseMaker(v.By), Shooter: behavior.NoID}
 		if t, ok := v.By.(*Projectile); ok {

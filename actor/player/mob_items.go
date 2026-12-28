@@ -229,14 +229,13 @@ func (m *Mob) TakeItem(_ *mob.Mob, id behavior.ID) {
 	}
 }
 
-// ThrowItem throws a shared stack: a mob's 10 tick pick-up delay and the 40 tick throw
-// time BDS gives it.
-func (m *Mob) ThrowItem(_ *mob.Mob, it behavior.Item, at, vel behavior.Vec3) {
+// ThrowItem throws a shared stack, with the 40 tick throw time BDS gives it.
+func (m *Mob) ThrowItem(_ *mob.Mob, it behavior.Item, at, vel behavior.Vec3, delay int32) {
 	r := m.region()
 	if r == nil || it.Empty() {
 		return
 	}
-	m.s.spawnItemFor(r, m.s.freshStack(realStack(it)), mglVec(at), mglVec(vel), mobDropDelay, shareThrowTime)
+	m.s.spawnItemFor(r, m.s.freshStack(realStack(it)), mglVec(at), mglVec(vel), delay, shareThrowTime)
 }
 
 // shareThrowTime is the throw time of a shared item.

@@ -7,6 +7,7 @@ import (
 
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix-data/data"
+	"github.com/helix-bedrock/helix/actor/mob"
 	"github.com/helix-bedrock/helix/game/particle"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
@@ -128,6 +129,7 @@ func (e *jukeboxEntity) insert(r *world.Region, pos cube.Pos, disc ItemStack) {
 	e.handle = e.s.soundHandles.Add(1)
 	e.hearing = make(map[*Player]struct{})
 	e.updateHearing(r, pos)
+	e.danceTo(r, pos, true)
 }
 
 // updateHearing is BDS's sound range: a player who came into reach is sent the song
@@ -172,6 +174,18 @@ func (e *jukeboxEntity) updateHearing(r *world.Region, pos cube.Pos) {
 	clear(e.near)
 }
 
+// danceTo tells the mobs around that music starts or ends (mob.Mob.HeardMusic).
+func (e *jukeboxEntity) danceTo(r *world.Region, pos cube.Pos, on bool) {
+	at := blockVec(pos)
+	e.near = r.AppendEntitiesIn(e.near[:0], at[0]-mob.MusicReach, at[2]-mob.MusicReach, at[0]+mob.MusicReach, at[2]+mob.MusicReach)
+	for _, o := range e.near {
+		if m, ok := o.Owner().(*Mob); ok {
+			m.m.HeardMusic(vec(at), on)
+		}
+	}
+	clear(e.near)
+}
+
 // songPacket is the song as BDS sends it: at the middle of the block, at full volume and from
 // where it has got to for one who comes late.
 func (e *jukeboxEntity) songPacket(sound string, centre mgl32.Vec3, fromStart bool) *packet.PlaySound {
@@ -190,7 +204,7 @@ func (e *jukeboxEntity) stopPacket() *packet.ClientboundUpdateSoundData {
 }
 
 // stopSong stops the song for everyone sent it (sent out by).
-func (e *jukeboxEntity) stopSong(r *world.Region) {
+func (e *jukeboxEntity) stopSong(r *world.Region, pos cube.Pos) {
 	for p := range e.hearing {
 		if p.entity != nil && p.entity.Region() == r {
 			p.send(e.stopPacket())
@@ -198,6 +212,7 @@ func (e *jukeboxEntity) stopSong(r *world.Region) {
 		}
 	}
 	e.hearing = nil
+	e.danceTo(r, pos, false)
 }
 
 // hearsAt reports whether a sound at centre is in the player's reach, along the ground.
@@ -223,7 +238,7 @@ func (e *jukeboxEntity) eject(r *world.Region, pos cube.Pos) {
 
 // takeOut stops the song and leaves the jukebox empty.
 func (e *jukeboxEntity) takeOut(r *world.Region, pos cube.Pos) {
-	e.stopSong(r)
+	e.stopSong(r, pos)
 	e.record, e.ticks, e.sinceNote, e.finished = ItemStack{}, 0, 0, false
 	e.setPower(r, pos, 0)
 	r.SendBlockEntity(pos)
@@ -247,7 +262,7 @@ func (e *jukeboxEntity) BlockEntityRemoved(r *world.Region, pos cube.Pos) {
 		return
 	}
 	disc := e.record
-	e.stopSong(r)
+	e.stopSong(r, pos)
 	e.record = ItemStack{}
 	e.s.throwDrops(r, []BlockDrop{NewBlockDrop(e.freeSpot(r, pos), disc)})
 }
@@ -283,7 +298,7 @@ func (e *jukeboxEntity) songTick(r *world.Region, pos cube.Pos) {
 		return
 	}
 	e.finished = true
-	e.stopSong(r)
+	e.stopSong(r, pos)
 	e.setPower(r, pos, 0)
 	r.SendBlockEntity(pos)
 }

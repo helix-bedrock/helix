@@ -49,7 +49,7 @@ func (m *Mob) respondDropItem(r definition.Response) {
 	pitch, yaw := float64(m.pitch)*direction.DegToRad, float64(m.yaw)*direction.DegToRad
 	turn, off := float64(m.NextFloat())*2*math.Pi, float64(m.NextFloat())*dropScatter
 	p := m.body.Pos
-	m.do(op{kind: opThrowItem, item: it, at: behavior.Vec3{X: p.X, Y: p.Y - dropBelow, Z: p.Z}, dir: behavior.Vec3{
+	m.do(op{kind: opThrowItem, n: ThrownDelay, item: it, at: behavior.Vec3{X: p.X, Y: p.Y - dropBelow, Z: p.Z}, dir: behavior.Vec3{
 		X: float32(-math.Sin(yaw)*math.Cos(pitch)*dropForward + math.Cos(turn)*off),
 		Y: float32(-math.Sin(pitch) * dropForward),
 		Z: float32(math.Cos(yaw)*math.Cos(pitch)*dropForward + math.Sin(turn)*off),

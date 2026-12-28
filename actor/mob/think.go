@@ -99,6 +99,7 @@ const (
 	opSummon
 	opTellOwner
 	opThrowItem
+	opAwardOwner
 	opSlimeSplit
 	opShulkerCopy
 	opHurtOther
@@ -335,7 +336,7 @@ func (m *Mob) run(o op) {
 		env.SetDoorOpen(r, o.pos, o.n != 0)
 	case opDoorEvent:
 		env.LevelEventData(r, o.n, o.at, int32(o.amount))
-	case opSetSlot, opDropItem, opPickUp, opTakeOne, opThrowItem:
+	case opSetSlot, opDropItem, opPickUp, opTakeOne, opThrowItem, opAwardOwner:
 		m.runItemOp(r, &o)
 	case opBarterLoot, opBarterDone:
 		m.runBarterOp(&o)
