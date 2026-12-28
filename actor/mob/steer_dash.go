@@ -89,6 +89,18 @@ func (m *Mob) SteerUp(held bool) { m.steer.up = held }
 // DashCooling reports that the mob's dash is cooling down: its rider cannot charge a jump.
 func (m *Mob) DashCooling() bool { return m.flags.Has(flagDashCooldown) }
 
+// turnToRider turns the whole mob part of the way to its rider's yaw, slower the further it is off, and gives
+// it half the rider's pitch.
+func (m *Mob) turnToRider() {
+	s := &m.steer
+	diff := direction.WrapTurn(s.yaw - m.yaw)
+	turn := max(0.18, (45-min(45, absf(diff)))/90) * 0.7
+	m.yaw = direction.WrapTurn(m.yaw + diff*turn)
+	m.bodyYaw, m.headYaw = m.yaw, m.yaw
+	m.pitch = s.pitch * 0.5
+	m.body.Yaw = m.yaw
+}
+
 // steerMove puts the rider's input in the mob's move. Run in physicsTick before the body
 // moves; it returns the air speed to put back after.
 func (m *Mob) steerMove() (air float32, steered bool) {
@@ -102,12 +114,7 @@ func (m *Mob) steerMove() (air float32, steered bool) {
 	if m.cameraSteered() {
 		return m.cameraMove()
 	}
-	diff := direction.WrapTurn(s.yaw - m.yaw)
-	turn := max(0.18, (45-min(45, absf(diff)))/90) * 0.7
-	m.yaw = direction.WrapTurn(m.yaw + diff*turn)
-	m.bodyYaw, m.headYaw = m.yaw, m.yaw
-	m.pitch = s.pitch * 0.5
-	m.body.Yaw = m.yaw
+	m.turnToRider()
 	fwd := s.fwd
 	if fwd <= 0 {
 		fwd *= 0.25
@@ -142,14 +149,11 @@ func (m *Mob) cameraSteered() bool {
 	return m.flags.Has(state.FlagWASDFreeCameraControlled) && m.states != nil && m.states.FreeCameraControlled != nil
 }
 
-// cameraMove is steerMove for a camera-steered mob: it faces the way its rider looks, and
-// the rider's forward input is split by the pitch into a level and an up or down part.
+// cameraMove is steerMove for a camera-steered mob: it turns to its rider's yaw, and the rider's
+// forward input is split by the rider's own pitch into a level and an up or down part.
 func (m *Mob) cameraMove() (air float32, steered bool) {
 	s, c := &m.steer, m.states.FreeCameraControlled
-	m.yaw = direction.WrapTurn(s.yaw)
-	m.bodyYaw, m.headYaw = m.yaw, m.yaw
-	m.pitch = s.pitch
-	m.body.Yaw = m.yaw
+	m.turnToRider()
 	fwd := s.fwd
 	if fwd < 0 {
 		fwd *= c.BackwardsMovementModifier
