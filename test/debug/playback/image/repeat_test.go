@@ -1,5 +1,4 @@
-// Package playback_test runs a whole server's world twice from one image and compares the runs.
-package playback_test
+package image_test
 
 import (
 	"context"
