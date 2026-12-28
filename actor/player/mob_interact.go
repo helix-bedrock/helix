@@ -99,7 +99,6 @@ func (p *Player) mobInteractions(r *world.Region, o *Mob) {
 // runInteraction does the item work of a minecraft:interact that applied: spawn_items,
 // play_sounds, hurt_item, transform_to_item or use_item, then add_items, and swing.
 func (p *Player) runInteraction(r *world.Region, o *Mob, it mob.Interaction) {
-	at := o.entity.Position()
 	p.swapHands(o, it)
 	p.spawnInteractItems(r, o, it)
 	p.dropInteractSlot(r, o, it)
@@ -107,6 +106,7 @@ func (p *Player) runInteraction(r *world.Region, o *Mob, it mob.Interaction) {
 	if it.HealthAmount != 0 && !o.m.Dead() {
 		o.m.SetHealth(o.m.HealthValue() + it.HealthAmount)
 	}
+	at := mglVec(o.m.BodyCentre())
 	for _, name := range it.Sounds() {
 		playSound(r, world.BlockAt(at), soundEvent{name: name, pos: at, extra: -1, entity: o.m.Type(), actor: o.entity.UniqueID()}, nil)
 	}

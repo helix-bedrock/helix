@@ -204,6 +204,7 @@ func (m *Mob) bodyItem() ItemStack {
 // setInventorySlot puts a stack in the mob's inventory slot, running its equip events, and
 // shows its body armour again when an equip slot changed.
 func (m *Mob) setInventorySlot(k int, it behavior.Item) {
+	worn := m.bodyItem()
 	m.m.SetInventorySlot(k, it)
 	if m.entity != nil {
 		m.entity.ItemsMoved()
@@ -211,7 +212,16 @@ func (m *Mob) setInventorySlot(k int, it behavior.Item) {
 	if k < len(m.m.EquipSlots()) && m.entity != nil && m.entity.Region() != nil {
 		m.sentBody = m.bodyItem()
 		m.entity.Send(m.armourPacket())
+		if !m.sentBody.Empty() && !m.sentBody.Same(worn) {
+			// Horse armour or a carpet is heard as it is put on, on top of what the mob's file plays.
+			m.playFrom(packet.SoundEventArmor, mglVec(m.m.BodyCentre()))
+		}
 	}
+}
+
+// playFrom plays a level sound of the mob at at to everyone near. Runs: the mob's region.
+func (m *Mob) playFrom(sound string, at mgl32.Vec3) {
+	playSound(m.entity.Region(), world.BlockAt(at), soundEvent{name: sound, pos: at, extra: -1, entity: m.m.Type(), actor: m.entity.UniqueID()}, nil)
 }
 
 // syncHands shows those who see the mob what its goals put in or took from its hands (a

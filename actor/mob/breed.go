@@ -195,15 +195,15 @@ func (m *Mob) Feed(player behavior.Actor, h state.Hand) (result string, ok bool)
 			return orResult(a.Config().FeedItems[i].Result, a.Config().TransformToItem), true
 		case state.GrowthPause, state.GrowthReset:
 			// BDS 1.26.60: the pause_growth or reset_growth sound, then level event 2009 at
-			// the mob's feet with 99 for a pause and 100 for a resume.
+			// the top of the mob's box with 99 for a pause and 100 for a resume.
 			sound, data := soundPauseGrowth, int32(growthEventPause)
 			if use == state.GrowthReset {
 				sound, data = soundResetGrowth, growthEventReset
 			}
-			if n, ok := m.rt.sounds[sound]; ok {
-				m.PlaySoundAt(n, m.body.Pos)
-			}
-			m.LevelEventData(levelEventGrowth, m.body.Pos, data)
+			m.plainSound(sound, m.AttachPos(attachHead))
+			top := m.body.Pos
+			top.Y = m.body.Box.Max.Y
+			m.LevelEventData(levelEventGrowth, top, data)
 			return a.Config().TransformToItem, true
 		}
 	}

@@ -78,10 +78,7 @@ func (m *Mob) respondEffect(r definition.Response) {
 	p := m.body.Pos
 	switch r.Name {
 	case responsePlaySound:
-		at := behavior.Vec3{
-			X: float32(math.Floor(float64(p.X))), Y: float32(math.Floor(float64(p.Y))), Z: float32(math.Floor(float64(p.Z))),
-		}
-		m.PlaySoundAt(resolver{m}.Sound(j.Sound), at)
+		m.PlaySoundAt(resolver{m}.Sound(j.Sound), p)
 	case responseEmitVibration:
 		if j.Vibration != "" {
 			m.postGameEvent(j.Vibration, p)
