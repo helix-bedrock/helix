@@ -46,6 +46,8 @@ type breathState struct {
 	// loaded is the saved air, applied when the component is made.
 	loaded    int16
 	hasLoaded bool
+	// inWall is how long the player's breathing point has been in a block.
+	inWall mob.WallTime
 }
 
 // Breathable is the player's minecraft:breathable component: its air supply (Air, SetAir)
@@ -140,6 +142,7 @@ func (p *Player) tickBreath() {
 	if r == nil {
 		return
 	}
+	p.tickWall(r)
 	b := breather{p: p, r: r}
 	if p.keepsAir() && b.UnderWater() {
 		// The air neither runs down nor fills up.
@@ -148,6 +151,20 @@ func (p *Player) tickBreath() {
 	p.breathB, p.breathW = b, breathWorld{p: p, r: r}
 	p.Breathable().TickFor(&p.breathB, &p.breathW, p.invulnerable())
 	p.breathB, p.breathW = breather{}, breathWorld{}
+}
+
+// tickWall hurts a player whose breathing point is in a block. Runs: r's tick, once a tick.
+func (p *Player) tickWall(r *world.Region) {
+	block, ok := r.Block(world.BlockAt(p.AttachPos(AttachBreathing)), 0)
+	if p.breath.inWall.Tick(ok && p.s.reg.Blocks.Properties(block).Suffocates) {
+		p.TakeDamage(mob.WallDamage, DamageSource{Cause: DamageSuffocation})
+	}
+}
+
+// breathesThrough reports suffocation of a player who can breathe where it is, which does nothing.
+func (p *Player) breathesThrough(c DamageCause) bool {
+	r := p.entity.Region()
+	return c == DamageSuffocation && r != nil && p.Breathable().CanBreathe(breather{p: p, r: r})
 }
 
 // keepsAir reports a player whose air does not run down under water: one riding a mob with

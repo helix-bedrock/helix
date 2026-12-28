@@ -162,3 +162,35 @@ func (m *Mob) KnockbackPreset(target behavior.ID) (state.KnockbackPreset, bool) 
 	}
 	return m.states.KnockbackRules.Preset(&m.stateEnv, other)
 }
+
+// WallTime counts the ticks a mob or player has had its breathing point in a block that suffocates.
+type WallTime uint8
+
+const (
+	// wallGrace is how many ticks in a row pass before it hurts.
+	wallGrace = 5
+	// WallDamage is what each hurt then takes; the hurt time spaces them.
+	WallDamage = 2
+)
+
+// Tick counts one more tick in a wall, or starts over outside of one. It reports whether being in
+// the wall hurts now.
+func (w *WallTime) Tick(in bool) bool {
+	if !in {
+		*w = 0
+		return false
+	}
+	*w = min(*w+1, wallGrace+1)
+	return *w > wallGrace
+}
+
+// wallTick hurts a mob whose breathing point is in a block.
+func (m *Mob) wallTick() {
+	if m.v.r == nil || m.Dead() {
+		return
+	}
+	id := m.v.block(blockOf(m.breathing()), 0)
+	if m.inWall.Tick(m.rt.Blocks.reg.Properties(id).Suffocates) {
+		stateMob{m}.Hurt(CauseSuffocation, WallDamage)
+	}
+}

@@ -214,6 +214,8 @@ type Mob struct {
 	hurtTime       int32
 	// hurtSwallowed is whether the hurt time took the last hurt whole.
 	hurtSwallowed bool
+	// inWall is how long its breathing point has been in a block.
+	inWall WallTime
 	// playerHitTime counts down from playerHitTicks after a player hurt the mob: Molang's
 	// query.last_hit_by_player.
 	playerHitTime int32

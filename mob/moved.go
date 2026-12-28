@@ -643,6 +643,12 @@ type VehicleLeaver = moved.VehicleLeaver
 // Villages is mob.Villages.
 type Villages = moved.Villages
 
+// WallDamage is mob.WallDamage.
+const WallDamage = moved.WallDamage
+
+// WallTime is mob.WallTime.
+type WallTime = moved.WallTime
+
 // WardenEnv is mob.WardenEnv.
 type WardenEnv = moved.WardenEnv
 

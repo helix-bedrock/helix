@@ -80,6 +80,7 @@ func (m *Mob) move() (remove bool) {
 		own(m)
 	}
 	m.sensorTick()
+	m.wallTick()
 	m.freezeTick()
 	m.dwellerTick()
 	m.prevPitch, m.prevYaw = m.pitch, m.yaw
