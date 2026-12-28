@@ -152,7 +152,7 @@ func (s *Host) addHook(w world.Place, h *FishingHook, pos mgl32.Vec3) {
 }
 
 func (h *FishingHook) config(uniqueID int64, runtimeID uint64, pos mgl32.Vec3, rot world.Rotation) world.EntityConfig {
-	spec, _ := h.s.projectileSpec(entityname.FishingHook, "")
+	spec, isProjectile := h.s.projectileSpec(entityname.FishingHook, "")
 	dropped, far := spec.MoveDroppedTicks, spec.MoveFarDistance
 	if dropped == 0 {
 		dropped, far = projectile.MoveDropped, projectile.MoveFar
@@ -161,6 +161,7 @@ func (h *FishingHook) config(uniqueID int64, runtimeID uint64, pos mgl32.Vec3, r
 	return world.EntityConfig{
 		UniqueID: uniqueID, RuntimeID: runtimeID, Pos: pos, Rot: rot,
 		Owner: h, Spawn: h.spawnPackets, Move: h.movePacket, Input: h.tick, Save: h.saveEntity,
+		Projectile: isProjectile,
 	}
 }
 

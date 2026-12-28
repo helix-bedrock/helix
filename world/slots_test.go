@@ -82,3 +82,22 @@ func TestFlightOrderLead(t *testing.T) {
 		}
 	}
 }
+
+// TestProjectileListMembers checks that only entities BDS keeps in its list of projectiles
+// get a place in it: TNT flies in the same pass but is not one (measured on BDS 1.26.70).
+func TestProjectileListMembers(t *testing.T) {
+	s := &Scheduler{}
+	snow := &Entity{conf: EntityConfig{Flight: func(*Entity) {}, Projectile: true}}
+	tnt := &Entity{conf: EntityConfig{Flight: func(*Entity) {}}}
+	s.takeSlots(snow)
+	s.takeSlots(tnt)
+	if snow.flightSlot != 1 || tnt.flightSlot != 0 {
+		t.Fatalf("projectile places: snowball %d, TNT %d; want 1, 0", snow.flightSlot, tnt.flightSlot)
+	}
+	if n := s.flyers.length(); n != 1 {
+		t.Fatalf("projectile list length %d, want 1", n)
+	}
+	if tnt.ownerSlot == 0 {
+		t.Fatal("TNT has no place in the list of every entity")
+	}
+}

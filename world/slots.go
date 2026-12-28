@@ -47,14 +47,14 @@ func (l *slotList) length() int32 {
 	return l.size
 }
 
-// takeSlots gives e its places in the world's lists of entities and of projectiles (those
-// with a Flight), unless it has them: an entity that moves to another region keeps them.
+// takeSlots gives e its places in the world's lists of entities and of projectiles
+// (EntityConfig.Projectile), unless it has them: an entity that moves to another region keeps them.
 func (s *Scheduler) takeSlots(e *Entity) {
 	if e.ownerSlot != 0 {
 		return
 	}
 	e.ownerSlot = s.owners.take()
-	if e.conf.Flight != nil {
+	if e.conf.Projectile {
 		e.flightSlot = s.flyers.take()
 	}
 }

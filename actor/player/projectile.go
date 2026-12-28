@@ -277,7 +277,8 @@ func (t *Projectile) config(uniqueID int64, runtimeID uint64, pos mgl32.Vec3, ro
 	return world.EntityConfig{
 		UniqueID: uniqueID, RuntimeID: runtimeID, Pos: pos, Rot: rot,
 		Owner: t, Target: targetKind(t), Pushed: t.spec.PushableByEntity != nil, Spawn: t.spawnPackets, Move: t.movePacket, Think: t.think, Flight: t.tick, Save: t.saveEntity,
-		TickAnywhere: t.global,
+		// Its spec is read from its definition's projectile component.
+		TickAnywhere: t.global, Projectile: true,
 	}
 }
 

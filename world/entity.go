@@ -199,6 +199,10 @@ type EntityConfig struct {
 	// sees the others where they are by then: those before it in this tick's order have
 	// moved, those after it have not.
 	Flight func(e *Entity)
+	// Projectile gives it a place in the world's list of projectiles (Scheduler.flyers): BDS
+	// 1.26.70 keeps there the entities whose definition has minecraft:projectile, measured with
+	// gdb: snowballs, arrows and wind charges are in it, TNT, TNT carts and rockets are not.
+	Projectile bool
 	// TickAnywhere runs Physics, Publish, Serial, Think, Input and Flight even while the entity's chunk is not ticking. Without
 	// it an entity that is not a player's stands still where no simulation zone or ticking
 	// ticket reaches, as BDS ticks actors only in ticking chunks; a player's always ticks.
