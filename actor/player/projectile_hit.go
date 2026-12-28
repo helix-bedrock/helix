@@ -115,8 +115,7 @@ func (t *Projectile) hitPlayer(target *Player, at mgl32.Vec3) {
 		t.tridentHurt()
 	}
 	if damage > 0 && !hurt && t.spec.Bounce {
-		t.vel = t.vel.Mul(projectileBounce)
-		t.spec.DestroyOnHit = false
+		t.bounce()
 		return
 	}
 	if (hurt || damage <= 0) && t.spec.Knockback {
@@ -202,9 +201,15 @@ func (t *Projectile) hitMob(target *Mob, at mgl32.Vec3) {
 		target.m.ShulkerBulletHit()
 	}
 	if damage > 0 && !hurt && t.spec.Bounce {
-		t.vel = t.vel.Mul(projectileBounce)
-		t.spec.DestroyOnHit = false
+		t.bounce()
 	}
+}
+
+// bounce turns it back off what refused its hit. It lives and, as measured on BDS 1.26.70, falls past
+// everything alive until it has lain in a block.
+func (t *Projectile) bounce() {
+	t.vel = t.vel.Mul(projectileBounce)
+	t.spec.DestroyOnHit, t.spec.SingleTarget = false, true
 }
 
 // hitProjectile is hitting another projectile. As measured on BDS 1.26.70 that takes no damage, so
@@ -217,8 +222,7 @@ func (t *Projectile) hitProjectile(target *Projectile) {
 		target.deflect(rot.Direction(), t.owner)
 	}
 	if t.spec.Bounce {
-		t.vel = t.vel.Mul(projectileBounce)
-		t.spec.DestroyOnHit = false
+		t.bounce()
 	}
 	if t.spec.StopOnHurt {
 		t.tridentHurt()

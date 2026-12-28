@@ -197,6 +197,19 @@ func TestFarMoverIsNotFound(t *testing.T) {
 	}
 }
 
+// TestBouncedHitsNothingElse checks that an arrow that bounced off a fireball flies through the next one
+// in its way, as one that bounced off a shulker does on BDS 1.26.70.
+func TestBouncedHitsNothingElse(t *testing.T) {
+	t.Parallel()
+	ahead := flyer{id: entityname.Fireball, at: mgl32.Vec3{8.5, 0, 8.5}}
+	behind := flyer{id: entityname.Fireball, at: mgl32.Vec3{5.5, 0, 8.5}}
+	arrow := flyer{id: nameArrow, at: mgl32.Vec3{7, 0.15, 8.5}, vel: mgl32.Vec3{1, 0, 0}}
+	hits, ends, _ := flyScene(t, 30, ahead, behind, arrow)
+	if x := ends[2].entity.Position()[0]; len(hits) != 1 || x > 6 {
+		t.Fatalf("hits %+v, ends at x %v, want one hit and the arrow in the second fireball", hits, x)
+	}
+}
+
 // TestProjectileTargets checks which kinds of projectile others hit and which they fly through,
 // as measured on BDS 1.26.70.
 func TestProjectileTargets(t *testing.T) {

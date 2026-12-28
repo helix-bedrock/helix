@@ -198,10 +198,6 @@ func (t *Projectile) nearestHit() (projectileHit, projectileHitKind) {
 		if hit.mob != nil && hit.mob.isDragon() {
 			hit.part, at, hits = hit.mob.partHit(from, to, grow)
 		}
-		if hits && at == 0 && hit.projectile != nil && leaves(from, to, boxLo, boxHi) {
-			// It bounced off this one and leaves from its side.
-			continue
-		}
 		if hits && at < limit {
 			limit, kind = at, projectileHitEntity
 			hit.pos = from.Add(to.Sub(from).Mul(float32(at)))
@@ -209,17 +205,6 @@ func (t *Projectile) nearestHit() (projectileHit, projectileHitKind) {
 		}
 	}
 	return best, kind
-}
-
-// leaves reports whether a flight from from to to starts on a side of the box lo to hi, or past
-// it, and goes away from it.
-func leaves(from, to, lo, hi mgl32.Vec3) bool {
-	for a := range 3 {
-		if from[a] <= lo[a] && to[a] < from[a] || from[a] >= hi[a] && to[a] > from[a] {
-			return true
-		}
-	}
-	return false
 }
 
 // clipBlocks walks the blocks from from to to, and says how far along it first enters a
