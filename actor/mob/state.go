@@ -461,7 +461,7 @@ func (m *Mob) beginTransform(prev *state.Set) {
 	}
 	for _, name := range t.Config().BeginTransformSound {
 		if SoundKnown(name) {
-			m.do(op{kind: opBodySound, name: name})
+			m.plainSound(name, m.BodyCentre())
 		}
 	}
 }
@@ -478,8 +478,8 @@ type ExplodeHooks interface {
 // makes the new entity from c and removes m. It runs in m's Apply.
 type TransformHooks interface {
 	Transform(m *Mob, c state.TransformationConfig)
-	// BodySound plays the level sound event from the middle of the mob, as no one's own.
-	BodySound(m *Mob, name string)
+	// PlainSound plays the level sound event at at, as no one's own.
+	PlainSound(m *Mob, name string, at behavior.Vec3)
 }
 
 // stateActions are the state components' hands (state.Actions). What they do to anything

@@ -367,7 +367,7 @@ func (m *Mob) LeashInteract(player behavior.Actor, h state.Hand) (state.LeashAct
 	if a == state.LeashAttach {
 		name = packet.SoundEventLeadLeash
 	}
-	m.do(op{kind: opBodySound, name: name})
+	m.plainSound(name, m.BodyCentre())
 	return a, true
 }
 
@@ -425,9 +425,12 @@ func (s stateMob) DropLeash(dropItem, broke bool) {
 	}
 	s.do(op{kind: opDropLeash, n: n})
 	if broke && dropItem && h != nil {
-		s.playSoundNamed(packet.SoundEventLeadBreak, boxCentre(h.Box()))
+		s.plainSound(packet.SoundEventLeadBreak, boxCentre(h.Box()))
 	}
 }
+
+// BreakLeash drops the mob's leash with its lead, as one whose holder is gone.
+func (m *Mob) BreakLeash() { stateMob{m}.DropLeash(true, true) }
 
 // Unleash drops the mob's leash, the lead with it when dropLead is set.
 func (m *Mob) Unleash(dropLead bool) { stateMob{m}.DropLeash(dropLead, false) }

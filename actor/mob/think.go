@@ -92,8 +92,8 @@ const (
 	opGameEvent
 	// opSplash plays the splash sound at at with data n ([SplashHooks]).
 	opSplash
-	// opBodySound plays the sound called name from the middle of the mob ([TransformHooks]).
-	opBodySound
+	// opPlainSound plays the sound called name as no one's own ([TransformHooks]).
+	opPlainSound
 	opPlaceBlock
 	opSummon
 	opTellOwner
@@ -311,9 +311,9 @@ func (m *Mob) run(o op) {
 		if h, ok := m.hooks.(TransformHooks); ok && m.states != nil && m.states.Transformation != nil {
 			h.Transform(m, m.states.Transformation.Config())
 		}
-	case opBodySound:
+	case opPlainSound:
 		if h, ok := m.hooks.(TransformHooks); ok {
-			h.BodySound(m, o.name)
+			h.PlainSound(m, o.name, o.at)
 		}
 	case opExplode:
 		m.traceOp(&o, "explode", true)

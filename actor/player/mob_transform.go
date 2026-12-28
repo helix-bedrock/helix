@@ -89,10 +89,10 @@ func (m *Mob) Transform(_ *mob.Mob, c state.TransformationConfig) {
 	m.remove(m.entity)
 }
 
-// BodySound plays the sound a transformation starts with to those who see the mob.
-func (m *Mob) BodySound(_ *mob.Mob, name string) {
+// PlainSound plays a sound that names no mob to those who see this one.
+func (m *Mob) PlainSound(_ *mob.Mob, name string, at behavior.Vec3) {
 	if m.entity != nil && m.entity.Region() != nil {
-		m.entity.Send(soundEvent{name: name, pos: mglVec(m.m.BodyCentre()), extra: -1}.packet())
+		m.entity.Send(soundEvent{name: name, pos: mglVec(at), extra: -1}.packet())
 	}
 }
 

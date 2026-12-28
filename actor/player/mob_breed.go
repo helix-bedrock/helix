@@ -169,7 +169,7 @@ func (p *Player) dropLeashes(r *world.Region) {
 		return
 	}
 	for _, o := range p.s.leashedTo(r, behavior.ID(p.uniqueID)) {
-		o.m.Unleash(true)
+		o.m.BreakLeash()
 	}
 	for _, b := range p.s.boatsLeashedTo(r, behavior.ID(p.uniqueID)) {
 		b.unleash(r, true)

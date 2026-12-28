@@ -231,6 +231,11 @@ func (m *Mob) PlaySoundAt(sound int, p behavior.Vec3) {
 	}
 }
 
+// plainSound plays the level sound event with a name at p, naming no mob.
+func (m *Mob) plainSound(name string, p behavior.Vec3) {
+	m.do(op{kind: opPlainSound, name: name, at: p})
+}
+
 // playSoundNamed plays the level sound event with a name at p.
 func (m *Mob) playSoundNamed(name string, p behavior.Vec3) {
 	if n, ok := m.rt.sounds[name]; ok {

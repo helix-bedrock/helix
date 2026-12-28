@@ -121,7 +121,7 @@ func (m *Mob) ChargeTick(it behavior.Item) {
 	if d != crossbowFullLoad {
 		sound += soundCrossbowQuickOffset
 	}
-	m.do(op{kind: opBodySound, name: SoundName(sound)})
+	m.plainSound(SoundName(sound), m.BodyCentre())
 }
 
 // chargeUseLeft matches BDS: the load time scaled by the charge
