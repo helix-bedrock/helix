@@ -235,6 +235,8 @@ func (s *Host) loadKind(r *world.Region, at mcdb.ChunkPos, saved chunk.Entity) b
 		return s.loadPainting(r, at, saved)
 	case id == leashKnotID:
 		return s.loadKnot(r, at, saved)
+	case id == entityname.FireworksRocket:
+		return s.loadFirework(r, at, saved)
 	case id == entityname.FishingHook:
 		// Its definition is minecraft:transient: a saved one does not come back.
 		return true

@@ -9,6 +9,7 @@ import (
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/entityname"
 	"github.com/helix-bedrock/helix-data/itemname"
+	"github.com/helix-bedrock/helix/actor/projectile"
 	"github.com/helix-bedrock/helix/game/item"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/chunk"
@@ -67,7 +68,7 @@ func TestTridentKeepsOwner(t *testing.T) {
 		if back.pickedUpBy(r, back.entity, other) {
 			t.Fatal("another player took a loyal trident")
 		}
-		back.stuckTicks = tridentReturnAfter
+		back.stuckTicks = projectile.TridentReturnAfter
 		if !back.tridentReturns(r, back.entity) {
 			t.Fatal("the trident does not come back to its owner")
 		}
@@ -209,8 +210,8 @@ func TestReturningTridentHangsAfterLoad(t *testing.T) {
 	onRegion(d, func(r *world.Region) {
 		shot.lie(wall, face)
 		shot.entity.Apply(world.Movement{Pos: shot.entity.Position(), Rot: shot.rot, OnGround: true, Tick: shot.entity.Tick()})
-		shot.stuckTicks = tridentReturnAfter
-		for range tridentReturnAfter {
+		shot.stuckTicks = projectile.TridentReturnAfter
+		for range projectile.TridentReturnAfter {
 			if !shot.tridentReturns(r, shot.entity) {
 				t.Fatal("the trident does not fly back")
 			}

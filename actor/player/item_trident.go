@@ -4,6 +4,7 @@ import (
 	"math"
 
 	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/helix/actor/projectile"
 	"github.com/helix-bedrock/helix/block/shape"
 	"github.com/helix-bedrock/helix/game/item"
 	"github.com/helix-bedrock/helix/world"
@@ -29,13 +30,6 @@ import (
 const (
 	// tridentMinUse is how long it must be held back before it throws or launches.
 	tridentMinUse = 10
-	// tridentReturnAfter is how long it stays stuck before Loyalty brings it back.
-	tridentReturnAfter = 5
-	// Each tick of the return: the height closes by dy * tridentClimb * level; the speed
-	// keeps tridentKeep and gains tridentPull * level toward the owner.
-	tridentClimb = 0.015
-	tridentKeep  = 0.95
-	tridentPull  = 0.05
 	// tridentKey is where BDS saves the thrown trident's item.
 	tridentKey = "Trident"
 )
@@ -166,7 +160,7 @@ func (t *Projectile) tridentReturns(r *world.Region, e *world.Entity) bool {
 	if tr == nil || tr.loyalty <= 0 {
 		return false
 	}
-	if !tr.returning && !tr.dealt && (!t.stuck || t.stuckTicks < tridentReturnAfter) {
+	if !tr.returning && !tr.dealt && (!t.stuck || t.stuckTicks < projectile.TridentReturnAfter) {
 		return false
 	}
 	o := t.ownerOnline()
@@ -196,13 +190,7 @@ func (t *Projectile) returnStep(r *world.Region, e *world.Entity, o *Player, lev
 		return
 	}
 	target := o.entity.Position()
-	d := target.Sub(pos)
-	pos[1] += d[1] * tridentClimb * level
-	var dir mgl32.Vec3
-	if dist := d.Len(); dist >= minPushDist {
-		dir = d.Mul(1 / dist)
-	}
-	t.vel = t.vel.Mul(tridentKeep).Add(dir.Mul(tridentPull * level))
+	pos, t.vel = projectile.TridentReturn(pos, target, t.vel, level, minPushDist)
 	if !tr.returning {
 		tr.returning, t.stuck = true, false
 		playSound(r, o.eyeBlock(), soundEvent{name: packet.SoundEventTridentReturn, pos: target, extra: -1, entity: entityname.ThrownTrident}, nil)
@@ -235,24 +223,6 @@ func (t *Projectile) loadTrident(data map[string]any) {
 		loyalty: heldEnchant(t.item, item.EnchantLoyalty), impaling: heldEnchant(t.item, item.EnchantImpaling), channeling: heldEnchant(t.item, item.EnchantChanneling),
 	}
 }
-
-// The Riptide spin attack, from BDS 1.26.60's spin attack systems (registered by).
-// The release sets the damage-nearby-mobs actor flag (StartSpinAttackActionSystem,
-// which also launches the player; Helix leaves the launch to the client). While it
-// is set, SpinAttackFetchNearbyMobsSystem finds every other mob or player whose
-// box touches the spinner's grown by 1, and DamageNearbyMobsServerSystem hits
-// each with the player's own attack, the held trident's damage and enchantments. A hit ends
-// the spin (PostDamageNearbyMobsSystem), as does its 20th tick, or any from the
-// 5th on with a condition BDS reads from a component not named here: Helix takes it as being
-// on the ground. The bounce back after a hit (the speed times -0.2 for each mob hit) runs in
-// that shared system on the client too, which moves the player, so the server sends none.
-const (
-	// spinReach is how far around the spinner's box the spin hits.
-	spinReach = 1
-	// spinMaxTicks is the spin's last tick; spinGroundFrom the first that landing ends.
-	spinMaxTicks   = 18
-	spinGroundFrom = 5
-)
 
 // spinState is a running Riptide spin attack.
 type spinState struct {
@@ -291,7 +261,7 @@ func (p *Player) tickSpin() {
 	if r == nil || !ok {
 		return
 	}
-	grow := mgl32.Vec3{spinReach, spinReach, spinReach}
+	grow := mgl32.Vec3{projectile.SpinReach, projectile.SpinReach, projectile.SpinReach}
 	lo, hi = lo.Sub(grow), hi.Add(grow)
 	hits := 0
 	sc := p.s.scratch()
@@ -327,7 +297,7 @@ func (p *Player) tickSpin() {
 	}
 	old := s.ticks
 	s.ticks++
-	if old > spinMaxTicks || old >= spinGroundFrom && p.entity.OnGround() {
+	if old > projectile.SpinMaxTicks || old >= projectile.SpinGroundFrom && p.entity.OnGround() {
 		p.endSpin()
 	}
 }

@@ -6,6 +6,7 @@ import (
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/helix/actor/mob"
+	"github.com/helix-bedrock/helix/actor/projectile"
 	"github.com/helix-bedrock/helix/game/gameevent"
 	"github.com/helix-bedrock/helix/game/item"
 	"github.com/helix-bedrock/helix/game/particle"
@@ -156,5 +157,5 @@ func (m *Mob) SetOffFirework(_ *mob.Mob, at behavior.Vec3, c mob.FireworkColours
 		return
 	}
 	star := item.NewStar(item.StarBurst, []byte{c.Colour}, []byte{c.Fade}, false, false)
-	m.s.LaunchFirework(r, mglVec(at), mgl32.Vec3{0, fireworkUseRise, 0}, item.NewRocket(1, star), nil)
+	m.s.LaunchFirework(r, mglVec(at), mgl32.Vec3{0, projectile.RocketRise, 0}, item.NewRocket(1, star), nil)
 }

@@ -7,6 +7,7 @@ import (
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/entityname"
 	"github.com/helix-bedrock/helix-data/itemname"
+	"github.com/helix-bedrock/helix/actor/projectile"
 	"github.com/helix-bedrock/helix/game/item"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
@@ -52,7 +53,7 @@ func TestRocketBlastSeesHeads(t *testing.T) {
 			c.spawned.m.SetHeadYaw(c.yaw)
 		}
 		star, _ := p.s.NewItem(itemname.FireworkStar, 1, 0)
-		f := p.s.LaunchFirework(r, mgl32.Vec3{6.5, y + 1, wallZ - fireworkHalf}, mgl32.Vec3{}, item.NewRocket(1, star), nil)
+		f := p.s.LaunchFirework(r, mgl32.Vec3{6.5, y + 1, wallZ - projectile.RocketHalf}, mgl32.Vec3{}, item.NewRocket(1, star), nil)
 		vanillaFirework(r, f)
 		for _, c := range targets {
 			if hurt := c.spawned.m.HealthValue() < c.spawned.m.MaxHealth(); hurt != c.hurt {

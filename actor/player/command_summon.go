@@ -7,6 +7,7 @@ import (
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/helix-data/entityname"
 	"github.com/helix-bedrock/helix-data/itemname"
+	"github.com/helix-bedrock/helix/actor/projectile"
 	"github.com/helix-bedrock/helix/world"
 )
 
@@ -118,7 +119,7 @@ var summonActors = map[string]func(s *Host, w world.Place, pos mgl32.Vec3, yaw f
 		return s.Strike(w, pos).entity
 	},
 	entityname.FireworksRocket: func(s *Host, w world.Place, pos mgl32.Vec3, _ float32, _ string) *world.Entity {
-		f := &FireworkRocket{s: s, dir: mgl32.Vec3{0, fireworkUseRise, 0}, lifetime: summonedRocketLife}
+		f := &FireworkRocket{s: s, dir: mgl32.Vec3{0, projectile.RocketRise, 0}, lifetime: summonedRocketLife}
 		f.launch(w, pos)
 		return f.entity
 	},

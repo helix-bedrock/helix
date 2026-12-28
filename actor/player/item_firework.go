@@ -1,48 +1,34 @@
 package player
 
 import (
-	"math"
+	"maps"
 	"math/rand/v2"
 
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix/actor/projectile"
+	"github.com/helix-bedrock/helix/internal/nbtnum"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
+	"github.com/helix-bedrock/world/chunk"
 	"github.com/helix-bedrock/world/cube"
+	"github.com/helix-bedrock/world/mcdb"
+	"github.com/helix-bedrock/world/nbtkey"
 
 	"github.com/helix-bedrock/helix-data/entityname"
 
 	"github.com/helix-bedrock/helix-data/itemname"
 )
 
-// BDS 1.26.60's firework rockets (FireworksRocketActor, FireworksItem).
+// BDS 1.26.60's firework rockets (FireworksRocketActor, FireworksItem); their numbers are in
+// actor/projectile (rocket.go).
 const (
-
-	// fireworkHalf is half of its 0.25 box.
-	fireworkHalf = 0.125
-	// It starts with a gaussian push of fireworkJitter and fireworkThrust along its
-	// direction; flying free its speed grows by fireworkSpeedUp and
-	// fireworkThrust along its direction each tick.
-	fireworkJitter  = 0.001
-	fireworkThrust  = 0.03
-	fireworkSpeedUp = 1.05
-	// Its explosion hurts fireworkDamageBase plus fireworkDamagePerStar per
-	// explosion in it: in full the one it is attached to, and those within fireworkReach
-	// it sees by sqrt((reach - distance) / reach) of that.
-	fireworkDamageBase    = 5
-	fireworkDamagePerStar = 2
-	fireworkReach         = 5
-
 	// The synched data BDS gives a rocket: its item's tag, its direction and
 	// the unique ID of what it is attached to, -1 for nothing.
 	fireworkKeyItem      = protocol.EntityDataKeyDisplayFirework
 	fireworkKeyDirection = protocol.EntityDataKeyDisplayOffset
 	fireworkKeyAttached  = protocol.EntityDataKeyCustomDisplay
 	fireworkNotAttached  = int64(-1)
-
-	// fireworkUseRise is the direction, straight up, of a rocket launched from a block
-	fireworkUseRise = 1
 )
 
 // FireworkRocket is a firework rocket in flight: BDS's FireworksRocketActor. It flies up
@@ -70,6 +56,8 @@ type FireworkRocket struct {
 	// it ticks only where its chunk ticks.
 	shot bool
 	gone bool
+	// saved is what it was read back from, kept so the keys Helix does not read are saved again.
+	saved map[string]any
 }
 
 // Shot reports whether a crossbow shot it.
@@ -135,16 +123,60 @@ func (s *Host) LaunchFirework(w world.Place, pos, dir mgl32.Vec3, item ItemStack
 // launch adds the rocket to w at pos, flying along its dir.
 func (f *FireworkRocket) launch(w world.Place, pos mgl32.Vec3) {
 	jitter := mgl32.Vec3{float32(rand.NormFloat64()), float32(rand.NormFloat64()), float32(rand.NormFloat64())} //nolint:gosec // a flight, not a secret
-	f.vel = jitter.Mul(fireworkJitter).Add(f.dir.Mul(fireworkThrust))
+	f.vel = projectile.RocketLaunch(f.dir, jitter)
 	// Set before the entity goes live: its region may tick it before Add returns.
-	f.entity = w.NewEntity(world.EntityConfig{
-		UniqueID: f.s.newUniqueID(), RuntimeID: f.s.runtimeIDs.Add(1),
+	f.entity = w.NewEntity(f.config(f.s.newUniqueID(), pos))
+	w.Add(f.entity)
+}
+
+// config is its entity's.
+func (f *FireworkRocket) config(uniqueID int64, pos mgl32.Vec3) world.EntityConfig {
+	return world.EntityConfig{
+		UniqueID: uniqueID, RuntimeID: f.s.runtimeIDs.Add(1),
 		Pos: pos, Rot: projectile.Facing(f.vel),
-		Owner: f, Spawn: f.spawnPackets, Move: f.movePacket, Think: f.think, Input: f.tick,
+		Owner: f, Spawn: f.spawnPackets, Move: f.movePacket, Think: f.think, Input: f.tick, Save: f.saveEntity,
 		// A global actor, as in BDS: it flies and explodes wherever it is. A shot one is not.
 		TickAnywhere: !f.shot,
-	})
-	w.Add(f.entity)
+	}
+}
+
+// saveEntity saves it as BDS does: its age and lifetime besides what every actor saves. BDS
+// saves no item, direction, rider or crossbow, so none comes back.
+func (f *FireworkRocket) saveEntity(e *world.Entity) (chunk.Entity, bool) {
+	if f.gone {
+		return chunk.Entity{}, false
+	}
+	data := maps.Clone(f.saved)
+	if data == nil {
+		data = map[string]any{}
+	}
+	pos, rot := e.Position(), e.Rotation()
+	data[nbtkey.Identifier] = entityname.FireworksRocket
+	data[nbtkey.Pos] = []float32{pos[0], pos[1], pos[2]}
+	data[nbtkey.Motion] = []float32{f.vel[0], f.vel[1], f.vel[2]}
+	data[nbtkey.Rotation] = []float32{rot.Yaw, rot.Pitch}
+	data[actorKeyIsGlobal] = nbtnum.Bool(!f.shot)
+	data[projectile.RocketKeyLife] = f.age
+	data[projectile.RocketKeyLifetime] = f.lifetime
+	return chunk.Entity{ID: e.UniqueID(), Data: data}, true
+}
+
+// loadFirework brings back a saved rocket, straight up and with no item (see RocketAge); as
+// measured on BDS 1.26.70 it flies on and explodes once its age passes its lifetime.
+func (s *Host) loadFirework(r *world.Region, at mcdb.ChunkPos, saved chunk.Entity) bool {
+	pos, ok := floats(saved.Data[nbtkey.Pos])
+	if !ok || len(pos) != 3 {
+		return false
+	}
+	f := &FireworkRocket{s: s, dir: mgl32.Vec3{0, projectile.RocketRise, 0}, saved: saved.Data}
+	f.lifetime, _ = saved.Data[projectile.RocketKeyLifetime].(int32)
+	life, _ := saved.Data[projectile.RocketKeyLife].(int32)
+	f.age = projectile.RocketAge(life, f.lifetime)
+	if v, isList := floats(saved.Data[nbtkey.Motion]); isList && len(v) == 3 {
+		f.vel = mgl32.Vec3{v[0], v[1], v[2]}
+	}
+	f.entity = r.AddLoadedEntity(at, f.config(saved.ID, mgl32.Vec3{pos[0], pos[1], pos[2]}))
+	return f.entity != nil
 }
 
 // metadata is its synched data.
@@ -159,7 +191,7 @@ func (f *FireworkRocket) metadata() protocol.EntityMetadata {
 	}
 	return protocol.EntityMetadata{
 		fireworkKeyItem: tag, fireworkKeyDirection: f.dir, fireworkKeyAttached: attached,
-		protocol.EntityDataKeyWidth: float32(2 * fireworkHalf), protocol.EntityDataKeyHeight: float32(2 * fireworkHalf),
+		protocol.EntityDataKeyWidth: float32(2 * projectile.RocketHalf), protocol.EntityDataKeyHeight: float32(2 * projectile.RocketHalf),
 		protocol.EntityDataKeyScale: float32(1),
 	}
 }
@@ -213,10 +245,10 @@ func (f *FireworkRocket) think(e *world.Entity) {
 	if r == nil || f.gone || f.attached != nil {
 		return
 	}
-	f.vel = f.vel.Mul(fireworkSpeedUp).Add(f.dir.Mul(fireworkThrust))
+	f.vel = projectile.RocketStep(f.vel, f.dir)
 	pos := e.Position()
 	for _, axis := range [...]int{1, 0, 2} {
-		d := f.s.shapes().SweepCube(r, pos, fireworkHalf, axis, f.vel[axis])
+		d := f.s.shapes().SweepCube(r, pos, projectile.RocketHalf, axis, f.vel[axis])
 		if d != f.vel[axis] {
 			f.vel[axis] = 0
 		}
@@ -255,9 +287,7 @@ func (f *FireworkRocket) move(r *world.Region, e *world.Entity) {
 func vanillaFirework(r *world.Region, f *FireworkRocket) {
 	e := f.entity
 	ev := FireworkEvent{Region: r, Rocket: f, Pos: e.Position(), Particles: true}
-	if n := f.Explosions(); n > 0 {
-		ev.Damage = fireworkDamageBase + fireworkDamagePerStar*float32(n)
-	}
+	ev.Damage = projectile.RocketDamage(f.Explosions())
 	if g := f.s.game; g.fireworkEv.Has() {
 		g.fireworkEv.fire(&ev)
 		if ev.Cancelled() {
@@ -280,7 +310,7 @@ func vanillaFirework(r *world.Region, f *FireworkRocket) {
 		hurt(a, ev.Damage, src)
 	}
 	at := e.Position()
-	for _, o := range r.AppendEntitiesIn(nil, at[0]-fireworkReach, at[2]-fireworkReach, at[0]+fireworkReach, at[2]+fireworkReach) {
+	for _, o := range r.AppendEntitiesIn(nil, at[0]-projectile.RocketReach, at[2]-projectile.RocketReach, at[0]+projectile.RocketReach, at[2]+projectile.RocketReach) {
 		// The sight ray ends at the target's head point: a pig's or a cow's is ahead of its body
 		// along its head's yaw, so one that faces a wall has it inside the wall and is not hurt.
 		var head mgl32.Vec3
@@ -301,10 +331,10 @@ func vanillaFirework(r *world.Region, f *FireworkRocket) {
 			continue
 		}
 		dist := o.Position().Sub(at).Len()
-		if dist > fireworkReach || f.s.rayBlocked(r, at, head) {
+		if dist > projectile.RocketReach || f.s.rayBlocked(r, at, head) {
 			continue
 		}
-		damage := ev.Damage * float32(math.Sqrt(float64((fireworkReach-dist)/fireworkReach)))
+		damage := projectile.RocketFalloff(ev.Damage, dist)
 		if mob != nil {
 			mob.TakeDamage(damage, src)
 			continue
@@ -346,7 +376,7 @@ func (p *Player) useFireworkOn(r *world.Region, clicked cube.Pos, click mgl32.Ve
 		return
 	}
 	at := blockVec(clicked).Add(click)
-	p.s.LaunchFirework(r, at, mgl32.Vec3{0, fireworkUseRise, 0}, held, nil)
+	p.s.LaunchFirework(r, at, mgl32.Vec3{0, projectile.RocketRise, 0}, held, nil)
 	p.useUpHeld()
 	p.flush()
 }
@@ -372,17 +402,10 @@ func (s *Host) dispenseFirework(r *world.Region, pos cube.Pos, face cube.Face, a
 		return false
 	}
 	dir := faceVec(face)
-	var start mgl32.Vec3
-	for n := range 3 {
-		start[n] = float32(math.Floor(float64(at[n]-dir[n]))) + 0.5 + dir[n]*0.5 + dir[n]*fireworkHalf
-	}
-	if face == cube.FaceDown || face == cube.FaceUp {
-		start[1] -= fireworkHalf
-	}
 	one := item
 	one.Count = 1
 	f := &FireworkRocket{s: s, dir: dir, item: one, lifetime: one.RocketLifetime(), dispensed: true}
-	f.launch(r, start)
+	f.launch(r, projectile.RocketDispensed(at, dir))
 	playSound(r, pos, soundEvent{name: packet.SoundEventBlockClick, pos: at, extra: -1}, nil)
 	return true
 }
