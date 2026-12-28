@@ -3,9 +3,12 @@ package player
 import (
 	"math"
 
+	"github.com/go-gl/mathgl/mgl32"
+
 	"github.com/helix-bedrock/helix-data/entityname"
 	"github.com/helix-bedrock/helix/actor/mob"
 	"github.com/helix-bedrock/helix/actor/mob/wither"
+	"github.com/helix-bedrock/helix/world"
 )
 
 // mobClass is what one mob type does by itself, beside what its definition file says. The zero
@@ -36,6 +39,8 @@ type mobClass struct {
 	sparesEggs bool
 	// eyeblossomPoisons makes an open eyeblossom it touches poison it.
 	eyeblossomPoisons bool
+	// landed is its own landing from a fall, nil for the usual one ([Host.landed]).
+	landed func(s *Host, r *world.Region, l Living, feet mgl32.Vec3, distance float32, typ string)
 	// boatLeash is how far a boat on its lead hangs back, nil for the usual distances.
 	boatLeash *leashReach
 }
@@ -80,6 +85,13 @@ var mobClasses = map[string]mobClass{
 	entityname.Bee:              {eyeblossomPoisons: true},
 	entityname.Turtle:           {sparesEggs: true},
 	entityname.HappyGhast:       {boatLeash: &leashReach{soft: boatLeashGhastSoft, hard: boatLeashGhastHard}},
+	entityname.Llama:            {landed: (*Host).llamaLanded},
+	entityname.TraderLlama:      {landed: (*Host).llamaLanded},
+	entityname.Horse:            {landed: (*Host).horseLanded},
+	entityname.Donkey:           {landed: (*Host).horseLanded},
+	entityname.Mule:             {landed: (*Host).horseLanded},
+	entityname.SkeletonHorse:    {landed: (*Host).horseLanded},
+	entityname.ZombieHorse:      {landed: (*Host).horseLanded},
 	entityname.Skeleton:         {skeleton: true},
 	entityname.Stray:            {skeleton: true},
 	entityname.WitherSkeleton:   {skeleton: true},

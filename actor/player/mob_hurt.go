@@ -376,29 +376,51 @@ func (m *Mob) HurtOther(_ *mob.Mob, target, by behavior.ID, cause int, amount fl
 	}
 }
 
-// llamaClass are the mobs BDS 1.26.60 writes as its Llama class, whose landing replaces
-// the usual one.
-var llamaClass = map[string]bool{entityname.Llama: true, entityname.TraderLlama: true}
-
-// Llama landings, as BDS 1.26.60: after the block's fall-on (slime, honey), the damage is
-// ceil(distance/2 - 3). When it is above 0 the step sound of the block 0.2 under the feet
-// plays at the feet (unless that is air), and from a fall of 6 or more the llama is hurt.
-// There is no fall or land sound.
+// Horse and llama landings, as BDS 1.26.60: only half the fall counts.
 const (
-	llamaFallShare = 0.5
-	llamaFallHurt  = 6
+	mountFallShare = 0.5
+	// llamaFallHurt is the shortest fall that hurts a llama.
+	llamaFallHurt = 6
+	// horseFallHeard is the fall past which a horse's landing is heard.
+	horseFallHeard = 1
 )
 
-// llamaLanded is a llama's landing.
+// mountFallDamage is what a fall costs a horse or llama: ceil(distance/2 - 3).
+func mountFallDamage(distance float32) float32 {
+	return float32(math.Ceil(float64(distance*mountFallShare - fallFree)))
+}
+
+// playBelow plays a sound of the block under the feet at the feet, unless that is air.
+func (s *Host) playBelow(r *world.Region, sound string, feet mgl32.Vec3, typ string) {
+	if below, ok := r.Block(shape.StandingOn(feet), 0); ok && s.reg.Blocks.Name(below) != blockname.Air {
+		playSound(r, world.BlockAt(feet), s.blockSound(sound, feet, below).by(typ), nil)
+	}
+}
+
+// horseLanded is the landing of a horse, donkey, mule, skeleton or zombie horse: it is heard
+// after any fall of more than a block, and again, as the block below, when it is hurt.
+func (s *Host) horseLanded(r *world.Region, l Living, feet mgl32.Vec3, distance float32, typ string) {
+	distance = s.fallOnDistance(r, feet, distance)
+	if distance > horseFallHeard {
+		playSound(r, world.BlockAt(feet), soundEvent{name: packet.SoundEventLand, pos: feet, extra: -1, entity: typ}, nil)
+	}
+	damage := mountFallDamage(distance)
+	if damage <= 0 || !s.fallHurts() {
+		return
+	}
+	l.TakeDamage(damage, DamageSource{Cause: DamageFall})
+	s.playBelow(r, packet.SoundEventFall, feet, typ)
+}
+
+// llamaLanded is a llama's landing: the step sound of the block below when the fall would
+// hurt, which it does from 6 blocks. There is no fall or land sound.
 func (s *Host) llamaLanded(r *world.Region, l Living, feet mgl32.Vec3, distance float32, typ string) {
 	distance = s.fallOnDistance(r, feet, distance)
-	damage := float32(math.Ceil(float64(distance*llamaFallShare - fallFree)))
+	damage := mountFallDamage(distance)
 	if damage <= 0 {
 		return
 	}
-	if below, ok := r.Block(shape.StandingOn(feet), 0); ok && s.reg.Blocks.Name(below) != blockname.Air {
-		playSound(r, world.BlockAt(feet), s.blockSound(packet.SoundEventStep, feet, below).by(typ), nil)
-	}
+	s.playBelow(r, packet.SoundEventStep, feet, typ)
 	if distance >= llamaFallHurt && s.fallHurts() {
 		l.TakeDamage(damage, DamageSource{Cause: DamageFall})
 	}

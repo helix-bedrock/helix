@@ -292,11 +292,11 @@ func (m *Mob) tickHazards(r *world.Region) {
 		m.s.standOnOre(r, mglVec(b.Pos), m.m.Sneaking())
 	}
 	if b.Landed && !m.Dead() {
-		if llamaClass[m.m.Type()] {
-			m.s.llamaLanded(r, m, mglVec(b.Pos), b.LandedFall, m.m.Type())
-		} else {
-			m.s.landed(r, m, mglVec(b.Pos), b.LandedFall, m.m.Type())
+		land := (*Host).landed
+		if own := m.class().landed; own != nil {
+			land = own
 		}
+		land(m.s, r, m, mglVec(b.Pos), b.LandedFall, m.m.Type())
 	}
 }
 
