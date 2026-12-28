@@ -46,6 +46,8 @@ const (
 	endKeyDragonKilled     = "DragonKilled"
 	endKeyPreviouslyKilled = "PreviouslyKilled"
 	endKeyDragonSpawned    = "DragonSpawned"
+	// endKeyDragonUUID is the unique ID of the fight's dragon, an int64.
+	endKeyDragonUUID = "DragonUUID"
 )
 
 // The dragon fight's numbers, as BDS.
@@ -206,8 +208,17 @@ func (f *Fight) spawnDragon(fight, data map[string]any) {
 	}
 	yaw := rnd.Float32() * 360 //nolint:gosec // a look direction, not a secret
 	f.dim.RunAt(world.ChunkPos(0, 0), func(*world.Region) {
-		host.SpawnMob(f.dim, entityname.EnderDragon, mgl32.Vec3{0, dragonSpawnY, 0}, yaw)
+		m, ok := host.SpawnMob(f.dim, entityname.EnderDragon, mgl32.Vec3{0, dragonSpawnY, 0}, yaw)
+		if !ok {
+			return
+		}
+		f.mu.Lock()
+		fight, data := f.load()
+		fight[endKeyDragonUUID] = m.Entity().UniqueID()
+		f.save(fight, data)
+		f.mu.Unlock()
 	})
+	delete(fight, endKeyDragonUUID)
 	fight[endKeyDragonSpawned] = byte(1)
 	f.save(fight, data)
 }
@@ -253,10 +264,15 @@ func (f *Fight) holdDragonArea() {
 // DragonDied ends the fight when the dragon's death has run its course, as BDS's fight
 // does: the exit portal opens, the next ring gateway opens, the dragon egg is placed on
 // the portal's pillar on the first kill only, and the dragon drops dragonFirstXP
-// experience the first time and dragonLaterXP after. Runs: the dragon's region.
-func (f *Fight) DragonDied() int32 {
+// experience the first time and dragonLaterXP after. The death of a dragon that is not the fight's
+// changes nothing. Runs: the region of the dragon id.
+func (f *Fight) DragonDied(id int64) int32 {
 	f.mu.Lock()
 	fight, data := f.load()
+	if !isDragon(fight, id) {
+		f.mu.Unlock()
+		return dragonFirstXP
+	}
 	first := !fightFlag(fight, endKeyPreviouslyKilled)
 	fight[endKeyDragonKilled], fight[endKeyPreviouslyKilled] = byte(1), byte(1)
 	fight[endKeyDragonSpawned] = byte(0)
@@ -281,12 +297,19 @@ func dragonReward(killedBefore bool) int32 {
 	return dragonFirstXP
 }
 
-// DragonXP is the experience the fight's dragon drops in all: dragonFirstXP until a dragon
-// was killed once, dragonLaterXP after. Runs: the dragon's region.
-func (f *Fight) DragonXP() int32 {
+// isDragon reports whether the dragon id is the one fight is about: the one it spawned, or any while it
+// knows none.
+func isDragon(fight map[string]any, id int64) bool {
+	own, known := fight[endKeyDragonUUID].(int64)
+	return !fightFlag(fight, endKeyDragonKilled) && (!known || own == id)
+}
+
+// DragonXP is the experience the dragon id drops in all: dragonLaterXP for the fight's own once a
+// dragon was killed, dragonFirstXP for every other. Runs: the dragon's region.
+func (f *Fight) DragonXP(id int64) int32 {
 	f.mu.Lock()
 	fight, _ := f.load()
-	before := fightFlag(fight, endKeyPreviouslyKilled)
+	before := isDragon(fight, id) && fightFlag(fight, endKeyPreviouslyKilled)
 	f.mu.Unlock()
 	return dragonReward(before)
 }

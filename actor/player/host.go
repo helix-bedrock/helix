@@ -96,14 +96,14 @@ type HostConfig struct {
 	// dimension change (portal, command, respawn): the server builds the exit portal and
 	// spawns the dragon the first time. It may run off the End's regions.
 	OnEnterEnd func()
-	// OnDragonDeath runs when an ender dragon's death has run its course, on its region:
+	// OnDragonDeath runs when the death of the ender dragon id has run its course, on its region:
 	// the server opens the exit portal and the next gateway and places the egg the first
 	// time. It returns the experience the dragon drops. Nil drops the definition's.
-	OnDragonDeath func() int32
-	// DragonXP returns the experience the fight's dragon drops in all, without ending the
+	OnDragonDeath func(id int64) int32
+	// DragonXP returns the experience the ender dragon id drops in all, without ending the
 	// fight: more for the first dragon than for later ones. Nil drops no experience while
 	// the dragon dies, only what OnDragonDeath returns at the end.
-	DragonXP func() int32
+	DragonXP func(id int64) int32
 	// OnEndCrystalPlaced runs when a player places an end crystal in the End, on its region:
 	// the dragon fight checks the exit portal for the four crystals that respawn the dragon.
 	OnEndCrystalPlaced func()
@@ -176,9 +176,9 @@ type Host struct {
 	farm       *farm.Ticker
 	onEnterEnd func()
 	// onDragonDeath is Config.OnDragonDeath.
-	onDragonDeath func() int32
+	onDragonDeath func(id int64) int32
 	// dragonXP is Config.DragonXP.
-	dragonXP func() int32
+	dragonXP func(id int64) int32
 	// onEndCrystalPlaced is Config.OnEndCrystalPlaced; onEndCrystalGone Config.OnEndCrystalGone.
 	onEndCrystalPlaced func()
 	onEndCrystalGone   func(id int64)

@@ -491,7 +491,7 @@ func (m *Mob) dropExperience(r *world.Region) {
 	if m.isDragon() && m.s.onDragonDeath != nil {
 		// The dragon's death ends the fight whatever killed it; its experience is the
 		// fight's, not its definition's.
-		xp = m.s.onDragonDeath()
+		xp = m.s.onDragonDeath(m.entity.UniqueID())
 		if m.s.mobLoot() {
 			// The last fifth comes as it leaves; the rest came while it died (dragonDeathTick).
 			if m.s.dragonXP != nil {

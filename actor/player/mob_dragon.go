@@ -74,7 +74,7 @@ func (m *Mob) dragonDeathTick(e *world.Entity) {
 		return
 	}
 	if r := e.Region(); r != nil {
-		m.s.SpawnExperience(r, e.Position(), dragon.Burst(m.s.dragonXP()))
+		m.s.SpawnExperience(r, e.Position(), dragon.Burst(m.s.dragonXP(e.UniqueID())))
 	}
 }
 
