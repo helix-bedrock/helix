@@ -497,7 +497,9 @@ func (e *pistonEntity) change(r *world.Region, pos cube.Pos, block uint32, dir p
 			return false
 		}
 		r.UpdateNeighbours(pos)
-		if b, ok := r.Block(front, 0); ok && t.IsArm(b) && r.SetBlock(front, 0, t.blocks.Air()) {
+		// As BDS, whatever stands in the arm's place goes, not only the arm: a block put there
+		// while the piston was out is removed without drops, and a liquid in the cell stays.
+		if r.SetBlock(front, 0, t.blocks.Air()) {
 			r.UpdateNeighbours(front)
 		}
 		// As BDS, after the arm is gone, stuck projectiles in the arm's block fly for a
