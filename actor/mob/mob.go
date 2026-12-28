@@ -418,8 +418,6 @@ type Mob struct {
 	// tickAI is set by TickPhysics when Publish and Tick should run this tick; noAITick and
 	// stillTick are what TickPhysics found for Tick (no_ai set, and not moving by itself).
 	tickAI, noAITick, stillTick bool
-	// healFed is set by a Feed that healed the mob, until the engine takes it.
-	healFed bool
 	// transport is the transport_items and flower offer state.
 	transport transporting
 	// blaze is a blaze's hovering.

@@ -207,7 +207,6 @@ func (m *Mob) Feed(player behavior.Actor, h state.Hand) (result string, ok bool)
 		}
 	}
 	if result, ok := m.healWith(h); ok {
-		m.healFed = true
 		return result, true
 	}
 	if b := m.states.Breedable; b != nil {

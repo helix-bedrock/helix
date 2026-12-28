@@ -23,6 +23,7 @@ func (p *Player) tameMob(o *Mob) bool {
 	if !ok {
 		return false
 	}
+	p.showFeed(o, held)
 	p.useFed(result)
 	return true
 }
@@ -94,6 +95,7 @@ func (p *Player) feedMount(o *Mob) bool {
 	}
 	switch r {
 	case state.InteractFeed:
+		p.showFeed(o, held)
 		p.useUpHeld()
 		p.flush()
 	case state.InteractReject:

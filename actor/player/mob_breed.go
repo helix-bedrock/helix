@@ -83,11 +83,7 @@ func (p *Player) feedMob(o *Mob) bool {
 	if !ok {
 		return false
 	}
-	// A healing item shows as eaten, like a trust item; that BDS sends the same event for
-	// it is assumed, not read.
-	if o.m.TakeHealFed() {
-		p.showFeed(o, held)
-	}
+	p.showFeed(o, held)
 	p.useFed(result)
 	return true
 }
