@@ -105,6 +105,8 @@ func TestSetWithoutSupport(t *testing.T) {
 		return true
 	})
 	d.Scheduler().Freeze()
+	// Chance must not age the copper while it stands.
+	d.SetRandomTickSpeed(0)
 	id := func(name string, states map[string]any) uint32 {
 		b, ok := blocks.Block(name)
 		if !ok {
