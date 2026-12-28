@@ -58,9 +58,6 @@ func IsRail(blocks *registry.Blocks, block uint32) bool {
 	return false
 }
 
-// materialFire is the material of fire and soul fire, beside the registry's Material numbers.
-const materialFire = 10
-
 // materialOf is the material number of the block state block, 0 (air's) for one that is not known.
 func materialOf(blocks *registry.Blocks, block uint32) uint8 {
 	if t := blocks.PropertyTable(); int(block) < len(t) {
@@ -81,5 +78,5 @@ func IsLava(blocks *registry.Blocks, block uint32) bool {
 
 // IsFire reports whether the block state block is fire or soul fire.
 func IsFire(blocks *registry.Blocks, block uint32) bool {
-	return materialOf(blocks, block) == materialFire
+	return materialOf(blocks, block) == registry.MaterialFire
 }

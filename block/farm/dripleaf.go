@@ -2,6 +2,7 @@ package farm
 
 import (
 	"github.com/helix-bedrock/helix/game/direction"
+	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
@@ -266,7 +267,7 @@ func (t *Ticker) bigLeafRoom(r *world.Region, pos cube.Pos) bool {
 	if !ok {
 		return false
 	}
-	return b == t.blocks.Air() || t.blocks.Properties(b).Material == materialWater || t.state(b).kind == kindSmallDripleaf
+	return b == t.blocks.Air() || t.blocks.Properties(b).Material == registry.MaterialWater || t.state(b).kind == kindSmallDripleaf
 }
 
 // leafColumnTop is the top dripleaf of the big dripleaf column through pos.
@@ -343,7 +344,7 @@ func (t *Ticker) smallLeafMayPlace(r *world.Region, pos cube.Pos) bool {
 		return false
 	}
 	above, ok := r.Block(pos.Side(cube.FaceUp), 0)
-	return !ok || above == t.blocks.Air() || t.blocks.Properties(above).Material == materialWater
+	return !ok || above == t.blocks.Air() || t.blocks.Properties(above).Material == registry.MaterialWater
 }
 
 // fertilizeSmallLeaf is bone meal on a small dripleaf: a big dripleaf 2 to 5 high from its

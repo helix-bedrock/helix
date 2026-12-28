@@ -165,7 +165,7 @@ func (t *Ticker) amethystTick(r *world.Region, pos cube.Pos) {
 		return
 	}
 	buds := &t.amethystKit.buds
-	if there == t.blocks.Air() || t.blocks.Properties(there).Material == materialWater {
+	if there == t.blocks.Air() || t.blocks.Properties(there).Material == registry.MaterialWater {
 		t.change(r, Grow, pos, at, buds[0][face])
 		return
 	}

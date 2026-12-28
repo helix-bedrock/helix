@@ -75,8 +75,6 @@ const (
 	// smallest box (width times height times depth) that tramples.
 	trampleSlack  = 0.5
 	trampleVolume = 0.512
-	// materialWater is BDS's water MaterialType.
-	materialWater = registry.MaterialWater
 )
 
 // Crop is one crop's definition, BDS's CropBlock definition. Every vanilla crop uses

@@ -130,15 +130,38 @@ type Properties struct {
 	LiquidClosed uint8
 }
 
-// The Materials liquids look at.
+// The materials rules look at, as the Material of a block numbers them.
 const (
+	// MaterialAir is the material of air.
+	MaterialAir = 0
+	// MaterialDirt is the material of dirt.
+	MaterialDirt = 1
+	// MaterialWater is the material of water.
 	MaterialWater = 5
-	MaterialLava  = 6
+	// MaterialLava is the material of lava.
+	MaterialLava = 6
 	// MaterialLeaves is the material of every kind of leaves.
-	MaterialLeaves       = 7
-	MaterialPowderSnow   = 14
-	MaterialPortal       = 16
+	MaterialLeaves = 7
+	// MaterialPlant is the material of plants.
+	MaterialPlant = 8
+	// MaterialFire is the material of fire and soul fire.
+	MaterialFire = 10
+	// MaterialExplosive is the material of explosives, such as TNT.
+	MaterialExplosive = 12
+	// MaterialIce is the material of ice.
+	MaterialIce = 13
+	// MaterialPowderSnow is the material of powder snow.
+	MaterialPowderSnow = 14
+	// MaterialCactus is the material of cactus.
+	MaterialCactus = 15
+	// MaterialPortal is the material of Nether portals.
+	MaterialPortal = 16
+	// MaterialBubbleColumn is the material of bubble columns.
 	MaterialBubbleColumn = 18
+	// MaterialBarrier is the material of barriers.
+	MaterialBarrier = 19
+	// MaterialStructureVoid is the material of structure voids.
+	MaterialStructureVoid = 22
 )
 
 // LiquidReaction is what a liquid flowing into a block does, as BDS names

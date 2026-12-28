@@ -3,6 +3,7 @@ package farm
 import (
 	"math"
 
+	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
 
@@ -216,7 +217,7 @@ func (t *Ticker) bambooPlaced(r *world.Region, pos cube.Pos) {
 // farmland), sand or gravel block.
 func (t *Ticker) bambooSurvives(r *world.Region, pos cube.Pos, s stateInfo) bool {
 	if b, ok := r.Block(pos, 1); ok && b != t.blocks.Air() {
-		if m := t.blocks.Properties(b).Material; m == materialWater || m == materialLava {
+		if m := t.blocks.Properties(b).Material; m == registry.MaterialWater || m == registry.MaterialLava {
 			return false
 		}
 	}
@@ -279,7 +280,7 @@ func (t *Ticker) kelpCanGrow(r *world.Region, pos cube.Pos, s stateInfo) bool {
 		return false
 	}
 	above, ok := r.Block(pos.Side(cube.FaceUp), 0)
-	if !ok || t.blocks.Properties(above).Material != materialWater {
+	if !ok || t.blocks.Properties(above).Material != registry.MaterialWater {
 		return false
 	}
 	d, _ := t.blocks.States(above)[statename.LiquidDepth].(int32)
@@ -340,7 +341,7 @@ func (t *Ticker) kelpTick(r *world.Region, pos cube.Pos, s stateInfo) {
 
 // waterSource reports whether b is water of depth 0.
 func (t *Ticker) waterSource(b uint32) bool {
-	if t.blocks.Properties(b).Material != materialWater {
+	if t.blocks.Properties(b).Material != registry.MaterialWater {
 		return false
 	}
 	d, _ := t.blocks.States(b)[statename.LiquidDepth].(int32)
@@ -356,7 +357,7 @@ func (t *Ticker) kelpSurvives(r *world.Region, pos cube.Pos) bool {
 	if ok && w == t.blocks.Air() {
 		w, ok = r.Block(pos, 0)
 	}
-	if !ok || t.blocks.Properties(w).Material != materialWater {
+	if !ok || t.blocks.Properties(w).Material != registry.MaterialWater {
 		return false
 	}
 	if d, _ := t.blocks.States(w)[statename.LiquidDepth].(int32); d > 0 && d < 8 {

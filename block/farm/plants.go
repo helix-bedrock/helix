@@ -58,7 +58,6 @@ const (
 	pitcherMaxAge, pitcherTallAge          = 4, 3
 	torchflowerGrownAge                    = 7
 	horizontalSides                        = 4
-	materialLava                           = registry.MaterialLava
 	cocoaDirections                        = 4
 	pitcherHalves                          = 2
 	pitcherLower, pitcherUpper        int8 = 0, 1
@@ -381,11 +380,11 @@ func (t *Ticker) cactusSurvives(r *world.Region, pos cube.Pos, below uint32) boo
 		if !ok {
 			continue
 		}
-		if p := t.blocks.Properties(b); p.SolidMaterial || p.Material == materialLava {
+		if p := t.blocks.Properties(b); p.SolidMaterial || p.Material == registry.MaterialLava {
 			return false
 		}
 	}
-	if b, ok := r.Block(pos.Side(cube.FaceUp), 0); ok && t.blocks.Properties(b).Material == materialLava {
+	if b, ok := r.Block(pos.Side(cube.FaceUp), 0); ok && t.blocks.Properties(b).Material == registry.MaterialLava {
 		return false
 	}
 	return t.state(below).kind == kindCactus || t.plantKit.sand[below]

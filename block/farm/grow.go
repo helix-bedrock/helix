@@ -5,6 +5,7 @@ import (
 
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/data"
+	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
 )
@@ -47,10 +48,10 @@ func (t *Ticker) nearWater(r *world.Region, pos cube.Pos) bool {
 // else the block's.
 func (t *Ticker) water(r *world.Region, pos cube.Pos) bool {
 	if b, ok := r.Block(pos, 1); ok && b != t.blocks.Air() {
-		return t.blocks.Properties(b).Material == materialWater
+		return t.blocks.Properties(b).Material == registry.MaterialWater
 	}
 	b, ok := r.Block(pos, 0)
-	return ok && t.blocks.Properties(b).Material == materialWater
+	return ok && t.blocks.Properties(b).Material == registry.MaterialWater
 }
 
 // staysUnder reports whether farmland or a path, by its kind, stays under the block above it: farmland

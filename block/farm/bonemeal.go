@@ -129,7 +129,7 @@ func newGrassKit(reg *registry.Registry) *grassKit {
 // air reports whether the block at pos is of air material.
 func (t *Ticker) air(r *world.Region, pos cube.Pos) bool {
 	b, ok := r.Block(pos, 0)
-	return ok && t.blocks.Properties(b).Material == 0
+	return ok && t.blocks.Properties(b).Material == registry.MaterialAir
 }
 
 // fertilizeGrass is bone meal on the grass block at pos (GrassBlock's onFertilized). True
@@ -184,7 +184,7 @@ func (t *Ticker) growOnGrass(r *world.Region, pos cube.Pos, rng *rand.Rand) bool
 	if !ok {
 		return false
 	}
-	if t.blocks.Properties(b).Material == 0 {
+	if t.blocks.Properties(b).Material == registry.MaterialAir {
 		place := k.short
 		switch {
 		case rng.IntN(flowerOdds) == 0:

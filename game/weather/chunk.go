@@ -50,15 +50,6 @@ const (
 	seaLevel       = 63
 )
 
-// BDS's material types the snow rule reads (blocks.json (block_materials)).
-const (
-	materialAir    = 0
-	materialDirt   = 1
-	materialWater  = 5
-	materialLeaves = 7
-	materialIce    = 13
-)
-
 // Climate gives BDS's biome temperature at a block; a world generator that knows its
 // noise gives it (the vanilla one does).
 type Climate interface {
@@ -399,7 +390,7 @@ func (t *Ticker) ShouldFreeze(r *world.Region, pos cube.Pos, sides bool) bool {
 	}
 	for _, f := range [...]cube.Face{cube.FaceWest, cube.FaceEast, cube.FaceNorth, cube.FaceSouth} {
 		n, ok := r.Block(pos.Side(f), 0)
-		if !ok || t.state(n).material != materialWater {
+		if !ok || t.state(n).material != registry.MaterialWater {
 			return true
 		}
 	}
@@ -478,7 +469,7 @@ func (t *Ticker) canSnow(r *world.Region, pos cube.Pos, fromRain, limit bool) (i
 	if fromRain && us.precip != data.PrecipitationAccumulateSnow {
 		return 0, false
 	}
-	if us.material == materialAir || !us.solid && us.material != materialDirt && us.material != materialLeaves && us.material != materialIce {
+	if us.material == registry.MaterialAir || !us.solid && us.material != registry.MaterialDirt && us.material != registry.MaterialLeaves && us.material != registry.MaterialIce {
 		return 0, false
 	}
 	return 1, true

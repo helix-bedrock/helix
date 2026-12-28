@@ -11,6 +11,7 @@ import (
 	"github.com/helix-bedrock/helix/actor/mob"
 	"github.com/helix-bedrock/helix/block/liquid"
 	"github.com/helix-bedrock/helix/game/item"
+	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
 )
@@ -34,8 +35,6 @@ const (
 	frostWalkMaxRadius = 16
 	// frostWalkBaseRadius is added to the level.
 	frostWalkBaseRadius = 2
-	// materialWater is BDS's water MaterialType.
-	materialWater = 5
 )
 
 // frostWalk is what an entity's Frost Walker keeps between ticks: the block its feet were in
@@ -105,7 +104,7 @@ func (s *Host) freezeWater(r *world.Region, f *frostWalk, feet mgl32.Vec3, radiu
 
 // stillWater reports water of depth 0: BDS's water material with liquid_depth 0.
 func (s *Host) stillWater(b uint32) bool {
-	if s.reg.Blocks.Properties(b).Material != materialWater {
+	if s.reg.Blocks.Properties(b).Material != registry.MaterialWater {
 		return false
 	}
 	depth, _ := s.reg.Blocks.States(b)[statename.LiquidDepth].(int32)

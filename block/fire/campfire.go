@@ -3,6 +3,7 @@ package fire
 import (
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix-data/statename"
+	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
@@ -86,7 +87,7 @@ func (t *Ticker) setCampfire(r *world.Region, pos cube.Pos, b uint32, out bool, 
 // WaterIn reports water in the block at pos: its liquid layer, or the block itself. Runs:
 // owner of the region.
 func (t *Ticker) WaterIn(r *world.Region, pos cube.Pos) bool {
-	return t.blocks.Properties(t.liquidAt(r, pos)).Material == materialWater
+	return t.blocks.Properties(t.liquidAt(r, pos)).Material == registry.MaterialWater
 }
 
 // campfireChanged is a campfire's onPlace and neighborChanged: water puts it out, and water in
@@ -95,7 +96,7 @@ func (t *Ticker) WaterIn(r *world.Region, pos cube.Pos) bool {
 func (t *Ticker) campfireChanged(r *world.Region, pos cube.Pos) {
 	t.DouseCampfire(r, pos, true)
 	if t.campfireWet != nil {
-		if b, ok := r.Block(pos, 1); ok && t.blocks.Properties(b).Material == materialWater {
+		if b, ok := r.Block(pos, 1); ok && t.blocks.Properties(b).Material == registry.MaterialWater {
 			t.campfireWet(r, pos)
 		}
 	}

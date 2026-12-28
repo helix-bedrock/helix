@@ -146,12 +146,6 @@ var shelfFace = map[string]cube.Face{
 	statename.ValueSouth: cube.FaceSouth, statename.ValueWest: cube.FaceWest, statename.ValueNorth: cube.FaceNorth, statename.ValueEast: cube.FaceEast,
 }
 
-// The materials foliage rules read (BDS's MaterialType).
-const (
-	materialIce    = 13
-	materialCactus = 15
-)
-
 const (
 	seagrassShort int8 = iota
 	seagrassTop
@@ -262,7 +256,7 @@ func (t *Ticker) foliageSurvives(r *world.Region, pos cube.Pos, block, below uin
 	case ruleMushroom, ruleLitter:
 		return !t.liquidAt(r, pos) && t.topHolds(below)
 	case ruleLily:
-		return t.waterSourceAt(r, pos.Side(cube.FaceDown)) || t.blocks.Properties(below).Material == materialIce
+		return t.waterSourceAt(r, pos.Side(cube.FaceDown)) || t.blocks.Properties(below).Material == registry.MaterialIce
 	case ruleSpawn:
 		return t.waterSourceAt(r, pos.Side(cube.FaceDown))
 	case rulePropagule:
@@ -290,7 +284,7 @@ func (t *Ticker) foliageSurvives(r *world.Region, pos cube.Pos, block, below uin
 	case ruleSeagrass:
 		return t.seagrassSurvives(r, pos, below, s)
 	case ruleCactusFlower:
-		return soils[below] || t.blocks.Properties(below).Material == materialCactus || t.topHolds(below)
+		return soils[below] || t.blocks.Properties(below).Material == registry.MaterialCactus || t.topHolds(below)
 	}
 	return soils[below]
 }
@@ -302,7 +296,7 @@ func (t *Ticker) seagrassSurvives(r *world.Region, pos cube.Pos, below uint32, s
 	if ok && w == t.blocks.Air() {
 		w, ok = r.Block(pos, 0)
 	}
-	if !ok || t.blocks.Properties(w).Material != materialWater {
+	if !ok || t.blocks.Properties(w).Material != registry.MaterialWater {
 		return false
 	}
 	switch s.facing {

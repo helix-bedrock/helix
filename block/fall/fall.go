@@ -55,16 +55,6 @@ const (
 	delayStuck = 2
 )
 
-// Materials the rules read, beside the ones package registry names.
-const (
-	materialAir           = 0
-	materialLeaves        = 7
-	materialPlant         = 8
-	materialIce           = 13
-	materialBarrier       = 19
-	materialStructureVoid = 22
-)
-
 // Blocks the rules name.
 const (
 	// snowLayers is how many snow layers fill a block.
@@ -158,10 +148,10 @@ func New(blocks *registry.Blocks, support SupportFunc) (*Table, error) {
 		name, props := blocks.Name(b), blocks.Properties(b)
 		m := props.Material
 		in := stateInfo{
-			material: m, leaves: m == materialLeaves, noSnow: m == materialIce || m == materialBarrier,
+			material: m, leaves: m == registry.MaterialLeaves, noSnow: m == registry.MaterialIce || m == registry.MaterialBarrier,
 			replaceable: b == t.air || replaceable[name],
 			snowlogs:    props.Precipitation == data.PrecipitationSnowlogging,
-			free: free[name] || isCoral(name) || m == materialAir || m == materialPlant || m == materialStructureVoid ||
+			free: free[name] || isCoral(name) || m == registry.MaterialAir || m == registry.MaterialPlant || m == registry.MaterialStructureVoid ||
 				m == registry.MaterialWater || m == registry.MaterialLava || m == registry.MaterialBubbleColumn,
 		}
 		switch {

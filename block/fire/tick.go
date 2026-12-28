@@ -4,6 +4,7 @@ import (
 	"math/rand/v2"
 
 	"github.com/helix-bedrock/helix-data/statename"
+	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
 )
@@ -66,13 +67,13 @@ func (t *Ticker) tick(r *world.Region, pos cube.Pos, block uint32) {
 	if !forever {
 		belowProps := t.blocks.Properties(below)
 		switch {
-		case belowProps.Material == materialExplosive && !rules.TNTExplodes:
+		case belowProps.Material == registry.MaterialExplosive && !rules.TNTExplodes:
 			if age < tntStayAge {
 				return
 			}
 			t.goOut(r, pos, block)
 			return
-		case t.flammableAround(r, pos) && t.blocks.Properties(t.liquidAt(r, belowPos)).Material != materialWater:
+		case t.flammableAround(r, pos) && t.blocks.Properties(t.liquidAt(r, belowPos)).Material != registry.MaterialWater:
 			if age == maxAge && belowProps.FlameOdds == 0 && rng.IntN(oldBurnOut) == 0 {
 				t.goOut(r, pos, block)
 				return
@@ -228,7 +229,7 @@ func (t *Ticker) Burn(r *world.Region, from, pos cube.Pos, odds, age int, rng *r
 
 // lightCampfire lights the campfire at pos unless it is under water.
 func (t *Ticker) lightCampfire(r *world.Region, pos cube.Pos, block uint32) {
-	if t.blocks.Properties(t.liquidAt(r, pos)).Material == materialWater {
+	if t.blocks.Properties(t.liquidAt(r, pos)).Material == registry.MaterialWater {
 		return
 	}
 	states := t.blocks.States(block)

@@ -35,8 +35,6 @@ const (
 	magmaSpread = 160
 	// magmaOdds is the one-in-n chance a magma tick melts anything.
 	magmaOdds = 8
-	// materialWater is BDS's water MaterialType.
-	materialWater = 5
 )
 
 // heat is what the magma melting reads of a block state.
@@ -87,7 +85,7 @@ func (t *Ticker) heatAt(r *world.Region, pos cube.Pos) (heat, uint32) {
 // Water right above is the bubble column's, so it does not.
 func (t *Ticker) magmaNeighbour(r *world.Region, pos, from cube.Pos, block uint32) {
 	h, nb := t.heatAt(r, from)
-	if from == pos.Side(cube.FaceUp) && t.blocks.Properties(nb).Material == materialWater {
+	if from == pos.Side(cube.FaceUp) && t.blocks.Properties(nb).Material == registry.MaterialWater {
 		return
 	}
 	if h == heatNone || h == heatMagma || h == heatSnowBlock {

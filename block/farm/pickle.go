@@ -3,6 +3,7 @@ package farm
 import (
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/statename"
+	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
 )
@@ -119,7 +120,7 @@ func (t *Ticker) fertilizePickle(r *world.Region, pos cube.Pos) bool {
 // waterBlock reports whether the block itself at pos is water.
 func (t *Ticker) waterBlock(r *world.Region, pos cube.Pos) bool {
 	b, ok := r.Block(pos, 0)
-	return ok && t.blocks.Properties(b).Material == materialWater
+	return ok && t.blocks.Properties(b).Material == registry.MaterialWater
 }
 
 // pickleTick is SeaPickle's tick: broken when it cannot stay, else dead_bit by its water.

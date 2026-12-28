@@ -52,12 +52,12 @@ func (b *Blocks) TopSupport(id uint32) bool {
 
 // The BDS material types the tables test (MaterialType numbers, as the registry keeps them).
 const (
-	materialAir   = 0
+	materialAir   = registry.MaterialAir
 	materialWater = registry.MaterialWater
 	materialLava  = registry.MaterialLava
 	// materialBubbleColumn is the bubble column's material: air to breathing.
 	materialBubbleColumn = registry.MaterialBubbleColumn
-	materialPortal       = 16
+	materialPortal       = registry.MaterialPortal
 )
 
 // NewBlocks builds the tables for every state in reg from BDS 1.26.60's own block facts, as the

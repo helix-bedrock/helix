@@ -64,13 +64,6 @@ const (
 	lavaTries = 10
 )
 
-// Materials fire reads, BDS's MaterialType.
-const (
-	materialWater     = 5
-	materialLava      = 6
-	materialExplosive = 12
-)
-
 // Difficulties.
 const (
 	difficultyEasy = 1
@@ -168,7 +161,7 @@ func NewTicker(reg *registry.Registry, support *attach.Table, rules Rules, prime
 				t.info[id] |= infiniburn
 			}
 		}
-		if b.Properties(id).Material == materialLava {
+		if b.Properties(id).Material == registry.MaterialLava {
 			t.info[id] |= isLava
 		}
 		if candleName(name) {
