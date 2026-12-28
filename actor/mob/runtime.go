@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"log/slog"
 
+	"github.com/helix-bedrock/helix-data/data"
+
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/entity/component"
 	"github.com/helix-bedrock/entity/definition"
@@ -43,6 +45,12 @@ type Runtime struct {
 // NewRuntime returns a runtime with vanilla's goals.
 func NewRuntime(b *Blocks, env Env, log *slog.Logger) *Runtime {
 	rt := &Runtime{Blocks: b, Env: env, Goals: component.Vanilla(), Walk: behavior.DefaultWalkBlocks(), Log: log, parser: definition.NewParser(), defs: map[string]*definition.Definition{}, sounds: map[string]int{}}
+	if order, err := data.ReadGoalOrder(); err != nil {
+		log.Warn("mob goal order", "err", err)
+	} else {
+		rt.Goals.SetOrder(order)
+		rt.parser.ComponentRank = rt.Goals.Rank
+	}
 	for n := range packet.SoundEventCount {
 		if name := packet.SoundEventName(n); name != "" {
 			rt.sounds[name] = n
