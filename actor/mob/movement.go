@@ -242,7 +242,7 @@ func (m *Mob) physicsTick() {
 	if steered {
 		m.body.AirSpeed = air
 	}
-	m.slimeSounds()
+	m.showSlimeJump()
 	if !m.customBox {
 		m.body.Box = boxAt(m.body.Pos, m.body.Width, m.body.Height)
 	}

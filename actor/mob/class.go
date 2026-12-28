@@ -9,7 +9,6 @@ import (
 
 	"github.com/helix-bedrock/helix/actor/mob/fish"
 	"github.com/helix-bedrock/helix/actor/mob/guardian"
-	"github.com/helix-bedrock/helix/actor/mob/slime"
 	"github.com/helix-bedrock/helix/actor/mob/zombie"
 )
 
@@ -60,8 +59,6 @@ type class struct {
 	goals []classGoal
 	// zombieAux is the aux value actor data of the zombie class.
 	zombieAux int16
-	// landSize is the size a slime must be above to be heard landing.
-	landSize int32
 
 	// voidTakes: damage of the void, and self destruction that would not kill it, removes it at once,
 	// whatever its damage sensor says.
@@ -88,7 +85,7 @@ type class struct {
 	shulker bool
 	// guardian: it is a guardian or an elder guardian.
 	guardian bool
-	// slime: it squishes as it jumps and lands, and splits when it dies.
+	// slime: its jumps and landings are shown, and it splits when it dies.
 	slime bool
 	// zombie: it is built on the zombie class.
 	zombie bool
@@ -245,7 +242,7 @@ var classes = map[string]*class{
 	entityname.Silverfish:    {points: basePoints, monster: true},
 	entityname.Skeleton:      {points: basePoints, before: startVariant(skeletonVariant), adultSeat: adultSeatOffset, monster: true},
 	entityname.SkeletonHorse: {points: animalPoints, shows: horseShows, horse: true},
-	entityname.Slime:         {points: basePoints, shows: slimeShows, landSize: slime.LandSize, monster: true, slime: true},
+	entityname.Slime:         {points: basePoints, shows: slimeShows, monster: true, slime: true},
 	entityname.Sniffer:       {points: animalPoints, ambientInterval: animalAmbientInterval},
 	entityname.Spider:        {points: basePoints, monster: true},
 	entityname.Squid:         {points: basePoints, ambientInterval: animalAmbientInterval, squid: true},
