@@ -85,6 +85,21 @@ func refusesFalls(c sensor.DamageSensorConfig) bool {
 	return false
 }
 
+// The keys of the hit boxes as clients read them: the list, and of each box its corners and what it
+// turns around, all from the mob's place.
+const (
+	hitBoxList   = "Hitboxes"
+	hitBoxMinX   = "MinX"
+	hitBoxMinY   = "MinY"
+	hitBoxMinZ   = "MinZ"
+	hitBoxMaxX   = "MaxX"
+	hitBoxMaxY   = "MaxY"
+	hitBoxMaxZ   = "MaxZ"
+	hitBoxPivotX = "PivotX"
+	hitBoxPivotY = "PivotY"
+	hitBoxPivotZ = "PivotZ"
+)
+
 // hitBoxData is the hit boxes as the client reads them: their corners from the mob's place, and
 // what they turn around.
 func hitBoxData(boxes []state.HitBox) map[string]any {
@@ -92,12 +107,12 @@ func hitBoxData(boxes []state.HitBox) map[string]any {
 	for i, b := range boxes {
 		p, side, up := b.Pivot, b.Width/2, b.Height/2
 		list[i] = map[string]any{
-			"MinX": p.X - side, "MinY": p.Y - up, "MinZ": p.Z - side,
-			"MaxX": p.X + side, "MaxY": p.Y + up, "MaxZ": p.Z + side,
-			"PivotX": p.X, "PivotY": p.Y, "PivotZ": p.Z,
+			hitBoxMinX: p.X - side, hitBoxMinY: p.Y - up, hitBoxMinZ: p.Z - side,
+			hitBoxMaxX: p.X + side, hitBoxMaxY: p.Y + up, hitBoxMaxZ: p.Z + side,
+			hitBoxPivotX: p.X, hitBoxPivotY: p.Y, hitBoxPivotZ: p.Z,
 		}
 	}
-	return map[string]any{"Hitboxes": list}
+	return map[string]any{hitBoxList: list}
 }
 
 // BuoyancyData is minecraft:buoyant as actor data: what a client floats the actor by.
