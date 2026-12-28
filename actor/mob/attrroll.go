@@ -58,7 +58,11 @@ type rolledAttr struct {
 }
 
 // attrLimits are an attribute component's value range and its limits.
-type attrLimits struct{ lo, hi, min, max float32 }
+type attrLimits struct {
+	lo, hi, min, max float32
+	// capped tells that the component names the highest value itself.
+	capped bool
+}
 
 // limits reads an attribute component: the value (a number or a range) and its limits,
 // the range's ends, with max replacing the upper one when given.
@@ -79,7 +83,7 @@ func limits(raw json.RawMessage) (attrLimits, bool) {
 		l.min, l.max = rg.Min, rg.Max
 	}
 	if a.Max != nil {
-		l.max = *a.Max
+		l.max, l.capped = *a.Max, true
 	}
 	l.min, l.max = min(l.min, l.max), max(l.min, l.max)
 	return l, true

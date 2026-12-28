@@ -59,6 +59,10 @@ const (
 	attrAbsorption = 7
 	// attrLuck is minecraft:luck: what the loot of a player's kills and catches counts.
 	attrLuck = 8
+	// attrFriction, attrBounciness and attrAirDrag are how the body slides, bounces and falls.
+	attrFriction   = 9
+	attrBounciness = 10
+	attrAirDrag    = 11
 	// attrHunger, attrSaturation and attrExhaustion are the food attributes.
 	attrHunger     = 12
 	attrSaturation = 13

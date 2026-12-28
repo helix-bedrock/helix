@@ -6,7 +6,10 @@ import (
 	"math/rand/v2"
 
 	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/entity/state"
+	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/entityname"
+	"github.com/helix-bedrock/helix/actor/mob"
 	"github.com/helix-bedrock/helix/game/gameevent"
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/helix/world"
@@ -217,12 +220,25 @@ func (o *XPOrb) config(uniqueID int64, runtimeID uint64, pos mgl32.Vec3, rot wor
 	}
 }
 
-// spawnPackets show the orb to a player. Its value is the one data entry BDS
-// sets on it; the rest of what BDS sends is not compared yet.
+// xpOrbBuoyancy is how an orb floats: on the waves of water, with no gravity there.
+var xpOrbBuoyancy = func() string {
+	c := state.DefaultBuoyant()
+	c.ApplyGravity, c.LiquidBlocks = false, []string{blockname.FlowingWater, blockname.Water}
+	return mob.BuoyancyData(c)
+}()
+
+// xpOrbFlags are its actor flags: it falls and hits blocks.
+const xpOrbFlags = int64(1<<protocol.EntityDataFlagHasCollision | 1<<protocol.EntityDataFlagHasGravity)
+
+// spawnPackets show the orb to a player, with how it floats on water, which its client moves it by.
 func (o *XPOrb) spawnPackets(e *world.Entity) []packet.Packet {
+	meta := actorDefaults()
+	meta[protocol.EntityDataKeyFlags], meta[protocol.EntityDataKeyValue] = xpOrbFlags, o.value
+	meta[protocol.EntityDataKeyWidth], meta[protocol.EntityDataKeyHeight] = float32(2*xpOrbHalfWidth), float32(xpOrbHeight)
+	meta[protocol.EntityDataKeyIsBuoyant], meta[protocol.EntityDataKeyBuoyancyData] = byte(1), xpOrbBuoyancy
 	return []packet.Packet{&packet.AddActor{
 		EntityUniqueID: e.UniqueID(), EntityRuntimeID: e.RuntimeID(), EntityType: entityname.XpOrb,
-		Position: e.Position(), Velocity: o.body.vel, EntityMetadata: protocol.EntityMetadata{protocol.EntityDataKeyValue: o.value},
+		Position: e.Position(), Velocity: o.body.vel, EntityMetadata: meta,
 	}}
 }
 

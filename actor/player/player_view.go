@@ -97,6 +97,12 @@ const (
 	flagsPerSet = 64
 )
 
+// ownWithout are the defaults of other actors that a player is not told about itself.
+var ownWithout = [...]uint32{
+	protocol.EntityDataKeyScale, protocol.EntityDataKeyWidth, protocol.EntityDataKeyHeight, protocol.EntityDataKeySeatOffset, protocol.EntityDataKeyControllingSeatIndex,
+	protocol.EntityDataKeyAimAssistPriorityPresetID, protocol.EntityDataKeyAimAssistPriorityCategoryID, protocol.EntityDataKeyAimAssistPriorityActorID, protocol.EntityDataKeyArrowShooterID, protocol.EntityDataKeyReserved139,
+}
+
 // ownMetadata is the synched actor data BDS 1.26.60 sends a joining player
 // about itself, entry for entry, as captured from a real join. The client
 // runs its own physics from it: without the gravity and collision flags it
@@ -105,78 +111,34 @@ const (
 func (p *Player) ownMetadata() protocol.EntityMetadata {
 	b := p.Breathable()
 	death := p.deathMetadata()
-	md := protocol.EntityMetadata{
-		protocol.EntityDataKeyFlags:                            int64(ownFlags),
-		protocol.EntityDataKeyStructuralIntegrity:              int32(1),
-		protocol.EntityDataKeyVariant:                          int32(0),
-		protocol.EntityDataKeyColorIndex:                       uint8(0),
-		protocol.EntityDataKeyName:                             p.NameTag(),
-		protocol.EntityDataKeyOwner:                            int64(-1),
-		protocol.EntityDataKeyTarget:                           int64(0),
-		protocol.EntityDataKeyAirSupply:                        b.Air(),
-		protocol.EntityDataKeyChargeAmount:                     uint8(0),
-		protocol.EntityDataKeyPlayerFlags:                      uint8(0),
-		protocol.EntityDataKeyPlayerIndex:                      p.index,
-		protocol.EntityDataKeyBedPosition:                      protocol.BlockPos{},
-		protocol.EntityDataKeyLeashHolder:                      int64(-1),
-		protocol.EntityDataKeyHasNPC:                           uint8(0),
-		protocol.EntityDataKeyAirSupplyMax:                     b.MaxAir(),
-		protocol.EntityDataKeyMarkVariant:                      int32(0),
-		protocol.EntityDataKeyContainerType:                    uint8(0),
-		protocol.EntityDataKeyContainerSize:                    int32(0),
-		protocol.EntityDataKeyContainerStrengthModifier:        int32(0),
-		protocol.EntityDataKeyFuseTime:                         int32(-1),
-		protocol.EntityDataKeySeatLockPassengerRotation:        uint8(0),
-		protocol.EntityDataKeySeatLockPassengerRotationDegrees: float32(0),
-		protocol.EntityDataKeySeatRotationOffset:               uint8(0),
-		protocol.EntityDataKeySeatRotationOffsetDegrees:        float32(0),
-		protocol.EntityDataKeyHasCommandBlock:                  uint8(0),
-		protocol.EntityDataKeyCommandName:                      "",
-		protocol.EntityDataKeyLastCommandOutput:                "",
-		protocol.EntityDataKeyTrackCommandOutput:               uint8(1),
-		protocol.EntityDataKeyStrength:                         int32(0),
-		protocol.EntityDataKeyStrengthMax:                      int32(0),
-		protocol.EntityDataKeyDataSpellCastingColor:            int32(0),
-		protocol.EntityDataKeyDataLifetimeTicks:                int32(-1),
-		protocol.EntityDataKeyAlwaysShowNameTag:                uint8(1),
-		protocol.EntityDataKeyColorTwoIndex:                    uint8(0),
-		protocol.EntityDataKeyScore:                            p.scoreTag,
-		protocol.EntityDataKeyAgent:                            int64(-1),
-		protocol.EntityDataKeyEatingCounter:                    int32(0),
-		protocol.EntityDataKeyFlagsTwo:                         int64(ownFlagsTwo),
-		protocol.EntityDataKeyInteractText:                     "",
-		protocol.EntityDataKeyTradeTier:                        int32(0),
-		protocol.EntityDataKeyMaxTradeTier:                     int32(0),
-		protocol.EntityDataKeyTradeExperience:                  int32(0),
-		protocol.EntityDataKeySkinID:                           int32(0),
-		protocol.EntityDataKeyCommandBlockTickDelay:            int32(3),
-		protocol.EntityDataKeyCommandBlockExecuteOnFirstTick:   uint8(1),
-		protocol.EntityDataKeyAmbientSoundInterval:             float32(8),
-		protocol.EntityDataKeyAmbientSoundIntervalRange:        float32(16),
-		protocol.EntityDataKeyAmbientSoundEventName:            ambientSound,
-		protocol.EntityDataKeyFallDamageMultiplier:             float32(1),
-		protocol.EntityDataKeyLowTierCuredTradeDiscount:        int32(0),
-		protocol.EntityDataKeyHighTierCuredTradeDiscount:       int32(0),
-		protocol.EntityDataKeyNearbyCuredTradeDiscount:         int32(0),
-		protocol.EntityDataKeyNearbyCuredDiscountTimeStamp:     int32(0),
-		protocol.EntityDataKeyHitBox:                           map[string]any{},
-		protocol.EntityDataKeyIsBuoyant:                        uint8(0),
-		protocol.EntityDataKeyFreezingEffectStrength:           float32(0),
-		protocol.EntityDataKeyMovementSoundDistanceOffset:      float32(1),
-		protocol.EntityDataKeyHeartbeatIntervalTicks:           int32(20),
-		protocol.EntityDataKeyHeartbeatSoundEvent:              int32(615),
-		protocol.EntityDataKeyPlayerLastDeathPosition:          death[protocol.EntityDataKeyPlayerLastDeathPosition],
-		protocol.EntityDataKeyPlayerLastDeathDimension:         death[protocol.EntityDataKeyPlayerLastDeathDimension],
-		protocol.EntityDataKeyPlayerHasDied:                    death[protocol.EntityDataKeyPlayerHasDied],
-		protocol.EntityDataKeyCollisionBox:                     mgl32.Vec3{playerWidth, playerHeight, 0},
-		protocol.EntityDataKeyVisibleMobEffects:                p.visibleEffects(),
-		protocol.EntityDataKeyFilteredName:                     "",
-		protocol.EntityDataKeyEnterBedPosition:                 mgl32.Vec3{},
-		protocol.EntityDataKeySeatThirdPersonCameraRadius:      float32(0),
-		protocol.EntityDataKeySeatCameraRelaxDistanceSmoothing: float32(0),
-		protocol.EntityDataKeyFireworkDirection:                float32(64),
-		protocol.EntityDataKeyFireworkShooterID:                uint8(0),
+	md := actorDefaults()
+	for _, k := range ownWithout {
+		delete(md, k)
 	}
+	maps.Copy(md, protocol.EntityMetadata{
+		protocol.EntityDataKeyFlags:                    int64(ownFlags),
+		protocol.EntityDataKeyName:                     p.NameTag(),
+		protocol.EntityDataKeyTarget:                   int64(0),
+		protocol.EntityDataKeyAirSupply:                b.Air(),
+		protocol.EntityDataKeyPlayerFlags:              uint8(0),
+		protocol.EntityDataKeyPlayerIndex:              p.index,
+		protocol.EntityDataKeyBedPosition:              protocol.BlockPos{},
+		protocol.EntityDataKeyLeashHolder:              int64(-1),
+		protocol.EntityDataKeyAirSupplyMax:             b.MaxAir(),
+		protocol.EntityDataKeyAlwaysShowNameTag:        uint8(1),
+		protocol.EntityDataKeyScore:                    p.scoreTag,
+		protocol.EntityDataKeyAgent:                    int64(-1),
+		protocol.EntityDataKeyEatingCounter:            int32(0),
+		protocol.EntityDataKeyFlagsTwo:                 int64(ownFlagsTwo),
+		protocol.EntityDataKeyInteractText:             "",
+		protocol.EntityDataKeyPlayerLastDeathPosition:  death[protocol.EntityDataKeyPlayerLastDeathPosition],
+		protocol.EntityDataKeyPlayerLastDeathDimension: death[protocol.EntityDataKeyPlayerLastDeathDimension],
+		protocol.EntityDataKeyPlayerHasDied:            death[protocol.EntityDataKeyPlayerHasDied],
+		protocol.EntityDataKeyCollisionBox:             mgl32.Vec3{playerWidth, playerHeight, 0},
+		protocol.EntityDataKeyVisibleMobEffects:        p.visibleEffects(),
+		protocol.EntityDataKeyEnterBedPosition:         mgl32.Vec3{},
+		protocol.EntityDataKeyFireworkShooterID:        uint8(0),
+	})
 	p.aimAssist.data(md)
 	return md
 }

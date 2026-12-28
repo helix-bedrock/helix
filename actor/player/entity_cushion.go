@@ -130,14 +130,16 @@ func (c *Cushion) config(uniqueID int64, runtimeID uint64, pos mgl32.Vec3, rot w
 	}
 }
 
-// spawnPackets show it to a player. Not yet compared with what BDS sends.
+// cushionFlagsTwo are its flags of the second set: only the server says when a rider leaves it.
+const cushionFlagsTwo = int64(1) << (protocol.EntityDataFlagDoesServerAuthOnlyDismount - flagsPerSet)
+
+// spawnPackets show it to a player.
 func (c *Cushion) spawnPackets(e *world.Entity) []packet.Packet {
-	meta := protocol.EntityMetadata{
-		protocol.EntityDataKeyFlags:   int64(1 << protocol.EntityDataFlagHasCollision),
-		protocol.EntityDataKeyVariant: int32(c.color),
-		protocol.EntityDataKeyWidth:   float32(cushionWidth), protocol.EntityDataKeyHeight: float32(cushionHeight),
-		protocol.EntityDataKeyScale: float32(1),
-	}
+	meta := actorDefaults()
+	meta[protocol.EntityDataKeyFlags], meta[protocol.EntityDataKeyFlagsTwo] = int64(0), cushionFlagsTwo
+	meta[protocol.EntityDataKeyVariant] = int32(c.color)
+	meta[protocol.EntityDataKeyWidth], meta[protocol.EntityDataKeyHeight] = float32(cushionWidth), float32(cushionHeight)
+	meta[protocol.EntityDataKeyAlwaysShowNameTag] = byte(0)
 	if c.name != "" {
 		meta[protocol.EntityDataKeyName] = c.name
 	}

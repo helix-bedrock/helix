@@ -138,13 +138,6 @@ func (m *Mob) slimeSplit() {
 	}
 }
 
-// AmbientInterval is the ambient sound interval of a mob type that has its own, which
-// minecraft:ambient_sound_interval replaces.
-func AmbientInterval(typ string) (float32, bool) {
-	v := classOf(typ).ambientInterval
-	return v, v > 0
-}
-
 // startNPC gives an NPC being made its state and the name its type is shown by, which is no name tag.
 func (m *Mob) startNPC(definition.InitMethod) {
 	name := registry.ShownEntityName(m.typ)

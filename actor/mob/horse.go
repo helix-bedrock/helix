@@ -90,11 +90,12 @@ func (m *Mob) containerSize() int {
 
 // showContainer writes the container actor data. Runs: rebuild.
 func (m *Mob) showContainer() {
-	if !m.HorseInventory() {
-		return
+	inv, window := m.states.Inventory, containerTypeNone
+	if m.HorseInventory() {
+		window = horse.Window
 	}
-	inv := m.states.Inventory
-	m.setData(dataContainerType, horse.Window)
+	m.SetFlag(protocol.EntityDataFlagContainerPrivate, inv.Private)
+	m.setData(dataContainerType, window)
 	m.setData(dataContainerSize, inv.Size)
 	m.setData(dataContainerStride, inv.AdditionalSlotsPerStrength)
 }

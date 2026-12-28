@@ -47,6 +47,7 @@ func (m *Mob) rebuild(comps definition.Group) {
 	m.rescale()
 	m.readRideable()
 	m.readSensors(ctx, comps)
+	m.showComponents()
 	m.rollHorns()
 	goals, warnings := m.rt.Goals.Build(ctx, order, comps)
 	for _, w := range warnings {
@@ -155,6 +156,9 @@ func (m *Mob) readAttributes(comps definition.Group) {
 		m.savedHealth = 0
 	}
 	if v, ok := m.roll(rollMovement, comps[attribute.Movement]); ok {
+		if l, _ := limits(comps[attribute.Movement]); l.capped {
+			m.speedAttr.SetDefaultMax(l.max)
+		}
 		m.speedAttr.SetBase(v)
 	}
 	if v, _, ok := attributeValue(comps[attribute.UnderwaterMovement]); ok {

@@ -3,10 +3,10 @@ package player
 import (
 	"maps"
 	"math"
-	"reflect"
 
 	"github.com/go-gl/mathgl/mgl32"
 
+	"github.com/helix-bedrock/entity/attribute"
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/helix/actor/mob"
 	"github.com/helix-bedrock/helix/world"
@@ -14,15 +14,16 @@ import (
 	"github.com/helix-bedrock/protocol/packet"
 )
 
-// metadata is the mob's actor data: flags, size, air, its target's unique ID (0 for none,
-// as BDS writes it) and what its components wrote.
+// metadata is the mob's whole actor data, as its AddActor carries it: what every mob starts with
+// and its own over it.
 func (m *Mob) metadata() protocol.EntityMetadata {
-	md := make(protocol.EntityMetadata, 16)
+	md := livingDefaults()
 	m.fillMetadata(md)
 	return md
 }
 
-// fillMetadata writes the mob's actor data (see metadata) into md, which should be empty.
+// fillMetadata writes what is the mob's own of its actor data into md: flags, size, air, its
+// target's unique ID (0 for none, as BDS writes it) and what its components wrote.
 func (m *Mob) fillMetadata(md protocol.EntityMetadata) {
 	f := m.m.Flags()
 	w, h := m.m.SyncedSize()
@@ -34,19 +35,14 @@ func (m *Mob) fillMetadata(md protocol.EntityMetadata) {
 	md[protocol.EntityDataKeyAirSupply], md[protocol.EntityDataKeyAirSupplyMax] = air, maxAir
 	md[protocol.EntityDataKeyTarget] = targetData(m.m.Target())
 	md[protocol.EntityDataKeyVisibleMobEffects] = m.visibleEffects()
-	// The ambient sound timing every BDS actor sends (actorDefaults); the client plays
-	// the mob's ambient sound from it. minecraft:ambient_sound_interval overrides it below.
-	md[protocol.EntityDataKeyAmbientSoundInterval] = float32(8)
-	md[protocol.EntityDataKeyAmbientSoundIntervalRange] = float32(16)
-	md[protocol.EntityDataKeyAmbientSoundEventName] = ambientSound
-	if v, ok := mob.AmbientInterval(m.m.Type()); ok {
-		md[protocol.EntityDataKeyAmbientSoundInterval] = v
-	}
 	if v, ok := mob.ZombieAux(m.m.Type()); ok {
 		md[protocol.EntityDataKeyAuxValueData] = v
 	}
 	for _, d := range m.m.ActorData() {
-		md[uint32(d.Key)] = dataWireValue(uint32(d.Key), d.Value) //nolint:gosec // actor data keys are small
+		md[uint32(d.Key)] = mob.DataWireValue(uint32(d.Key), d.Value) //nolint:gosec // actor data keys are small
+	}
+	if boxes := m.m.HitBoxes(); boxes != nil {
+		md[protocol.EntityDataKeyHitBox] = boxes
 	}
 	if m.aimTarget != 0 {
 		md[protocol.EntityDataKeyAimAssistPriorityActorID] = m.aimTarget.Data()
@@ -66,7 +62,7 @@ func targetData(id behavior.ID) int64 {
 	return int64(id)
 }
 
-// spawnPackets show the mob. Not yet compared with what BDS sends.
+// spawnPackets show the mob. Compared with BDS 1.26.70 for every mob type.
 func (m *Mob) spawnPackets(e *world.Entity) []packet.Packet {
 	pitch, yaw, head, body := m.m.Rotation()
 	if m.m.IsShulker() && m.shownOnce {
@@ -75,14 +71,7 @@ func (m *Mob) spawnPackets(e *world.Entity) []packet.Packet {
 	m.shownOnce = true
 	a := m.currentAttrs()
 	m.sentAttrs, m.sentBody = a, m.bodyItem()
-	attrs := []protocol.AttributeValue{
-		{Name: attrHealthName, Value: m.m.HealthValue(), Max: a.maxHealth},
-		{Name: attrMovementName, Value: a.speed, Max: math.MaxFloat32},
-	}
-	// A rider's client jumps a horse it steers by the horse's jump strength.
-	if a.hasJump {
-		attrs = append(attrs, protocol.AttributeValue{Name: attrJumpStrengthName, Value: a.jump, Max: max(a.jumpMax, a.jump)})
-	}
+	attrs := m.spawnAttrs(a)
 	md := m.shownData()
 	pks := m.spawnEquipment([]packet.Packet{&packet.AddActor{
 		EntityUniqueID: e.UniqueID(), EntityRuntimeID: e.RuntimeID(), EntityType: m.m.Type(),
@@ -100,6 +89,29 @@ func (m *Mob) spawnPackets(e *world.Entity) []packet.Packet {
 		pks = append(pks, &packet.SetActorData{EntityRuntimeID: e.RuntimeID(), EntityMetadata: md})
 	}
 	return pks
+}
+
+// spawnAttrs are the attributes a mob is shown with: those of every living actor and, for one that
+// jumps as a horse, its jump strength, which the client of its rider jumps it by.
+func (m *Mob) spawnAttrs(a mobAttrs) []protocol.AttributeValue {
+	attrs := []protocol.AttributeValue{
+		{Name: attrHealthName, Value: m.m.HealthValue(), Max: a.maxHealth},
+		{Name: attrMovementName, Value: a.speed, Max: a.maxSpeed},
+		{Name: attribute.UnderwaterMovement, Value: m.m.UnderwaterSpeed(), Max: math.MaxFloat32},
+		{Name: attribute.LavaMovement, Value: m.m.LavaSpeed(), Max: math.MaxFloat32},
+	}
+	for i := range playerAttributes {
+		switch d := &playerAttributes[i]; i {
+		case attrAbsorption:
+			attrs = append(attrs, protocol.AttributeValue{Name: d.name, Value: m.absorption, Min: d.min, Max: d.max})
+		case attrLuck, attrFriction, attrBounciness, attrAirDrag:
+			attrs = append(attrs, protocol.AttributeValue{Name: d.name, Value: d.def, Min: d.min, Max: d.max})
+		}
+	}
+	if a.hasJump {
+		attrs = append(attrs, protocol.AttributeValue{Name: attrJumpStrengthName, Value: a.jump, Max: math.MaxFloat32})
+	}
+	return attrs
 }
 
 // movePacket sends its move with BDS's actor movement sync, head yaw included.
@@ -148,7 +160,7 @@ func (m *Mob) FlagsChanged(*mob.Mob) {
 	// changed goes out in a packet, so it is made only when something changed.
 	var changed protocol.EntityMetadata
 	for k, v := range md {
-		if old, ok := m.sentData[k]; !ok || !sameData(old, v) {
+		if old, ok := m.sentData[k]; !ok || !mob.SameData(old, v) {
 			if changed == nil {
 				changed = protocol.EntityMetadata{}
 			}
@@ -170,23 +182,4 @@ func (m *Mob) shownData() protocol.EntityMetadata {
 		m.sentData = maps.Clone(md)
 	}
 	return md
-}
-
-// sameData reports whether two actor data values are equal; values that cannot be compared
-// with == (NBT maps, lists) are compared deeply.
-func sameData(a, b any) bool {
-	if a == nil || b == nil || !reflect.TypeOf(a).Comparable() || !reflect.TypeOf(b).Comparable() {
-		return reflect.DeepEqual(a, b)
-	}
-	return a == b
-}
-
-// dataWireValue is an actor data value as the client reads its key: the colours are bytes
-// (BDS's Color and Color2), which a client given an int drops, so a tamed wolf showed no
-// collar.
-func dataWireValue(key uint32, v any) any {
-	if n, ok := v.(int32); ok && (key == protocol.EntityDataKeyColorIndex || key == protocol.EntityDataKeyColorTwoIndex) {
-		return uint8(n) //nolint:gosec // colours are 0 to 15
-	}
-	return v
 }

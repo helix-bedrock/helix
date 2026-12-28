@@ -177,14 +177,14 @@ const attrJumpStrengthName = "minecraft:horse.jump_strength"
 // was first shown (a mob loaded with its chunk is sent before its first tick), so a change
 // is sent on, as BDS sends an actor's dirty attributes with UpdateAttributes.
 type mobAttrs struct {
-	speed, health, maxHealth, jump, jumpMax float32
-	hasJump                                 bool
+	speed, maxSpeed, health, maxHealth, jump float32
+	hasJump                                  bool
 }
 
 // currentAttrs reads the mob's attributes now.
 func (m *Mob) currentAttrs() mobAttrs {
-	a := mobAttrs{speed: m.m.MovementSpeed(), health: m.m.HealthValue(), maxHealth: m.m.MaxHealth()}
-	a.jump, a.jumpMax, a.hasJump = m.m.JumpStrength()
+	a := mobAttrs{speed: m.m.MovementSpeed(), maxSpeed: m.m.MaxMovementSpeed(), health: m.m.HealthValue(), maxHealth: m.m.MaxHealth()}
+	a.jump, _, a.hasJump = m.m.JumpStrength()
 	return a
 }
 
@@ -210,13 +210,13 @@ func (m *Mob) syncAttrs() {
 	m.sentAttrs = a
 	var attrs []protocol.Attribute
 	if a.speed != was.speed {
-		attrs = append(attrs, mobAttribute(attrMovementName, a.speed, math.MaxFloat32))
+		attrs = append(attrs, mobAttribute(attrMovementName, a.speed, a.maxSpeed))
 	}
 	if a.health != was.health || a.maxHealth != was.maxHealth {
 		attrs = append(attrs, mobAttribute(attrHealthName, m.m.HealthValue(), a.maxHealth))
 	}
-	if a.hasJump && (a.jump != was.jump || a.jumpMax != was.jumpMax || !was.hasJump) {
-		attrs = append(attrs, mobAttribute(attrJumpStrengthName, a.jump, max(a.jumpMax, a.jump)))
+	if a.hasJump && (a.jump != was.jump || !was.hasJump) {
+		attrs = append(attrs, mobAttribute(attrJumpStrengthName, a.jump, math.MaxFloat32))
 	}
 	if len(attrs) == 0 {
 		return

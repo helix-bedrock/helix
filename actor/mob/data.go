@@ -1,6 +1,11 @@
 package mob
 
-import "github.com/helix-bedrock/entity/state"
+import (
+	"reflect"
+
+	"github.com/helix-bedrock/entity/state"
+	"github.com/helix-bedrock/protocol"
+)
 
 // DataValue is one entry of the mob's synched actor data that its components wrote
 // (variant, mark variant, colour, fuse time, skin ID, ambient sound timing): Value is an
@@ -73,3 +78,22 @@ func (s stateMob) SetFloatData(key int, v float32) { s.setData(key, v) }
 func (s stateMob) SetStringData(key int, v string) { s.setData(key, v) }
 
 var _ state.DataMob = stateMob{}
+
+// SameData reports whether two actor data values are equal; values that cannot be compared
+// with == (NBT maps, lists) are compared deeply.
+func SameData(a, b any) bool {
+	if a == nil || b == nil || !reflect.TypeOf(a).Comparable() || !reflect.TypeOf(b).Comparable() {
+		return reflect.DeepEqual(a, b)
+	}
+	return a == b
+}
+
+// DataWireValue is an actor data value as the client reads its key: the colours are bytes
+// (BDS's Color and Color2), which a client given an int drops, so a tamed wolf showed no
+// collar.
+func DataWireValue(key uint32, v any) any {
+	if n, ok := v.(int32); ok && (key == protocol.EntityDataKeyColorIndex || key == protocol.EntityDataKeyColorTwoIndex) {
+		return uint8(n) //nolint:gosec // colours are 0 to 15
+	}
+	return v
+}

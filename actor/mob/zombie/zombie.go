@@ -15,8 +15,12 @@ import (
 
 // The kinds of zombie that actor data (aux value) tells apart; the others built on it have 0.
 const (
+	// Villager is a zombie villager's kind.
+	Villager = 1
 	// Husk is a husk's kind.
 	Husk = 2
+	// Pigman is a zombified piglin's kind.
+	Pigman = 3
 	// Drowned is a drowned's kind.
 	Drowned = 4
 	// Frostbite is a frostbite's kind.

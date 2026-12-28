@@ -10,7 +10,7 @@ import (
 func TestZombieAux(t *testing.T) {
 	for typ, want := range map[string]int16{
 		"minecraft:zombie": 0, "minecraft:husk": 2, "minecraft:drowned": 4, "minecraft:frostbite": 5,
-		"minecraft:zombie_pigman": 0,
+		"minecraft:zombie_pigman": 3, "minecraft:zombie_villager": 1, "minecraft:zombie_villager_v2": 1,
 	} {
 		if got, ok := mob.ZombieAux(typ); !ok || got != want {
 			t.Errorf("%s: %d %v, want %d", typ, got, ok, want)

@@ -23,9 +23,6 @@ import (
 // ActorEventDataHooks is mob.ActorEventDataHooks.
 type ActorEventDataHooks = moved.ActorEventDataHooks
 
-// AmbientInterval is mob.AmbientInterval.
-func AmbientInterval(a0 string) (float32, bool) { return moved.AmbientInterval(a0) }
-
 // ArmorEnchantHooks is mob.ArmorEnchantHooks.
 type ArmorEnchantHooks = moved.ArmorEnchantHooks
 
@@ -61,6 +58,9 @@ type BlockEventEnv = moved.BlockEventEnv
 
 // Blocks is mob.Blocks.
 type Blocks = moved.Blocks
+
+// BuoyancyData is mob.BuoyancyData.
+func BuoyancyData(a0 state.BuoyantConfig) string { return moved.BuoyancyData(a0) }
 
 // CauseAll is mob.CauseAll.
 const CauseAll = moved.CauseAll
@@ -217,6 +217,9 @@ const DataTradeTier = moved.DataTradeTier
 
 // DataValue is mob.DataValue.
 type DataValue = moved.DataValue
+
+// DataWireValue is mob.DataWireValue.
+func DataWireValue(a0 uint32, a1 any) any { return moved.DataWireValue(a0, a1) }
 
 // DaylightMinBrightness is mob.DaylightMinBrightness.
 const DaylightMinBrightness = moved.DaylightMinBrightness
@@ -538,6 +541,9 @@ func RideRules(a0 state.RideableConfig, a1 *ride.Rules) { moved.RideRules(a0, a1
 
 // Runtime is mob.Runtime.
 type Runtime = moved.Runtime
+
+// SameData is mob.SameData.
+func SameData(a0 any, a1 any) bool { return moved.SameData(a0, a1) }
 
 // SavedClocks is mob.SavedClocks.
 type SavedClocks = moved.SavedClocks

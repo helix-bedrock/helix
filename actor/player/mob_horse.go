@@ -29,9 +29,6 @@ import (
 // inventory, whose client opens the screen itself: a packet capture of BDS 1.26.60 shows
 // a rider's Interact OpenInventory answered with UpdateEquip and InventoryContent only.
 
-// flagContainerPrivate is the actor flag BDS checks before offering the open-container interaction.
-const flagContainerPrivate = 54
-
 // horseHolder holds a mob's window slots: who has them open, and the mob each change goes
 // back to.
 type horseHolder struct {
@@ -80,7 +77,7 @@ func (p *Player) openHorse(o *Mob, rider bool) bool {
 
 // mayOpenMob is the open-container interaction's test for a use on the mob.
 func (p *Player) mayOpenMob(o *Mob) bool {
-	return !o.m.Flag(flagContainerPrivate) && o.m.HorseInventory() && p.openHorse(o, false)
+	return !o.m.Flag(protocol.EntityDataFlagContainerPrivate) && o.m.HorseInventory() && p.openHorse(o, false)
 }
 
 // syncHorseInv copies the mob's slots into its window inventory, resized to them.

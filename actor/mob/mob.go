@@ -187,6 +187,8 @@ type Mob struct {
 	// the horse jumps by; hasJumpStrength is false without the component.
 	jumpStrength, jumpStrengthMax float32
 	hasJumpStrength               bool
+	// hitBoxes is minecraft:custom_hit_test as actor data (showdata.go), nil without it.
+	hitBoxes map[string]any
 	// lavaSpeed is minecraft:lava_movement's value, in blocks a tick.
 	lavaSpeed float32
 	// attackMin is the attack component's lowest damage (guardians roll in the range).
@@ -459,7 +461,12 @@ func (rt *Runtime) NewWithEvent(typ string, uniqueID int64, runtimeID uint64, po
 	m.body = physics.Body{Pos: pos, PrevPos: pos, Yaw: yaw, SwimSpeed: 1, MaxAutoStep: defaultMaxAutoStep, AirSpeed: defaultAirSpeed, HasPhysics: true, Vex: m.class.vex, JumpBoost: -1, Levitation: -1, WingFlapDrag: m.class.wingFlapDrag}
 	m.flags.Set(FlagHasGravity, true)
 	m.flags.Set(FlagCollision, true)
-	m.flags.Set(FlagBreathing, true)
+	if v := m.class.ambientInterval; v > 0 {
+		m.setData(state.DataAmbientInterval, v)
+	}
+	for _, d := range m.class.shows {
+		m.setData(d.Key, d.Value)
+	}
 	if own := m.class.before; own != nil {
 		own(m)
 	}
@@ -530,6 +537,9 @@ func (m *Mob) SetHealth(h float32) { m.hp.SetValue(max(h, 0)) }
 
 // AttackDamage is the attack component's damage.
 
+// LavaSpeed is the mob's movement speed in lava.
+func (m *Mob) LavaSpeed() float32 { return m.lavaSpeed }
+
 // JumpStrength is the horse.jump_strength attribute's value and maximum; ok is false
 // without it.
 func (m *Mob) JumpStrength() (v, mx float32, ok bool) {
@@ -538,6 +548,9 @@ func (m *Mob) JumpStrength() (v, mx float32, ok bool) {
 
 // MovementSpeed is the movement attribute.
 func (m *Mob) MovementSpeed() float32 { return m.speedAttr.Value() }
+
+// MaxMovementSpeed is the most the movement attribute can be.
+func (m *Mob) MaxMovementSpeed() float32 { return m.speedAttr.Max() }
 
 // Dead reports a mob with no health left.
 func (m *Mob) Dead() bool { return m.hp.Value() <= 0 }

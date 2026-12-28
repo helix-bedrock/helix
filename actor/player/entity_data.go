@@ -38,7 +38,7 @@ func actorDataAt(runtimeID uint64, meta protocol.EntityMetadata, tick uint64) *p
 	return &packet.SetActorData{EntityRuntimeID: runtimeID, EntityMetadata: meta, Tick: tick}
 }
 
-// actorDefaults is the synched actor data every BDS 1.26.60 actor sends in its AddActor
+// actorDefaults is the synched actor data every BDS 1.26.70 actor sends in its AddActor
 // before its own values, as captured from BDS's AddActor of an area_effect_cloud. The
 // vanilla client reads some of these even for entities that never change them: without
 // them it draws a lingering cloud's particles unlike BDS. Keys with no name in the
@@ -99,7 +99,7 @@ func actorDefaults() protocol.EntityMetadata {
 		protocol.EntityDataKeyFreezingEffectStrength:           float32(0),
 		protocol.EntityDataKeyMovementSoundDistanceOffset:      float32(1),
 		protocol.EntityDataKeyHeartbeatIntervalTicks:           int32(20),
-		protocol.EntityDataKeyHeartbeatSoundEvent:              int32(615),
+		protocol.EntityDataKeyHeartbeatSoundEvent:              noHeartbeatSound,
 		protocol.EntityDataKeyFilteredName:                     "",
 		protocol.EntityDataKeySeatThirdPersonCameraRadius:      float32(0),
 		protocol.EntityDataKeySeatCameraRelaxDistanceSmoothing: float32(0),
@@ -108,12 +108,29 @@ func actorDefaults() protocol.EntityMetadata {
 		protocol.EntityDataKeyAimAssistPriorityActorID:         int32(-1),
 		protocol.EntityDataKeyArrowShooterID:                   int64(0),
 		actorDataKeyNameplateDistance:                          float32(64),
+		protocol.EntityDataKeyReserved139:                      byte(0),
 	}
 }
 
 // actorDataKeyNameplateDistance is key 140, which BDS 1.26.60 sends as a float (64); the
 // protocol library's name for 140 does not line up with it.
 const actorDataKeyNameplateDistance = 140
+
+// livingDefaults is actorDefaults of a mob: what every living actor has more, and no name tag
+// that always shows.
+func livingDefaults() protocol.EntityMetadata {
+	md := actorDefaults()
+	md[protocol.EntityDataKeyJumpDuration] = byte(0)
+	md[protocol.EntityDataKeyEatingCounter] = int32(0)
+	md[protocol.EntityDataKeyAlwaysShowNameTag] = byte(0)
+	return md
+}
+
+// noHeartbeatSound is the heartbeat sound of an actor without one.
+var noHeartbeatSound = func() int32 {
+	n, _ := packet.SoundEventNumber(packet.SoundEventUndefined)
+	return int32(n) //nolint:gosec // the sounds are some hundreds
+}()
 
 // RunEvent runs the event of the mob's own file on it, as /event entity does: its groups are
 // removed and added and its triggers run. It reports false when the mob's file has no such
