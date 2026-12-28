@@ -72,7 +72,6 @@ func (m *Mob) move() (remove bool) {
 	if m.stateTick() || m.lifeTick() {
 		return true
 	}
-	m.boostTick()
 	m.madTick()
 	m.standTick()
 	m.dashTick()

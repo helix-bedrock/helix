@@ -154,7 +154,8 @@ func (m *Mob) Boost(it behavior.Item) (state.BoostItem, bool) {
 }
 
 // boostTick matches BDS: once the boost has run its
-// duration it ends and the modifier goes; the mob sprints while it lasts.
+// duration it ends and the modifier goes; the mob sprints while it lasts. It runs after the goals, so the
+// tick after the stick was used moves the mob by the boost alone and the next one sprints.
 func (m *Mob) boostTick() {
 	if !m.boost.on {
 		return
