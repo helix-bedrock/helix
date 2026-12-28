@@ -147,12 +147,20 @@ func (m *Mob) mate(id behavior.ID) {
 				m.inherit(pm, s.mob)
 			}
 		}
-		if xp := m.BredExperience(); xp > 0 {
-			m.hooks.Experience(m, xp)
-		}
+		m.rewardBreeding()
+	}
+	if m.flags.Has(state.FlagPregnant) {
+		m.rewardBreeding() // it lays its eggs later, but is rewarded for now
 	}
 	clear(m.births)
 	pm.snapshot()
+}
+
+// rewardBreeding drops the experience of one breeding.
+func (m *Mob) rewardBreeding() {
+	if xp := m.BredExperience(); xp > 0 {
+		m.hooks.Experience(m, xp)
+	}
 }
 
 // BredExperience is experience_reward's on_bred; 0 without one.
