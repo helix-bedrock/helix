@@ -366,6 +366,9 @@ func (t tester) Test(test *definition.Test) (pass, resolved bool) {
 		return definition.CompareBool(test.Operator, t.m.v.r != nil && t.m.rt.Env.SkyDarken(t.m.v.r) < 4, test.Bool()), true
 	case filtername.IsDifficulty:
 		want, ok := difficulty.Parse(test.Text())
+		if test.Text() == "" { // the wither skeleton's file writes the number
+			want, ok = difficulty.Level(test.Float()), true
+		}
 		return ok && definition.Compare(test.Operator, t.m.rt.Env.Difficulty(), int32(want)), true
 	case filtername.ActorHealth:
 		switch {
