@@ -67,8 +67,6 @@ const (
 	creakingHeight = 2.7
 	// creakingPuff is the spawn puff's size for a creaking, 0.9 wide and 2.7 high.
 	creakingPuff = 1 + 3<<8
-	// particleCreakingCrumble is the particle type the creaking's crumble event names.
-	particleCreakingCrumble = "creakingcrumble"
 )
 
 // paleOakLogs are the blocks a heart needs on its ends and grows resin on.
@@ -485,13 +483,6 @@ func (h *CreakingHeart) ComparatorSignal(r *world.Region, pos cube.Pos) int32 {
 // the level event the client turns into the particle.
 func (s *Host) ParticleType(r *world.Region, name string, p behavior.Vec3) {
 	pos := mglVec(p)
-	if name == particleCreakingCrumble {
-		// The client draws nothing for this type's level event: its two particle effects
-		// (bark, and the glowing bits) are sent themselves, both from the creaking's middle.
-		r.SpawnParticle(particle.CreakingCrumbleBody, pos)
-		r.SpawnParticle(particle.CreakingCrumbleHead, pos)
-		return
-	}
 	id, ok := particle.TypeID(name)
 	if !ok {
 		return
