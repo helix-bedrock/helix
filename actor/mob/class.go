@@ -33,10 +33,17 @@ type class struct {
 	// think runs with the AI, after the navigation.
 	think func(m *Mob)
 	// hurt runs before damage lands; true stops the damage. hurtEffects runs once dealt was
-	// taken off, and hurtDone last, landed telling whether the hit counted.
+	// taken off, and hurtDone last with the same, landed telling whether the hit counted: one
+	// for no damage may.
 	hurt        func(m *Mob, cause int, amount float32, attacker behavior.Actor) (stop bool)
 	hurtEffects func(m *Mob, dealt float32)
-	hurtDone    func(m *Mob, attacker behavior.Actor, landed bool)
+	hurtDone    func(m *Mob, attacker behavior.Actor, dealt float32, landed bool)
+	// struck runs after each of its melee swings, whether it hit or not, and touched for each
+	// actor that pushes it.
+	struck  func(m *Mob)
+	touched func(m *Mob, by behavior.Actor)
+	// targeted runs when it takes a new target.
+	targeted func(m *Mob)
 
 	// ambientInterval is its own time between ambient sounds in seconds, 0 for none.
 	ambientInterval float32
@@ -62,6 +69,8 @@ type class struct {
 	horse bool
 	// llama: it is only heard when it throws its rider.
 	llama bool
+	// hears: the engine listens for vibrations for it (HeardNoise).
+	hears bool
 	// monster: it counts as a monster to parrots, conduits and beds.
 	monster bool
 	// peace is what the peaceful difficulty does with it.
@@ -230,7 +239,7 @@ var classes = map[string]*class{
 	entityname.Villager:         {points: villagerPoints, sheltersAtNight: true},
 	entityname.VillagerV2:       {points: villagerPoints, sheltersAtNight: true},
 	entityname.Vindicator:       {points: basePoints, adultSeat: adultSeatOffset, monster: true},
-	entityname.Warden:           {points: basePoints, monster: true},
+	entityname.Warden:           {points: basePoints, monster: true, hears: true, hurtDone: (*Mob).wardenHurt, struck: (*Mob).wardenStruck, touched: (*Mob).wardenTouched, targeted: (*Mob).wardenTargeted},
 	entityname.Witch:            {points: basePoints, monster: true},
 	entityname.Wither:           {points: basePoints, monster: true, wither: true},
 	entityname.WitherSkeleton:   {points: basePoints, before: startVariant(witherSkeletonVariant), adultSeat: adultSeatOffset, monster: true},

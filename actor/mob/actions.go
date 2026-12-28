@@ -59,6 +59,7 @@ const (
 
 // The game events the mob runtime posts itself.
 const (
+	gameEventDamage      = "entity_damage"
 	gameEventEat         = "eat"
 	gameEventEntityPlace = "entity_place"
 	gameEventRoar        = "entity_roar"

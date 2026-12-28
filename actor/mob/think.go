@@ -234,6 +234,9 @@ func (m *Mob) run(o op) {
 			m.noActionTime = 0
 		}
 		m.traceOp(&o, "attack", hit)
+		if own := m.class.struck; own != nil {
+			own(m)
+		}
 		if killed {
 			m.traceOp(&o, "killed target", true)
 		}

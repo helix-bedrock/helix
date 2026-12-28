@@ -11,8 +11,7 @@ import (
 // The warden goals' hooks (entity's behavior.Warden, Digger and SonicBoomer): the
 // anger_level component (entity's state.AngerLevel, BDS 1.26.60 AngerLevelComponent), the
 // suspect_tracking location, and the sonic boom's hit and push, which run at Apply through
-// WardenHooks. The vibration_listener that also raises anger is not hooked yet
-// (HeardVibration answers none).
+// WardenHooks. The engine listens for the vibrations and hands each to HeardNoise.
 
 // WardenHooks is what an engine that runs the sonic boom implements on its Hooks. Both run
 // in the mob's Apply.
@@ -83,6 +82,124 @@ func (m *Mob) AddAnger(a behavior.Actor, by behavior.Anger, sound bool) {
 		amount = c.AngryBoost
 	}
 	g.Increase(&m.stateEnv, a, amount, sound)
+}
+
+// The warden's own rules, beside its goals.
+const (
+	// wardenMeleeSonicDelay is how long after a melee swing the warden fires no sonic boom, in
+	// ticks: one that reaches its target never booms.
+	wardenMeleeSonicDelay = 100
+	// wardenTargetSonicDelay is the same after it takes a new target.
+	wardenTargetSonicDelay = 200
+	// wardenShooterReach is how near the shooter of a projectile that hits it must be for the
+	// warden to go for them at once, in blocks.
+	wardenShooterReach = 5
+	// wardenShooterHeard is how near the shooter of a projectile it hears must be to annoy the
+	// warden, in blocks, and wardenShotMemory how soon after one projectile the next gives the
+	// shooter away, in ticks.
+	wardenShooterHeard = 60
+	wardenShotMemory   = 100
+	// wardenTouchDelay is the time between two touches that make it angry, in ticks.
+	wardenTouchDelay = 20
+)
+
+// wardenHurt makes the warden angry enough at once at who hurt it, and has it go for them
+// without the roar when it has no target. A shooter further off only makes it angry, and a hit
+// that takes nothing, as a snowball's, does neither.
+func (m *Mob) wardenHurt(attacker behavior.Actor, dealt float32, _ bool) {
+	g := m.anger()
+	if g == nil || attacker == nil || dealt <= 0 {
+		return
+	}
+	c := g.Config()
+	g.Increase(&m.stateEnv, attacker, c.AngryThreshold+c.AngryBoost, false)
+	if m.target != behavior.NoID {
+		return
+	}
+	if m.lastCause != CauseProjectile || dist(m.Pos(), attacker.Pos()) <= wardenShooterReach {
+		m.SetTarget(attacker.ID())
+	}
+}
+
+// wardenStruck keeps the warden from firing a sonic boom soon after a melee swing.
+func (m *Mob) wardenStruck() {
+	m.SetSonicCooldown(m.stateEnv.World.CurrentTick() + wardenMeleeSonicDelay)
+}
+
+// wardenTargeted keeps the warden from starting on a new target with a sonic boom.
+func (m *Mob) wardenTargeted() {
+	m.SetSonicCooldown(m.stateEnv.World.CurrentTick() + wardenTargetSonicDelay)
+}
+
+// HearsNoise reports that vibrations make the mob angry, as they do the warden.
+func (m *Mob) HearsNoise() bool { return m.class.hears }
+
+// CanSuspect reports whether the entity may make the mob angry; one that is not there may not.
+func (m *Mob) CanSuspect(id behavior.ID) bool {
+	a := m.actor(id)
+	return a != nil && m.ValidSuspect(a)
+}
+
+// Noise is a vibration that reached a mob.
+type Noise struct {
+	// From is the block it came from.
+	From behavior.Pos
+	// Maker is the entity that made it, behavior.NoID for none or for a projectile, and
+	// Shooter who shot that projectile.
+	Maker, Shooter behavior.ID
+}
+
+// HeardNoise makes the mob angry at who made the noise and, while it is not angry enough at
+// anyone to attack, has it look where the noise came from, unless it suspects another more. A
+// first projectile only annoys it a little and draws it to where that was; more of them soon
+// after give the shooter away. Runs: apply.
+func (m *Mob) HeardNoise(n Noise) {
+	now := m.stateEnv.World.CurrentTick()
+	m.heardTick, m.hasHeard = now, true
+	g := m.anger()
+	if g == nil {
+		return
+	}
+	from := n.From
+	shooter := m.actor(n.Shooter)
+	if shooter != nil {
+		again := m.hasShot && now-m.shotTick < wardenShotMemory
+		m.shotTick, m.hasShot = now, true
+		amount := g.Config().ProjectileAnnoyance
+		if again {
+			amount, from = g.Config().DefaultAnnoyingness, blockOf(shooter.Pos())
+		}
+		if dist(m.Pos(), shooter.Pos()) <= wardenShooterHeard {
+			g.Increase(&m.stateEnv, shooter, amount, true)
+		}
+	} else if a := m.actor(n.Maker); a != nil {
+		m.AddAnger(a, behavior.AngerAnnoyingness, true)
+	}
+	top := m.topSuspect()
+	if m.Calm(top) && (shooter != nil || top == behavior.NoID || top == n.Maker) {
+		m.SetSuspicion(from, now)
+	}
+}
+
+// topSuspect is the first suspect that still may be one, behavior.NoID for none.
+func (m *Mob) topSuspect() behavior.ID {
+	for _, id := range m.Suspects(nil) {
+		if m.CanSuspect(id) {
+			return id
+		}
+	}
+	return behavior.NoID
+}
+
+// wardenTouched makes the warden angry at who touches it and look into where they stand.
+func (m *Mob) wardenTouched(by behavior.Actor) {
+	now := m.stateEnv.World.CurrentTick()
+	if now < m.nextTouch {
+		return
+	}
+	m.nextTouch = now + wardenTouchDelay
+	m.SetSuspicion(blockOf(by.Pos()), now)
+	m.AddAnger(by, behavior.AngerAnnoyingness, true)
 }
 
 // hasSuspectTracking reports minecraft:suspect_tracking.

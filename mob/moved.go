@@ -479,6 +479,9 @@ func NewRuntime(a0 *moved.Blocks, a1 moved.Env, a2 *slog.Logger) *moved.Runtime 
 // NewSpawnBlocks is mob.NewSpawnBlocks.
 func NewSpawnBlocks(a0 *registry.Blocks) (*moved.SpawnBlocks, error) { return moved.NewSpawnBlocks(a0) }
 
+// Noise is mob.Noise.
+type Noise = moved.Noise
+
 // ParseMolang is mob.ParseMolang.
 func ParseMolang(a0 string) (*moved.MolangExpr, error) { return moved.ParseMolang(a0) }
 

@@ -254,6 +254,14 @@ type Mob struct {
 	suspect          suspicion
 	sonicCooldown    uint64
 	hasSonicCooldown bool
+	// nextTouch is the tick from which a touch makes the warden angry again.
+	nextTouch uint64
+	// heardTick is the tick of the last vibration it heard, set when hasHeard is.
+	heardTick uint64
+	hasHeard  bool
+	// shotTick is the tick of the last vibration of a projectile it heard, set when hasShot is.
+	shotTick uint64
+	hasShot  bool
 	// trusted are the IDs the trust component holds (tame.go).
 	trusted []behavior.ID
 	// chasing, targetLeader, caravanHead and caravanTail are play's, follow_target_captain's

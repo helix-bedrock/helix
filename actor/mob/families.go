@@ -442,7 +442,7 @@ func (m *Mob) wolfTick() {
 // wild wolf hurt by an entity restarts its minecraft:angry timer, and a tame wolf hit by an
 // entity with the same owner (another of its owner's pets) forgets who hurt it, so it does
 // not turn on it.
-func (m *Mob) wolfHurt(attacker behavior.Actor, landed bool) {
+func (m *Mob) wolfHurt(attacker behavior.Actor, _ float32, landed bool) {
 	if attacker == nil {
 		return
 	}

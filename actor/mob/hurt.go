@@ -76,6 +76,7 @@ func (m *Mob) hurt(amount float32, by behavior.ID, cause int, tick uint64, mode 
 	if m.hurtTime > 0 && !ignoreCooldown {
 		if amount <= m.lastHurtAmount {
 			m.traceHurt("hurt ignored in hurt time", amount, cause)
+			m.postGameEvent(gameEventDamage, m.body.Pos)
 			return 0
 		}
 		dealt = amount - m.lastHurtAmount
@@ -114,8 +115,9 @@ func (m *Mob) hurt(amount float32, by behavior.ID, cause int, tick uint64, mode 
 	}
 	m.dragonSatHurt(before)
 	if own := m.class.hurtDone; own != nil {
-		own(m, attacker, dealt > 0 || harmless)
+		own(m, attacker, dealt, dealt > 0 || harmless)
 	}
+	m.postGameEvent(gameEventDamage, m.body.Pos)
 	m.snapshot()
 	return dealt
 }

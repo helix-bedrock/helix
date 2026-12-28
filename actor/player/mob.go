@@ -116,6 +116,8 @@ type Mob struct {
 	armorKB armorKnockback
 	m       *mob.Mob
 	moves   actorMoves
+	// ears are what it hears vibrations with, nil for a mob that does not (mob_hearing.go).
+	ears *mobEars
 	// effectTable is the effects the mob's were last matched with (effectsRedefined).
 	effectTable *map[int32]*Effect
 	// hazards are the hazard blocks its box touched when it thought (thinkHazards).
@@ -308,7 +310,7 @@ func (o *Mob) config(pos mgl32.Vec3, rot world.Rotation) world.EntityConfig {
 	return world.EntityConfig{
 		UniqueID: int64(o.m.ID()), RuntimeID: o.m.RuntimeID(), Pos: pos, Rot: rot,
 		Owner: o, Target: targetKind(o), Actor: true, Added: o.added, Spawn: o.spawnPackets, Move: o.movePacket, Physics: o.physics, Publish: o.publish, Serial: o.goals, Think: o.think, Input: o.apply, Save: o.saveEntity,
-		TickAnywhere: o.isGlobal(), StaySeen: o.staySeen(),
+		TickAnywhere: o.isGlobal(), StaySeen: o.staySeen(), Hear: o.hearing(),
 	}
 }
 
@@ -413,6 +415,7 @@ func (m *Mob) apply(e *world.Entity) {
 	}
 	m.m.Apply()
 	m.elderCurse(e.Region())
+	m.ears.tick(m, e.Region())
 	m.syncHands()
 	m.syncAttrs()
 	m.syncProperties()

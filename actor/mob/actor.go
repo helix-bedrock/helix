@@ -250,7 +250,7 @@ func (m *Mob) WeakenNextJump() { m.body.Jump.Pending = true }
 func (m *Mob) ClientPredictedVehicle() bool { return false }
 
 // HeardVibration reports the tick of the last vibration the mob heard, when it heard one.
-func (m *Mob) HeardVibration() (uint64, bool) { return 0, false }
+func (m *Mob) HeardVibration() (uint64, bool) { return m.heardTick, m.hasHeard }
 
 // SetPersistent stops the mob from despawning.
 func (m *Mob) SetPersistent() { m.persistent = true }

@@ -488,6 +488,9 @@ func (m *Mob) ClearPushedBy() { m.hasPushedBy = false }
 func (pushWorld) PushedBy(a, by behavior.Actor) {
 	if o := mobOf(a); o != nil {
 		o.pushedBy, o.hasPushedBy = by.ID(), true
+		if own := o.class.touched; own != nil && !o.Dead() {
+			own(o, by)
+		}
 	}
 }
 

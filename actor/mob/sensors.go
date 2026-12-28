@@ -90,6 +90,9 @@ func (m *Mob) SetTarget(id behavior.ID) {
 	m.flagsChanged()
 	switch {
 	case id != behavior.NoID:
+		if own := m.class.targeted; own != nil {
+			own(m)
+		}
 		m.fire(componentname.OnTargetAcquired, m.actor(id))
 		m.warn()
 	case old != behavior.NoID:
