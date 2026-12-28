@@ -11,49 +11,23 @@ import (
 	"github.com/helix-bedrock/world/cube"
 )
 
-// How a trial spawner throws out a reward.
-const (
-	// trialEjectHeight is how far above the block's corner rewards are thrown from, and where
-	// the eject sound plays (BDS 1.26.70 packet capture: both at y + 1).
-	trialEjectHeight = 1
-	// trialEjectSpeedMin and trialEjectSpeedSpread give a reward's push towards +x and +z,
-	// one random value for both: (min + random * spread) * 0.5.
-	trialEjectSpeedMin    = 0.1
-	trialEjectSpeedSpread = 0.05
-	// trialEjectLift is a reward's upward speed.
-	trialEjectLift = 0.2
-	// trialEjectNoise is the standard deviation of the gaussian noise on each axis.
-	trialEjectNoise = 0.045
-)
-
 // ejectReward throws out one roll of the picked table for the last registered player, who
 // then leaves the run.
 func (t *TrialSpawner) ejectReward(r *world.Region, pos cube.Pos, block uint32, ominous bool) {
 	s := t.s
-	at := blockVec(pos).Add(mgl32.Vec3{0.5, trialEjectHeight, 0.5})
-	if t.selectedLoot != "" && s.entityLoot != nil {
+	at := blockVec(pos).Add(mgl32.Vec3{0.5, spawner.EjectHeight, 0.5})
+	if t.rules.Reward() != "" && s.entityLoot != nil {
 		c := s.lootContext(lootRandom{})
-		for _, d := range s.entityLoot.Roll(t.selectedLoot, c, nil) {
+		for _, d := range s.entityLoot.Roll(t.rules.Reward(), c, nil) {
 			for _, it := range s.lootStacks(d) {
-				s.spawnItemFor(r, it, at, trialEjectVelocity(), 0, 0)
+				s.spawnItemFor(r, it, at, spawner.EjectVelocity(), 0, 0)
 			}
 		}
 	}
 	playSound(r, pos, s.blockSound(packet.SoundEventTrialSpawnerEjectItem, at, block), nil)
 	levelEvent(r, pos, blockVec(pos), packet.LevelEventParticlesTrialSpawnerEjecting, int32(nbtnum.Bool(ominous)))
-	t.registered = t.registered[:len(t.registered)-1]
+	t.rules.Paid()
 	r.SaveBlockEntity(pos)
-}
-
-// trialEjectVelocity is a thrown reward's velocity, as BDS: the same push towards +x and +z,
-// a lift, and gaussian noise on each axis.
-func trialEjectVelocity() mgl32.Vec3 {
-	push := float32((trialEjectSpeedMin + rand.Float64()*trialEjectSpeedSpread) * 0.5) //nolint:gosec // gameplay randomness
-	return mgl32.Vec3{
-		push + float32(rand.NormFloat64()*trialEjectNoise),           //nolint:gosec // gameplay randomness
-		trialEjectLift + float32(rand.NormFloat64()*trialEjectNoise), //nolint:gosec // gameplay randomness
-		push + float32(rand.NormFloat64()*trialEjectNoise),           //nolint:gosec // gameplay randomness
-	}
 }
 
 // dropOminousItem is an ominous run's item drop, as BDS 1.26.70: when a registered player
@@ -62,15 +36,15 @@ func trialEjectVelocity() mgl32.Vec3 {
 // 5 blocks over its head, holding an item picked by weight from the ominous drop table.
 func (t *TrialSpawner) dropOminousItem(r *world.Region, pos cube.Pos, cfg *spawner.Config) {
 	s := t.s
-	if cfg.OminousDrops == "" || s.entityLoot == nil || len(t.registered) == 0 {
+	if cfg.OminousDrops == "" || s.entityLoot == nil || len(t.rules.Players()) == 0 {
 		return
 	}
 	corner := blockVec(pos)
 	sc := s.scratch()
 	defer sc.done()
-	sc.list = r.AppendEntitiesIn(sc.list, corner[0]-trialTrackRange, corner[2]-trialTrackRange, corner[0]+trialTrackRange, corner[2]+trialTrackRange)
+	sc.list = r.AppendEntitiesIn(sc.list, corner[0]-spawner.TrackRange, corner[2]-spawner.TrackRange, corner[0]+spawner.TrackRange, corner[2]+spawner.TrackRange)
 	anyPlayer := false
-	for _, id := range t.registered {
+	for _, id := range t.rules.Players() {
 		if _, ok := t.dropTarget(sc.list, id, pos); ok {
 			anyPlayer = true
 			break
@@ -79,9 +53,9 @@ func (t *TrialSpawner) dropOminousItem(r *world.Region, pos cube.Pos, cfg *spawn
 	if !anyPlayer {
 		return
 	}
-	ids := t.registered
-	if rand.IntN(2) == 0 && len(t.tracked) > 0 { //nolint:gosec // gameplay randomness
-		ids = t.tracked
+	ids := t.rules.Players()
+	if rand.IntN(2) == 0 && len(t.rules.Mobs()) > 0 { //nolint:gosec // gameplay randomness
+		ids = t.rules.Mobs()
 	}
 	var head mgl32.Vec3
 	n := 0
@@ -120,12 +94,12 @@ func (t *TrialSpawner) dropTarget(list []*world.Entity, id int64, pos cube.Pos) 
 				return mgl32.Vec3{}, false
 			}
 			feet := o.feet()
-			return feet.Add(mgl32.Vec3{0, o.headHeight(), 0}), trialDropInRange(feet, pos, t.requiredRange)
+			return feet.Add(mgl32.Vec3{0, o.headHeight(), 0}), t.rules.ItemInRange(feet, pos)
 		case *Mob:
 			if o.gone || o.m.Dead() {
 				return mgl32.Vec3{}, false
 			}
-			return mglVec(o.m.Head()), trialDropInRange(e.Position(), pos, t.requiredRange)
+			return mglVec(o.m.Head()), t.rules.ItemInRange(e.Position(), pos)
 		}
 		return mgl32.Vec3{}, false
 	}
@@ -146,13 +120,6 @@ func (s *Host) ominousDrop(table string) (ItemStack, bool) {
 		}
 	}
 	return item, !item.Empty()
-}
-
-// trialDropInRange reports an entity with its feet at feet close enough to the spawner at
-// pos for an ominous item drop: nearer the middle of the block than rng, as BDS measures it.
-func trialDropInRange(feet mgl32.Vec3, pos cube.Pos, rng int32) bool {
-	d := feet.Sub(blockVec(pos).Add(mgl32.Vec3{0.5, 0.5, 0.5}))
-	return d.LenSqr() < float32(rng*rng)
 }
 
 // ominousSpot is where an ominous item spawner goes over head, as BDS 1.26.70: 2 to 5

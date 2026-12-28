@@ -3,6 +3,7 @@ package spawner
 import (
 	"math/rand/v2"
 
+	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix/internal/nbtnum"
 	"github.com/helix-bedrock/world/cube"
 )
@@ -85,4 +86,37 @@ func PickWeight(n int, weight func(i int) int32) int {
 		}
 	}
 	return -1
+}
+
+// How a trial spawner throws out a reward.
+const (
+	// EjectHeight is how far above the block's corner rewards are thrown from, and where
+	// the eject sound plays (BDS 1.26.70 packet capture: both at y + 1).
+	EjectHeight = 1
+	// ejectSpeedMin and ejectSpeedSpread give a reward's push towards +x and +z,
+	// one random value for both: (min + random * spread) * 0.5.
+	ejectSpeedMin    = 0.1
+	ejectSpeedSpread = 0.05
+	// ejectLift is a reward's upward speed.
+	ejectLift = 0.2
+	// ejectNoise is the standard deviation of the gaussian noise on each axis.
+	ejectNoise = 0.045
+)
+
+// EjectVelocity is a thrown reward's velocity, as BDS: the same push towards +x and +z,
+// a lift, and gaussian noise on each axis.
+func EjectVelocity() mgl32.Vec3 {
+	push := float32((ejectSpeedMin + rand.Float64()*ejectSpeedSpread) * 0.5) //nolint:gosec // gameplay randomness
+	return mgl32.Vec3{
+		push + float32(rand.NormFloat64()*ejectNoise),      //nolint:gosec // gameplay randomness
+		ejectLift + float32(rand.NormFloat64()*ejectNoise), //nolint:gosec // gameplay randomness
+		push + float32(rand.NormFloat64()*ejectNoise),      //nolint:gosec // gameplay randomness
+	}
+}
+
+// ItemInRange reports an entity with its feet at feet close enough to a spawner at pos for an ominous
+// item drop: nearer the middle of the block than the range players are found in, as BDS measures it.
+func (t *Trial) ItemInRange(feet mgl32.Vec3, pos cube.Pos) bool {
+	d := feet.Sub(mgl32.Vec3{float32(pos[0]) + 0.5, float32(pos[1]) + 0.5, float32(pos[2]) + 0.5})
+	return d.LenSqr() < float32(t.requiredRange*t.requiredRange)
 }

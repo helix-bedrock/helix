@@ -1,9 +1,6 @@
 package player
 
 import (
-	"maps"
-	"math/rand/v2"
-
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/entity/definition"
 	"github.com/helix-bedrock/entity/eventname"
@@ -16,152 +13,28 @@ import (
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
-	"github.com/helix-bedrock/world/nbtkey"
 )
 
-// Trial spawners, as BDS 1.26.70 (helix-memory research note "trial spawner"). The block's
-// trial_spawner_state runs 0 inactive, 1 waiting for players, 2 active, 3 waiting to eject,
-// 4 ejecting, 5 cooldown; its ominous flag picks the ominous config. Each tick:
-//
-//   - Tracked mobs (only those it spawned) are dropped when gone, dead or more than 47
-//     blocks from the block's corner.
-//   - States 1 and 2 need spawning allowed (not peaceful, the world's domobspawning rule);
-//     without it the run is cleared and the spawner waits in state 1.
-//   - Every 20 ticks (offset by the position) in states 1, 2 and 5, players within the
-//     spawner's range of its corner are looked for: not creative, alive, not spectating, and
-//     only while nobody is registered, seen from the spawner's centre. Bad Omen becomes Trial
-//     Omen (18000 ticks per level); a Trial Omen player in range turns the spawner ominous.
-//     In states 1 and 2 new players are registered (LevelEvent 3611, 3615 when ominous).
-//   - Active: a mob spawns every ticks_between_spawn while fewer than the total were spawned
-//     and fewer than the simultaneous count live; the limits grow per registered player.
-//     Ominous, an item spawner drops a loot item over a registered player every 160 ticks.
-//     All spawned and none left: the cooldown starts and the spawner waits to eject.
-//   - 40 ticks later a reward table is picked; every 30 ticks after one roll of it is thrown
-//     out per registered player, then the cooldown runs out and the spawner waits again.
-//
-// Sight lines are a ray of camera shapes from the player's eyes (or the spawn spot) to the
-// spawner's centre whose first block hit must be the spawner; glass, panes, iron bars and thin
-// blocks (carpets, redstone wire, rails, snow layers) let it through (entity_camerashape.go).
-
-// Trial spawner values (BDS 1.26.70).
-const (
-	// trialRequiredRange is the default range, in blocks, players are found in.
-	trialRequiredRange = 14
-	// trialTrackRange is how far, in blocks, a tracked mob may wander before it is forgotten.
-	trialTrackRange = 47
-	// trialFirstSpawnDelay is the least wait, in ticks, from a registration to a spawn.
-	trialFirstSpawnDelay = 40
-	// trialOmenTicks is the Trial Omen's duration per Bad Omen level.
-	trialOmenTicks = 18000
-	// trialItemSpawnerInterval is the ticks between an ominous run's item drops.
-	trialItemSpawnerInterval = 160
-	// trialSightRange is how far a spawn spot may be seen from the spawner.
-	trialSightRange = 200
-)
-
-// The trial spawner's states (its trial_spawner_state).
-const (
-	trialInactive int32 = iota
-	trialWaiting
-	trialActive
-	trialWaitingEject
-	trialEjecting
-	trialCooldown
-)
-
-// The saved keys of a trial spawner (save order).
-const (
-	trialKeyRequiredRange = "required_player_range"
-	trialKeyRegistered    = "registered_players"
-	trialKeyCurrentMobs   = "current_mobs"
-	trialKeyTotalSpawned  = "total_mobs_spawned"
-	trialKeyNextSpawn     = "next_mob_spawns_at"
-	trialKeyCooldownEnd   = "cooldown_end_at"
-	trialKeySelectedLoot  = "selected_loot_table"
-	trialKeySpawnData     = "spawn_data"
-	trialKeyNormalConfig  = "normal_config"
-	trialKeyOminousConfig = "ominous_config"
-	// trialKeyUUID is the actor ID in each entry of the player and mob lists.
-	trialKeyUUID = "uuid"
-)
-
-// TrialSpawner is a trial spawner's block entity (BDS's "TrialSpawner"). Runs: owner of its
+// TrialSpawner is a trial spawner's block entity (BDS's "TrialSpawner"): its players, mobs, loot rolls,
+// sounds and particles. What it does when, and how it is saved, is block/spawner. Runs: owner of its
 // chunk.
 type TrialSpawner struct {
 	// s is the server.
 	s *Host
-	// requiredRange is how far, in blocks, players are found (saved per spawner).
-	requiredRange int32
-	// registered are the unique IDs of the players taking part in the run, in order.
-	registered []int64
-	// tracked are the unique IDs of the mobs it spawned that still count.
-	tracked []int64
-	// totalSpawned counts the run's spawns (not kills).
-	totalSpawned int32
-	// nextSpawn is the game tick the next mob may spawn at.
-	nextSpawn int64
-	// cooldownEnd is the game tick the cooldown ends at, 0 for none.
-	cooldownEnd int64
-	// selectedLoot is the reward table picked for this run, "" for none.
-	selectedLoot string
-	// spawnData is the mob it spawns next (and shows spinning inside), nil for none.
-	spawnData *spawner.Mob
-	// normal and ominous are its two configs.
-	normal, ominous spawner.Config
-	// saved is the data it was loaded with, written back for the fields not run here.
-	saved map[string]any
+	// rules is its state and what it does when.
+	rules spawner.Trial
+	// met is the buffer a player scan fills.
+	met []int64
 }
 
 // newTrialSpawner is a trial spawner with BDS's defaults and no mobs.
 func (s *Host) newTrialSpawner() *TrialSpawner {
-	without := s.game.trials.Without
-	return &TrialSpawner{s: s, requiredRange: trialRequiredRange, normal: without, ominous: without}
+	return &TrialSpawner{s: s, rules: s.game.trials.NewTrial()}
 }
 
 // loadTrialSpawner reads a saved trial spawner as BDS does.
 func (s *Host) loadTrialSpawner(saved map[string]any) *TrialSpawner {
-	t := s.newTrialSpawner()
-	t.saved = maps.Clone(saved)
-	if v, ok := nbtnum.IntAt(saved, trialKeyRequiredRange); ok {
-		t.requiredRange = v
-	}
-	t.registered = readTrialIDs(saved[trialKeyRegistered])
-	t.tracked = readTrialIDs(saved[trialKeyCurrentMobs])
-	t.totalSpawned, _ = nbtnum.IntAt(saved, trialKeyTotalSpawned)
-	t.nextSpawn, _ = saved[trialKeyNextSpawn].(int64)
-	t.cooldownEnd, _ = saved[trialKeyCooldownEnd].(int64)
-	if v, ok := saved[trialKeySelectedLoot].(string); ok {
-		t.selectedLoot = v
-	}
-	t.normal = s.game.trials.Read(saved[trialKeyNormalConfig])
-	t.ominous = s.game.trials.Read(saved[trialKeyOminousConfig])
-	if d, ok := saved[trialKeySpawnData].(map[string]any); ok {
-		t.spawnData = spawner.ReadNext(d)
-	}
-	return t
-}
-
-// readTrialIDs reads a list of {uuid} compounds.
-func readTrialIDs(v any) []int64 {
-	l, _ := v.([]any)
-	var out []int64
-	for _, e := range l {
-		if m, ok := e.(map[string]any); ok {
-			if id, ok := m[trialKeyUUID].(int64); ok {
-				out = append(out, id)
-			}
-		}
-	}
-	return out
-}
-
-// trialIDList is ids as a list of {uuid} compounds.
-func trialIDList(ids []int64) []any {
-	out := make([]any, 0, len(ids))
-	for _, id := range ids {
-		out = append(out, map[string]any{trialKeyUUID: id})
-	}
-	return out
+	return &TrialSpawner{s: s, rules: s.game.trials.LoadTrial(saved)}
 }
 
 // KeepBlockEntity keeps the spawner through its changes of state.
@@ -170,45 +43,10 @@ func (t *TrialSpawner) KeepBlockEntity(block uint32) bool {
 }
 
 // SaveData is the spawner as BDS saves it.
-func (t *TrialSpawner) SaveData(pos cube.Pos) map[string]any {
-	data := maps.Clone(t.saved)
-	if data == nil {
-		data = map[string]any{}
-	}
-	data[nbtkey.ID] = nbtkey.BlockEntityTrialSpawner
-	data[nbtkey.X], data[nbtkey.Y], data[nbtkey.Z] = int32(pos[0]), int32(pos[1]), int32(pos[2]) //nolint:gosec // block coordinates fit int32
-	data[trialKeyRequiredRange] = t.requiredRange
-	data[trialKeyRegistered] = trialIDList(t.registered)
-	data[trialKeyCurrentMobs] = trialIDList(t.tracked)
-	data[trialKeyTotalSpawned] = t.totalSpawned
-	data[trialKeyNextSpawn] = t.nextSpawn
-	data[trialKeyCooldownEnd] = t.cooldownEnd
-	delete(data, trialKeySelectedLoot)
-	if t.selectedLoot != "" {
-		data[trialKeySelectedLoot] = t.selectedLoot
-	}
-	delete(data, trialKeySpawnData)
-	if t.spawnData != nil {
-		data[trialKeySpawnData] = t.spawnData.Next()
-	}
-	data[trialKeyNormalConfig] = t.normal.Save()
-	data[trialKeyOminousConfig] = t.ominous.Save()
-	return data
-}
+func (t *TrialSpawner) SaveData(pos cube.Pos) map[string]any { return t.rules.Save(pos) }
 
-// NetworkData is what clients get: where it is and, as BDS 1.26.70 sends it (packet
-// capture), only the current mob as it is saved, {spawn_data: {TypeId, Weight}}, from which the client
-// draws the spinning mob; none while there is none.
-func (t *TrialSpawner) NetworkData(pos cube.Pos) map[string]any {
-	m := map[string]any{
-		nbtkey.ID: nbtkey.BlockEntityTrialSpawner, nbtkey.IsMovable: uint8(1),
-		nbtkey.X: int32(pos[0]), nbtkey.Y: int32(pos[1]), nbtkey.Z: int32(pos[2]), //nolint:gosec // block coordinates fit int32
-	}
-	if t.spawnData != nil {
-		m[trialKeySpawnData] = t.spawnData.Next()
-	}
-	return m
-}
+// NetworkData is what clients get: where it is and the mob it spawns next.
+func (t *TrialSpawner) NetworkData(pos cube.Pos) map[string]any { return t.rules.Network(pos) }
 
 // trialBlock is the spawner's block state: its state and ominous flag.
 func (t *TrialSpawner) trialBlock(block uint32) (state int32, ominous bool) {
@@ -233,14 +71,6 @@ func (t *TrialSpawner) setBlock(r *world.Region, pos cube.Pos, block uint32, sta
 	r.SaveBlockEntity(pos)
 }
 
-// config is the config the spawner runs now.
-func (t *TrialSpawner) config(ominous bool) *spawner.Config {
-	if ominous {
-		return &t.ominous
-	}
-	return &t.normal
-}
-
 // spawnAllowed is BDS's check: not peaceful, and the world's mob spawning rule on.
 func (t *TrialSpawner) spawnAllowed() bool {
 	return t.s.Difficulty() != 0 && t.s.rules().DoMobSpawning
@@ -254,21 +84,21 @@ func (t *TrialSpawner) TickBlockEntity(r *world.Region, pos cube.Pos) {
 	}
 	state, ominous := t.trialBlock(block)
 	now := r.CurrentTick()
-	cfg := t.config(ominous)
+	cfg := t.rules.Config(ominous)
 	t.tickTracked(r, pos)
-	if t.spawnData == nil && len(cfg.Mobs) > 0 {
+	if t.rules.Next() == nil && len(cfg.Mobs) > 0 {
 		t.rollSpawnData(r, pos, cfg)
 	}
 	switch state {
-	case trialInactive:
-		if t.spawnData != nil {
-			t.setBlock(r, pos, block, trialWaiting, ominous)
+	case spawner.Inactive:
+		if t.rules.Next() != nil {
+			t.setBlock(r, pos, block, spawner.Waiting, ominous)
 		}
-	case trialWaiting, trialActive:
+	case spawner.Waiting, spawner.Active:
 		if !t.spawnAllowed() {
-			changed := t.clearRun()
-			if state != trialWaiting {
-				t.setBlock(r, pos, block, trialWaiting, ominous)
+			changed := t.rules.Clear()
+			if state != spawner.Waiting {
+				t.setBlock(r, pos, block, spawner.Waiting, ominous)
 			} else if changed {
 				r.SaveBlockEntity(pos)
 			}
@@ -278,47 +108,43 @@ func (t *TrialSpawner) TickBlockEntity(r *world.Region, pos cube.Pos) {
 			if t.scan(r, pos, now, true, ominous) {
 				ominous = true
 				block, _ = r.Block(pos, 0)
-				cfg = t.config(true)
+				cfg = t.rules.Config(true)
 			}
 		}
-		if state == trialWaiting && len(t.registered) > 0 {
-			state, t.totalSpawned = trialActive, 0
+		if state == spawner.Waiting && t.rules.Start() {
+			state = spawner.Active
 			t.setBlock(r, pos, block, state, ominous)
 		}
-		if state == trialActive {
+		if state == spawner.Active {
 			t.tickActive(r, pos, block, now, cfg, ominous)
 		}
-	case trialWaitingEject:
-		if spawner.PickDue(now, t.cooldownEnd, cfg.Cooldown) {
-			t.selectedLoot = spawner.PickTable(cfg.Eject)
-			t.setBlock(r, pos, block, trialEjecting, ominous)
+	case spawner.WaitingEject:
+		if t.rules.PickReward(now, cfg) {
+			t.setBlock(r, pos, block, spawner.Ejecting, ominous)
 		}
-	case trialEjecting:
-		if !spawner.EjectDue(now, t.cooldownEnd, cfg.Cooldown) {
+	case spawner.Ejecting:
+		if !t.rules.RewardDue(now, cfg) {
 			return
 		}
-		if len(t.registered) == 0 {
+		if len(t.rules.Players()) == 0 {
 			playSound(r, pos, soundEvent{name: packet.SoundEventTrialSpawnerCloseShutter, pos: blockVec(pos), extra: -1}, nil)
-			t.setBlock(r, pos, block, trialCooldown, ominous)
+			t.setBlock(r, pos, block, spawner.Cooling, ominous)
 			return
 		}
 		t.ejectReward(r, pos, block, ominous)
-	case trialCooldown:
+	case spawner.Cooling:
 		// A cooling spawner registers players only by turning ominous, and then starts an
 		// ominous run at once, as BDS 1.26.70.
 		if !ominous && spawner.ScanTick(pos, now) && t.scan(r, pos, now, false, false) {
 			block, _ = r.Block(pos, 0)
 			ominous = true
 		}
-		if len(t.registered) > 0 {
-			t.totalSpawned = 0
-			t.setBlock(r, pos, block, trialActive, ominous)
+		if t.rules.Start() {
+			t.setBlock(r, pos, block, spawner.Active, ominous)
 			return
 		}
-		if now >= t.cooldownEnd {
-			t.clearRun()
-			t.cooldownEnd, t.spawnData = 0, nil
-			t.setBlock(r, pos, block, trialWaiting, false)
+		if t.rules.Rested(now) {
+			t.setBlock(r, pos, block, spawner.Waiting, false)
 		}
 	}
 }
@@ -327,53 +153,39 @@ func (t *TrialSpawner) TickBlockEntity(r *world.Region, pos cube.Pos) {
 // afresh, as a spawn egg does on BDS 1.26.70, also in the middle of a run or while it cools
 // down: the mobs it made stay, and an ominous spawner stays ominous.
 func (t *TrialSpawner) SetEntity(r *world.Region, pos cube.Pos, typ string) {
-	for _, c := range []*spawner.Config{&t.normal, &t.ominous} {
-		// The config is the spawner's own now, no longer the one it was named by.
-		c.Name, c.Mobs = "", []spawner.Mob{{Type: typ, Weight: spawner.MobWeight}}
-	}
-	t.clearRun()
-	t.cooldownEnd, t.selectedLoot, t.spawnData = 0, "", nil
+	t.rules.SetMob(typ)
 	r.SendBlockEntity(pos)
 	if block, known := r.Block(pos, 0); known {
 		_, ominous := t.trialBlock(block)
-		t.setBlock(r, pos, block, trialInactive, ominous)
+		t.setBlock(r, pos, block, spawner.Inactive, ominous)
 	}
-}
-
-// clearRun forgets the run: counters, players, tracked mobs and the next spawn time. True
-// when there was anything to forget.
-func (t *TrialSpawner) clearRun() bool {
-	changed := t.totalSpawned != 0 || t.nextSpawn != 0 || len(t.registered) != 0 || len(t.tracked) != 0
-	t.totalSpawned, t.nextSpawn = 0, 0
-	t.registered, t.tracked = t.registered[:0], t.tracked[:0]
-	return changed
 }
 
 // tickTracked drops the tracked mobs that are gone, dead or too far.
 func (t *TrialSpawner) tickTracked(r *world.Region, pos cube.Pos) {
-	if len(t.tracked) == 0 {
+	if len(t.rules.Mobs()) == 0 {
 		return
 	}
 	corner := blockVec(pos)
 	sc := t.s.scratch()
 	defer sc.done()
-	sc.list = r.AppendEntitiesIn(sc.list, corner[0]-trialTrackRange, corner[2]-trialTrackRange, corner[0]+trialTrackRange, corner[2]+trialTrackRange)
-	kept := t.tracked[:0]
-	for _, id := range t.tracked {
-		for _, e := range sc.list {
-			if e.UniqueID() != id {
-				continue
-			}
-			if o, ok := e.Owner().(*Mob); (!ok || !o.gone && !o.m.Dead()) && e.Position().Sub(corner).LenSqr() <= trialTrackRange*trialTrackRange {
-				kept = append(kept, id)
-			}
-			break
-		}
-	}
-	if len(kept) != len(t.tracked) {
-		t.tracked = kept
+	sc.list = r.AppendEntitiesIn(sc.list, corner[0]-spawner.TrackRange, corner[2]-spawner.TrackRange, corner[0]+spawner.TrackRange, corner[2]+spawner.TrackRange)
+	list := sc.list
+	if t.rules.KeepMobs(func(id int64) bool { return trialMobCounts(list, id, corner) }) {
 		r.SaveBlockEntity(pos)
 	}
+}
+
+// trialMobCounts reports the entity id among list still counts for the run of the spawner whose corner
+// is at corner: there, alive and not too far.
+func trialMobCounts(list []*world.Entity, id int64, corner mgl32.Vec3) bool {
+	for _, e := range list {
+		if e.UniqueID() == id {
+			o, ok := e.Owner().(*Mob)
+			return (!ok || !o.gone && !o.m.Dead()) && e.Position().Sub(corner).LenSqr() <= spawner.TrackRange*spawner.TrackRange
+		}
+	}
+	return false
 }
 
 // scan is the player scan: Bad Omen becomes Trial Omen, players are registered when
@@ -381,7 +193,7 @@ func (t *TrialSpawner) tickTracked(r *world.Region, pos cube.Pos) {
 // when it turned ominous.
 func (t *TrialSpawner) scan(r *world.Region, pos cube.Pos, now int64, register, ominous bool) bool {
 	corner := blockVec(pos)
-	limit := float32(t.requiredRange) * float32(t.requiredRange)
+	limit := float32(t.rules.Range()) * float32(t.rules.Range())
 	sc := t.s.scratch()
 	defer sc.done()
 	sc.list = r.AppendPlayers(sc.list)
@@ -393,7 +205,7 @@ func (t *TrialSpawner) scan(r *world.Region, pos cube.Pos, now int64, register, 
 		}
 		if amp, ok := p.Effect(EffectBadOmen); ok {
 			p.RemoveEffect(EffectBadOmen)
-			p.AddEffect(EffectTrialOmen, 0, trialOmenTicks*(amp+1))
+			p.AddEffect(EffectTrialOmen, 0, spawner.OmenTicks(amp))
 		}
 		if _, ok := p.Effect(EffectTrialOmen); ok {
 			omen = true
@@ -410,26 +222,24 @@ func (t *TrialSpawner) scan(r *world.Region, pos cube.Pos, now int64, register, 
 	if !register {
 		return turned
 	}
-	needSight := len(t.registered) == 0
-	added := false
+	needSight := len(t.rules.Players()) == 0
+	t.met = t.met[:0]
 	for _, e := range sc.list {
 		p, ok := t.scanned(e, corner, limit)
-		if !ok || t.isRegistered(e.UniqueID()) {
+		if !ok || t.rules.Registered(e.UniqueID()) {
 			continue
 		}
-		if needSight && !t.s.trialSees(r, pos, p.EyePosition(), float32(t.requiredRange)) {
+		if needSight && !t.s.trialSees(r, pos, p.EyePosition(), float32(t.rules.Range())) {
 			continue
 		}
-		t.registered = append(t.registered, e.UniqueID())
-		added = true
+		t.met = append(t.met, e.UniqueID())
 	}
-	if added {
+	if t.rules.Register(now, t.met...) {
 		event := int32(packet.LevelEventParticlesTrialSpawnerDetection)
 		if ominous {
 			event = packet.LevelEventParticlesTrialSpawnerDetectionCharged
 		}
-		levelEvent(r, pos, corner, event, int32(len(t.registered))) //nolint:gosec // a handful of players
-		t.nextSpawn = max(t.nextSpawn, now+trialFirstSpawnDelay)
+		levelEvent(r, pos, corner, event, int32(len(t.rules.Players()))) //nolint:gosec // a handful of players
 		r.SaveBlockEntity(pos)
 	}
 	return turned
@@ -445,16 +255,6 @@ func (t *TrialSpawner) scanned(e *world.Entity, corner mgl32.Vec3, limit float32
 	return p, e.Position().Sub(corner).LenSqr() <= limit
 }
 
-// isRegistered reports a player in the run.
-func (t *TrialSpawner) isRegistered(id int64) bool {
-	for _, r := range t.registered {
-		if r == id {
-			return true
-		}
-	}
-	return false
-}
-
 // becomeOminous turns the spawner ominous: its mobs vanish, and the run restarts on the
 // ominous config.
 func (t *TrialSpawner) becomeOminous(r *world.Region, pos cube.Pos, now int64) {
@@ -465,13 +265,13 @@ func (t *TrialSpawner) becomeOminous(r *world.Region, pos cube.Pos, now int64) {
 	state, _ := t.trialBlock(block)
 	t.setBlock(r, pos, block, state, true)
 	levelEvent(r, pos, blockVec(pos), packet.LevelEventParticlesTrialSpawnerBecomeCharged, 0)
-	if len(t.tracked) > 0 {
+	if len(t.rules.Mobs()) > 0 {
 		corner := blockVec(pos)
 		sc := t.s.scratch()
-		sc.list = r.AppendEntitiesIn(sc.list, corner[0]-trialTrackRange, corner[2]-trialTrackRange, corner[0]+trialTrackRange, corner[2]+trialTrackRange)
+		sc.list = r.AppendEntitiesIn(sc.list, corner[0]-spawner.TrackRange, corner[2]-spawner.TrackRange, corner[0]+spawner.TrackRange, corner[2]+spawner.TrackRange)
 		for _, e := range sc.list {
 			o, ok := e.Owner().(*Mob)
-			if !ok || o.gone || !t.isTracked(e.UniqueID()) {
+			if !ok || o.gone || !t.rules.Tracked(e.UniqueID()) {
 				continue
 			}
 			at := e.Position()
@@ -481,38 +281,23 @@ func (t *TrialSpawner) becomeOminous(r *world.Region, pos cube.Pos, now int64) {
 		}
 		sc.done()
 	}
-	t.spawnData = nil
-	t.totalSpawned = 0
-	t.tracked = t.tracked[:0]
-	t.nextSpawn = now + int64(t.ominous.TicksBetween)
-	t.rollSpawnData(r, pos, &t.ominous)
+	t.rules.TurnOminous(now)
+	t.rollSpawnData(r, pos, t.rules.Config(true))
 	r.SendBlockEntity(pos)
-}
-
-// isTracked reports a mob of the run.
-func (t *TrialSpawner) isTracked(id int64) bool {
-	for _, m := range t.tracked {
-		if m == id {
-			return true
-		}
-	}
-	return false
 }
 
 // tickActive is an active tick: the finish check, a spawn when one is due, and an ominous
 // run's item drops.
 func (t *TrialSpawner) tickActive(r *world.Region, pos cube.Pos, block uint32, now int64, cfg *spawner.Config, ominous bool) {
-	total, simultaneous := cfg.Limits(len(t.registered))
-	if t.totalSpawned >= total && len(t.tracked) == 0 {
+	if t.rules.Finished(now, cfg) {
 		playSound(r, pos, soundEvent{name: packet.SoundEventTrialSpawnerOpenShutter, pos: blockVec(pos), extra: -1}, nil)
-		t.cooldownEnd = now + int64(cfg.Cooldown)
-		t.setBlock(r, pos, block, trialWaitingEject, ominous)
+		t.setBlock(r, pos, block, spawner.WaitingEject, ominous)
 		return
 	}
-	if ominous && now%trialItemSpawnerInterval == 0 {
+	if ominous && spawner.ItemDue(now) {
 		t.dropOminousItem(r, pos, cfg)
 	}
-	if t.totalSpawned < total && int32(len(t.tracked)) < simultaneous && now >= t.nextSpawn { //nolint:gosec // a handful of mobs
+	if t.rules.SpawnDue(now, cfg) {
 		t.spawnMob(r, pos, now, cfg, ominous)
 	}
 }
@@ -520,17 +305,12 @@ func (t *TrialSpawner) tickActive(r *world.Region, pos cube.Pos, block uint32, n
 // spawnMob tries one spawn of the current mob; a spot that fails changes nothing, and the
 // spawner tries again next tick.
 func (t *TrialSpawner) spawnMob(r *world.Region, pos cube.Pos, now int64, cfg *spawner.Config, ominous bool) {
-	sd := t.spawnData
+	sd := t.rules.Next()
 	if sd == nil {
 		return
 	}
 	s := t.s
-	rng := float32(cfg.SpawnRange)
-	at := mgl32.Vec3{
-		float32(pos[0]) + rng*(rand.Float32()-rand.Float32()) + 0.5, //nolint:gosec // gameplay randomness
-		float32(pos[1] + rand.IntN(3) - 1),                          //nolint:gosec // gameplay randomness
-		float32(pos[2]) + rng*(rand.Float32()-rand.Float32()) + 0.5, //nolint:gosec // gameplay randomness
-	}
+	at := cfg.Spot(pos)
 	b := world.BlockAt(at)
 	id, ok := r.Block(b, 0)
 	if !ok {
@@ -539,23 +319,21 @@ func (t *TrialSpawner) spawnMob(r *world.Region, pos cube.Pos, now int64, cfg *s
 	if s.solidBlocking(id) {
 		return
 	}
-	if absInt(b[0]-pos[0])+absInt(b[1]-pos[1])+absInt(b[2]-pos[2]) > int(cfg.SpawnRange) {
+	if !cfg.InRange(pos, b) {
 		return
 	}
-	if !s.trialSees(r, pos, at, trialSightRange) {
+	if !s.trialSees(r, pos, at, spawner.SightRange) {
 		return
 	}
 	made, ok := t.makeActor(r, sd, at)
 	if !ok {
 		return
 	}
-	t.tracked = append(t.tracked, made)
 	data := int32(nbtnum.Bool(ominous))
 	levelEvent(r, b, at, packet.LevelEventParticlesTrialSpawnerSpawning, data)
 	playSound(r, b, soundEvent{name: packet.SoundEventTrialSpawnerSpawnMob, pos: at, extra: -1}, nil)
 	levelEvent(r, pos, blockVec(pos), packet.LevelEventParticlesTrialSpawnerSpawning, data)
-	t.totalSpawned++
-	t.nextSpawn = now + int64(cfg.TicksBetween)
+	t.rules.Spawned(made, now, cfg)
 	t.rollSpawnData(r, pos, cfg)
 }
 
@@ -594,12 +372,9 @@ func (t *TrialSpawner) makeActor(r *world.Region, sd *spawner.Mob, at mgl32.Vec3
 
 // rollSpawnData picks the next mob by weight from cfg and shows it. Mobs that all weigh nothing give none.
 func (t *TrialSpawner) rollSpawnData(r *world.Region, pos cube.Pos, cfg *spawner.Config) {
-	i := spawner.PickWeight(len(cfg.Mobs), func(i int) int32 { return cfg.Mobs[i].Weight })
-	if i < 0 || t.spawnData == &cfg.Mobs[i] {
-		return
+	if t.rules.Roll(cfg) {
+		r.SendBlockEntity(pos)
 	}
-	t.spawnData = &cfg.Mobs[i]
-	r.SendBlockEntity(pos)
 }
 
 // trialSees reports the spawner at pos seen from from, as BDS: from is at most reach from the
