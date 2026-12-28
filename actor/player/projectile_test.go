@@ -148,13 +148,12 @@ func TestStuckArrowSavesAsBDS(t *testing.T) {
 }
 
 // TestDragonFireballLeavesCloud checks a dragon fireball's hit leaves its definition's
-// harming cloud where it is, shrinking over two minutes and touching every second.
+// harming cloud where it is, keeping its size for two minutes and touching every second.
 func TestDragonFireballLeavesCloud(t *testing.T) {
 	t.Parallel()
 	p, d := machineWorld(t)
 	spec, _ := p.s.ProjectileSpec(entityname.DragonFireball)
-	if spec.Cloud == nil || spec.Cloud.Potion != 23 || !spec.Cloud.InstantDelay || spec.Cloud.Duration != 2400 ||
-		spec.Cloud.RadiusPerTick != -6.0/2400 {
+	if spec.Cloud == nil || spec.Cloud.Potion != 23 || !spec.Cloud.InstantDelay || spec.Cloud.Duration != 2400 {
 		t.Fatalf("cloud spec %+v", spec.Cloud)
 	}
 	var ball *Projectile
@@ -167,7 +166,7 @@ func TestDragonFireballLeavesCloud(t *testing.T) {
 		var buf [16]*world.Entity
 		for _, e := range r.AppendEntitiesIn(buf[:0], 0, 0, 16, 16) {
 			if c, ok := e.Owner().(*AreaEffectCloud); ok {
-				if c.potion != 23 || c.radius != 6 || c.reapplication != 20 || c.perTick != -6.0/2400 {
+				if c.potion != 23 || c.radius != 6 || c.reapplication != 20 || c.perTick != 0 {
 					t.Errorf("cloud potion %d radius %v delay %d per tick %v", c.potion, c.radius, c.reapplication, c.perTick)
 				}
 				return

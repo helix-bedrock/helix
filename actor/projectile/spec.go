@@ -145,14 +145,11 @@ type HitEffect struct {
 // CloudSpec is a definition's spawn_aoe_cloud on hit subcomponent.
 type CloudSpec struct {
 	// Duration is in ticks; Radius is where it starts, RadiusOnUse what each player it
-	// touches takes from it.
+	// touches takes from it and it changes back by over its life.
 	Duration            int32
 	Radius, RadiusOnUse float32
 	// ReapplicationDelay is how many ticks before it touches a player again.
 	ReapplicationDelay int32
-	// RadiusPerTick is what its radius changes by each tick of its life: the subcomponent
-	// shrinks it to nothing over its duration. 0 takes the on use amount over its life.
-	RadiusPerTick float32
 	// Particle is the particle it shows, AffectOwner whether it touches who threw it.
 	Particle    int32
 	AffectOwner bool

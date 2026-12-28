@@ -296,9 +296,6 @@ func Parse(id, group string, data []byte) (Spec, error) {
 			ReapplicationDelay: a.Reapply, Particle: CloudParticle(a.Particle), AffectOwner: true,
 			Potion: cloudNoPotion, InstantDelay: id == entityname.DragonFireball,
 		}
-		if cs.Duration > 0 {
-			cs.RadiusPerTick = -cs.Radius / float32(cs.Duration)
-		}
 		if a.Potion != nil {
 			cs.Potion = *a.Potion
 		}

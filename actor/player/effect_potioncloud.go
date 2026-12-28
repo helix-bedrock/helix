@@ -2,7 +2,6 @@ package player
 
 import (
 	"maps"
-	"math"
 
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/entity/behavior"
@@ -105,12 +104,7 @@ func (t *Projectile) spawnCloud(r *world.Region, at mgl32.Vec3) {
 	}
 	// BDS spawns the cloud at the centre of the block the potion hit in (captured from BDS
 	// 1.26.60: a splash at (-55.94, 118.0, -255.1) left its cloud at (-55.5, 118.5, -255.5)).
-	centre := mgl32.Vec3{
-		float32(math.Floor(float64(at[0]))) + 0.5,
-		float32(math.Floor(float64(at[1]))) + 0.5,
-		float32(math.Floor(float64(at[2]))) + 0.5,
-	}
-	c := t.s.SpawnCloud(r, centre, t.potion, *t.spec.Cloud, t.owner)
+	c := t.s.SpawnCloud(r, blockCenter(world.BlockAt(at)), t.potion, *t.spec.Cloud, t.owner)
 	t.splashShow(r, at, c.colour, false)
 }
 
@@ -129,7 +123,7 @@ func (t *Projectile) effectCloud(r *world.Region, e *world.Entity) {
 		owner = t.shooter.entity.UniqueID()
 	}
 	at := e.Position()
-	c := t.s.spawnCloudOwned(r, at, spec.Potion, *spec, owner)
+	c := t.s.spawnCloudOwned(r, blockCenter(world.BlockAt(at)), spec.Potion, *spec, owner)
 	t.splashShow(r, at, c.colour, false)
 }
 
@@ -160,10 +154,7 @@ func (s *Host) spawnCloudOwned(w world.Place, pos mgl32.Vec3, potion int16, spec
 			c.reapplication = 0
 		}
 	}
-	// A projectile's cloud shrinks to nothing over its life; others keep the old setup.
-	if spec.RadiusPerTick != 0 {
-		c.perTick = spec.RadiusPerTick
-	} else if c.duration > 0 {
+	if c.duration > 0 {
 		c.perTick = -c.radiusOnUse / float32(c.duration)
 	}
 	// Set before the entity goes live: its region may tick it before Add returns.
@@ -179,8 +170,8 @@ func (c *AreaEffectCloud) config(uid int64, rid uint64, pos mgl32.Vec3) world.En
 	}
 }
 
-// cloudFlags are the actor flags BDS sends a cloud with: has collision and fire immune.
-const cloudFlags = int64(1)<<protocol.EntityDataFlagHasCollision | int64(1)<<protocol.EntityDataFlagFireImmune
+// cloudFlags are the actor flags BDS sends a cloud with: has gravity and fire immune.
+const cloudFlags = int64(1)<<protocol.EntityDataFlagHasGravity | int64(1)<<protocol.EntityDataFlagFireImmune
 
 // metadata is its actor data, as BDS sends it: every actor's defaults, then its own.
 func (c *AreaEffectCloud) metadata() protocol.EntityMetadata {
