@@ -11,13 +11,6 @@ import (
 const (
 	// hurtTicks is how long a hurt lasts: only what is above it hurts until then.
 	hurtTicks = 10
-	// Armour: what toughness is worth, the shares it gives, and its limit.
-	toughnessShare  = 0.25
-	toughnessBase   = 2
-	armorPerPoint   = 25
-	armorMinShare   = 0.2
-	armorFullPoints = 20
-	armorMaxShare   = 0.8
 	// helmetFalling is what a helmet leaves of damage from a falling block.
 	helmetFalling = 0.75
 	// Armour enchantments: counted until maxProtectionCount, used up to

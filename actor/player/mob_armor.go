@@ -40,9 +40,10 @@ func (m *Mob) AfterArmor(_ *mob.Mob, v float32, cause int, by behavior.ID) (left
 	return m.absorb(m.effectResist(v, c), c)
 }
 
-// An evoker's own armour points, and the most worn armour adds to a mob's own points.
+// The armour points zombies and evokers have of their own, and the most worn armour adds to such
+// points.
 const (
-	evokerArmor = 2
+	bareArmor   = 2
 	ownArmorCap = 18
 )
 
@@ -52,31 +53,23 @@ func (m *Mob) armourShare(v float32, c DamageCause) float32 {
 	if !a[mob.EquipHead].Empty() && c >= 0 && c < causeFallingLimit && causesFallingHit>>c&1 != 0 {
 		v *= helmetFalling
 	}
-	var armor, tough float32
+	var points, tough float32
 	for _, slot := range mobArmourSlots {
 		if s := a[slot]; !s.Empty() {
 			if p, ok := m.s.game.combat.armor[s.Name]; ok {
-				armor += float32(p.Protection)
+				points += float32(p.Protection)
 				tough += float32(p.Toughness)
 			}
 		}
 	}
 	if own := m.class().ownArmor; own > 0 {
-		armor = min(armor, ownArmorCap) + own
+		points = min(points, ownArmorCap) + own
 	}
 	if a, ok := m.m.ShulkerArmor(); ok {
 		// A shulker's shell is its armour, whatever it wears.
-		armor, tough = a, 0
+		points, tough = a, 0
 	}
-	if armor <= 0 {
-		return v
-	}
-	x := armor - v/(tough*toughnessShare+toughnessBase)
-	share := float32(armorMaxShare)
-	if x <= armorFullPoints {
-		share = max(x, armor*armorMinShare) / armorPerPoint
-	}
-	return v * (1 - share)
+	return v * (1 - item.ArmorShare(points, tough, v, item.ArmorMaxShare))
 }
 
 // protectionShare takes the worn protection enchantments off v.

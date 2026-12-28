@@ -110,3 +110,29 @@ func (s *Shield) Flags() int64 {
 	}
 	return f
 }
+
+// What worn armour takes off a hit: what toughness is worth, the shares armour points give, and the
+// points from which the most is taken.
+const (
+	toughnessShare  = 0.25
+	toughnessBase   = 2
+	armorPerPoint   = 25
+	armorMinShare   = 0.2
+	armorFullPoints = 20
+	// ArmorMaxShare is the most armour takes off a hit.
+	ArmorMaxShare = 0.8
+)
+
+// ArmorShare is the share of damage that armour of points and toughness takes away, at most most past
+// the full points.
+func ArmorShare(points, toughness, damage, most float32) float32 {
+	if points <= 0 {
+		return 0
+	}
+	// The hit wears the points down before they count.
+	x := points - damage/(toughness*toughnessShare+toughnessBase)
+	if x > armorFullPoints {
+		return most
+	}
+	return max(x, points*armorMinShare) / armorPerPoint
+}

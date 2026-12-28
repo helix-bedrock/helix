@@ -78,8 +78,9 @@ func TestMeleeEnchantments(t *testing.T) {
 	w.Freeze()
 	sword := player.ItemStack{Name: itemname.IronSword, Count: 1}
 	// An iron sword does 7. Melee enchantments add their sum floored: Sharpness V 6.25 to 6,
-	// Smite V 12.5 to 12 on the undead only, Bane I 2.5 to 2 on arthropods only. A zombie's
-	// 2 armour points take a little off, and the health lost is whole.
+	// Smite V 12.5 to 12 on the undead only, Bane I 2.5 to 2 on arthropods only. A zombie
+	// burns in the sun, which has just taken 1: only what is above that counts, less what its own 2 armour
+	// points take.
 	for _, c := range []struct {
 		name, mob string
 		item      player.ItemStack
@@ -93,8 +94,8 @@ func TestMeleeEnchantments(t *testing.T) {
 		{"plain golem", entityname.IronGolem, sword, 7, 0, 0, 0, 0},
 		{"Sharpness V golem", entityname.IronGolem, sword.WithEnchant(player.EnchantSharpness, 5), 13, 0, 0, 0, 0},
 		{"Smite V golem", entityname.IronGolem, sword.WithEnchant(player.EnchantSmite, 5), 7, 0, 0, 0, 0},
-		{"plain zombie", entityname.Zombie, sword, 6, 0, 0, 0, 0.3},
-		{"Smite V zombie", entityname.Zombie, sword.WithEnchant(player.EnchantSmite, 5), 18, 0, 0, 0, 0.3},
+		{"plain zombie", entityname.Zombie, sword, 5.904, 0, 0, 0, 0.3},
+		{"Smite V zombie", entityname.Zombie, sword.WithEnchant(player.EnchantSmite, 5), 17.712, 0, 0, 0, 0.3},
 		// Slowness for 20 ticks plus under 10 a level; a tick has passed when it is read.
 		{"Bane I spider", entityname.Spider, sword.WithEnchant(player.EnchantBane, 1), 9, 0, 19, 29, 0.3},
 		// 4 seconds a level.
@@ -239,7 +240,7 @@ func TestThornsHurtsMob(t *testing.T) {
 		before := playertest.Mob(o).Brain.HealthValue()
 		// Thorns from level 11 always strikes, for level - 10: 2, less the 1 the sun has just taken and the zombie's armour.
 		hurt := w.HostIn.Systems().Hurt(p, 4, player.DamageSource{Cause: player.DamageEntityAttack, By: o, Mob: playertest.Mob(o).Brain.Type()})
-		if lost := before - playertest.Mob(o).Brain.HealthValue(); !hurt || lost < 1 {
+		if lost := before - playertest.Mob(o).Brain.HealthValue(); !hurt || lost < 0.9 {
 			t.Errorf("player hurt %v, zombie lost %v", hurt, lost)
 		}
 	})

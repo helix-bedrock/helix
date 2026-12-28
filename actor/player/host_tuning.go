@@ -5,6 +5,7 @@ import (
 	"sync"
 	"sync/atomic"
 
+	"github.com/helix-bedrock/helix/game/item"
 	"github.com/helix-bedrock/helix/server/plugin"
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/protocol"
@@ -195,7 +196,7 @@ var tuneSpecs = [tuneCount]tuneSpec{
 	TuneArmor:                {name: "armor"},
 	TuneToughness:            {name: "toughness"},
 	TuneProtection:           {name: "protection"},
-	TuneArmorMaxShare:        {"armor_max_share", armorMaxShare},
+	TuneArmorMaxShare:        {"armor_max_share", item.ArmorMaxShare},
 	TuneProtectionLimit:      {"protection_limit", protectionLimit},
 	TuneProtectionPoint:      {"protection_point", protectionPoint},
 	TuneFallFree:             {"fall_free", fallFree},

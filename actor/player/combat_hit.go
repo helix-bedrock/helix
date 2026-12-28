@@ -10,6 +10,7 @@ import (
 
 	"github.com/helix-bedrock/helix/actor/mob"
 	"github.com/helix-bedrock/helix/game/gameevent"
+	"github.com/helix-bedrock/helix/game/item"
 )
 
 // A Hit is one hurt of a player as the engine works it out, from any source: a melee
@@ -263,12 +264,10 @@ func (h *Hit) reduce(v float32) float32 {
 	return v
 }
 
-// afterArmor is BDS's armour share: x = armour - dmg/(tough*0.25+2), the
-// share max(v, armour*0.2)/25 up to 20 points, else the tuned maximum; the attacker's
-// Breach then changes the share.
-func (h *Hit) afterArmor(v float32, armor *Part) float32 {
+// afterArmor takes the armour's share off v; the attacker's Breach changes the share.
+func (h *Hit) afterArmor(v float32, worn *Part) float32 {
 	t := h.Target
-	a := max(armor.Value*armor.Scale, 0)
+	a := max(worn.Value*worn.Scale, 0)
 	var tough float32
 	for i := range h.Reductions {
 		if p := &h.Reductions[i]; p.Kind == PartToughness {
@@ -276,12 +275,7 @@ func (h *Hit) afterArmor(v float32, armor *Part) float32 {
 		}
 	}
 	tough = max(tough, 0)
-	// BDS adds the health change, which is negative: armour less the damage term.
-	x := a - v/(tough*toughnessShare+toughnessBase)
-	share := t.Tuning(TuneArmorMaxShare)
-	if x <= armorFullPoints {
-		share = max(x, a*armorMinShare) / armorPerPoint
-	}
+	share := item.ArmorShare(a, tough, v, t.Tuning(TuneArmorMaxShare))
 	if at := h.Source.Attacker; at != nil {
 		for i := range h.Reductions {
 			p := &h.Reductions[i]
