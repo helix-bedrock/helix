@@ -347,8 +347,8 @@ func (p *Player) attackMob(o *Mob) {
 }
 
 // HurtOther implements mob.HurtHooks (area_attack): an entity attack from the mob hits as its
-// melee does, knockback included, as BDS's hurt with the mob as the source; any other cause
-// only hurts.
+// melee does, knockback and the attack sound of a hit that hurt included, as BDS's hurt with the
+// mob as the source; any other cause only hurts.
 func (m *Mob) HurtOther(_ *mob.Mob, target, by behavior.ID, cause int, amount float32) {
 	r := m.entity.Region()
 	if r == nil {
@@ -361,7 +361,9 @@ func (m *Mob) HurtOther(_ *mob.Mob, target, by behavior.ID, cause int, amount fl
 			return
 		}
 		if fromSelf && DamageCause(cause) == DamageEntityAttack {
-			m.hitMob(r, o, amount, true)
+			if m.hitMob(r, o, amount, true) {
+				m.soundNamed(packet.SoundEventAttack, m.m.BodyCentre())
+			}
 			return
 		}
 		o.hurtBy(amount, by, DamageCause(cause))
@@ -370,7 +372,9 @@ func (m *Mob) HurtOther(_ *mob.Mob, target, by behavior.ID, cause int, amount fl
 			return
 		}
 		if fromSelf && DamageCause(cause) == DamageEntityAttack {
-			m.hitPlayer(r, o, amount, true)
+			if m.hitPlayer(r, o, amount, true) {
+				m.soundNamed(packet.SoundEventAttack, m.m.BodyCentre())
+			}
 			return
 		}
 		src := DamageSource{Cause: DamageCause(cause)}
