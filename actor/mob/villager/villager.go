@@ -7,6 +7,7 @@
 package villager
 
 import (
+	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/entity/state"
 	"github.com/helix-bedrock/helix-data/entityname"
@@ -118,9 +119,16 @@ func Cures(typ string) bool {
 	return typ == entityname.ZombieVillager || typ == entityname.ZombieVillagerV2
 }
 
-// NearCure reports whether a mob at p is level enough with a cure at the height y to get the nearby
-// discount.
-func NearCure(y, p float32) bool { return p >= y-CureNearby && p <= y+CureNearby }
+// NearCure reports whether a mob at p is near enough to a cure at the place to get the nearby discount:
+// no further off than CureNearby on each axis.
+func NearCure(cure, p mgl32.Vec3) bool {
+	for i, c := range cure {
+		if p[i] < c-CureNearby || p[i] > c+CureNearby {
+			return false
+		}
+	}
+	return true
+}
 
 // Cured is what the discounts are once their villager is cured: more by the table's cured discount.
 func (d Discounts) Cured(cfg *state.EconomyTradeTableConfig) Discounts {

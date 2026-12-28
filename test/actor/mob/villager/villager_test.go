@@ -3,6 +3,7 @@ package villager_test
 import (
 	"testing"
 
+	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/entity/state"
 	"github.com/helix-bedrock/helix-data/entityname"
@@ -45,8 +46,17 @@ func TestNearby(t *testing.T) {
 	if d, until := villager.NearbyLegacy(-190, cfg, 100); d != -200 || until != 24100 {
 		t.Errorf("legacy discount %d until %d, want -200 until 24100", d, until)
 	}
-	if !villager.NearCure(64, 80) || villager.NearCure(64, 80.5) || !villager.NearCure(64, 48) {
-		t.Error("a cure reaches another height than 16 blocks")
+	cure := mgl32.Vec3{0.5, 64, 0.5}
+	for _, c := range []struct {
+		at   mgl32.Vec3
+		near bool
+	}{
+		{mgl32.Vec3{16.5, 64, -15.5}, true}, {mgl32.Vec3{17.3, 64, 0.5}, false}, {mgl32.Vec3{0.5, 64, -16.5}, false},
+		{mgl32.Vec3{0.5, 80, 0.5}, true}, {mgl32.Vec3{0.5, 80.5, 0.5}, false}, {mgl32.Vec3{0.5, 48, 0.5}, true},
+	} {
+		if got := villager.NearCure(cure, c.at); got != c.near {
+			t.Errorf("a villager at %v near a cure at %v: %v, want %v", c.at, cure, got, c.near)
+		}
 	}
 	if !villager.Cures(entityname.ZombieVillager) || !villager.Cures(entityname.ZombieVillagerV2) || villager.Cures(entityname.Zombie) {
 		t.Error("only a zombie villager is cured")

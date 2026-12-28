@@ -113,7 +113,7 @@ func (o *Mob) cureDiscounts() {
 		if !ok || v.gone || v.m.Type() != entityname.VillagerV2 {
 			continue
 		}
-		if !villager.NearCure(at[1], e.Position()[1]) {
+		if !villager.NearCure(at, e.Position()) {
 			continue
 		}
 		if cfg := v.m.TradeTable(); cfg != nil {
