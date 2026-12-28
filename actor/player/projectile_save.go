@@ -113,7 +113,7 @@ func (s *Host) loadProjectile(r *world.Region, at mcdb.ChunkPos, saved chunk.Ent
 	if !ok {
 		return false
 	}
-	t := &Projectile{s: s, spec: spec, saved: saved.Data, slot: tridentNoSlot, global: savedGlobal(saved.Data)}
+	t := &Projectile{s: s, spec: spec, saved: saved.Data, slot: tridentNoSlot, global: savedGlobal(saved.Data), settle: true}
 	if v, isList := floats(saved.Data[nbtkey.Motion]); isList && len(v) == 3 {
 		t.vel = mgl32.Vec3{v[0], v[1], v[2]}
 	}

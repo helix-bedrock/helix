@@ -195,16 +195,20 @@ func TestLoadedPearlMovesNobody(t *testing.T) {
 func TestReturningTridentHangsAfterLoad(t *testing.T) {
 	t.Parallel()
 	p, d := ownerWorld(t)
+	wall := cube.Pos{8, 90, 14}
+	face := mgl32.Vec3{float32(wall[0]) + 0.5, float32(wall[1]) + 0.5, float32(wall[2])}
+	var shot *Projectile
 	onRegion(d, func(r *world.Region) {
-		wall := cube.Pos{8, 90, 14}
 		stone, _ := p.s.reg.Blocks.Block(blockname.Stone)
 		r.SetBlock(wall, 0, stone)
 		spec, _ := p.s.projectileSpec(entityname.ThrownTrident, "")
-		face := mgl32.Vec3{float32(wall[0]) + 0.5, float32(wall[1]) + 0.5, float32(wall[2])}
-		shot := p.s.SpawnProjectile(r.Dimension(), spec, face, mgl32.Vec3{0, 0, 1}, spec.Power, p)
+		// Out in the air on its way back, away from the wall, as BDS saved it.
+		shot = p.s.SpawnProjectile(r.Dimension(), spec, face.Sub(mgl32.Vec3{0, 0, 3}), mgl32.Vec3{0, 0, 1}, spec.Power, p)
 		shot.carryTrident(ItemStack{Name: itemname.Trident, Count: 1, Tag: map[string]any{"ench": []any{map[string]any{"id": item.EnchantLoyalty, "lvl": int16(3)}}}})
+	})
+	onRegion(d, func(r *world.Region) {
 		shot.lie(wall, face)
-		shot.entity.Apply(world.Movement{Pos: face, Rot: shot.rot, OnGround: true, Tick: shot.entity.Tick()})
+		shot.entity.Apply(world.Movement{Pos: shot.entity.Position(), Rot: shot.rot, OnGround: true, Tick: shot.entity.Tick()})
 		shot.stuckTicks = tridentReturnAfter
 		for range tridentReturnAfter {
 			if !shot.tridentReturns(r, shot.entity) {
@@ -233,4 +237,55 @@ func TestReturningTridentHangsAfterLoad(t *testing.T) {
 			t.Errorf("gone %v at %v, want it hanging at %v", back.gone, back.entity.Position(), at)
 		}
 	})
+}
+
+// TestLoadedArrowSettles is as measured on BDS 1.26.70: an arrow read from a save is pushed
+// out of the blocks its box is in on its first tick. Half in the side of a wall it moves
+// 0.125 out and stays stuck; across the line between two blocks of that wall, or in a
+// ceiling, the push is up or down, which takes it off the ground: it falls to the floor.
+func TestLoadedArrowSettles(t *testing.T) {
+	t.Parallel()
+	const floorY, wallZ, ceilingY = 100, 12, 104
+	for _, c := range []struct {
+		name   string
+		pos    mgl32.Vec3
+		at     cube.Pos
+		wantY  float32
+		wantZ  float32
+		staysY bool
+	}{
+		{"side", mgl32.Vec3{3.5, 102.1459, wallZ}, cube.Pos{3, 102, wallZ}, 102.1459, wallZ - 0.125, true},
+		{"across", mgl32.Vec3{3.5, 101.9058, wallZ}, cube.Pos{3, 101, wallZ}, floorY + 1, wallZ - 0.125, false},
+		{"ceiling", mgl32.Vec3{5.5, ceilingY, 9.5}, cube.Pos{5, ceilingY, 9}, floorY + 1, 9.5, false},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			p, d := ownerWorld(t)
+			onRegion(d, func(r *world.Region) {
+				stone, _ := p.s.reg.Blocks.Block(blockname.Stone)
+				for x := 2; x <= 6; x++ {
+					for z := 8; z <= wallZ; z++ {
+						r.SetBlock(cube.Pos{x, floorY, z}, 0, stone)
+					}
+					for y := floorY + 1; y < ceilingY; y++ {
+						r.SetBlock(cube.Pos{x, y, wallZ}, 0, stone)
+					}
+				}
+				r.SetBlock(cube.Pos{5, ceilingY, 9}, 0, stone)
+				spec, _ := p.s.projectileSpec(nameArrow, "")
+				shot := p.s.newProjectile(spec, c.pos, mgl32.Vec3{0, 0, 1}, 0, nil)
+				shot.add(d)
+				shot.lie(c.at, c.pos)
+				shot.entity.Apply(world.Movement{Pos: c.pos, Rot: shot.rot, OnGround: true, Tick: shot.entity.Tick()})
+				back := reloaded(t, r, shot, c.at)
+				for range 40 {
+					back.tick(back.entity)
+				}
+				got := back.entity.Position()
+				if back.gone || got[1] != c.wantY || got[2] != c.wantZ || !back.stuck {
+					t.Errorf("gone %v stuck %v at %v, want stuck at y %v z %v", back.gone, back.stuck, got, c.wantY, c.wantZ)
+				}
+			})
+		})
+	}
 }

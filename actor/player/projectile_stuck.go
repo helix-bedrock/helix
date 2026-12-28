@@ -129,6 +129,12 @@ func (t *Projectile) pistonPush(r *world.Region, e *world.Entity, by, throw mgl3
 	if by, stops = t.slow.Take(by); stops {
 		t.vel = mgl32.Vec3{}
 	}
+	t.moveBy(r, e, by)
+}
+
+// moveBy is BDS's generic actor move by by, which pushes its box out of the blocks it is in
+// (shape.Push) and may take it off the ground or set it on.
+func (t *Projectile) moveBy(r *world.Region, e *world.Entity, by mgl32.Vec3) {
 	moved, ground, ok := t.s.clipBoxMoveGround(r, e, by, t.stuck)
 	switch {
 	case t.stuck && !ground:

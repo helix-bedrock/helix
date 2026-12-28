@@ -156,6 +156,8 @@ type Projectile struct {
 	// place: the block at the world origin and its corner (see heldBy).
 	stuckPoint mgl32.Vec3
 	pointKnown bool
+	// settle is set for one read from a save until its first tick (see tick).
+	settle bool
 	// depen is its depenetration state, which a piston's push uses: the one-way blocks it
 	// was found inside keep it from being pushed out of blocks (helix-bedrock/helix#70).
 	depen physics.Depenetration
@@ -343,6 +345,13 @@ func (t *Projectile) tick(e *world.Entity) {
 	}
 	if t.s.checkVoid(e); t.gone {
 		return
+	}
+	if t.settle {
+		// Measured on BDS 1.26.70: one read from a save moves by nothing on its first tick,
+		// which pushes its box out of the blocks it is in (never live). A push up or down, as
+		// out of a ceiling or across two blocks of a wall, takes a stuck one off the ground.
+		t.settle = false
+		t.moveBy(r, e, mgl32.Vec3{})
 	}
 	if !t.stuck {
 		// Only an actor that moves leaves the one-way blocks it was inside, as BDS: a stuck
