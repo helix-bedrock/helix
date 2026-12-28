@@ -170,6 +170,10 @@ type Mob struct {
 	dragonBar *mobBossBar
 	// witherNew is set on a wither that just appeared until its first tick starts it.
 	witherNew bool
+	// seen is set once its first tick ran, from when players see it; early are the sounds it made
+	// before that, as its first event does, which play then.
+	seen  bool
+	early []*packet.LevelSoundEvent
 	// struckBy is the projectile whose hit is being run on the mob, "" outside one.
 	struckBy string
 	// party is the players who hurt the boss (wither, ender dragon), told of its death. Nil on
@@ -422,6 +426,7 @@ func (m *Mob) apply(e *world.Entity) {
 		m.remove(e)
 		return
 	}
+	m.playEarly(e)
 	m.m.Apply()
 	m.elderCurse(e.Region())
 	m.ears.tick(m, e.Region())
@@ -554,12 +559,31 @@ func (m *Mob) Sound(_ *mob.Mob, name string, at behavior.Vec3) {
 	m.soundNamed(name, at)
 }
 
-// soundNamed plays the level sound event of the name.
+// soundNamed plays the level sound event of the name; before players see the mob, it waits until
+// they do.
 func (m *Mob) soundNamed(name string, at behavior.Vec3) {
-	if name == "" || m.entity == nil || m.entity.Region() == nil {
+	if name == "" {
 		return
 	}
-	m.entity.Send(soundEvent{name: name, pos: mglVec(at), extra: -1, entity: m.m.Type(), actor: m.entity.UniqueID(), baby: m.m.Baby()}.packet())
+	pk := soundEvent{name: name, pos: mglVec(at), extra: -1, entity: m.m.Type(), actor: int64(m.m.ID()), baby: m.m.Baby()}.packet()
+	switch {
+	case !m.seen:
+		m.early = append(m.early, pk)
+	case m.entity.Region() != nil:
+		m.entity.Send(pk)
+	}
+}
+
+// playEarly plays the sounds the mob made before players saw it. Runs: Apply.
+func (m *Mob) playEarly(e *world.Entity) {
+	if m.seen {
+		return
+	}
+	m.seen = true
+	for _, pk := range m.early {
+		e.Send(pk)
+	}
+	m.early = nil
 }
 
 // Splash implements mob.SplashHooks: the mob's splash as it gets into water, to those who
