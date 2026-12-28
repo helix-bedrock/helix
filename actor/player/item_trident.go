@@ -187,7 +187,8 @@ func (t *Projectile) tridentReturns(r *world.Region, e *world.Entity) bool {
 
 // returnStep is one tick of flying back to the owner, through blocks. The owner picks it
 // up on touching it where it was when the tick began, so it goes the tick after it reached
-// them, as on BDS 1.26.70.
+// them, as on BDS 1.26.70. The flight back keeps the on-ground flag it had when it began:
+// a trident that landed stays on the ground until it is picked up.
 func (t *Projectile) returnStep(r *world.Region, e *world.Entity, o *Player, level float32) {
 	tr := t.trident
 	pos := e.Position()
@@ -209,7 +210,7 @@ func (t *Projectile) returnStep(r *world.Region, e *world.Entity, o *Player, lev
 	}
 	pos = pos.Add(t.vel)
 	t.turn()
-	e.Apply(world.Movement{Pos: pos, Rot: t.rot, Tick: e.Tick()})
+	e.Apply(world.Movement{Pos: pos, Rot: t.rot, OnGround: e.OnGround(), Tick: e.Tick()})
 }
 
 // saveTrident and loadTrident keep the thrown trident's item as BDS does.
