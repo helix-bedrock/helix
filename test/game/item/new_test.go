@@ -34,6 +34,12 @@ func TestNewItemOwnTag(t *testing.T) {
 	if crafted := item.NewStar(item.StarSmallBall, []byte{0}, nil, false, false); !star.StacksWith(crafted) {
 		t.Errorf("new star %v does not stack with a crafted black ball %v", star.Tag, crafted.Tag)
 	}
+	if sword := item.New(itemname.DiamondSword, 1, 0); sword.Damage() != 0 || sword.Tag[nbtkey.Damage] == nil {
+		t.Errorf("new sword tag %v, BDS {Damage: 0}", sword.Tag)
+	}
+	if worn := item.New(itemname.DiamondSword, 1, 5); worn.Damage() != 5 || worn.Meta != 0 {
+		t.Errorf("sword made with aux 5: damage %d aux %d", worn.Damage(), worn.Meta)
+	}
 	if item.New(itemname.Stick, 1, 0).Tag != nil {
 		t.Error("a stick got a tag")
 	}
@@ -51,10 +57,13 @@ func TestNewItemOwnTag(t *testing.T) {
 }
 
 // TestOldItemOwnTag checks what loading does to an item saved with no tag, as BDS: a banner gets its
-// Type and stacks with a new one, an old rocket stays without a tag and apart from new rockets.
+// Type, a sword its Damage, and a banner stacks with a new one, an old rocket stays without a tag and apart from new rockets.
 func TestOldItemOwnTag(t *testing.T) {
 	if old, made := item.FromNBT(saved(itemname.Banner)), item.New(itemname.Banner, 1, 0); !old.StacksWith(made) {
 		t.Errorf("old banner %v does not stack with a new one %v", old.Tag, made.Tag)
+	}
+	if sword := item.FromNBT(saved(itemname.DiamondSword)); sword.Tag[nbtkey.Damage] == nil {
+		t.Errorf("old sword got %v, BDS {Damage: 0}", sword.Tag)
 	}
 	old := item.FromNBT(saved(itemname.FireworkRocket))
 	if old.Tag != nil || old.StacksWith(item.New(itemname.FireworkRocket, 1, 0)) {

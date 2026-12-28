@@ -2,9 +2,11 @@ package item
 
 import (
 	"maps"
+	"slices"
 	"sync"
 
 	"github.com/helix-bedrock/helix-data/data"
+	"github.com/helix-bedrock/world/nbtkey"
 )
 
 // ownTags are the tags BDS gives items of their own. A server does not start without the
@@ -18,22 +20,44 @@ var ownTags = sync.OnceValue(func() *data.ItemTags {
 })
 
 // New is count items called name with the aux value meta, made as BDS makes a new item: with
-// the item's own tag, such as Flight 1 on a rocket. Every item made by name goes through it.
+// the item's own tag, such as Flight 1 on a rocket or a Damage of 0 on an item with durability.
+// Every item made by name goes through it. The wear of a tool given as its aux value moves to
+// its Damage, as WearFromAux does.
 func New(name string, count uint8, meta int16) Stack {
 	s := Stack{Name: name, Count: count, Meta: meta}
-	if tag, ok := ownTags().Made[name]; ok {
-		s.Tag = CloneTag(tag)
-	}
+	s.WearFromAux()
+	s.addOwnTag()
 	return s
 }
 
+// ownTag is the tag BDS gives a new item of name, nil for none: its entry in the table, or a
+// Damage of 0 for an item with durability.
+func ownTag(name string) map[string]any {
+	if tag, ok := ownTags().Made[name]; ok {
+		return tag
+	}
+	if savedDurability()[name].MaxDamage > 0 {
+		return newWear
+	}
+	return nil
+}
+
+// newWear is the tag of a new item with durability: no wear yet.
+var newWear = map[string]any{nbtkey.Damage: int32(0)}
+
 // addLoadedTag gives an item just read the parts of its own tag it lacks, for the items BDS
-// fixes up on load (a banner's Type). Other items keep what they were saved with: an old
-// rocket with no tag stays one, apart from new rockets.
+// fixes up on load: a banner's Type, the Damage of an item with durability. Other items keep
+// what they were saved with: an old rocket with no tag stays one, apart from new rockets.
 func (s *Stack) addLoadedTag() {
-	t := ownTags()
-	tag, ok := t.Made[s.Name]
-	if !ok || !loadedWithTag(t, s.Name) {
+	if loadedWithTag(s.Name) {
+		s.addOwnTag()
+	}
+}
+
+// addOwnTag gives the item the parts of its own tag it lacks, each a copy of its own.
+func (s *Stack) addOwnTag() {
+	tag := ownTag(s.Name)
+	if tag == nil {
 		return
 	}
 	out := maps.Clone(s.Tag)
@@ -42,20 +66,16 @@ func (s *Stack) addLoadedTag() {
 	}
 	for k, v := range tag {
 		if _, has := out[k]; !has {
-			out[k] = CloneTag(map[string]any{k: v})[k]
+			out[k] = cloneTagValue(v)
 		}
 	}
 	s.Tag = out
 }
 
-// loadedWithTag reports whether BDS gives the item its own tag when it is loaded.
-func loadedWithTag(t *data.ItemTags, name string) bool {
-	for _, n := range t.Loaded {
-		if n == name {
-			return true
-		}
-	}
-	return false
+// loadedWithTag reports whether BDS gives the item its own tag when it is loaded: items with
+// durability and those the table lists.
+func loadedWithTag(name string) bool {
+	return savedDurability()[name].MaxDamage > 0 || slices.Contains(ownTags().Loaded, name)
 }
 
 // CloneTag deep copies an item tag: nested compounds and lists are copied too, so a change

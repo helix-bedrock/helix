@@ -51,7 +51,7 @@ func holderItems() []ItemStack {
 	return []ItemStack{
 		{Name: itemname.WritableBook, Count: 1, Tag: page}, {Name: itemname.WrittenBook, Count: 5, Tag: map[string]any{item.BookTitleTag: "t", item.BookAuthorTag: "a", nbtkey.Pages: page[nbtkey.Pages]}},
 		{Name: itemname.EnchantedBook, Count: 1}, {Name: itemname.Book, Count: 9}, {Name: itemname.MusicDiscCat, Count: 1},
-		{Name: itemname.DiamondSword, Count: 1, Tag: map[string]any{nbtkey.Damage: int32(7)}}, {Name: itemname.DiamondHelmet, Count: 1}, {Name: itemname.IronShovel, Count: 1},
+		{Name: itemname.DiamondSword, Count: 1, Tag: map[string]any{nbtkey.Damage: int32(7)}}, item.New(itemname.DiamondHelmet, 1, 0), item.New(itemname.IronShovel, 1, 0),
 		{Name: itemname.Beef, Count: 20}, {Name: itemname.Emerald, Count: 33}, {Name: itemname.Bow, Count: 1, Tag: map[string]any{nbtkey.Damage: int32(3)}},
 	}
 }
