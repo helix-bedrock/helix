@@ -3,6 +3,8 @@ package player
 import (
 	"slices"
 
+	"github.com/helix-bedrock/helix/game/container"
+
 	"github.com/google/uuid"
 	"github.com/helix-bedrock/protocol"
 )
@@ -66,15 +68,8 @@ func vanillaCraftRepair(s *Host, grid []ItemStack) ItemStack {
 	if !ok {
 		return ItemStack{}
 	}
-	var result ItemStack
-	if rule := s.repairRuleFor(first.Name, second); rule != nil {
-		a, _ := s.componentRepair(first, rule, second)
-		b, _ := s.componentRepair(second, rule, first)
-		result = a
-		if a.Damage() > b.Damage() {
-			result = b
-		}
-	} else {
+	result, ok := container.RepairPair(s.stations(), first, second)
+	if !ok {
 		limit := s.maxDamage(first.Name)
 		damage := max(first.Damage()+second.Damage()-limit-limit/craftRepairShare, 0)
 		result = ItemStack{Name: first.Name, Count: 1}.WithDamage(damage)

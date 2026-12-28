@@ -7,6 +7,8 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/helix-bedrock/helix/game/container"
+
 	"github.com/go-gl/mathgl/mgl32"
 
 	"github.com/helix-bedrock/entity/definition"
@@ -77,7 +79,7 @@ func (s *stationsScene) fill(c *conserveScene) string {
 		a.Count, a.Source = it.Count, slotOf(p, containerCombined, byte(i)) //nolint:gosec // small
 		a.Destination = slotOf(p, protocol.ContainerTradeTwoIngredientOne, tradeSlotA)
 		if p.window.kind == ContainerAnvil {
-			a.Destination = slotOf(p, protocol.ContainerAnvilInput, anvilFirstSlot)
+			a.Destination = slotOf(p, protocol.ContainerAnvilInput, container.AnvilFirst)
 		}
 		c.request -= 2
 		handleItemStackRequest(p, &packet.ItemStackRequest{Requests: []protocol.ItemStackRequest{{RequestID: c.request, Actions: []protocol.StackRequestAction{a}}}})
@@ -98,7 +100,7 @@ func (s *stationsScene) craft(c *conserveScene) string {
 	switch p.window.kind {
 	case ContainerAnvil:
 		req.Actions = append(req.Actions, &protocol.CraftRecipeOptionalStackRequestAction{})
-		use.Count, use.Source = p.inventory.ui[anvilFirstSlot].Count, slotOf(p, protocol.ContainerAnvilInput, anvilFirstSlot)
+		use.Count, use.Source = p.inventory.ui[container.AnvilFirst].Count, slotOf(p, protocol.ContainerAnvilInput, container.AnvilFirst)
 	case ContainerTrade:
 		a := &protocol.CraftRecipeStackRequestAction{}
 		a.RecipeNetworkID, a.NumberOfCrafts = 7, byte(1+c.rng.IntN(3))
@@ -233,7 +235,7 @@ func TestStationsConserve(t *testing.T) {
 		protocol.ContainerLoomInput, protocol.ContainerLoomDye, protocol.ContainerLoomMaterial, protocol.ContainerCartographyInput, protocol.ContainerCartographyAdditional,
 		protocol.ContainerEnchantingInput, protocol.ContainerEnchantingMaterial, protocol.ContainerTradeTwoIngredientOne, protocol.ContainerTradeTwoIngredientTwo, protocol.ContainerCraftingInput,
 		protocol.ContainerStonecutterInput, protocol.ContainerBeaconPayment}
-	slots := []byte{anvilFirstSlot, anvilSecondSlot, grindstoneFirstSlot, grindstoneSecondSlot, 51, 52, 53, loomBannerSlot, loomDyeSlot, loomMaterialSlot,
+	slots := []byte{container.AnvilFirst, container.AnvilSecond, container.GrindstoneFirst, container.GrindstoneSecond, 51, 52, 53, loomBannerSlot, loomDyeSlot, loomMaterialSlot,
 		cartographyInputSlot, cartographyAdditionalSlot, enchantInputSlot, enchantLapisSlot, tradeSlotA, tradeSlotB, 35, stonecutterSlot, beaconPaymentSlot}
 	p.s.rules().DoTileDrops = false
 	did, crafts := map[string]int{}, 0

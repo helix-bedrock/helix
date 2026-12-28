@@ -15,10 +15,6 @@ const (
 	smithBaseSlot     = 51
 	smithAdditionSlot = 52
 	smithTemplateSlot = 53
-	// The tag BDS saves an armour trim in, and its two fields.
-	trimTag      = "Trim"
-	trimMaterial = "Material"
-	trimPattern  = "Pattern"
 )
 
 // SmithEvent fires once a smithing request has passed BDS's checks, before any item
@@ -61,7 +57,7 @@ func (p *Player) trimmed(template, base, addition ItemStack) (ItemStack, bool) {
 		return ItemStack{}, false
 	}
 	pattern, material := trims.Patterns[i].PatternID, trims.Materials[j].MaterialID
-	if old, ok := base.Tag[trimTag].(map[string]any); ok && old[trimMaterial] == material && old[trimPattern] == pattern {
+	if old, ok := base.Tag[item.TrimTag].(map[string]any); ok && old[item.TrimMaterial] == material && old[item.TrimPattern] == pattern {
 		return ItemStack{}, false
 	}
 	// One base is consumed, so one comes out however many the slot holds.
@@ -71,7 +67,7 @@ func (p *Player) trimmed(template, base, addition ItemStack) (ItemStack, bool) {
 	if result.Tag == nil {
 		result.Tag = map[string]any{}
 	}
-	result.Tag[trimTag] = map[string]any{trimMaterial: material, trimPattern: pattern}
+	result.Tag[item.TrimTag] = map[string]any{item.TrimMaterial: material, item.TrimPattern: pattern}
 	return result, true
 }
 

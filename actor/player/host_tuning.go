@@ -5,6 +5,8 @@ import (
 	"sync"
 	"sync/atomic"
 
+	"github.com/helix-bedrock/helix/game/container"
+
 	"github.com/helix-bedrock/helix/game/item"
 	"github.com/helix-bedrock/helix/server/plugin"
 	"github.com/helix-bedrock/helix/server/registry"
@@ -222,16 +224,16 @@ var tuneSpecs = [tuneCount]tuneSpec{
 	TuneShieldLift:           {"shield_lift", shieldLift},
 	TuneTotemHealth:          {"totem_health", totemHealth},
 	TuneEnchantMaxShelves:    {"enchant_max_shelves", enchantMaxShelves},
-	TuneAnvilTooExpensive:    {"anvil_too_expensive", anvilTooExpensive},
-	TuneAnvilNameLimit:       {"anvil_name_limit", anvilNameOnly},
-	TuneAnvilStackCost:       {"anvil_stack_cost", anvilStackCost},
-	TuneAnvilMergeBonus:      {"anvil_merge_bonus", anvilMergeBonus},
-	TuneAnvilRepairableBonus: {"anvil_repairable_bonus", anvilRepairableBonus},
-	TuneAnvilMaterialShare:   {"anvil_material_share", anvilMaterialShare},
-	TuneAnvilMergeCost:       {"anvil_merge_cost", anvilMergeCost},
-	TuneAnvilWearChance:      {"anvil_wear_chance", anvilWearChance},
-	TuneAnvilNameLength:      {"anvil_name_length", anvilNameLength},
-	TuneGrindstoneBonusShare: {"grindstone_bonus_share", grindstoneBonusShare},
+	TuneAnvilTooExpensive:    {"anvil_too_expensive", container.AnvilTooExpensive},
+	TuneAnvilNameLimit:       {"anvil_name_limit", container.AnvilNameOnly},
+	TuneAnvilStackCost:       {"anvil_stack_cost", container.AnvilStackCost},
+	TuneAnvilMergeBonus:      {"anvil_merge_bonus", container.AnvilMergeBonus},
+	TuneAnvilRepairableBonus: {"anvil_repairable_bonus", container.AnvilRepairableBonus},
+	TuneAnvilMaterialShare:   {"anvil_material_share", container.AnvilMaterialShare},
+	TuneAnvilMergeCost:       {"anvil_merge_cost", container.AnvilMergeCost},
+	TuneAnvilWearChance:      {"anvil_wear_chance", container.AnvilWearChance},
+	TuneAnvilNameLength:      {"anvil_name_length", container.AnvilNameLength},
+	TuneGrindstoneBonusShare: {"grindstone_bonus_share", container.GrindstoneBonusShare},
 	TuneGrindstoneXPScale:    {"grindstone_xp_scale", 1},
 }
 

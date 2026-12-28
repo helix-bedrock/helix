@@ -6,6 +6,8 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/helix-bedrock/helix/game/container"
+
 	"github.com/helix-bedrock/helix/game/worldmap"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
@@ -269,21 +271,21 @@ func (w *windowState) typedSlots() bool {
 }
 
 // holds reports whether the open window, or one just closed (uiKind), has a container's slot.
-func (w *windowState) holds(container, slot byte) bool {
+func (w *windowState) holds(containerID, slot byte) bool {
 	kind := w.uiKind()
-	switch container {
+	switch containerID {
 	case protocol.ContainerEnchantingInput:
 		return kind == ContainerEnchantingTable && slot == enchantInputSlot
 	case protocol.ContainerEnchantingMaterial:
 		return kind == ContainerEnchantingTable && slot == enchantLapisSlot
 	case protocol.ContainerAnvilInput:
-		return kind == ContainerAnvil && slot == anvilFirstSlot
+		return kind == ContainerAnvil && slot == container.AnvilFirst
 	case protocol.ContainerAnvilMaterial:
-		return kind == ContainerAnvil && slot == anvilSecondSlot
+		return kind == ContainerAnvil && slot == container.AnvilSecond
 	case protocol.ContainerGrindstoneInput:
-		return kind == ContainerGrindstone && slot == grindstoneFirstSlot
+		return kind == ContainerGrindstone && slot == container.GrindstoneFirst
 	case protocol.ContainerGrindstoneAdditional:
-		return kind == ContainerGrindstone && slot == grindstoneSecondSlot
+		return kind == ContainerGrindstone && slot == container.GrindstoneSecond
 	case protocol.ContainerLoomInput:
 		return kind == ContainerLoom && slot == loomBannerSlot
 	case protocol.ContainerLoomDye:

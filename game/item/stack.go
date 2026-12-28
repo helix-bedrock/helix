@@ -152,6 +152,16 @@ func (s Stack) Data() int32 {
 // WithDamage is s with its damage set.
 func (s Stack) WithDamage(damage int32) Stack { return s.WithTag(nbtkey.Damage, damage) }
 
+// Damageable reports whether s wears out: it has durability, maxDamage of it, and is not marked
+// unbreakable.
+func (s Stack) Damageable(maxDamage int32) bool {
+	if s.Empty() || maxDamage <= 0 {
+		return false
+	}
+	u, _ := s.Tag[nbtkey.Unbreakable].(uint8)
+	return u == 0
+}
+
 // RepairCost returns what anvils have added to the item's price.
 func (s Stack) RepairCost() int32 {
 	v, _ := s.Tag[nbtkey.RepairCost].(int32)
@@ -254,3 +264,13 @@ func Planter(block string) string {
 	}
 	return ""
 }
+
+// The tag an armour trim is saved in on the item, and its two fields.
+const (
+	// TrimTag is the compound of the trim; an item without it has none.
+	TrimTag = "Trim"
+	// TrimMaterial is the ID of the trim's material in it.
+	TrimMaterial = "Material"
+	// TrimPattern is the ID of the trim's pattern in it.
+	TrimPattern = "Pattern"
+)
