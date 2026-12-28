@@ -7,6 +7,7 @@ import (
 
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix/game/direction"
+	"github.com/helix-bedrock/helix/game/experience"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/login"
@@ -227,30 +228,14 @@ func (p *Player) SetAbsorption(v float32) { p.setAttributes(attrAbsorption, v) }
 // experience each level asks, at most math.MaxInt32: the levels past about 21,800 stand for
 // more than an int32 holds. Runs: the player's region.
 func (p *Player) TotalExperience() int32 {
-	level := p.Level()
-	var total int64
-	for l := range level {
-		total += int64(xpForLevel(l))
-	}
-	// Rounded: progress is a float32 share of the level, so 9 of 21 reads back as 8.99999.
-	total += int64(math.Round(float64(p.ExperienceProgress() * float32(xpForLevel(level)))))
-	return int32(min(total, math.MaxInt32))
+	return experience.Total(p.Level(), p.ExperienceProgress())
 }
 
 // SetTotalExperience sets the player's level and progress to stand for total experience
 // (at least 0). Runs: the player's region.
 func (p *Player) SetTotalExperience(total int32) {
-	total = max(total, 0)
-	var level int32
-	for total >= xpForLevel(level) && level < maxLevel {
-		total -= xpForLevel(level)
-		level++
-	}
-	p.SetLevel(level, float32(total)/float32(xpForLevel(level)))
+	p.SetLevel(experience.LevelOf(total))
 }
-
-// maxLevel is the most the level attribute holds.
-const maxLevel = 24791
 
 // client is what the player's client said at login, the zero value without a connection.
 func (p *Player) client() login.ClientData {

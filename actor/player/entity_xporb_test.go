@@ -6,6 +6,7 @@ import (
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/entityname"
+	"github.com/helix-bedrock/helix/game/experience"
 	"github.com/helix-bedrock/helix/game/loot"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
@@ -35,10 +36,10 @@ func TestOrbSeeks(t *testing.T) {
 		// Three blocks over the player's feet is out of the box, and right over its middle.
 		o := oneOrb(t, p, r, feet.Add(mgl32.Vec3{0, 3, 0}))
 		defer o.remove(o.entity)
-		wait := int32(o.entity.UniqueID()%xpOrbSeekSpread) + xpOrbSeekGrace //nolint:gosec // small
-		for o.ticks = 1; xpOrbClockStep*o.ticks-1 <= wait; o.ticks++ {
+		wait := int32(o.entity.UniqueID()%experience.SeekSpread) + experience.SeekGrace //nolint:gosec // small
+		for o.ticks = 1; experience.ClockStep*o.ticks-1 <= wait; o.ticks++ {
 			if o.follow(r, o.entity); o.target != nil {
-				t.Fatalf("the orb had a target at tick %d, its first look is after %d", o.ticks, wait/xpOrbClockStep)
+				t.Fatalf("the orb had a target at tick %d, its first look is after %d", o.ticks, wait/experience.ClockStep)
 			}
 		}
 		if p.gameMode = GameModeSpectator; o.nearestPlayer(r, o.entity.Position()) != nil {
@@ -50,7 +51,7 @@ func TestOrbSeeks(t *testing.T) {
 		if o.target != p {
 			t.Fatal("the orb did not find the player when it was time")
 		}
-		moved, want := o.entity.Position().Sub(before), p.bodyCenter().Sub(before).Mul(xpOrbSeekScale)
+		moved, want := o.entity.Position().Sub(before), p.bodyCenter().Sub(before).Mul(experience.PullScale)
 		if !moved.ApproxEqualThreshold(want, 1e-3) || o.body.vel != (mgl32.Vec3{}) {
 			t.Errorf("over the player the orb moved %v at speed %v, want %v and none", moved, o.body.vel, want)
 		}

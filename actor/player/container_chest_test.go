@@ -438,25 +438,6 @@ func TestBlockDropsEvent(t *testing.T) {
 	}
 }
 
-// TestExperience checks BDS's orb sizes and level sums.
-func TestExperience(t *testing.T) {
-	for amount, want := range map[int32]int32{1: 1, 2: 1, 3: 3, 6: 3, 7: 7, 16: 7, 17: 17, 2476: 1237, 2477: 2477} {
-		if got := xpOrbSize(amount); got != want {
-			t.Errorf("orb of %d = %d, want %d", amount, got, want)
-		}
-	}
-	for level, want := range map[int32]int32{0: 7, 14: 35, 15: 37, 29: 107, 30: 112} {
-		if got := xpForLevel(level); got != want {
-			t.Errorf("level %d costs %d, want %d", level, got, want)
-		}
-	}
-	var reached []int32
-	level, progress := gainExperience(0, 0, 16, func(l int32) { reached = append(reached, l) })
-	if level != 2 || progress > 1e-3 || len(reached) != 2 {
-		t.Errorf("16 from nothing: level %d progress %v reached %v", level, progress, reached)
-	}
-}
-
 // TestChestPairNeedsNeighbour checks Helix's own rule against chest entanglement: two
 // chests only pair when right next to each other, also when a saved pair names a far one.
 func TestChestPairNeedsNeighbour(t *testing.T) {

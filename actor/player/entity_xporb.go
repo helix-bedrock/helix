@@ -10,6 +10,7 @@ import (
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/entityname"
 	"github.com/helix-bedrock/helix/actor/mob"
+	"github.com/helix-bedrock/helix/game/experience"
 	"github.com/helix-bedrock/helix/game/gameevent"
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/helix/world"
@@ -39,11 +40,6 @@ const (
 	// xpOrbCrowded is how many orbs in that space make new experience go into
 	// them instead of a new orb.
 	xpOrbCrowded = 13
-	// xpOrbSplitAbove is the amount past which experience makes xpOrbSplitParts
-	// equal orbs and one of what is left, instead of the size table.
-	xpOrbSplitAbove = 12000
-	xpOrbSplitParts = 12
-	xpOrbSplitBy    = 13
 	// xpOrbSpreadSide is the most a new orb's x and z speed can be either way, and
 	// xpOrbSpreadUp the most its upward speed can be, in blocks per tick.
 	xpOrbSpreadSide = 0.2
@@ -52,51 +48,16 @@ const (
 	// that squared.
 	xpOrbSeek  = 8
 	xpOrbSeek2 = xpOrbSeek * xpOrbSeek
-	// An orb looks for a player when its clock, xpOrbClockStep a tick, is more than
-	// xpOrbSeekGrace past its last look, and up to xpOrbSeekSpread more by its unique ID, so
-	// that the orbs of one drop look at different times.
-	xpOrbClockStep  = 2
-	xpOrbSeekGrace  = 20
-	xpOrbSeekSpread = 100
-	// An orb's pull: the way to the middle of the player's box scaled by xpOrbSeekScale. Only
-	// how far it is sideways counts: touching at xpOrbTouch, pulled at xpOrbPull times
-	// (1-distance) squared.
-	xpOrbSeekScale = 0.125
-	xpOrbTouch     = 0.225
-	xpOrbPull      = 0.1
 	// xpOrbTakeOneIn is the chance per touching tick of a player taking the orb.
 	xpOrbTakeOneIn = 6
 	// xpOrbBounce turns the speed downward into upward on the ground.
 	xpOrbBounce = -0.5
 	// Lava throws an orb up and to a side.
-	xpOrbLavaUp   = 0.2
-	xpOrbLavaSide = 0.2
-	// A level sound plays every levelSoundEvery levels, at most once in
-	// levelSoundGap ticks, and is at its loudest from levelSoundLoudest.
-	levelSoundEvery   = 5
-	levelSoundGap     = 100
-	levelSoundLoudest = 31
-	levelSoundMax     = 12582911
-	levelSoundScale   = 0.75 * 16777215 / 30
-	attrLevel         = 15
-	attrExperience    = 16
+	xpOrbLavaUp    = 0.2
+	xpOrbLavaSide  = 0.2
+	attrLevel      = 15
+	attrExperience = 16
 )
-
-// xpOrbSizes are the values experience splits into, largest first: an amount above
-// a size's limit makes an orb of that size.
-var xpOrbSizes = [...]struct{ above, value int32 }{
-	{2476, 2477}, {1236, 1237}, {616, 617}, {306, 307}, {148, 149}, {72, 73}, {36, 37}, {16, 17}, {6, 7}, {2, 3},
-}
-
-// xpOrbSize is the value of the next orb of an amount.
-func xpOrbSize(amount int32) int32 {
-	for _, s := range xpOrbSizes {
-		if amount > s.above {
-			return s.value
-		}
-	}
-	return 1
-}
 
 // XPOrb is an experience orb. Runs: owner of its entity.
 type XPOrb struct {
@@ -146,18 +107,8 @@ func (s *Host) SpawnExperience(r *world.Region, pos mgl32.Vec3, amount int32) {
 	if amount <= 0 {
 		return
 	}
-	if amount > xpOrbSplitAbove {
-		part := amount / xpOrbSplitBy
-		for range xpOrbSplitParts {
-			s.spawnOrbOrMerge(r, pos, part)
-		}
-		s.spawnOrbOrMerge(r, pos, amount-xpOrbSplitParts*part)
-		return
-	}
-	for amount > 0 {
-		v := xpOrbSize(amount)
+	for v := range experience.Orbs(amount) {
 		s.spawnOrbOrMerge(r, pos, v)
-		amount -= v
 	}
 }
 
@@ -388,20 +339,13 @@ func (o *XPOrb) merge(r *world.Region, pos mgl32.Vec3) {
 	}
 }
 
-// seekDue reports whether it is time for the orb to look for a player, and what its clock says.
-func (o *XPOrb) seekDue(uniqueID int64) (now int32, due bool) {
-	now = xpOrbClockStep*o.ticks - 1
-	spread := int32(uint64(uniqueID) % xpOrbSeekSpread) //nolint:gosec // below xpOrbSeekSpread; BDS takes the ID as unsigned
-	return now, now-o.lastSeek > xpOrbSeekGrace+spread
-}
-
 // follow finds the player to go to and moves toward it, touching it when close.
 func (o *XPOrb) follow(r *world.Region, e *world.Entity) {
 	if o.target != nil && (o.target.entity == nil || o.target.entity.Region() != r) {
 		o.target = nil
 	}
 	pos := e.Position()
-	if now, due := o.seekDue(e.UniqueID()); due {
+	if now, due := experience.SeekDue(o.ticks, o.lastSeek, e.UniqueID()); due {
 		if o.target == nil || o.target.entity.Position().Sub(pos).LenSqr() > xpOrbSeek2 {
 			o.target = o.nearestPlayer(r, pos)
 		}
@@ -410,17 +354,15 @@ func (o *XPOrb) follow(r *world.Region, e *world.Entity) {
 	if o.target == nil {
 		return
 	}
-	d := o.target.bodyCenter().Sub(pos).Mul(xpOrbSeekScale)
-	dist := mgl32.Vec2{d[0], d[2]}.Len()
-	if dist <= xpOrbTouch {
-		o.step(r, e, d)
-		if !o.target.dead() {
-			o.touch(r, e, o.target)
-		}
+	d := o.target.bodyCenter().Sub(pos)
+	way, touching := experience.Pull(d)
+	if !touching {
+		o.body.vel = o.body.vel.Add(way)
 		return
 	}
-	if f := 1 - dist; f > 0 {
-		o.body.vel = o.body.vel.Add(d.Mul(1 / dist).Mul(f * f * xpOrbPull))
+	o.step(r, e, way)
+	if !o.target.dead() {
+		o.touch(r, e, o.target)
 	}
 }
 
@@ -493,17 +435,6 @@ func OnExperience(s *Setup, fn func(e *ExperienceEvent), p Priority, opts ...Lis
 	return addListener(s, &s.h.game.xpEv, fn, p, opts...)
 }
 
-// xpForLevel is the experience BDS asks for the next level.
-func xpForLevel(level int32) int32 {
-	switch level / 15 {
-	case 0:
-		return 2*level + 7
-	case 1:
-		return 5*level - 38
-	}
-	return 9*level - 158
-}
-
 // Level returns the player's level.
 func (p *Player) Level() int32 { return int32(p.attributes.get(attrLevel)) }
 
@@ -525,7 +456,7 @@ func (p *Player) AddLevels(n int32) {
 	if level < 0 {
 		level, progress, p.lastLevelSound = 0, 0, 0
 	}
-	p.SetLevel(min(level, maxLevel), progress)
+	p.SetLevel(min(level, experience.MaxLevel), progress)
 	if n > 0 {
 		p.levelSound(p.Level())
 	}
@@ -545,37 +476,17 @@ func (p *Player) AddExperience(amount int32) {
 	if amount <= 0 {
 		return
 	}
-	level, progress := gainExperience(p.Level(), p.ExperienceProgress(), amount, p.levelSound)
+	level, progress := experience.Gain(p.Level(), p.ExperienceProgress(), amount, p.levelSound)
 	p.SetLevel(level, progress)
-}
-
-// gainExperience is BDS's level sum: what is left over from a level counts at the
-// next level's price. reached runs for each level reached.
-func gainExperience(level int32, progress float32, amount int32, reached func(level int32)) (int32, float32) {
-	next := xpForLevel(level)
-	progress += float32(amount) / float32(next)
-	for progress >= 1 {
-		progress--
-		level++
-		reached(level)
-		after := xpForLevel(level)
-		progress = progress * float32(next) / float32(after)
-		next = after
-	}
-	return level, progress
 }
 
 // levelSound plays BDS's sound of reaching a level, every few levels.
 func (p *Player) levelSound(level int32) {
 	r := p.entity.Region()
 	tick := int64(p.entity.Tick()) //nolint:gosec // ticks fit
-	if r == nil || level%levelSoundEvery != 0 || tick-levelSoundGap <= p.lastLevelSound {
+	if r == nil || level%experience.SoundEvery != 0 || tick-experience.SoundGap <= p.lastLevelSound {
 		return
 	}
 	p.lastLevelSound = tick
-	data := int32(levelSoundMax)
-	if level < levelSoundLoudest {
-		data = int32(float32(level) * levelSoundScale)
-	}
-	playSound(r, p.eyeBlock(), soundEvent{name: packet.SoundEventLevelUp, pos: p.bodyCenter(), extra: data}, nil)
+	playSound(r, p.eyeBlock(), soundEvent{name: packet.SoundEventLevelUp, pos: p.bodyCenter(), extra: experience.SoundData(level)}, nil)
 }

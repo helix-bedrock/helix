@@ -6,6 +6,7 @@ import (
 	"reflect"
 	"testing"
 
+	"github.com/helix-bedrock/helix/game/experience"
 	"github.com/helix-bedrock/world/mcdb"
 )
 
@@ -25,9 +26,9 @@ func TestTotalExperience(t *testing.T) {
 		t.Errorf("negative experience: level %d total %d", p.Level(), p.TotalExperience())
 	}
 	// The top level stands for more than an int32 holds: the total stops at the most.
-	p.SetLevel(maxLevel, 0)
+	p.SetLevel(experience.MaxLevel, 0)
 	if got := p.TotalExperience(); got != math.MaxInt32 {
-		t.Errorf("level %d: total %d, want %d", maxLevel, got, math.MaxInt32)
+		t.Errorf("level %d: total %d, want %d", experience.MaxLevel, got, math.MaxInt32)
 	}
 }
 
