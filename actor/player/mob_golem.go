@@ -24,7 +24,7 @@ import (
 
 // The iron golem's own attack and hurt, matching BDS:
 //
-//   - every attack, hit or not, plays the throw sound at the golem;
+//   - every attack, hit or not, plays the throw sound from the middle of the golem;
 //   - a hit also throws the target up by 0.4, scaled by what its knockback
 //     resistance lets through, on top of the normal knockback;
 //   - when a hurt moves its health into another quarter (under 25, 50, 75 or
@@ -35,12 +35,12 @@ import (
 // isGolem reports an iron golem.
 func (m *Mob) isGolem() bool { return m.m.Type() == entityname.IronGolem }
 
-// golemSound plays one of the golem's sounds at it.
+// golemSound plays one of the golem's sounds from its middle.
 func (m *Mob) golemSound(name string) {
 	if m.entity == nil || m.entity.Region() == nil {
 		return
 	}
-	m.entity.Send(soundEvent{name: name, pos: m.entity.Position(), extra: -1, entity: m.m.Type(), actor: m.entity.UniqueID()}.packet())
+	m.entity.Send(soundEvent{name: name, pos: mglVec(m.m.BodyCentre()), extra: -1, entity: m.m.Type(), actor: m.entity.UniqueID()}.packet())
 }
 
 // golemThrowPlayer throws a hit player up.
