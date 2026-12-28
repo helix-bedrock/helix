@@ -80,6 +80,8 @@ alpha -- redstone off
 alpha -- stand
   AddActor 1
     minecraft:armor_stand
+  LevelSoundEvent 1
+    spawn minecraft:armor_stand
 alpha -- stand dies
   MobArmourEquipment 1
   MobEquipment 2
@@ -104,7 +106,8 @@ alpha -- boss bar
     minecraft:wither
   BossEvent 1
     0 "entity.wither.name"
-  LevelSoundEvent 2
+  LevelSoundEvent 3
+    spawn minecraft:wither
     mob.warning minecraft:wither
     spawn minecraft:wither
 alpha -- boss bar ends
@@ -261,6 +264,8 @@ bravo -- redstone off
 bravo -- stand
   AddActor 1
     minecraft:armor_stand
+  LevelSoundEvent 1
+    spawn minecraft:armor_stand
 bravo -- stand dies
   MobArmourEquipment 1
   MobEquipment 2
@@ -285,7 +290,8 @@ bravo -- boss bar
     minecraft:wither
   BossEvent 1
     0 "entity.wither.name"
-  LevelSoundEvent 2
+  LevelSoundEvent 3
+    spawn minecraft:wither
     mob.warning minecraft:wither
     spawn minecraft:wither
 bravo -- boss bar ends

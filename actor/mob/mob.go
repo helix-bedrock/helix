@@ -83,6 +83,9 @@ type Mob struct {
 	inst *definition.Instance
 	// geneEvents is set until a new (not loaded) mob's genetics have run their birth events.
 	geneEvents bool
+	// arrival is the sound a new mob makes on its first tick, NoSound for none: a born one's birth, a
+	// spawned one's spawn. One that starts with an event is silent.
+	arrival int
 	// parents are a baby's parents' genes, until it takes its own from them.
 	parents *[2]*state.Genetics
 	// savedHealth is a restored health the first rebuild puts in place of the default, 0 for none.
@@ -461,6 +464,7 @@ func (rt *Runtime) NewWithEvent(typ string, uniqueID int64, runtimeID uint64, po
 	m.inst = definition.New(def, m, method, initEvent)
 	m.presetHealth(def)
 	m.geneEvents = method != definition.InitLoaded
+	m.arrival = arrivalSound(method)
 	m.entered = method == definition.InitLoaded
 	m.ride.addRiders = method != definition.InitLoaded
 	m.setSize(0.6, 1.8)

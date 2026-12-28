@@ -117,7 +117,7 @@ func InsideMob(k inside.Key, b Bare) (*Mob, Inside) {
 		return nil, Inside{}
 	}
 	m := &Mob{
-		typ: b.Type, id: b.ID, rt: b.Runtime, scale: 1, thinking: true, rnd: NewRandom(uint64(b.ID)), //nolint:gosec // any seed does
+		typ: b.Type, id: b.ID, rt: b.Runtime, scale: 1, thinking: true, arrival: behavior.NoSound, rnd: NewRandom(uint64(b.ID)), //nolint:gosec // any seed does
 		class: classOf(b.Type),
 		hp:    newHealth(defaultHealth), speedAttr: newMovement(), knockback: newKnockback(), followRange: newFollowRange(),
 	}

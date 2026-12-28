@@ -33,6 +33,11 @@ const dataHorns = protocol.EntityDataKeyGoatHornCount
 var (
 	// soundFuse is the fuse sound.
 	soundFuse = soundNumber(packet.SoundEventFuse)
+	// soundBorn is the sound of a birth, soundSpawn of a mob that comes into the world without one.
+	soundBorn  = soundNumber(packet.SoundEventBorn)
+	soundSpawn = soundNumber(packet.SoundEventSpawn)
+	// soundInWater is what is heard of one that comes with its head in water.
+	soundInWater = soundNumber(packet.SoundEventAmbientInWater)
 	// soundTakeoff is the takeoff sound.
 	soundTakeoff = soundNumber(packet.SoundEventTakeoff)
 )
@@ -546,3 +551,14 @@ var (
 	_ behavior.Dasher        = (*Mob)(nil)
 	_ behavior.DamageTracker = (*Mob)(nil)
 )
+
+// arrivalSound is the sound of a mob that starts with the init method.
+func arrivalSound(method definition.InitMethod) int {
+	switch method {
+	case definition.InitBorn:
+		return soundBorn
+	case definition.InitSpawned:
+		return soundSpawn
+	}
+	return behavior.NoSound
+}

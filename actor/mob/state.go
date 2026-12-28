@@ -73,6 +73,16 @@ func (m *Mob) stateTick() bool {
 		return true
 	}
 	m.rollPickUp()
+	if m.arrival != behavior.NoSound {
+		if !m.flags.Has(behavior.FlagSilent) {
+			sound := m.arrival
+			if sound == soundSpawn && m.headInWater() {
+				sound = soundInWater
+			}
+			m.PlaySoundAt(sound, m.AttachPos(attachHead))
+		}
+		m.arrival = behavior.NoSound
+	}
 	if m.geneEvents && m.states != nil && m.states.Genetics != nil {
 		// A new mob's genes, random or its parents', run their variants' birth events (a
 		// goat's born_default adds its milking interaction).
