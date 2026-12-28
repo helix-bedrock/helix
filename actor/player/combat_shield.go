@@ -6,6 +6,7 @@ import (
 
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/entity/behavior"
+	"github.com/helix-bedrock/helix-data/entityname"
 	"github.com/helix-bedrock/helix-data/itemname"
 	"github.com/helix-bedrock/helix/actor/mob"
 	"github.com/helix-bedrock/helix/game/direction"
@@ -280,15 +281,13 @@ func vanillaShieldBlock(p *Player, damage float32, src DamageSource) bool {
 	if a := src.Attacker; a != nil && src.Cause == DamageEntityAttack {
 		a.pushOffShield(p)
 		if a.holdsAxe() {
-			playSound(r, at, soundEvent{name: packet.SoundEventBreak, pos: pos, extra: -1}, nil)
-			p.SetShieldCooldown(int32(p.Tuning(TuneShieldCooldown)))
+			p.disableShield(r)
 		}
 	}
 	if m := src.By; m != nil && m.entity != nil && src.Cause == DamageEntityAttack {
 		m.blockedByShield(p)
 		if m.disablesShield() {
-			playSound(r, at, soundEvent{name: packet.SoundEventBreak, pos: pos, extra: -1}, nil)
-			p.SetShieldCooldown(int32(p.Tuning(TuneShieldCooldown)))
+			p.disableShield(r)
 		}
 	}
 	p.shield.blocked = true
@@ -310,6 +309,14 @@ func vanillaShieldBlock(p *Player, damage float32, src DamageSource) bool {
 	}
 	p.sendShieldFlags()
 	return true
+}
+
+// disableShield puts the shield on cooldown after an axe's hit, with the player's own break sound from the
+// middle of its body, as BDS 1.26.70. Runs: owner of r.
+func (p *Player) disableShield(r *world.Region) {
+	mid := p.bodyCenter()
+	playSound(r, world.BlockAt(mid), soundEvent{name: packet.SoundEventBreak, pos: mid, extra: -1}.by(entityname.Player), nil)
+	p.SetShieldCooldown(int32(p.Tuning(TuneShieldCooldown)))
 }
 
 // holdsAxe reports whether the player's held item is an axe.
