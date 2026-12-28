@@ -37,7 +37,8 @@ func killDrops(t *testing.T, w *playertest.World, held player.ItemStack, n int) 
 	w.WaitTicks(t, 22)
 	w.Run(func(r *world.Region) {
 		for _, e := range r.AppendEntities(nil) {
-			if it, ok := e.Owner().(*player.ItemActor); ok {
+			// An item that joined another keeps its count until it leaves on the next tick.
+			if it, ok := e.Owner().(*player.ItemActor); ok && !e.Removed() {
 				switch it.Stack().Name {
 				case itemname.Leather:
 					leather += float32(it.Stack().Count)
