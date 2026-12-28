@@ -525,7 +525,12 @@ func vanillaPlace(pl *Placement) bool {
 		}
 		r.UpdateNeighbours(pl.Pos)
 	}
-	playSound(r, pl.Pos, p.s.blockSound(packet.SoundEventPlace, blockCenter(pl.Pos), pl.Block), nil)
+	// As measured on BDS the sound names the item's own block, not the way it was turned.
+	sounding := pl.Block
+	if own, ok := p.itemBlock(pl.Item); ok && blocks.Name(own) == blocks.Name(pl.Block) {
+		sounding = own
+	}
+	playSound(r, pl.Pos, p.s.blockSound(packet.SoundEventPlace, blockCenter(pl.Pos), sounding), nil)
 	p.s.postBlockGameEvent(r, gameevent.BlockPlace, pl.Pos, p, pl.Block, true)
 	if p.s.reg.Blocks.Name(pl.Block) == blockname.RespawnAnchor {
 		p.anchorPlaced(r, pl.Pos)
