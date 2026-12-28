@@ -104,6 +104,9 @@ func (m *Mob) readMovement(order []string, prev, comps definition.Group) {
 	m.movement, m.hasMove = mv, true
 	m.readSway(mv.JSON)
 	m.ctl.MaxTurn = mv.MaxTurn
+	// A mob with the dolphin control is moved in water by its speed setting, not by its base speed
+	// under water, so it speeds up on the way to a treasure.
+	m.body.Dolphin = mv.Name == componentname.MovementDolphin
 }
 
 // readJump reads whether the mob has a jump control, and gives squids their flag.
