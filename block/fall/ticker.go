@@ -54,9 +54,11 @@ func (k *Ticker) Placed(r *world.Region, pos cube.Pos, block uint32, layer uint8
 
 // NeighbourChanged is neighborChanged: a falling block looks again in 1 tick when the
 // block under it changed and in 2 for any other side; a snow layer only for the block
-// under it. A concrete powder beside water looks again in 1 tick whatever changed.
+// under it. A concrete powder beside water looks again in 1 tick whatever changed. A falling block
+// and scaffolding do not look again for what generation's ticks change in a new chunk: gravel
+// over a cave stays up as generated water runs past it.
 func (k *Ticker) NeighbourChanged(r *world.Region, pos, from cube.Pos, block uint32, layer uint8) {
-	if layer == 0 {
+	if layer == 0 && (k.t.Kind(block) == Snow || !r.InFirstTicks(pos)) {
 		below := from == pos.Side(cube.FaceDown)
 		switch k.t.Kind(block) {
 		case Block:
@@ -80,12 +82,15 @@ func (k *Ticker) NeighbourChanged(r *world.Region, pos, from cube.Pos, block uin
 func (k *Ticker) QueuedTick(r *world.Region, pos cube.Pos, block uint32) {
 	switch k.t.Kind(block) {
 	case Block:
+		// Generation queues none for it, so a player or something like it did.
+		r.NotFirstTick()
 		if !k.t.harden(r, pos, block) {
 			k.tickBlock(r, pos)
 		}
 	case Snow:
 		k.tickSnow(r, pos, block)
 	case Scaffold:
+		r.NotFirstTick()
 		k.tickScaffold(r, pos, block)
 	default:
 		k.BlockTicker.QueuedTick(r, pos, block)

@@ -77,17 +77,13 @@ func TestGeneratedLavaLightsNothing(t *testing.T) {
 		})
 		return n
 	}
-	first := true
-	regiontest.Poll(t, "the first ticks to end", func() bool {
-		regiontest.Run(d, pos, func(r *world.Region) {
-			ticked, _ := r.ChunkTicked(pos)
-			first = !ticked || r.InFirstTicks(at)
-		})
+	// Each round is a few ticks: more than the generated tick needs.
+	for range 10 {
+		regiontest.WaitTicks(t, d, pos, 2)
 		if n := fires(); n != 0 {
 			t.Fatalf("%d fires from the generated tick, want none", n)
 		}
-		return !first
-	})
+	}
 	regiontest.Poll(t, "a later tick to light a fire", func() bool {
 		regiontest.Run(d, pos, func(r *world.Region) { r.ScheduleTick(at, lava, 1, 0) })
 		return fires() > 0

@@ -195,6 +195,9 @@ type Region struct {
 	// regions tick in parallel; due is reused by runQueue.
 	lcg uint32
 	due []scheduledTick
+	// firstTick is set while a queued tick runs that generation led to in a chunk new to the world
+	// (InFirstTicks).
+	firstTick bool
 	// shuffleState is the splitmix64 state that shuffles each chunk's block entities
 	// before they tick and the order chunks tick in (shuffleZone), standing in for BDS's level random (one per region, so regions
 	// tick in parallel); shuffled is the reused list of them in that order.

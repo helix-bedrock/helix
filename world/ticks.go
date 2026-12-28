@@ -313,9 +313,11 @@ func (r *Region) runQueue(c *Chunk, q *tickQueue, now int64) (ran bool) {
 			continue
 		}
 		q.drop(t)
+		r.firstTick = c.firstPasses > 0
 		r.queuedTick(t.pos, t.block)
 		ran = true
 	}
+	r.firstTick = false
 	return ran
 }
 
@@ -438,13 +440,22 @@ func (c *Chunk) countFirstPass(ran bool) {
 	}
 }
 
-// InFirstTicks reports whether the chunk of pos still works off the ticks generation queued in it,
-// and those they led to. BDS does all of that at once as a chunk first ticks, and holds back what
-// it would set off: lava lights no fire meanwhile. Runs: owner of the chunk.
+// InFirstTicks reports whether what happens at pos right now comes from a tick generation queued,
+// or one that led to, in a chunk that still works those off. BDS does all of that at once as a
+// chunk first ticks, and holds back what it would set off: lava lights no fire and no block
+// starts to fall. Here it takes a while, in which what players do goes on as ever. Runs: owner of
+// the chunk.
 func (r *Region) InFirstTicks(pos cube.Pos) bool {
+	if !r.firstTick {
+		return false
+	}
 	c, ok := r.chunks[chunkAt(pos)]
 	return ok && c.firstPasses > 0
 }
+
+// NotFirstTick says that the queued tick now running does not come from generation, so what it
+// sets off is not held back (InFirstTicks). Runs: owner.
+func (r *Region) NotFirstTick() { r.firstTick = false }
 
 // ChunkTicked reports whether the chunk at pos ticked in this region's current or previous
 // tick (BDS's ticking chunk: anything that runs before the block ticks of this tick sees the
