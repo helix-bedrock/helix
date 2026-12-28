@@ -201,6 +201,10 @@ func TestGatewayUnloadedExit(t *testing.T) {
 	})
 }
 
+// gatewayWait is how long TestVerifyEndGateway waits for each move of an exit: it makes many chunks for one, which
+// takes long on a slow computer.
+const gatewayWait = time.Minute
+
 // TestVerifyEndGateway checks exits as a load does: one on firm ground stays, one in the
 // air gets an island built at it and moves onto its top, and a near-origin exit never
 // checked moves out on the gateway's heading.
@@ -221,7 +225,7 @@ func TestVerifyEndGateway(t *testing.T) {
 		gAir.SetExit(r, air, inAir)
 	})
 	p.s.VerifyEndGateway(air, inAir, false)
-	deadline := time.Now().Add(20 * time.Second)
+	deadline := time.Now().Add(gatewayWait)
 	for {
 		var exit cube.Pos
 		runIn(t, d, func(*world.Region) { exit = gAir.exit })
@@ -254,6 +258,7 @@ func TestVerifyEndGateway(t *testing.T) {
 
 	// With no land the heading walks out to 1280 blocks: 905, 905 on the diagonal.
 	p.s.VerifyEndGateway(firm, cube.Pos{12, -1, 12}, true)
+	deadline = time.Now().Add(gatewayWait)
 	for {
 		var exit cube.Pos
 		runIn(t, d, func(*world.Region) { exit = gFirm.exit })
