@@ -47,6 +47,8 @@ type layout struct {
 	skip bool
 	// whole is set when the type can be written back in one go: no part of it is left out.
 	whole bool
+	// locks is set when a value of the type holds a mutex itself.
+	locks bool
 }
 
 // walker follows the pointers of one image.
@@ -61,6 +63,11 @@ type walker struct {
 	seenMaps map[unsafe.Pointer]struct{}
 	// todo are the blocks whose pointers were not followed yet.
 	todo []key
+	// locks are the mutexes come by, held while the image is taken, and busy is set when one was not free.
+	locks lockSet
+	// locked are where those are.
+	locked map[unsafe.Pointer]struct{}
+	busy   bool
 }
 
 // locked reports a type of package sync that must never be written: what holds or waits on it is a goroutine.
@@ -114,9 +121,9 @@ func (w *walker) layout(t reflect.Type) layout {
 		case t == syncMapType:
 			l = layout{pointers: true}
 		case locked(t):
-			l = layout{}
-		case isAtomicPointer(t):
-			l.pointers = true
+			l = layout{locks: t == mutexType || t == rwMutexType}
+		case isAtomic(t):
+			l = layout{pointers: isAtomicPointer(t)}
 		default:
 			for i := range t.NumField() {
 				f := t.Field(i)
@@ -127,11 +134,13 @@ func (w *walker) layout(t reflect.Type) layout {
 				fl := w.layout(f.Type)
 				l.pointers = l.pointers || fl.pointers
 				l.whole = l.whole && fl.whole
+				l.locks = l.locks || fl.locks
 			}
 		}
 	}
 	if l.skip = w.skips(t); l.skip {
 		l.whole = l.whole && t.Kind() != reflect.Struct
+		l.locks = l.locks && locked(t)
 	}
 	w.layouts[t] = l
 	return l
@@ -147,7 +156,7 @@ func atomicTarget(v reflect.Value) (unsafe.Pointer, reflect.Type) {
 	elem := v.Type().Field(0).Type.Elem().Elem()
 	for i := range v.NumField() {
 		if f := v.Field(i); f.Kind() == reflect.UnsafePointer {
-			return f.UnsafePointer(), elem
+			return atomic.LoadPointer((*unsafe.Pointer)(f.Addr().UnsafePointer())), elem
 		}
 	}
 	return nil, elem
@@ -163,6 +172,14 @@ func (w *walker) add(ptr unsafe.Pointer, typ reflect.Type, n int) {
 		return
 	}
 	w.seen[k] = struct{}{}
+	if live := reflect.SliceAt(typ, ptr, n); w.layout(typ).locks {
+		for i := range n {
+			if !w.lockIn(live.Index(i)) {
+				w.busy = true
+				return
+			}
+		}
+	}
 	size := int64(typ.Size()) * int64(n) //nolint:gosec // the size of memory that exists
 	b := block{key: k}
 	whole := w.layout(typ).whole
@@ -286,11 +303,12 @@ func (w *walker) addSyncMap(m *sync.Map) {
 func (w *walker) write(to, from reflect.Value) {
 	t := to.Type()
 	switch l := w.layout(t); {
-	case l.whole:
-		if !bytes.Equal(raw(to.Addr().UnsafePointer(), t, 1), raw(from.Addr().UnsafePointer(), t, 1)) {
-			to.Set(from)
-		}
 	case l.skip || t == syncMapType:
+	case isAtomic(t):
+		writeAtomic(to, from)
+	case l.whole && bytes.Equal(raw(to.Addr().UnsafePointer(), t, 1), raw(from.Addr().UnsafePointer(), t, 1)):
+	case l.whole && inOne(t):
+		to.Set(from)
 	case t.Kind() == reflect.Array:
 		for i := range to.Len() {
 			w.write(to.Index(i), from.Index(i))
@@ -302,6 +320,12 @@ func (w *walker) write(to, from reflect.Value) {
 			}
 		}
 	}
+}
+
+// inOne reports a type that is written in one go when it changed: a plain value, or an array of those. Of a struct only
+// the fields that changed are written.
+func inOne(t reflect.Type) bool {
+	return t.Kind() != reflect.Struct && (t.Kind() != reflect.Array || inOne(t.Elem()))
 }
 
 // field returns a struct's field, free of the mark that it is unexported.

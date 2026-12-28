@@ -61,7 +61,10 @@ func TestImageBesideSaves(t *testing.T) {
 			tick()
 		}
 		h.Quiet()
-		w.Host.Still(img.Restore)
+		w.Host.Still(func() { err = img.Restore() })
+		if err != nil {
+			t.Fatal(err)
+		}
 		if now := w.Host.Difficulty(); now != was {
 			t.Fatalf("difficulty %v after putting back a world with %v", now, was)
 		}

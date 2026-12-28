@@ -35,8 +35,9 @@ func (h *Held) joining() bool {
 // Rewind lets restore write the memory of the dimensions back to what it was at an earlier tick, and brings what is
 // not memory of the world in line: the players' clients are shown the entities and the changed chunks anew, and every
 // chunk is saved again, as the store has a later state. Quiet comes before it. The players must be the ones of the
-// earlier tick: crowd is what CrowdOf said then. It does nothing and reports false when somebody came or left since.
-func Rewind(restore func(), crowd Crowd, held ...*Held) bool {
+// earlier tick: crowd is what CrowdOf said then. It reports false when
+// restore does, and does nothing when somebody came or left since.
+func Rewind(restore func() bool, crowd Crowd, held ...*Held) bool {
 	if CrowdOf(held...) != crowd {
 		return false
 	}
@@ -53,9 +54,7 @@ func Rewind(restore func(), crowd Crowd, held ...*Held) bool {
 			}
 		}
 	}
-	unlock := lockAll(held)
-	restore()
-	unlock()
+	done := restore()
 	for _, h := range held {
 		h.d.cache.clear()
 		for _, r := range h.regions {
@@ -73,7 +72,7 @@ func Rewind(restore func(), crowd Crowd, held ...*Held) bool {
 			}
 		}
 	}
-	return true
+	return done
 }
 
 // Crowd tells whether players or regions came or went in held dimensions: it is another one after that.
@@ -143,44 +142,6 @@ func mix(words ...uint64) uint64 {
 		h ^= h >> 32
 	}
 	return h
-}
-
-// Still runs fn while no goroutine of a connection reads or changes what the dimensions keep for its player, so fn
-// may walk their memory.
-func Still(fn func(), held ...*Held) {
-	unlock := lockAll(held)
-	defer unlock()
-	fn()
-}
-
-// lockAll takes the locks other goroutines read the held dimensions under, and returns what gives them back.
-func lockAll(held []*Held) (unlock func()) {
-	var locked []interface{ Unlock() }
-	lock := func(l interface {
-		Lock()
-		Unlock()
-	}) {
-		l.Lock()
-		locked = append(locked, l)
-	}
-	for _, h := range held {
-		lock(&h.d.mu)
-		for _, r := range h.regions {
-			for _, v := range r.viewers {
-				lock(&v.mu)
-				lock(&v.netMu)
-			}
-		}
-		lock(&h.d.loadMu)
-		for _, r := range h.regions {
-			lock(&r.inMu)
-		}
-	}
-	return func() {
-		for i := len(locked) - 1; i >= 0; i-- {
-			locked[i].Unlock()
-		}
-	}
 }
 
 // hideEntities has every client remove the entities it is shown: those put back are shown to it as new ones.

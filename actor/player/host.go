@@ -161,7 +161,7 @@ type Host struct {
 	// counters are the server's, here as well because so much numbers something.
 	*counters
 	// consoleHold is taken by the console command that holds dimensions (host_console.go).
-	consoleHold sync.Mutex
+	consoleHold sync.Mutex `image:"-"`
 	log         *slog.Logger
 	onTick      func()
 	// ticks is the Host's part in freezing and stepping the world's ticks (host_tickstate.go).
@@ -215,7 +215,7 @@ type Host struct {
 	game     *gameplay
 	global   *global `image:"-"`
 	// apart keeps work on no region out while the memory of the world is copied or put back (player_playback.go).
-	apart sync.RWMutex
+	apart sync.RWMutex `image:"-"`
 	// connections works out the arms of fences and the like as they are placed.
 	connections *connect.Table
 	// attach is what holds torches, lanterns and ladders.

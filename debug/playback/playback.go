@@ -542,8 +542,8 @@ func (s *session) again() {
 // seek brings the world to a tick of the recording, the nearest there is.
 func (s *session) seek(to int) {
 	to = max(0, min(to, len(s.steps)))
-	if i := s.before(to); to < s.at || s.copies[i].tick > s.at {
-		s.restore(i)
+	if i := s.before(to); (to < s.at || s.copies[i].tick > s.at) && !s.restore(i) {
+		return
 	}
 	for s.at < to {
 		s.again()
@@ -560,14 +560,22 @@ func (s *session) before(tick int) int {
 	return 0
 }
 
-// restore puts copy i back.
-func (s *session) restore(i int) {
+// restore puts copy i back, false if it could not.
+func (s *session) restore(i int) bool {
 	c := s.copies[i]
 	s.quiet()
 	back := false
-	s.r.host.Still(func() { back = s.same() && world.Rewind(c.img.Restore, s.crowd, s.held...) })
+	var err error
+	s.r.host.Still(func() {
+		back = s.same() && world.Rewind(func() bool { err = c.img.Restore(); return err == nil }, s.crowd, s.held...)
+	})
+	if err != nil {
+		s.r.tell("The world could not be put back, something is busy with it. Try again.")
+		s.paused = true
+		return false
+	}
 	if !back {
-		return // the next round of loop finds out and ends the recording
+		return false // the next round of loop finds out and ends the recording
 	}
 	s.r.host.Unsaved()
 	s.at = c.tick
@@ -575,6 +583,7 @@ func (s *session) restore(i int) {
 		p.Resync(false)
 	}
 	s.show()
+	return true
 }
 
 // show sends the clients what they do not have yet of the world standing still.
@@ -610,8 +619,11 @@ func (s *session) copy(outside bool) error {
 	var img *image.Image
 	var err error
 	s.r.host.Still(func() {
-		world.Still(func() { img, err = image.Take(image.WorldRules(left), prev, roots...) }, s.held...)
+		img, err = image.Take(image.WorldRules(left), prev, roots...)
 	})
+	if errors.Is(err, image.ErrBusy) && prev != nil && !outside {
+		return nil // the next copy is not far, and running on from the last one gives the same
+	}
 	if err != nil {
 		return err
 	}

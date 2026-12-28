@@ -149,7 +149,10 @@ func TestRepeats(t *testing.T) {
 			first := run()
 			happened(t, first)
 			start = time.Now()
-			w.Host.Still(img.Restore)
+			w.Host.Still(func() { err = img.Restore() })
+			if err != nil {
+				t.Fatal(err)
+			}
 			t.Logf("restored in %v; the first run ended with %d entities, blocks changed: %v", time.Since(start), len(first[ticks-1].entities), first[0].blocks != first[ticks-1].blocks)
 			compare(t, first, run())
 		})
