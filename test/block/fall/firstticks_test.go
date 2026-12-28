@@ -28,7 +28,7 @@ func springAt(pos mcdb.ChunkPos) cube.Pos {
 func (g spring) GenerateColumn(pos mcdb.ChunkPos, col *chunk.Column) error {
 	at := springAt(pos)
 	over := at.Add(cube.Pos{1, 1})
-	col.Chunk.SetBlock(uint8(at[0]&15), int16(at[1]), uint8(at[2]&15), 0, g.water)         //nolint:gosec // in range
+	col.Chunk.SetBlock(uint8(at[0]&15), int16(at[1]), uint8(at[2]&15), 0, g.water)        //nolint:gosec // in range
 	col.Chunk.SetBlock(uint8(over[0]&15), int16(over[1]), uint8(over[2]&15), 0, g.gravel) //nolint:gosec // in range
 	col.ScheduledBlocks = append(col.ScheduledBlocks, chunk.ScheduledBlockUpdate{Pos: at, Block: g.water, Tick: 1})
 	return nil
