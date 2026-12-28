@@ -79,6 +79,29 @@ func (m *Mob) dragonDeathTick(e *world.Entity) {
 	}
 }
 
+// DragonLostCrystal tells the ender dragon id that by broke the crystal c, nil for no player: the one
+// nearest the crystal is then blamed. Runs: owner of r.
+func (s *Host) DragonLostCrystal(r *world.Region, id int64, c FoundCrystal, by *Player) {
+	if by == nil {
+		by, _, _ = s.nearestPlayer(r, c.Pos, dragon.BlameReach)
+	}
+	e := s.liveEntity(id)
+	if e == nil {
+		return
+	}
+	e.Do(func(_ *world.Region, e *world.Entity) {
+		m, ok := e.Owner().(*Mob)
+		if !ok || !m.isDragon() || m.Dead() {
+			return
+		}
+		blamed := behavior.NoID
+		if by != nil {
+			blamed = behavior.ID(by.entity.UniqueID())
+		}
+		m.m.DragonLostCrystal(behavior.ID(c.ID), blamed, func() { m.hurt(dragon.CrystalHit, by, DamageBlockExplosion) })
+	})
+}
+
 // tickDragonBar keeps the ender dragon's boss bar: its health, which
 // stays at 1 while a killed dragon flies to the podium.
 func (m *Mob) tickDragonBar(r *world.Region) {

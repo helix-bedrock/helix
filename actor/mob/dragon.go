@@ -288,7 +288,8 @@ func (m *Mob) dragonFly() {
 }
 
 // dragonCrystals heals the dragon from the crystal it
-// is bound to, finds a new one now and then, and takes the hit when its crystal is gone.
+// is bound to and finds a new one now and then. BDS does it no harm when its crystal is
+// destroyed.
 func (m *Mob) dragonCrystals() {
 	h, ok := m.hooks.(DragonHooks)
 	if !ok || m.v.r == nil {
@@ -303,7 +304,6 @@ func (m *Mob) dragonCrystals() {
 		}
 		if !alive {
 			d.heal = behavior.NoID
-			m.do(op{kind: opHurt, n: CauseBlockExplosion, amount: dragon.CrystalHit})
 		} else if m.ticks%dragon.HealEvery == 0 && m.hp.Value() < m.hp.Max() {
 			m.hp.SetValue(min(m.hp.Value()+1, m.hp.Max()))
 		}
@@ -375,6 +375,19 @@ func (m *Mob) DragonPartBoxes(dst *[DragonParts]behavior.Box) bool {
 	pose := m.dragonPose()
 	pose.Boxes(dst)
 	return true
+}
+
+// DragonLostCrystal tells an ender dragon that the player blamed, NoID for none, broke a crystal of its
+// fight. The one it heals from hurts its head, by hurt. In flight it turns on the player and flies on.
+func (m *Mob) DragonLostCrystal(crystal, blamed behavior.ID, hurt func()) {
+	if m.drag.heal == crystal {
+		m.drag.heal = behavior.NoID
+		m.DragonStruck(dragon.PartHead, hurt)
+	}
+	if blamed != behavior.NoID && !m.Flag(behavior.FlagSitting) {
+		m.SetTarget(blamed)
+		m.fire(componentname.OnStartTakeoff, nil)
+	}
 }
 
 // DragonStruck runs hurt, a hurt by what hit one part of an ender dragon. Every other hurt, a melee

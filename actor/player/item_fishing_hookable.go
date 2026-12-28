@@ -134,7 +134,7 @@ func (c *EndCrystal) hookEntity() *world.Entity { return c.entity }
 func (c *EndCrystal) hookBox() (lo, hi mgl32.Vec3, ok bool) { return c.BlastBox() }
 
 // hookedBy sets the crystal off.
-func (c *EndCrystal) hookedBy(h *FishingHook, _ *world.Region) { c.Hurt(h.owner) }
+func (c *EndCrystal) hookedBy(h *FishingHook, _ *world.Region) { c.Hurt(0, h.owner) }
 
 // Velocity is none: a crystal does not move, and nothing moves it.
 func (c *EndCrystal) Velocity() mgl32.Vec3 { return mgl32.Vec3{} }

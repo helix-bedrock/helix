@@ -166,17 +166,18 @@ func (c *EndCrystal) explode(r *world.Region, e *world.Entity) {
 	x.BreaksBlocks = c.s.rules().MobGriefing
 	c.s.Explode(r, x)
 	e.Remove()
-	if c.s.onEndCrystalGone != nil && r.Dimension() == c.s.end {
-		c.s.onEndCrystalGone(e.UniqueID())
-	}
 }
 
-// Hurt is BDS's hurt: any hit sets it off, one without damage (an egg's, a fishing hook's) too. attacker may be nil.
-func (c *EndCrystal) Hurt(attacker *Player) {
+// Hurt is BDS's hurt: any hit sets it off, one without damage (an egg's, a fishing hook's) too, but the
+// dragon fight hears only of one with damage. attacker may be nil. Runs: the crystal's region.
+func (c *EndCrystal) Hurt(damage float32, attacker *Player) {
 	if c.gone || c.exploding || c.invulnerable {
 		return
 	}
 	c.exploding, c.attacker = true, attacker
+	if r := c.entity.Region(); damage > 0 && r != nil && c.s.onEndCrystalHurt != nil && r.Dimension() == c.s.end {
+		c.s.onEndCrystalHurt(r, FoundCrystal{ID: c.entity.UniqueID(), Pos: c.entity.Position()}, attacker)
+	}
 }
 
 // BlastBox is its box: 2 wide and 2 high from its feet.
@@ -192,7 +193,7 @@ func (c *EndCrystal) BlastBox() (lo, hi mgl32.Vec3, ok bool) {
 // BlastHit sets it off, so crystals set each other off. A blast that does it no damage does not.
 func (c *EndCrystal) BlastHit(damage float32, src DamageSource) {
 	if damage > 0 {
-		c.Hurt(src.Attacker)
+		c.Hurt(damage, src.Attacker)
 	}
 }
 
@@ -265,7 +266,7 @@ func (p *Player) useOnEndCrystal(d *protocol.UseItemOnEntityTransactionData) boo
 		damage += float32(p.s.game.combat.damage[held.Name])
 	}
 	if damage > 0 {
-		c.Hurt(p)
+		c.Hurt(damage, p)
 	}
 	return true
 }

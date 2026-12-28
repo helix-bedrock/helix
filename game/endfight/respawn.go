@@ -154,17 +154,23 @@ func dedupeCrystals(list []player.FoundCrystal) []player.FoundCrystal {
 	return out
 }
 
-// CrystalGone stops the respawn when one of its four crystals is broken, as BDS does:
-// the pillar crystals can be hurt again and the exit portal opens. Runs: anywhere.
-func (f *Fight) CrystalGone(id int64) {
+// CrystalHurt stops the respawn when one of its four crystals is broken, as BDS does:
+// the pillar crystals can be hurt again and the exit portal opens. A crystal the respawn built is
+// told to the dragon, with the player by who broke it, nil for none. Runs: owner of r, the crystal's.
+func (f *Fight) CrystalHurt(r *world.Region, broken player.FoundCrystal, by *player.Player) {
 	f.respawnMu.Lock()
 	if f.respawn.stage == respawnNone {
+		_, watched := f.watched[broken.ID]
+		delete(f.watched, broken.ID)
 		f.respawnMu.Unlock()
+		if watched {
+			f.dragonLostCrystal(r, broken, by)
+		}
 		return
 	}
 	mine := false
 	for _, c := range f.respawn.crystals {
-		mine = mine || c.ID == id
+		mine = mine || c.ID == broken.ID
 	}
 	if !mine {
 		f.respawnMu.Unlock()
@@ -183,6 +189,17 @@ func (f *Fight) CrystalGone(id int64) {
 	f.mu.Unlock()
 	if src, ok := f.gen.(exitPortalSource); ok {
 		f.placeExitPortal(src.ExitPortal(true), false)
+	}
+}
+
+// dragonLostCrystal tells the fight's dragon of a broken crystal.
+func (f *Fight) dragonLostCrystal(r *world.Region, broken player.FoundCrystal, by *player.Player) {
+	f.mu.Lock()
+	fight, _ := f.load()
+	id, ok := fight[endKeyDragonUUID].(int64)
+	f.mu.Unlock()
+	if host := f.host(); ok && host != nil {
+		host.DragonLostCrystal(r, id, broken, by)
 	}
 }
 
@@ -279,6 +296,10 @@ func (f *Fight) respawnPillar(rs *dragonRespawn, t int32) {
 // hurt again and the four crystals blow up. The caller holds respawnMu.
 func (f *Fight) respawnDone(rs *dragonRespawn) {
 	f.setRespawnCrystals(rs.pillars, nil)
+	f.watched = map[int64]struct{}{}
+	for _, c := range rs.pillars {
+		f.watched[c.ID] = struct{}{}
+	}
 	host := f.host()
 	for _, c := range rs.crystals {
 		f.dim.RunAt(crystalChunk(c), func(r *world.Region) {

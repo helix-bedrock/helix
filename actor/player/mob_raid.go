@@ -121,7 +121,7 @@ func (e villageEnv) RaidPlace(r *world.Region, attempt int, box behavior.Box) (r
 	var from mgl32.Vec3
 	if how.player {
 		var ok bool
-		if from, ok = e.v.s.nearestPlayer(r, centre, math.MaxFloat32); !ok {
+		if _, from, ok = e.v.s.nearestPlayer(r, centre, math.MaxFloat32); !ok {
 			return raid.Pos{}, false
 		}
 	}
@@ -141,7 +141,7 @@ func (e villageEnv) RaidPlace(r *world.Region, attempt int, box behavior.Box) (r
 		if !ok {
 			continue
 		}
-		if _, near := e.v.s.nearestPlayer(r, blockVec(spot), raid.PlayerRange); near {
+		if _, _, near := e.v.s.nearestPlayer(r, blockVec(spot), raid.PlayerRange); near {
 			return raid.Pos{X: float32(spot[0]), Y: float32(spot[1]), Z: float32(spot[2])}, true
 		}
 	}
@@ -225,11 +225,11 @@ func (s *Host) raidGround(r *world.Region, p cube.Pos) bool {
 	return true
 }
 
-// nearestPlayer is where the player of r's dimension nearest at is, within limit blocks:
+// nearestPlayer is the player of r's dimension nearest at and where they are, within limit blocks:
 // spectators are left out, and so are the dead in r. Players of other regions count, as they
 // were at the end of their last tick, since a raided village may lie at a region's edge.
 // Runs: owner of r.
-func (s *Host) nearestPlayer(r *world.Region, at mgl32.Vec3, limit float32) (feet mgl32.Vec3, ok bool) {
+func (s *Host) nearestPlayer(r *world.Region, at mgl32.Vec3, limit float32) (near *Player, feet mgl32.Vec3, ok bool) {
 	for _, p := range s.Online() {
 		seen := p.State()
 		if p.inRegion(r) {
@@ -242,10 +242,10 @@ func (s *Host) nearestPlayer(r *world.Region, at mgl32.Vec3, limit float32) (fee
 			continue
 		}
 		if d := seen.Position.Sub(at).Len(); d <= limit {
-			feet, limit, ok = seen.Position, d, true
+			near, feet, limit, ok = p, seen.Position, d, true
 		}
 	}
-	return feet, ok
+	return near, feet, ok
 }
 
 // RaidWave spawns the wave's herds around the place, each mob on a spot of its own, all looking

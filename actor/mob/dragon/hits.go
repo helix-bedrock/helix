@@ -14,6 +14,10 @@ const (
 	// on top.
 	bodyWhole = 1
 	bodyShare = 0.25
+	// CrystalHit is what losing the crystal it heals from does to its head, and BlameReach how far from
+	// a crystal nobody broke the player it blames may be.
+	CrystalHit = 10
+	BlameReach = 50
 	// DeathTicks is how long its death lasts.
 	DeathTicks = 200
 	// DeathSoundAt is the death tick its death sound plays on.
@@ -62,8 +66,6 @@ const (
 	CrystalChance = 10
 	// HealEvery is how often a crystal heals it by one, in ticks.
 	HealEvery = 10
-	// CrystalHit is the damage it takes when the crystal healing it is destroyed.
-	CrystalHit = 10
 	// CrystalsKnown is how many crystals on the pillars its flight goes by. BDS 1.26.70 never counts
 	// them for it: with all ten standing it circles on the inner rings and lands as often as with none.
 	CrystalsKnown = 0

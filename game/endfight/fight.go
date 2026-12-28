@@ -117,6 +117,10 @@ type Fight struct {
 	respawnMu sync.Mutex
 	// respawn is the dragon's respawn in progress, if any.
 	respawn dragonRespawn
+	// watched are the pillar crystals the last respawn built, which the dragon hears of when they are
+	// broken. As in BDS they are forgotten at a restart, and a new End's crystals are never among them.
+	// Guarded by respawnMu.
+	watched map[int64]struct{}
 	// portalTick counts Tick's calls for the exit portal check; only Tick touches it.
 	portalTick int32
 }

@@ -107,9 +107,9 @@ type HostConfig struct {
 	// OnEndCrystalPlaced runs when a player places an end crystal in the End, on its region:
 	// the dragon fight checks the exit portal for the four crystals that respawn the dragon.
 	OnEndCrystalPlaced func()
-	// OnEndCrystalGone runs when an end crystal in the End explodes, with its unique ID, on
-	// its region: breaking one of the four respawn crystals stops the respawn.
-	OnEndCrystalGone func(id int64)
+	// OnEndCrystalHurt runs when by, nil for no player, or something else breaks the end crystal c in the
+	// End, on its region: one of the four respawn crystals stops the respawn, a rebuilt pillar's tells the dragon.
+	OnEndCrystalHurt func(r *world.Region, c FoundCrystal, by *Player)
 	// EndLand reports whether the End's generator puts land in chunk (chunkX, chunkZ),
 	// loaded or not: end gateways read it to find where a new gateway goes. Nil sees
 	// land nowhere, so new gateways go as far out as they can and on islands they build.
@@ -179,9 +179,9 @@ type Host struct {
 	onDragonDeath func(id int64) int32
 	// dragonXP is Config.DragonXP.
 	dragonXP func(id int64) int32
-	// onEndCrystalPlaced is Config.OnEndCrystalPlaced; onEndCrystalGone Config.OnEndCrystalGone.
+	// onEndCrystalPlaced is Config.OnEndCrystalPlaced; onEndCrystalHurt Config.OnEndCrystalHurt.
 	onEndCrystalPlaced func()
-	onEndCrystalGone   func(id int64)
+	onEndCrystalHurt   func(r *world.Region, c FoundCrystal, by *Player)
 	// endLand is HostConfig.EndLand.
 	endLand     func(chunkX, chunkZ int32) bool
 	playerStore mcdb.PlayerStore
@@ -358,7 +358,7 @@ func NewHost(conf HostConfig, setup *Setup) (*Host, error) {
 		onDragonDeath:      conf.OnDragonDeath,
 		dragonXP:           conf.DragonXP,
 		onEndCrystalPlaced: conf.OnEndCrystalPlaced,
-		onEndCrystalGone:   conf.OnEndCrystalGone,
+		onEndCrystalHurt:   conf.OnEndCrystalHurt,
 		endLand:            conf.EndLand,
 		playerStore:        conf.Store,
 		level:              conf.Level,

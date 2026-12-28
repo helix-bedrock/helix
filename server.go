@@ -309,7 +309,7 @@ func (s *Server) newHost() (*player.Host, error) {
 		OnDragonDeath:      s.world.Fight.DragonDied,
 		DragonXP:           s.world.Fight.DragonXP,
 		OnEndCrystalPlaced: s.world.Fight.CrystalPlaced,
-		OnEndCrystalGone:   s.world.Fight.CrystalGone,
+		OnEndCrystalHurt:   s.world.Fight.CrystalHurt,
 		EndLand:            s.world.Fight.Land(),
 		OnGameRules:        s.world.ApplyGameRules,
 		Store:              s.world.PlayerSaves,
