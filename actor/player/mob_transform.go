@@ -82,7 +82,7 @@ func (m *Mob) Transform(_ *mob.Mob, c state.TransformationConfig) {
 		if !mob.SoundKnown(s) {
 			continue
 		}
-		playSound(r, world.BlockAt(body), soundEvent{name: s, pos: body, extra: -1}.by(m.m.Type()), nil)
+		playSound(r, world.BlockAt(body), soundEvent{name: s, pos: body, extra: -1, entity: m.m.Type(), baby: m.m.Baby()}, nil)
 	}
 	n.add(r)
 	m.s.entityRemoved(m.entity, RemoveTransformed)
