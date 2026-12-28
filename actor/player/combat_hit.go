@@ -39,6 +39,9 @@ type Hit struct {
 	// After are what follows a hit that hurt: knockback, Thorns and other worn
 	// enchantments, armour and weapon wear, exhaustion.
 	After []Part
+	// swallowed is set when the hurt time took the hit whole: it did nothing, and still counts as
+	// landed for the mob that dealt it.
+	swallowed bool
 }
 
 // PartKind is what a Part of a Hit does.
@@ -513,6 +516,7 @@ func vanillaTakeHit(h *Hit) bool {
 	}
 	if t := h.Part(PartHurtTime, 0); t != nil && !t.Off && p.hurt.ticks > 0 {
 		if damage <= p.hurt.last {
+			h.swallowed = true
 			return false
 		}
 		damage -= p.hurt.last

@@ -43,6 +43,7 @@ func (m *Mob) HurtIgnoringCooldown(amount float32, by behavior.ID, cause int, ti
 
 func (m *Mob) hurt(amount float32, by behavior.ID, cause int, tick uint64, mode hurtMode) float32 {
 	ignoreCooldown, harmless := mode == hurtNoCooldown, mode == hurtHarmless
+	m.hurtSwallowed = false
 	if m.Dead() || amount <= 0 && !harmless || m.parrotShielded(cause) || m.inGround(cause) {
 		return 0
 	}
@@ -77,6 +78,7 @@ func (m *Mob) hurt(amount float32, by behavior.ID, cause int, tick uint64, mode 
 		if amount <= m.lastHurtAmount {
 			m.traceHurt("hurt ignored in hurt time", amount, cause)
 			m.postGameEvent(gameEventDamage, m.body.Pos)
+			m.hurtSwallowed = true
 			return 0
 		}
 		dealt = amount - m.lastHurtAmount

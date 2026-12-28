@@ -564,6 +564,10 @@ func (m *Mob) LastHurtTime() uint64 { return m.hurtAt }
 // InHurtTime reports that a hurt was so recent that only a bigger one counts.
 func (m *Mob) InHurtTime() bool { return m.hurtTime > 0 }
 
+// HurtSwallowed reports whether the hurt time took the last hurt whole: it did no damage, and still
+// counts as a hit that landed for whoever dealt it. Runs: Apply.
+func (m *Mob) HurtSwallowed() bool { return m.hurtSwallowed }
+
 // NodeType implements behavior.BlockJumper: the pathfinder's isFree for a 1x1x1 box.
 func (m *Mob) NodeType(from, p behavior.Pos) path.NodeType {
 	if m.finder == nil {

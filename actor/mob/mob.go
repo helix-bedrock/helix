@@ -212,6 +212,8 @@ type Mob struct {
 	lastHurtStamp  int32
 	lastHurtAmount float32
 	hurtTime       int32
+	// hurtSwallowed is whether the hurt time took the last hurt whole.
+	hurtSwallowed bool
 	// playerHitTime counts down from playerHitTicks after a player hurt the mob: Molang's
 	// query.last_hit_by_player.
 	playerHitTime int32
