@@ -328,8 +328,8 @@ func (m *Mob) hasFamily(f string) bool { return slices.Contains(m.m.Families(), 
 
 // landed is BDS's landing for an entity that is not a player (the player's goes through
 // Systems.Fall and FallDamage, which share these rules): slime, honey, a bed or hay changes the distance,
-// then damage ceil(distance - 3), a big or small fall sound when it hurts, then the fall or
-// land sound of the block below. A mob's damage sensor decides whether the fall hurts
+// then damage ceil(distance - 3), and when it hurts a big or small fall sound and the fall
+// sound of the block below; a harmless landing is silent, only a player's is heard. A mob's damage sensor decides whether the fall hurts
 // (chickens, cats). Jump Boost and the other blocks that change the fall are not counted:
 // mobs have no effects yet.
 func (s *Host) landed(r *world.Region, l Living, feet mgl32.Vec3, distance float32, typ string) {
@@ -347,15 +347,14 @@ func (s *Host) landed(r *world.Region, l Living, feet mgl32.Vec3, distance float
 		playSound(r, pos, soundEvent{name: sound, pos: feet, extra: -1, entity: typ}, nil)
 		l.TakeDamage(damage, DamageSource{Cause: DamageFall})
 	}
-	sound := packet.SoundEventLand
-	if damage > 0 {
-		sound = packet.SoundEventFall
+	if damage <= 0 {
+		return
 	}
 	below, ok := r.Block(pos.Side(cube.FaceDown), 0)
 	if !ok {
 		return
 	}
-	playSound(r, pos, s.blockSound(sound, feet, below).by(typ), nil)
+	playSound(r, pos, s.blockSound(packet.SoundEventFall, feet, below).by(typ), nil)
 }
 
 // livingRegion is the region l is in, nil for none. Runs: that region.
