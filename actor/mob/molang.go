@@ -4,7 +4,6 @@ import (
 	"slices"
 
 	"github.com/helix-bedrock/entity/behavior"
-	"github.com/helix-bedrock/entity/componentname"
 
 	"github.com/helix-bedrock/helix/actor/mob/molang"
 )
@@ -63,11 +62,11 @@ func (m molangSelf) Query(q molang.Call, args molang.Args) float32 {
 	case molang.QueryIsUsingItem:
 		return molang.Bool(m.Flag(behavior.FlagUsingItem))
 	case molang.QueryVariant:
-		return m.componentValue(componentname.Variant)
+		return float32(m.Variant())
 	case molang.QueryMarkVariant:
-		return m.componentValue(componentname.MarkVariant)
+		return float32(m.MarkVariant())
 	case molang.QuerySkinID:
-		return m.componentValue(componentname.SkinID)
+		return float32(m.SkinID())
 	case molang.QueryAngerLevel:
 		// With or without an actor (the data passes this), the anger at the most annoying
 		// nuisance; not checked against BDS's query.

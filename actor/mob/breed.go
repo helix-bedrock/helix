@@ -313,12 +313,21 @@ func DyedCarpet(name string) bool {
 	return slices.Contains(dyedCarpets[:], ns(name))
 }
 
-// dyedCarpets are the carpets of the sixteen dyes.
+// dyedCarpets are the carpets of the sixteen dyes, each at its colour's number.
 var dyedCarpets = [...]string{
 	blockname.WhiteCarpet, blockname.OrangeCarpet, blockname.MagentaCarpet, blockname.LightBlueCarpet,
 	blockname.YellowCarpet, blockname.LimeCarpet, blockname.PinkCarpet, blockname.GrayCarpet,
 	blockname.LightGrayCarpet, blockname.CyanCarpet, blockname.PurpleCarpet, blockname.BlueCarpet,
 	blockname.BrownCarpet, blockname.GreenCarpet, blockname.RedCarpet, blockname.BlackCarpet,
+}
+
+// carpetSuffix ends every carpet's name, after its colour.
+const carpetSuffix = "_carpet"
+
+// colorNumber is the colour (white 0 to black 15, as actor data has it) a word names.
+func colorNumber(word string) (int32, bool) {
+	i := slices.Index(dyedCarpets[:], ns(word+carpetSuffix))
+	return int32(i), i >= 0 //nolint:gosec // below 16
 }
 
 // oldItemNames are the old item names vanilla's entity files still use, by their current

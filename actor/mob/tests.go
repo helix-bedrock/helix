@@ -8,7 +8,6 @@ import (
 	"strings"
 
 	"github.com/helix-bedrock/entity/behavior"
-	"github.com/helix-bedrock/entity/componentname"
 	"github.com/helix-bedrock/entity/definition"
 	"github.com/helix-bedrock/entity/filtername"
 	"github.com/helix-bedrock/entity/sensor"
@@ -191,8 +190,14 @@ func (t tester) more(test *definition.Test, a behavior.Actor, m *Mob, s *Snapsho
 		return definition.CompareBool(op, t.hasMobEffect(a, m, s, test.Text()), true), true
 	case filtername.Trusts:
 		return definition.CompareBool(op, trusts(t.self, a.ID()), test.Bool()), true
-	case filtername.IsVariant, filtername.IsMarkVariant, filtername.IsSkinID, filtername.IsColor:
-		return definition.Compare(op, intComponent(comps(m, s), variantComponents[test.Name]), rawInt(test)), true
+	case filtername.IsColor:
+		c, ok := colorNumber(test.Text())
+		if !ok {
+			c = rawInt(test)
+		}
+		return definition.Compare(op, looksOf(m, s).color, c), true
+	case filtername.IsVariant, filtername.IsMarkVariant, filtername.IsSkinID:
+		return definition.Compare(op, looksOf(m, s).tested(test.Name), rawInt(test)), true
 	case filtername.YRotation:
 		yaw := float32(math.Remainder(float64(a.BodyYaw()), 360))
 		return definition.Compare(op, yaw, test.Float()), true
@@ -422,20 +427,32 @@ func mobEquip(m *Mob, s *Snapshot) *[EquipSlots]behavior.Item {
 	return nil
 }
 
-// variantComponents are the components the variant tests read their value from.
-var variantComponents = map[string]string{
-	filtername.IsVariant: componentname.Variant, filtername.IsMarkVariant: componentname.MarkVariant,
-	filtername.IsSkinID: componentname.SkinID, filtername.IsColor: componentname.Color,
+// looks are the values the variant tests read: what the mob shows now, so a dyed sheep has its dye's
+// colour whatever colour it appeared with.
+type looks struct {
+	variant, markVariant, skinID, color int32
 }
 
-func comps(m *Mob, s *Snapshot) definition.Group {
+// looksOf is what the mob behind a test's subject shows, all 0 for a player.
+func looksOf(m *Mob, s *Snapshot) looks {
 	switch {
 	case m != nil:
-		return m.inst.Components()
+		return looks{variant: m.Variant(), markVariant: m.MarkVariant(), skinID: m.SkinID(), color: m.Color()}
 	case s != nil:
-		return s.comps
+		return s.looks
 	}
-	return nil
+	return looks{}
+}
+
+// tested is the value the variant test of the name reads (is_color has words of its own).
+func (l looks) tested(name string) int32 {
+	switch name {
+	case filtername.IsMarkVariant:
+		return l.markVariant
+	case filtername.IsSkinID:
+		return l.skinID
+	}
+	return l.variant
 }
 
 // intComponent reads the "value" of a component such as minecraft:variant, 0 without it.
@@ -679,12 +696,6 @@ func (t tester) hasMobEffect(a behavior.Actor, m *Mob, s *Snapshot, name string)
 		return e.HasEffect(id)
 	}
 	return false
-}
-
-// componentValue is the whole number in a component such as minecraft:variant, 0 without it.
-func (m *Mob) componentValue(name string) float32 {
-	v := intComponent(m.inst.Components(), name)
-	return float32(v)
 }
 
 // hasGroup reports a component group added and not removed since.

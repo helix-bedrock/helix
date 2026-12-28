@@ -432,7 +432,9 @@ type Snapshot struct {
 	dimension     int
 	families      []string
 	comps         definition.Group
-	health        float32
+	// looks are for other mobs' variant and colour tests.
+	looks  looks
+	health float32
 	// effects are the IDs of its effects, for other mobs' has_mob_effect tests.
 	effects []int32
 	inWater bool
@@ -518,6 +520,7 @@ func (m *Mob) snapshot() {
 	s.dimension = m.Dimension()
 	s.families = append(s.families[:0], m.families...)
 	s.comps = m.inst.Components()
+	s.looks = looksOf(m, nil)
 	s.health = m.hp.Value()
 	s.effects = s.effects[:0]
 	for _, e := range m.effects {
