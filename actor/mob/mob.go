@@ -53,6 +53,8 @@ const (
 // BDS's defaults for a mob without the components that set them.
 const (
 	defaultMaxAutoStep = 0.5625
+	striderAutoStep    = 0.5    // low enough that it jumps to leave a lava pool
+	endermanAutoStep   = 1.0625 // a whole block
 	defaultAirSpeed    = 0.02
 	// defaultLiquidSpeed is the underwater and lava movement every BDS mob
 	// registers (Mob attribute setup); definitions may override it.
@@ -459,7 +461,7 @@ func (rt *Runtime) NewWithEvent(typ string, uniqueID int64, runtimeID uint64, po
 	m.rnd = NewRandom(uint64(uniqueID)) //nolint:gosec // the bits of the ID seed the random
 	m.v = view{blocks: rt.Blocks, env: rt.Env, rnd: m.rnd, m: m}
 	m.navigate.m = m
-	m.body = physics.Body{Pos: pos, PrevPos: pos, Yaw: yaw, SwimSpeed: 1, MaxAutoStep: defaultMaxAutoStep, AirSpeed: defaultAirSpeed, HasPhysics: true, Vex: m.class.vex, JumpBoost: -1, Levitation: -1, WingFlapDrag: m.class.wingFlapDrag}
+	m.body = physics.Body{Pos: pos, PrevPos: pos, Yaw: yaw, SwimSpeed: 1, MaxAutoStep: m.class.maxAutoStep(), AirSpeed: defaultAirSpeed, HasPhysics: true, Vex: m.class.vex, JumpBoost: -1, Levitation: -1, WingFlapDrag: m.class.wingFlapDrag}
 	m.flags.Set(FlagHasGravity, true)
 	m.flags.Set(FlagCollision, true)
 	if v := m.class.ambientInterval; v > 0 {

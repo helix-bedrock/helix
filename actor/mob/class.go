@@ -103,8 +103,19 @@ type class struct {
 	// wither: no block slows it down and it finds paths in the air.
 	wither bool
 
+	// autoStep is the highest step it walks up without a jump, 0 for defaultMaxAutoStep.
+	autoStep float32
+
 	// lavaSlime, squid, vex and wingFlapDrag are the body's switches of the same names.
 	lavaSlime, squid, vex, wingFlapDrag bool
+}
+
+// maxAutoStep is the highest step a mob of the class walks up without a jump.
+func (c *class) maxAutoStep() float32 {
+	if c.autoStep == 0 {
+		return defaultMaxAutoStep
+	}
+	return c.autoStep
 }
 
 // The times between ambient sounds, in seconds, of the classes with their own: animals and squids,
@@ -183,7 +194,7 @@ var classes = map[string]*class{
 	},
 	entityname.EnderDragon: {points: enderDragonPoints, before: (*Mob).dragonInit, monster: true, peace: peaceStays},
 	entityname.Enderman: {
-		points: basePoints, monster: true,
+		points: basePoints, monster: true, autoStep: endermanAutoStep,
 		tick: (*Mob).endermanTick, hurt: (*Mob).endermanHurt, hurtEffects: (*Mob).endermanHurtEffects,
 	},
 	entityname.Endermite:        {points: endermitePoints, monster: true},
@@ -239,7 +250,7 @@ var classes = map[string]*class{
 	entityname.Spider:        {points: basePoints, monster: true},
 	entityname.Squid:         {points: basePoints, ambientInterval: animalAmbientInterval, squid: true},
 	entityname.Stray:         {points: basePoints, before: startVariant(strayVariant), adultSeat: adultSeatOffset, monster: true},
-	entityname.Strider:       {points: animalPoints, ambientInterval: animalAmbientInterval},
+	entityname.Strider:       {points: animalPoints, ambientInterval: animalAmbientInterval, autoStep: striderAutoStep},
 	entityname.SulfurCube:    {points: basePoints, shows: slimeShows},
 	entityname.Tadpole:       {points: basePoints, preStep: (*Mob).fishPreStep, flop: fish.Tadpole()},
 	entityname.TraderLlama:   {points: animalPoints, ambientInterval: animalAmbientInterval, llama: true},

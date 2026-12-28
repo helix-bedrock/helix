@@ -34,7 +34,7 @@ var (
 func physicsVec(v mgl32.Vec3) physics.Vec3 { return physics.Vec3{X: v[0], Y: v[1], Z: v[2]} }
 
 // applyBody copies the physics-style components into the body before its tick. The size
-// stays Helix's own (scaled, and a goal's box), and the auto step falls back to the default
+// stays Helix's own (scaled, and a goal's box), and the auto step falls back to the class's
 // when the mob has no variable_max_auto_step.
 func (m *Mob) applyBody() {
 	b := &m.body
@@ -43,7 +43,7 @@ func (m *Mob) applyBody() {
 		return
 	}
 	w, h := b.Width, b.Height
-	b.MaxAutoStep = defaultMaxAutoStep
+	b.MaxAutoStep = m.class.maxAutoStep()
 	// Leather boots count as can_stand_on_powder_snow here too: the mob climbs in it.
 	b.PowderSnowWalker = m.climbsPowderSnow()
 	_, jumpPrevented := b.LowJumpBlock(physWorld{&m.v})
