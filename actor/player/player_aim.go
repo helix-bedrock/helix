@@ -136,7 +136,7 @@ func (p *Player) aimsAt(lo, hi mgl32.Vec3) bool {
 			continue
 		}
 		dir := rot.Direction()
-		if crosshair && rayHitsBox(eyes, dir, lo, hi) {
+		if _, meets := shape.Meets(eyes, dir, lo, hi, 0, math.MaxFloat32); crosshair && meets {
 			return true
 		}
 		if !crosshair && dir.Dot(to) >= minCos {
@@ -147,31 +147,6 @@ func (p *Player) aimsAt(lo, hi mgl32.Vec3) bool {
 }
 
 func clamp32(v, lo, hi float32) float32 { return min(max(v, lo), hi) }
-
-// rayHitsBox reports whether the ray from origin along dir enters lo..hi in front of origin
-// (the slab test).
-func rayHitsBox(origin, dir, lo, hi mgl32.Vec3) bool {
-	tNear, tFar := math.Inf(-1), math.Inf(1)
-	for i := range 3 {
-		d := float64(dir[i])
-		if math.Abs(d) < 1e-9 {
-			if origin[i] < lo[i] || origin[i] > hi[i] {
-				return false
-			}
-			continue
-		}
-		t1 := float64(lo[i]-origin[i]) / d
-		t2 := float64(hi[i]-origin[i]) / d
-		if t1 > t2 {
-			t1, t2 = t2, t1
-		}
-		tNear, tFar = max(tNear, t1), min(tFar, t2)
-		if tNear > tFar {
-			return false
-		}
-	}
-	return tFar >= 0
-}
 
 // Reach and hitbox: Helix's own rules, beyond BDS (BDS takes 6.7 blocks to the target's
 // position). A cheat client grows every hitbox or its own reach; the server measures from the

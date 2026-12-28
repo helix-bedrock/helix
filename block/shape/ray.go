@@ -149,6 +149,29 @@ func Enters(from, to, lo, hi mgl32.Vec3) (float64, bool) {
 	return t0, true
 }
 
+// Meets is where the line from o along d enters the box, if it meets it between
+// t0 and t1.
+func Meets(o, d, lo, hi mgl32.Vec3, t0, t1 float32) (float32, bool) {
+	enter, exit := t0, t1
+	for i := range 3 {
+		if d[i] == 0 {
+			if o[i] < lo[i] || o[i] > hi[i] {
+				return 0, false
+			}
+			continue
+		}
+		a, b := (lo[i]-o[i])/d[i], (hi[i]-o[i])/d[i]
+		if a > b {
+			a, b = b, a
+		}
+		enter, exit = max(enter, a), min(exit, b)
+		if enter > exit {
+			return 0, false
+		}
+	}
+	return enter, true
+}
+
 // clipStill is the square of the least move along an axis a block ray counts, as BDS:
 // along an axis it moves less than that, the ray crosses neither of the box's faces.
 const clipStill = 1e-7

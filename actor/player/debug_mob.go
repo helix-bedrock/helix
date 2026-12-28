@@ -2,6 +2,7 @@ package player
 
 import (
 	"fmt"
+	"math"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -13,6 +14,7 @@ import (
 	"github.com/helix-bedrock/entity/trace"
 	"github.com/helix-bedrock/helix-data/commandword"
 	"github.com/helix-bedrock/helix-data/identifier"
+	"github.com/helix-bedrock/helix/block/shape"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
 )
@@ -212,33 +214,11 @@ func (p *Player) lookedAtMob(r *world.Region) *Mob {
 			continue
 		}
 		b := o.m.Box()
-		if t, hit := rayBox(eye, dir, mgl32.Vec3{b.Min.X, b.Min.Y, b.Min.Z}, mgl32.Vec3{b.Max.X, b.Max.Y, b.Max.Z}); hit && t < bestT {
+		if t, hit := shape.Meets(eye, dir, mgl32.Vec3{b.Min.X, b.Min.Y, b.Min.Z}, mgl32.Vec3{b.Max.X, b.Max.Y, b.Max.Z}, 0, math.MaxFloat32); hit && t < bestT {
 			best, bestT = o, t
 		}
 	}
 	return best
-}
-
-// rayBox is where the line from o along d first enters the box, if it does.
-func rayBox(o, d, lo, hi mgl32.Vec3) (float32, bool) {
-	tmin, tmax := float32(0), float32(1e9)
-	for i := range 3 {
-		if d[i] == 0 {
-			if o[i] < lo[i] || o[i] > hi[i] {
-				return 0, false
-			}
-			continue
-		}
-		t1, t2 := (lo[i]-o[i])/d[i], (hi[i]-o[i])/d[i]
-		if t1 > t2 {
-			t1, t2 = t2, t1
-		}
-		tmin, tmax = max(tmin, t1), min(tmax, t2)
-		if tmin > tmax {
-			return 0, false
-		}
-	}
-	return tmin, true
 }
 
 // mobLabel names a mob for the player: type and unique ID.

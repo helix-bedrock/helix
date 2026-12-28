@@ -9,6 +9,7 @@ import (
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/helix-data/data"
 	"github.com/helix-bedrock/helix/actor/mob"
+	"github.com/helix-bedrock/helix/block/shape"
 	"github.com/helix-bedrock/helix/world"
 )
 
@@ -201,7 +202,7 @@ func (s *Host) spearTargets(r *world.Region, w spearWielder, reach behavior.Rang
 		if !ok {
 			continue
 		}
-		enter, ok := segmentBox(w.origin, w.dir, blo.Sub(grow), bhi.Add(grow), reach.Min, reach.Max)
+		enter, ok := shape.Meets(w.origin, w.dir, blo.Sub(grow), bhi.Add(grow), reach.Min, reach.Max)
 		if !ok || s.rayBlocked(r, w.origin, w.origin.Add(w.dir.Mul(enter))) {
 			continue
 		}
@@ -378,29 +379,6 @@ func (s *Host) kineticDamage(w spearWielder, t kineticTarget, base float32) floa
 		}
 	}
 	return v
-}
-
-// segmentBox is where the line from o along unit d enters the box, if it meets it between
-// t0 and t1.
-func segmentBox(o, d, lo, hi mgl32.Vec3, t0, t1 float32) (float32, bool) {
-	enter, exit := t0, t1
-	for i := range 3 {
-		if d[i] == 0 {
-			if o[i] < lo[i] || o[i] > hi[i] {
-				return 0, false
-			}
-			continue
-		}
-		a, b := (lo[i]-o[i])/d[i], (hi[i]-o[i])/d[i]
-		if a > b {
-			a, b = b, a
-		}
-		enter, exit = max(enter, a), min(exit, b)
-		if enter > exit {
-			return 0, false
-		}
-	}
-	return enter, true
 }
 
 // vehicleOf is the unique ID of what e rides, 0 for nothing.
