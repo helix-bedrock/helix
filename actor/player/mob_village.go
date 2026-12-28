@@ -217,6 +217,24 @@ func (s *Host) BellHeard(r *world.Region, pos cube.Pos) {
 	}
 }
 
+// claimInset and claimRise move the particles of a claim off the corner of the claimed block and
+// over it.
+const claimInset, claimRise = 0.2, 1
+
+// BlockSpot is a random point in a box of the size of the block at pos, moved over it.
+func (e villageEnv) BlockSpot(r *world.Region, pos cube.Pos) behavior.Vec3 {
+	var size mgl32.Vec3
+	if b, ok := r.Block(pos, 0); ok {
+		if lo, hi, solid := e.v.s.shapes().Bounds(r, pos, b); solid {
+			size = hi.Sub(lo)
+		}
+	}
+	spot := func(axis int, off float32) float32 {
+		return float32(pos[axis]) + rand.Float32()*size[axis] + off //nolint:gosec // a particle's place
+	}
+	return behavior.Vec3{X: spot(0, claimInset), Y: spot(1, claimRise), Z: spot(2, claimInset)}
+}
+
 // LevelEvent shows a level event with its data.
 func (e villageEnv) LevelEvent(r *world.Region, id, data int32, p behavior.Vec3) {
 	pos := mglVec(p)

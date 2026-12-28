@@ -97,12 +97,8 @@ func (m *Manager) sync(d Dweller, v *Village, now int64) {
 func (m *Manager) lose(r *world.Region, d Dweller, def *Def) {
 	d.SetPOI(def.Kind, behavior.POI{}, false)
 	dropProfession(d, def.EndEvent)
-	for range lostCount {
-		m.env.LevelEvent(r, particleEvent, angryParticle, d.BodySpot())
-	}
-	at := d.Pos()
-	at.Y += d.HeadY()
-	m.env.Sound(r, lostSound, at)
+	m.showMood(r, d, angryParticle)
+	m.say(r, d, lostSound)
 }
 
 // dropProfession clears the preferred profession of a dweller not locked into it and runs

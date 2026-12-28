@@ -10,6 +10,7 @@ import (
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/helix/game/raid"
 	"github.com/helix-bedrock/helix/world"
+	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
 	"github.com/helix-bedrock/world/mcdb"
 )
@@ -48,15 +49,17 @@ const (
 	// radiusScale is the village radius's factor on the half sizes of a box that is not square.
 	radiusScale = 0.6
 	// particleEvent is the level event that spawns a particle of the type in its data
-	// (ParticleGenericSpawn). A claim shows happyCount happy villager particles over the
-	// dweller; losing a POI shows lostCount angry ones and plays
-	// lostSound at its head. BDS's own particle numbers.
-	particleEvent = 2009
-	happyParticle = 41
-	happyCount    = 4
-	angryParticle = 40
-	lostCount     = 5
-	lostSound     = "haggle.no"
+	// (ParticleGenericSpawn). A claim shows moodCount happy villager particles over the
+	// dweller, as many over the block while it has fewer than shownOwners owners, and plays
+	// claimSound at the dweller's head; losing a POI shows moodCount angry ones over the
+	// dweller and plays lostSound.
+	particleEvent = packet.LevelEventParticleGenericSpawn
+	happyParticle = packet.ParticleTypeVillagerHappy
+	angryParticle = packet.ParticleTypeVillagerAngry
+	moodCount     = 5
+	shownOwners   = 3
+	claimSound    = packet.SoundEventHaggleYes
+	lostSound     = packet.SoundEventHaggleNo
 )
 
 // Env is the engine's side: what a block is and which dwellers are in a region. Runs: the
@@ -70,6 +73,8 @@ type Env interface {
 	// PlayerNear reports a player close enough to box for its village to tick. The chunks ticking for
 	// something else are not enough.
 	PlayerNear(r *world.Region, box behavior.Box) bool
+	// BlockSpot is a random point over the block at pos, where a claim of it is shown.
+	BlockSpot(r *world.Region, pos cube.Pos) behavior.Vec3
 	// LevelEvent shows a level event with its data at p.
 	LevelEvent(r *world.Region, id, data int32, p behavior.Vec3)
 	// Sound plays the named level sound at p, made by no entity.
@@ -767,8 +772,10 @@ func (m *Manager) available(v *Village, d Dweller, k Kind) *POI {
 }
 
 // give is a claim, as BDS makes it: the POI goes to the dweller, its init event runs, a job
-// site sets the preferred profession, and happy villager particles show at the head.
+// site sets the preferred profession, happy villager particles show over the dweller and the
+// block, and the dweller says yes.
 func (m *Manager) give(r *world.Region, d Dweller, mem *member, p *POI) {
+	shown := len(p.owners) < shownOwners
 	p.owners = append(p.owners, mem.id)
 	mem.pois[p.Def.Kind] = p
 	d.SetPOI(p.Def.Kind, p.view(), true)
@@ -778,7 +785,25 @@ func (m *Manager) give(r *world.Region, d Dweller, mem *member, p *POI) {
 	if p.Def.Kind == Job && !d.Locked() {
 		d.SetProfession(p.Def.Name)
 	}
-	for range happyCount {
-		m.env.LevelEvent(r, particleEvent, happyParticle, d.BodySpot())
+	m.showMood(r, d, happyParticle)
+	if shown {
+		for range moodCount {
+			m.env.LevelEvent(r, particleEvent, happyParticle, m.env.BlockSpot(r, p.Pos))
+		}
 	}
+	m.say(r, d, claimSound)
+}
+
+// showMood shows the particles of a claim made or lost over the dweller.
+func (m *Manager) showMood(r *world.Region, d Dweller, particle int32) {
+	for range moodCount {
+		m.env.LevelEvent(r, particleEvent, particle, d.BodySpot())
+	}
+}
+
+// say plays a level sound at the dweller's head.
+func (m *Manager) say(r *world.Region, d Dweller, sound string) {
+	at := d.Pos()
+	at.Y += d.HeadY()
+	m.env.Sound(r, sound, at)
 }
