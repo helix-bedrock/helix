@@ -167,6 +167,13 @@ func Run(d *world.Dimension, pos mcdb.ChunkPos, fn func(r *world.Region)) {
 	}
 }
 
+const (
+	// waitLimit is how long Wait waits at most, not counting the time the whole machine stands still.
+	waitLimit = 2 * time.Minute
+	// waitLook is how often it looks at the clock.
+	waitLook = 100 * time.Millisecond
+)
+
 // Wait runs cond on the region owning the chunk at pos in every one of its ticks until it holds. It misses no tick
 // on a busy machine while something keeps the chunk loaded, so what cond waits for may last a single
 // one. cond may end the test (Fatal).
@@ -179,7 +186,22 @@ func Run(d *world.Dimension, pos mcdb.ChunkPos, fn func(r *world.Region)) {
 // it and is frozen again after the wait: a test that freezes its world runs ticks only in its waits.
 func Wait(t testing.TB, d *world.Dimension, pos mcdb.ChunkPos, cond func(r *world.Region) bool) {
 	t.Helper()
-	sprint(t, d, pos, time.After(2*time.Minute), cond)
+	limit, over := make(chan time.Time, 1), make(chan struct{})
+	defer close(over)
+	go func() {
+		// Short looks at the clock, not one long one: a machine that stands still for minutes uses up one.
+		tick := time.NewTicker(waitLook)
+		defer tick.Stop()
+		for range waitLimit / waitLook {
+			select {
+			case <-tick.C:
+			case <-over:
+				return
+			}
+		}
+		limit <- time.Now()
+	}()
+	sprint(t, d, pos, limit, cond)
 }
 
 // sprint is Wait with its time limit, which may be nil for none.
