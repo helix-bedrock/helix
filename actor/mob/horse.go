@@ -6,7 +6,9 @@ import (
 	"github.com/helix-bedrock/entity/attribute"
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/entity/definition"
+	"github.com/helix-bedrock/entity/eventname"
 	"github.com/helix-bedrock/entity/state"
+	"github.com/helix-bedrock/helix-data/entityname"
 	"github.com/helix-bedrock/protocol"
 
 	"github.com/helix-bedrock/helix/actor/mob/horse"
@@ -132,3 +134,82 @@ func (m *Mob) EquipSlotTakes(k int, name string) bool {
 	}
 	return false
 }
+
+// The skeleton horse trap (behavior.HorseTrapper), as BDS 1.26.70.
+const (
+	trapHorses = 4
+	// trapHurtTime is how long the horses and riders of a trap keep a hurt from pushing them, in ticks.
+	trapHurtTime = 60
+	// trapPush scales the random push that parts the horses.
+	trapPush = 0.5
+	// The riders' gear is enchanted at a level from trapLevel plus the special multiplier up to
+	// trapLevels.
+	trapLevel  = 5
+	trapLevels = 17
+)
+
+// HorseTrapHooks is what an engine with lightning and enchanted gear implements on its Hooks.
+type HorseTrapHooks interface {
+	// StrikeHarmless makes lightning at the mob, or at the lightning rod that draws it, which hurts
+	// nothing and sets no fire. Runs: Apply.
+	StrikeHarmless(m *Mob)
+	// TrapGear gives the mob, a rider of a trap, an enchanted iron helmet, if it wears nothing there, and
+	// enchants what it holds. level gives the level of each. Runs: Apply.
+	TrapGear(level func() int32)
+}
+
+// SpringTrap implements behavior.HorseTrapper.
+func (m *Mob) SpringTrap(player behavior.ID) { m.do(op{kind: opSpringTrap, id: player}) }
+
+// springTrap is SpringTrap at Apply.
+func (m *Mob) springTrap(player behavior.ID) {
+	h, ok := m.hooks.(HorseTrapHooks)
+	r, rides := m.hooks.(RideHooks)
+	if !ok || !rides || m.v.r == nil {
+		return
+	}
+	h.StrikeHarmless(m)
+	for range trapHorses {
+		horse := r.SpawnRider(m, entityname.SkeletonHorse, eventname.SpringTrap)
+		if horse == nil {
+			continue
+		}
+		horse.fromTrap()
+		horse.body.Vel.X += m.rnd.NextGaussian() * trapPush
+		horse.body.Vel.Z += m.rnd.NextGaussian() * trapPush
+		if player != behavior.NoID {
+			horse.SetOwner(player)
+			horse.SetFlag(behavior.FlagTamed, true)
+		}
+		if (goalWorld{&m.v}).Peaceful() {
+			continue
+		}
+		if rider := r.SpawnRider(horse, entityname.Skeleton, eventname.SpringTrap); rider != nil {
+			rider.fromTrap()
+			if g, ok := rider.hooks.(HorseTrapHooks); ok {
+				g.TrapGear(m.trapLevel)
+			}
+			rider.startRiding(horse)
+		}
+	}
+}
+
+// fromTrap marks a mob that came out of a trap: it stays, and is not pushed by its first hurts.
+func (m *Mob) fromTrap() {
+	m.SetPersistent()
+	m.hurtTime = trapHurtTime
+}
+
+// trapLevel draws a level for the gear of a trap's rider.
+func (m *Mob) trapLevel() int32 {
+	level := int32(trapLevel)
+	if e, ok := m.rt.Env.(ItemEnv); ok {
+		level = int32(e.SpecialMultiplier(m.v.r) + trapLevel)
+	}
+	if level <= trapLevels {
+		level += m.rnd.NextInt(trapLevels + 1 - level)
+	}
+	return level
+}
+
+var _ behavior.HorseTrapper = (*Mob)(nil)

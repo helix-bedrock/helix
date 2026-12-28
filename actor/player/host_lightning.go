@@ -12,8 +12,11 @@ import (
 	"github.com/helix-bedrock/world/cube"
 	"github.com/helix-bedrock/world/mcdb"
 
+	"github.com/helix-bedrock/entity/definition"
+	"github.com/helix-bedrock/entity/eventname"
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/entityname"
+	"github.com/helix-bedrock/helix-data/itemname"
 )
 
 // BDS 1.26.60's lightning bolt (its start, tick and strike).
@@ -205,3 +208,53 @@ const boltFamily = "lightning"
 
 // Families is the bolt's type_family.
 func (boltActor) Families() []string { return []string{boltFamily} }
+
+// horseTrapOneIn is how many of a storm's strikes bring one skeleton horse trap, by difficulty; 0
+// for none.
+var horseTrapOneIn = [...]int{0, 134, 67, 45}
+
+// rollHorseTrap may put a skeleton horse trap where a storm strikes, as BDS: a skeleton horse that
+// waits for a player.
+func (s *Host) rollHorseTrap(r *world.Region, at mgl32.Vec3) {
+	n := horseTrapOneIn[s.Difficulty()]
+	if n == 0 || !s.rules().DoMobSpawning || !s.inRain(r, at) || rand.IntN(n) != 0 { //nolint:gosec // weather, not a secret
+		return
+	}
+	at = blockVec(world.BlockAt(at))
+	if o, ok := s.newMob(entityname.SkeletonHorse, at, 0, definition.InitEvent, eventname.SetTrap); ok && o.spawn(r, SpawnNatural) {
+		o.m.SetPersistent()
+	}
+}
+
+var _ mob.HorseTrapHooks = (*Mob)(nil)
+
+// StrikeHarmless implements mob.HorseTrapHooks.
+func (m *Mob) StrikeHarmless(o *mob.Mob) {
+	r := m.region()
+	if r == nil {
+		return
+	}
+	at := mglVec(o.Pos())
+	if c := m.s.chunkWeather.Load(); c != nil {
+		if rod, ok := c.Rod(r, world.BlockAt(at)); ok {
+			at = rod
+		}
+	}
+	m.s.Strike(r, at).VisualOnly = true
+}
+
+// TrapGear implements mob.HorseTrapHooks.
+func (m *Mob) TrapGear(level func() int32) {
+	if m.needEquip {
+		m.equipFromTable()
+	}
+	helmet := m.items.stacks[mob.EquipHead]
+	if helmet.Empty() {
+		helmet = m.s.EnchantItem(ItemStack{Name: itemname.IronHelmet, Count: 1}, level(), 0, false)
+	}
+	for slot, it := range map[int]ItemStack{mob.EquipHead: helmet, mob.EquipMainhand: m.s.EnchantItem(m.items.stacks[mob.EquipMainhand], level(), 0, false)} {
+		picked := m.items.picked[slot]
+		m.SetSlot(m.m, slot, mobItem(it))
+		m.items.picked[slot] = picked // it drops as gear a mob spawned with does
+	}
+}

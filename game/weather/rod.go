@@ -53,6 +53,13 @@ func (t *Ticker) lightningRod(r *world.Region, s *regionState, at cube.Pos) (cub
 	return cube.Pos{}, false
 }
 
+// Rod is where lightning at at goes instead: the lightning rod that draws it, false for none. Runs:
+// owner of the region.
+func (t *Ticker) Rod(r *world.Region, at cube.Pos) (mgl32.Vec3, bool) {
+	rod, ok := t.lightningRod(r, t.region(r), at)
+	return rodStrike(rod), ok
+}
+
 // rodsNear appends the rods in reach of at to dst, in chunk order.
 func (t *Ticker) rodsNear(r *world.Region, at cube.Pos, dst []rodHit) []rodHit {
 	for cx := (at[0] - rodReach) >> 4; cx <= (at[0]+rodReach)>>4; cx++ {

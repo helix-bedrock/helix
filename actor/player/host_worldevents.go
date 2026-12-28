@@ -48,6 +48,9 @@ func (s *Host) StrikeFor(r *world.Region, pos mgl32.Vec3, cause LightningCause) 
 		}
 		pos = e.Pos
 	}
+	if cause == LightningWeather {
+		s.rollHorseTrap(r, pos)
+	}
 	return s.Strike(r, pos)
 }
 

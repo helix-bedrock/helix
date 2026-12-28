@@ -84,6 +84,7 @@ const (
 	opClearEffects
 	opDrinkPotion
 	opStartRiding
+	opSpringTrap
 	opStopRiding
 	opEjectRiders
 	opAddRiders
@@ -369,6 +370,8 @@ func (m *Mob) run(o op) {
 		m.runOtherOp(&o)
 	case opGiveEffect, opRemoveEffect, opClearEffects, opDrinkPotion:
 		m.runEffectOp(&o)
+	case opSpringTrap:
+		m.springTrap(o.id)
 	case opStartRiding, opStopRiding, opEjectRiders, opAddRiders:
 		m.runRideOp(&o)
 	case opTeleport, opSpawnEntry, opGameEvent, opPlaceBlock, opSummon, opSplash:
