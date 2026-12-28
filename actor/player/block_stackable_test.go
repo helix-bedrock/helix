@@ -10,7 +10,7 @@ import (
 )
 
 // floatingBoatDefinitions is a new boat's saved group stack: it floats and can be ridden.
-var floatingBoatDefinitions = []any{"+" + entityname.Boat, "+" + BoatGroupRideDefault}
+var floatingBoatDefinitions = []any{"+" + entityname.Boat, "+" + vehicle.GroupRideDefault}
 
 // TestBoatLandsOnCart drops a boat on a minecart on dry ground: both are stackable, so
 // the boat stops on the cart's top and stays there.

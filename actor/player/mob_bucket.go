@@ -162,19 +162,9 @@ func (p *Player) replaceHeld(full ItemStack) {
 
 // bucketData is the mob's data as its bucket keeps it.
 func (o *Mob) bucketData() map[string]any {
-	stack := o.m.Stack()
-	defs := make([]any, 0, len(stack)+1)
-	defs = append(defs, groupAdded+o.Type())
-	for _, e := range stack {
-		sign := groupRemoved
-		if e.Added {
-			sign = groupAdded
-		}
-		defs = append(defs, sign+e.Group)
-	}
 	return map[string]any{
 		nbtkey.Identifier: o.Type(),
-		KeyDefinitions:    defs,
+		KeyDefinitions:    stackData(o.Type(), o.m.Stack()),
 		nbtkey.Attributes: []any{map[string]any{
 			nbtkey.Name: attrHealthName, nbtkey.Current: o.m.HealthValue(), nbtkey.Max: o.m.MaxHealth(),
 		}},
@@ -184,16 +174,6 @@ func (o *Mob) bucketData() map[string]any {
 // restoreBucketData reads what bucketData wrote: the group stack after the base and the
 // health, 0 for none.
 func restoreBucketData(tag map[string]any) ([]definition.StackEntry, float32, float32) {
-	var stack []definition.StackEntry
-	if defs, ok := tag[KeyDefinitions].([]any); ok {
-		for i, d := range defs {
-			s, ok := d.(string)
-			if !ok || i == 0 || len(s) < 2 {
-				continue
-			}
-			stack = append(stack, definition.StackEntry{Group: s[1:], Added: s[0] == '+'})
-		}
-	}
 	var health, maxHealth float32
 	if attrs, ok := tag[nbtkey.Attributes].([]any); ok {
 		for _, a := range attrs {
@@ -202,7 +182,7 @@ func restoreBucketData(tag map[string]any) ([]definition.StackEntry, float32, fl
 			}
 		}
 	}
-	return stack, health, maxHealth
+	return savedStack(tag[KeyDefinitions]), health, maxHealth
 }
 
 // pourMobBucket empties a mob bucket: the mob comes out at the middle of the block's floor,

@@ -3,8 +3,10 @@ package player
 import (
 	"encoding/json"
 	"math"
+	"strings"
 
 	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/entity/definition"
 	"github.com/helix-bedrock/helix-data/entityname"
 	"github.com/helix-bedrock/helix/command"
 	"github.com/helix-bedrock/protocol"
@@ -186,4 +188,43 @@ func definitionEvents(def json.RawMessage) map[string]struct{} {
 		events[name] = struct{}{}
 	}
 	return events
+}
+
+const (
+	// KeyDefinitions is the saved key of an actor's group stack.
+	KeyDefinitions = "definitions"
+	// groupAdded stands before the actor's own definition and each group added in that stack, groupRemoved before a
+	// group taken off.
+	groupAdded   = "+"
+	groupRemoved = "-"
+)
+
+// stackData is the group stack of an actor of type id as BDS saves it: the actor's own definition, then
+// each step in order.
+func stackData(id string, stack []definition.StackEntry) []any {
+	defs := make([]any, 0, len(stack)+1)
+	defs = append(defs, groupAdded+id)
+	for _, e := range stack {
+		sign := groupRemoved
+		if e.Added {
+			sign = groupAdded
+		}
+		defs = append(defs, sign+e.Group)
+	}
+	return defs
+}
+
+// savedStack is what stackData wrote, without the actor's own definition. Anything that is not a list
+// of strings, and entries too short to name a group, are skipped.
+func savedStack(saved any) []definition.StackEntry {
+	defs, _ := saved.([]any)
+	var stack []definition.StackEntry
+	for i, d := range defs {
+		s, ok := d.(string)
+		if !ok || i == 0 || len(s) <= len(groupAdded) {
+			continue
+		}
+		stack = append(stack, definition.StackEntry{Group: s[len(groupAdded):], Added: strings.HasPrefix(s, groupAdded)})
+	}
+	return stack
 }

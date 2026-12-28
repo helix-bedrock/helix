@@ -138,7 +138,7 @@ func InsideBoat(k inside.Key, b *Boat) *BoatInside {
 	}
 	save := func() (chunk.Entity, bool) { return b.saveEntity(b.entity) }
 	return &BoatInside{
-		Name: &b.name, Motion: &b.motion, Buoyancy: b.buoyancyData, FlagsTwo: b.flagsTwo, Sink: b.sink, Use: b.use,
+		Name: &b.name, Motion: &b.motion, Buoyancy: b.motion.Columns.BuoyancyData, FlagsTwo: b.flagsTwo, Sink: b.sink, Use: b.use,
 		LeashHolder: func() behavior.ID { return b.leashHolder }, SetLeashHolder: b.setLeashHolder,
 		SavedLeasher: func() any { saved, _ := save(); return saved.Data[mobKeyLeasher] },
 		LeashTick:    func(r *world.Region) { b.leashTick(r, b.entity) },

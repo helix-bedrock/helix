@@ -1,6 +1,7 @@
 package player_test
 
 import (
+	"reflect"
 	"testing"
 
 	"github.com/go-gl/mathgl/mgl32"
@@ -15,8 +16,8 @@ import (
 // sunkBoatDefinitions is a boat's saved group stack after boat.json's sink event, as a
 // sinking boat made with /summon boat ~ ~ ~ minecraft:sink or a down bubble column carries it.
 var sunkBoatDefinitions = []any{
-	"+" + entityname.Boat, "-" + player.BoatGroupFloating, "-" + player.BoatGroupRideDefault,
-	"-" + player.BoatGroupRideBamboo, "-" + player.BoatGroupColumnDown, "-" + player.BoatGroupColumnUp,
+	"+" + entityname.Boat, "-" + vehicle.GroupFloating, "-" + vehicle.GroupRideDefault,
+	"-" + vehicle.GroupRideBamboo, "-" + vehicle.GroupColumnDown, "-" + vehicle.GroupColumnUp,
 }
 
 // TestSunkBoatLoadedSinks loads a boat saved after the sink event into water: it has no
@@ -53,9 +54,8 @@ func TestSunkBoatLoadedSinks(t *testing.T) {
 		if !ok {
 			t.Fatal("not saved")
 		}
-		back := player.BoatGroupsFrom(saved.Data[player.KeyDefinitions])
-		if back != playertest.Boat(b).Motion.Columns {
-			t.Errorf("saved groups %+v, live %+v", back, playertest.Boat(b).Motion.Columns)
+		if want := []any{"+" + entityname.Boat, "-" + vehicle.GroupRideDefault, "-" + vehicle.GroupFloating}; !reflect.DeepEqual(saved.Data[player.KeyDefinitions], want) {
+			t.Errorf("saved groups %v, want %v", saved.Data[player.KeyDefinitions], want)
 		}
 	})
 }
@@ -85,7 +85,7 @@ func TestNormalBoatLoadedFloats(t *testing.T) {
 	t.Parallel()
 	w, y := playertest.OpenPool(t)
 	b := w.LoadBoat(t, mgl32.Vec3{6.5, float32(y) + 3.2, 6.5}, map[string]any{
-		player.KeyDefinitions: []any{"+" + entityname.Boat, "+" + player.BoatGroupRideDefault},
+		player.KeyDefinitions: []any{"+" + entityname.Boat, "+" + vehicle.GroupRideDefault},
 	})
 	for range 60 {
 		w.Run(func(*world.Region) {})
@@ -94,7 +94,7 @@ func TestNormalBoatLoadedFloats(t *testing.T) {
 		if at := b.Entity().Position(); at[1] < float32(y)+3 {
 			t.Errorf("normal boat sank to %v, water top %d", at, y+4)
 		}
-		if data, ok := playertest.Boat(b).Buoyancy(); !ok || data != player.BoatBuoyancyData || playertest.Boat(b).Motion.Columns != (vehicle.Columns{}) {
+		if data, ok := playertest.Boat(b).Buoyancy(); !ok || data != vehicle.BuoyancyWaves || playertest.Boat(b).Motion.Columns != (vehicle.Columns{}) {
 			t.Errorf("normal boat groups %+v", playertest.Boat(b).Motion.Columns)
 		}
 	})

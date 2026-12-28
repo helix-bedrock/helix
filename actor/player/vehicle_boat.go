@@ -32,11 +32,6 @@ import (
 // damage, pulling mobs in, dispensers placing boats, and the paddles other players see.
 const (
 
-	// boatIntegrity is what the boat starts with and comes back to, a point a tick.
-	boatIntegrity = 40
-	// boatHitScale is how much integrity a point of damage takes (1.26.60; 1.21.3 took one).
-	boatHitScale = 10
-	boatHurtTime = 10
 	// boatDropDelay is the pick-up delay of what a broken boat leaves.
 	boatDropDelay = 10
 	// boatTurn is what BoatItem adds to the player's yaw for the boat's.
@@ -124,11 +119,11 @@ type Boat struct {
 	// pushes it out of them.
 	enters bool
 
-	gone               bool
-	seats              *ride.Vehicle
-	moved              mgl32.Vec3
-	hurtTime, hurtSide int32
-	integrity          int32
+	gone  bool
+	seats *ride.Vehicle
+	moved mgl32.Vec3
+	// hull is how much more hits it takes, and how it shakes.
+	hull vehicle.Hull
 	// motion is its own movement while no one steers it, and its bubble column groups.
 	motion vehicle.Boat
 	// near is scratch space for the players that push it and the stackable entities
@@ -196,7 +191,7 @@ func (s *Host) newBoat(wood int32, chest bool) *Boat {
 	if wood < 0 || int(wood) >= len(boatWoods) {
 		wood = 0
 	}
-	b := &Boat{s: s, wood: wood, integrity: boatIntegrity, leashHolder: behavior.NoID, savedGround: true}
+	b := &Boat{s: s, wood: wood, hull: vehicle.BoatHull(), leashHolder: behavior.NoID, savedGround: true}
 	b.seats = ride.New(boatRideRules(wood, chest))
 	if chest {
 		b.chest = &Chest{s: s, lead: true, machine: chestBoatSlots, boat: b}
@@ -258,9 +253,9 @@ func (b *Boat) spawnPackets(e *world.Entity) []packet.Packet {
 		protocol.EntityDataKeyVariant: b.wood,
 		protocol.EntityDataKeyWidth:   float32(vehicle.BoatWidth), protocol.EntityDataKeyHeight: float32(vehicle.BoatHeight),
 		protocol.EntityDataKeyScale:               float32(1),
-		protocol.EntityDataKeyStructuralIntegrity: b.integrity,
+		protocol.EntityDataKeyStructuralIntegrity: b.hull.Integrity(),
 	}
-	if data, ok := b.buoyancyData(); ok {
+	if data, ok := b.motion.Columns.BuoyancyData(); ok {
 		meta[protocol.EntityDataKeyBuoyancyData] = data
 	}
 	if f := b.flagsTwo(); f != 0 {
@@ -350,16 +345,7 @@ func (b *Boat) tick(e *world.Entity) {
 	if burn := b.s.vehicleFire(r, lo, hi); burn > 0 && b.Hurt(r, burn, nil) {
 		return
 	}
-	changed := false
-	if b.hurtTime > 0 {
-		b.hurtTime--
-		changed = true
-	}
-	if b.integrity > 0 && b.integrity < boatIntegrity {
-		b.integrity++
-		changed = true
-	}
-	if changed {
+	if b.hull.Mend() {
 		b.sendHurt(e)
 	}
 }
@@ -389,12 +375,8 @@ func (b *Boat) drive(p *Player, pos mgl32.Vec3, yaw float32, predicted bool) {
 	}
 }
 
-func (b *Boat) sendHurt(e *world.Entity) {
-	e.Send(actorData(e.RuntimeID(), protocol.EntityMetadata{
-		protocol.EntityDataKeyHurt: b.hurtTime, protocol.EntityDataKeyHurtDirection: b.hurtSide,
-		protocol.EntityDataKeyStructuralIntegrity: b.integrity,
-	}))
-}
+// sendHurt shows how it shakes and what is left of it.
+func (b *Boat) sendHurt(e *world.Entity) { sendHull(e, &b.hull) }
 
 // Hurt matches BDS: the shake, damage times ten off its integrity, and it breaks
 // once that is gone or at once for a player in creative, who gets no drops. The plugins
@@ -408,15 +390,10 @@ func (b *Boat) Hurt(r *world.Region, damage float32, by *Player) bool {
 		return false
 	}
 	b.s.postEntityGameEvent(r, gameevent.EntityDamage, b.entity.Position(), b)
-	b.hurtSide = -b.hurtSide
-	if b.hurtSide == 0 {
-		b.hurtSide = 1
-	}
-	b.hurtTime = boatHurtTime
-	b.integrity = int32(float32(b.integrity) - damage*boatHitScale)
+	b.hull.Hit(damage)
 	b.sendHurt(b.entity)
 	creative := by != nil && by.creative()
-	if (!creative && b.integrity > 0) || !b.s.vehicleDestroyAllowed(r, b, b.entity.Position(), by) {
+	if (!creative && !b.hull.Broken()) || !b.s.vehicleDestroyAllowed(r, b, b.entity.Position(), by) {
 		return false
 	}
 	b.Break(r, !creative)
@@ -661,7 +638,7 @@ func (b *Boat) saveEntity(e *world.Entity) (chunk.Entity, bool) {
 		onGround = 1
 	}
 	data[nbtkey.OnGround] = onGround
-	data[KeyDefinitions] = b.definitions()
+	data[KeyDefinitions] = stackData(b.id(), b.motion.Columns.Stack(b.wood == woodBamboo))
 	if b.name != "" {
 		data[nbtkey.CustomName] = b.name
 	} else {
@@ -696,7 +673,7 @@ func (s *Host) loadBoat(r *world.Region, at mcdb.ChunkPos, saved chunk.Entity, i
 	b := s.newBoat(wood, id == entityname.ChestBoat)
 	b.saved = maps.Clone(saved.Data)
 	// The group stack: a boat saved sunk (no buoyancy, no seats) stays sunk.
-	b.motion.Columns = BoatGroupsFrom(saved.Data[KeyDefinitions])
+	b.motion.Columns = vehicle.GroupsFrom(savedStack(saved.Data[KeyDefinitions]))
 	b.name, _ = saved.Data[nbtkey.CustomName].(string)
 	onGround, _ := saved.Data[nbtkey.OnGround].(uint8)
 	b.savedGround = onGround != 0

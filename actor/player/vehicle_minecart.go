@@ -32,14 +32,6 @@ const (
 	nameHopperMinecart = "minecraft:hopper_minecart"
 	nameTNTMinecart    = "minecraft:tnt_minecart"
 
-	// cartNewIntegrity is what a cart starts with and cartIntegrity what it comes back to, a
-	// point a tick, once hits took it below; damage counts cartHitScale times. All measured on
-	// BDS 1.26.70.
-	cartNewIntegrity = 40
-	cartIntegrity    = 20
-	cartHitScale     = 8
-	cartHurtTime     = 10
-
 	// cartDispenseOut is how far from the middle of the block a dispenser puts a cart.
 	cartDispenseOut = 0.125
 	// cartDropDelay is the pick-up delay of what a broken cart leaves.
@@ -99,10 +91,10 @@ type Minecart struct {
 
 	gone bool
 
-	seats              *ride.Vehicle
-	moved              mgl32.Vec3
-	hurtTime, hurtSide int32
-	integrity          int32
+	seats *ride.Vehicle
+	moved mgl32.Vec3
+	// hull is how much more hits it takes, and how it shakes.
+	hull vehicle.Hull
 	// depen is its depenetration state; a minecart has always one-way collision.
 	depen physics.Depenetration
 
@@ -189,7 +181,7 @@ func (s *Host) newCart(id string) *Minecart {
 	if !ok {
 		return nil
 	}
-	m := &Minecart{s: s, spec: spec, cart: vehicle.Cart{MaxSpeed: vehicle.CartMaxSpeed}, integrity: cartNewIntegrity, depen: alwaysOneWay()}
+	m := &Minecart{s: s, spec: spec, cart: vehicle.Cart{MaxSpeed: vehicle.CartMaxSpeed}, hull: vehicle.CartHull(), depen: alwaysOneWay()}
 	if spec.rides {
 		m.seats = ride.New(cartRideRules())
 	}
@@ -211,7 +203,7 @@ func (m *Minecart) spawnPackets(e *world.Entity) []packet.Packet {
 	meta := protocol.EntityMetadata{
 		protocol.EntityDataKeyFlags: int64(m.flags()), protocol.EntityDataKeyWidth: float32(2 * vehicle.CartHalfWidth),
 		protocol.EntityDataKeyHeight: float32(vehicle.CartHeight), protocol.EntityDataKeyScale: float32(1),
-		protocol.EntityDataKeyStructuralIntegrity: m.integrity,
+		protocol.EntityDataKeyStructuralIntegrity: m.hull.Integrity(),
 	}
 	if spec := m.spec.machine; spec != nil {
 		meta[protocol.EntityDataKeyContainerType] = spec.window
@@ -356,16 +348,7 @@ func (m *Minecart) riderInput() vehicle.Rider {
 }
 
 func (m *Minecart) preTick(e *world.Entity) {
-	changed := false
-	if m.hurtTime > 0 {
-		m.hurtTime--
-		changed = true
-	}
-	if m.integrity < cartIntegrity {
-		m.integrity++
-		changed = true
-	}
-	if changed {
+	if m.hull.Mend() {
 		m.sendHurt(e)
 	}
 }

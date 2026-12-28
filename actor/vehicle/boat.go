@@ -67,6 +67,30 @@ const (
 	boatFrictions = 2
 )
 
+// The legacy_boat preset of entities/boat.json's pushable_by_entity. A player has no
+// pushable_by_entity, so push_scale_other never pushes it back.
+const (
+	// boatPush is its strength_multiplier times its push_scale_self.
+	boatPush = 0.1 * 0.5
+	// boatPushMin is its min_distance.
+	boatPushMin = 0.55
+	// BoatPushReach is how far the box of who pushes grows on x and z.
+	BoatPushReach = 0.2
+)
+
+// PushedByWalker is the push of someone at the point at walking into the boat at pos: away along the
+// line between them, min(1, 1/distance) of the push, and none from nearer than the least distance.
+func (b *Boat) PushedByWalker(pos, at mgl32.Vec3) {
+	dx, dz := at[0]-pos[0], at[2]-pos[2]
+	d := float32(math.Sqrt(float64(dx*dx + dz*dz)))
+	if d < boatPushMin {
+		return
+	}
+	g := min(1, 1/d) * boatPush / d
+	b.Vel[0] -= dx * g
+	b.Vel[2] -= dz * g
+}
+
 // bigWave is big_wave_speed when BDS's draw falls under big_wave_probability, else 1.
 func bigWave() float32 {
 	if rand.Float32() <= boatBigWaveOdds { //nolint:gosec // gameplay odds

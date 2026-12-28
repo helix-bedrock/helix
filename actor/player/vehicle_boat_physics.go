@@ -1,39 +1,15 @@
 package player
 
 import (
-	"math"
-
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix/actor/vehicle"
 	"github.com/helix-bedrock/helix/block/shape"
 	"github.com/helix-bedrock/helix/world"
 )
 
-// Players pushing a boat no client steers (its own movement is actor/vehicle's).
-const (
-	// The legacy_boat preset of entities/boat.json's pushable_by_entity: strength_multiplier
-	// 0.1, min_distance 0.55 and push_scale_self 0.5 (the player has no pushable_by_entity,
-	// so push_scale_other never pushes it back). boatPushReach is how far BDS
-	// grows the pusher's box on x and z; boatPushScan how far to look for pushers.
-	boatPushStrength = 0.1
-	boatPushMin      = 0.55
-	boatPushSelf     = 0.5
-	boatPushReach    = 0.2
-	boatPushScan     = 2
-)
+// boatPushScan is how far to look for players that push a boat.
+const boatPushScan = 2
 
-// BoatBuoyancyData is the boat's buoyant component as BDS 1.26.60 hands it to clients in
-// actor data 121 (BuoyancyComponent setup, written by with JsonCpp's
-// FastWriter: keys in order, no spaces, a closing newline). The client floats a boat it
-// steers, and shows one it does not, by these; without them a boat sinks.
-const BoatBuoyancyData = `{"apply_gravity":true,"base_buoyancy":1.0,"big_wave_probability":0.029999999329447746,` +
-	`"big_wave_speed":10.0,"can_auto_step_from_liquid":false,"drag_down_on_buoyancy_removed":0.0,` +
-	`"liquid_blocks":["minecraft:water","minecraft:flowing_water"],"movement_type":"waves"}` + newline
-
-// newline ends JsonCpp's FastWriter output.
-const newline = "\n"
-
-// physics is one tick of an empty boat's movement. Region tick.
 // think works out a boat's move with nobody steering it (see thought): players and the current pushing
 // it, friction, the collision and floating.
 func (b *Boat) think(e *world.Entity) {
@@ -74,14 +50,13 @@ func (b *Boat) physics(r *world.Region, e *world.Entity) {
 
 // pushedByPlayers matches BDS 1.26.60 from each player's side
 // against an empty boat: a player whose box, grown by 0.2 on x and z, touches the boat
-// pushes it away along the line between them with the legacy_boat push,
-// min(1, 1/d) * 0.1 * 0.5 over the unit direction, d at least 0.55. A sneaking
+// pushes it away along the line between them. A sneaking
 // player does not push, nor one riding, nor the one who just got off it until they part.
 // The push is added to the boat's speed before its own movement; where
 // PushActorsSystem runs against the boat's buoyancy systems is not read yet. Region tick.
 func (b *Boat) pushedByPlayers(r *world.Region, e *world.Entity, pos mgl32.Vec3) {
 	lo, hi := vehicle.BoatBox(pos)
-	grow := mgl32.Vec3{boatPushReach, 0, boatPushReach}
+	grow := mgl32.Vec3{vehicle.BoatPushReach, 0, vehicle.BoatPushReach}
 	b.near = r.AppendEntitiesIn(b.near[:0], pos[0]-boatPushScan, pos[2]-boatPushScan, pos[0]+boatPushScan, pos[2]+boatPushScan)
 	for _, o := range b.near {
 		p, ok := o.Owner().(*Player)
@@ -101,15 +76,7 @@ func (b *Boat) pushedByPlayers(r *world.Region, e *world.Entity, pos mgl32.Vec3)
 		if p.leftVehicle == e || p.Moving(MoveSneaking) {
 			continue
 		}
-		at := o.Position()
-		dx, dz := at[0]-pos[0], at[2]-pos[2]
-		d := float32(math.Sqrt(float64(dx*dx + dz*dz)))
-		if d < boatPushMin {
-			continue
-		}
-		g := min(1, 1/d) * boatPushStrength * boatPushSelf / d
-		b.motion.Vel[0] -= dx * g
-		b.motion.Vel[2] -= dz * g
+		b.motion.PushedByWalker(pos, o.Position())
 	}
 }
 

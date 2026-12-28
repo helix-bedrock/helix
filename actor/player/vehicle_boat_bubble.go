@@ -36,14 +36,6 @@ const (
 	boatSplashPitchSpread = 0.4
 )
 
-// BoatColumnBuoyancyData is the buoyant component of above_bubble_column_down and _up as BDS
-// hands it to clients in actor data 121: no waves, and drag_down_on_buoyancy_removed 0.7.
-// The two keys the groups leave out keep the component's defaults, the floating group's
-// numbers.
-const BoatColumnBuoyancyData = `{"apply_gravity":true,"base_buoyancy":1.0,"big_wave_probability":0.029999999329447746,` +
-	`"big_wave_speed":10.0,"can_auto_step_from_liquid":false,"drag_down_on_buoyancy_removed":0.69999998807907104,` +
-	`"liquid_blocks":["minecraft:water","minecraft:flowing_water"],"movement_type":"none"}` + newline
-
 // bubbleColumns is the boat's inside_block_notifier and its above column hook, run once a
 // tick after its move. Region tick.
 func (b *Boat) bubbleColumns(r *world.Region, e *world.Entity) {
@@ -92,7 +84,7 @@ func (b *Boat) splash(r *world.Region, pos mgl32.Vec3) {
 func (b *Boat) sendGroups(e *world.Entity) {
 	meta := protocol.EntityMetadata{protocol.EntityDataKeyFlagsTwo: b.flagsTwo()}
 	// With the buoyant gone BDS sets the data to the empty string and sends that.
-	data, _ := b.buoyancyData()
+	data, _ := b.motion.Columns.BuoyancyData()
 	meta[protocol.EntityDataKeyBuoyancyData] = data
 	e.Send(actorData(e.RuntimeID(), meta))
 }
@@ -108,17 +100,4 @@ func (b *Boat) flagsTwo() int64 {
 		f |= 1 << (protocol.EntityDataFlagOutOfControl - 64)
 	}
 	return f
-}
-
-// buoyancyData is the boat's buoyant component as actor data 121, false when it has none
-// (sunk): then it is the empty string BDS sets on removal, and a spawn sends nothing.
-func (b *Boat) buoyancyData() (string, bool) {
-	has, waves := b.motion.Columns.Buoyant()
-	switch {
-	case !has:
-		return "", false
-	case waves:
-		return BoatBuoyancyData, true
-	}
-	return BoatColumnBuoyancyData, true
 }

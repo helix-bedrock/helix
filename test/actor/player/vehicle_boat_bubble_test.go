@@ -14,11 +14,11 @@ import (
 // rideable, and leaving the column brings floating and riding back.
 func TestBoatColumnGroups(t *testing.T) {
 	b := playertest.Open(t, player.Start{}).HostIn.NewBoat(0, false)
-	if data, ok := playertest.Boat(b).Buoyancy(); !ok || data != player.BoatBuoyancyData || playertest.Boat(b).FlagsTwo() != player.BoatCollidable {
+	if data, ok := playertest.Boat(b).Buoyancy(); !ok || data != vehicle.BuoyancyWaves || playertest.Boat(b).FlagsTwo() != player.BoatCollidable {
 		t.Fatalf("a new boat: buoyancy %q %v, flags %d", data, ok, playertest.Boat(b).FlagsTwo())
 	}
 	playertest.Boat(b).Motion.Columns.Touch(true, false)
-	if data, ok := playertest.Boat(b).Buoyancy(); !ok || data != player.BoatColumnBuoyancyData {
+	if data, ok := playertest.Boat(b).Buoyancy(); !ok || data != vehicle.BuoyancyFlat {
 		t.Fatalf("over a down column: buoyancy %q %v", data, ok)
 	}
 	if playertest.Boat(b).FlagsTwo() != player.BoatCollidable|1<<(protocol.EntityDataFlagOutOfControl-64) {
@@ -37,7 +37,7 @@ func TestBoatColumnGroups(t *testing.T) {
 		t.Fatalf("sunk: buoyancy %v, flags %d, no ride %v", ok, playertest.Boat(b).FlagsTwo(), playertest.Boat(b).Motion.Columns.NoRide)
 	}
 	playertest.Boat(b).Motion.Columns.Touch(false, false)
-	if data, ok := playertest.Boat(b).Buoyancy(); !ok || data != player.BoatBuoyancyData || playertest.Boat(b).Motion.Columns.NoRide {
+	if data, ok := playertest.Boat(b).Buoyancy(); !ok || data != vehicle.BuoyancyWaves || playertest.Boat(b).Motion.Columns.NoRide {
 		t.Fatalf("out of the column: buoyancy %q %v, no ride %v", data, ok, playertest.Boat(b).Motion.Columns.NoRide)
 	}
 	playertest.Boat(b).Motion.Columns.Touch(false, true)
