@@ -185,7 +185,7 @@ func (p *Player) waterSounds(r *world.Region, was, now mob.Wet) {
 	}
 	at := p.bodyCenter()
 	if now.Water && !was.Water {
-		playSound(r, world.BlockAt(at), soundEvent{name: packet.SoundEventSplash, pos: at, extra: mob.SplashData(p.move.velocity[0], p.move.velocity[1], p.move.velocity[2])}, nil)
+		playSound(r, world.BlockAt(at), soundEvent{name: packet.SoundEventSplash, pos: at, extra: mob.SplashData(p.move.velocity[0], p.move.velocity[1], p.move.velocity[2]), entity: entityname.Player}, nil)
 		p.s.postGameEvent(r, gameevent.Splash, at, p, 0, false)
 	}
 	var name string
@@ -221,7 +221,7 @@ func (w *waterEntry) look(s *Host, e *world.Entity, now bool, at, vel mgl32.Vec3
 	if quiet || !now || r == nil {
 		return
 	}
-	playSound(r, world.BlockAt(at), soundEvent{name: packet.SoundEventSplash, pos: at, extra: mob.SplashData(vel[0], vel[1], vel[2])}, nil)
+	playSound(r, world.BlockAt(at), soundEvent{name: packet.SoundEventSplash, pos: at, extra: mob.SplashData(vel[0], vel[1], vel[2]), entity: entityTypeID(e.Owner())}, nil)
 	s.postGameEvent(r, gameevent.Splash, at, nil, 0, false)
 }
 

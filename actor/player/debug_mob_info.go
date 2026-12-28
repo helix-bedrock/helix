@@ -311,6 +311,8 @@ func entityTypeID(owner any) string {
 		return fallingBlockID
 	case *PrimedTNT:
 		return nameTNT
+	case *ItemActor:
+		return itemIdentifier
 	case *XPOrb:
 		return entityname.XpOrb
 	case *FishingHook:

@@ -562,13 +562,13 @@ func (m *Mob) soundNamed(name string, at behavior.Vec3) {
 	m.entity.Send(soundEvent{name: name, pos: mglVec(at), extra: -1, entity: m.m.Type(), actor: m.entity.UniqueID(), baby: m.m.Baby()}.packet())
 }
 
-// Splash implements mob.SplashHooks: the splash sound of the mob getting into water, with
-// no entity type, to those who see it, matching BDS.
+// Splash implements mob.SplashHooks: the mob's splash as it gets into water, to those who
+// see it, matching BDS.
 func (m *Mob) Splash(_ *mob.Mob, at behavior.Vec3, data int32) {
 	if m.entity == nil || m.entity.Region() == nil {
 		return
 	}
-	m.entity.Send(soundEvent{name: packet.SoundEventSplash, pos: mglVec(at), extra: data}.packet())
+	m.entity.Send(soundEvent{name: packet.SoundEventSplash, pos: mglVec(at), extra: data, entity: m.m.Type()}.packet())
 }
 
 // ActorEvent sends an actor event about the mob to those who see it.
