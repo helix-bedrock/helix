@@ -281,9 +281,9 @@ func (m *Mob) imitateNearby() bool {
 }
 
 // parrotShielded reports that a riding parrot takes no damage of the cause: all but the
-// void's.
+// void's and that of /kill.
 func (m *Mob) parrotShielded(cause int) bool {
-	return m.isParrot() && m.ride.vehicle != behavior.NoID && cause != CauseVoid
+	return m.isParrot() && m.ride.vehicle != behavior.NoID && cause != CauseVoid && cause != CauseSelfDestruct
 }
 
 // SetSitting implements state.Sitter: a parrot sits down only on the ground; standing up
