@@ -17,6 +17,8 @@ import (
 	"github.com/helix-bedrock/helix/game/ride"
 	"github.com/helix-bedrock/helix/internal/inside"
 	"github.com/helix-bedrock/helix/server/registry"
+	"github.com/helix-bedrock/helix/world"
+	"github.com/helix-bedrock/world/cube"
 	"log/slog"
 )
 
@@ -64,6 +66,9 @@ type Blocks = moved.Blocks
 
 // BuoyancyData is mob.BuoyancyData.
 func BuoyancyData(a0 state.BuoyantConfig) string { return moved.BuoyancyData(a0) }
+
+// CanSeeSky is mob.CanSeeSky.
+func CanSeeSky(a0 *world.Region, a1 cube.Pos) bool { return moved.CanSeeSky(a0, a1) }
 
 // CauseAll is mob.CauseAll.
 const CauseAll = moved.CauseAll
@@ -554,6 +559,9 @@ type SavedFuse = moved.SavedFuse
 
 // SavedState is mob.SavedState.
 type SavedState = moved.SavedState
+
+// SeaLevel is mob.SeaLevel.
+const SeaLevel = moved.SeaLevel
 
 // ShowHooks is mob.ShowHooks.
 type ShowHooks = moved.ShowHooks

@@ -257,6 +257,12 @@ func (w *spawnWorld) Light(p path.Pos) (sky, block uint8) {
 	return sky, block
 }
 
+// SeesSky implements spawn.World.
+func (w *spawnWorld) SeesSky(p path.Pos) bool { return mob.CanSeeSky(w.r, cubePos(p)) }
+
+// SeaLevel implements spawn.World.
+func (w *spawnWorld) SeaLevel() int32 { return mob.SeaLevel }
+
 func (w *spawnWorld) Loaded(p path.Pos) bool {
 	_, ok := w.r.ChunkTicked(mcdb.ChunkPos{p.X >> 4, p.Z >> 4})
 	return ok
