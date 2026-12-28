@@ -33,6 +33,10 @@ const (
 
 // Defaults of the component when a definition does not say, read from its constructor.
 const (
+	// power is its speed at the shot, gravity what each tick takes off its upward speed:
+	// the fishing hook names neither.
+	power   = 1.3
+	gravity = 0.05
 	// Inertia is what is left of a projectile's speed each tick in the air.
 	Inertia       = 0.99
 	liquidInertia = 0.6
@@ -127,8 +131,8 @@ type definition struct {
 
 // component is the minecraft:projectile component.
 type projectileComponent struct {
-	Power           float32  `json:"power"`
-	Gravity         float32  `json:"gravity"`
+	Power           *float32 `json:"power"`
+	Gravity         *float32 `json:"gravity"`
 	Inertia         *float32 `json:"inertia"`
 	LiquidInertia   *float32 `json:"liquid_inertia"`
 	UncertaintyBase float32  `json:"uncertainty_base"`
@@ -264,7 +268,7 @@ func Parse(id, group string, data []byte) (Spec, error) {
 	}
 	s := Spec{
 		MoveDroppedTicks: band.Default.Dropped, MoveFarDistance: band.Default.Far,
-		ID: id, Group: group, Width: box.Width, Height: box.Height, Power: c.Power, Gravity: c.Gravity,
+		ID: id, Group: group, Width: box.Width, Height: box.Height, Power: power, Gravity: gravity,
 		Inertia: Inertia, LiquidInertia: liquidInertia,
 		UncertaintyBase: c.UncertaintyBase, UncertaintyPerDifficulty: c.UncertaintyMult,
 		HitSound: c.HitSound, HitGroundSound: c.HitGroundSound, Bounce: c.ShouldBounce == bounceNoDamage, StopOnHurt: c.StopOnHurt, SingleTarget: c.MultipleTargets != nil && !*c.MultipleTargets, Homing: c.Homing,
@@ -300,6 +304,12 @@ func Parse(id, group string, data []byte) (Spec, error) {
 	}
 	if len(c.Offset) == 3 {
 		s.Offset = mgl32.Vec3{c.Offset[0], c.Offset[1], c.Offset[2]}
+	}
+	if c.Power != nil {
+		s.Power = *c.Power
+	}
+	if c.Gravity != nil {
+		s.Gravity = *c.Gravity
 	}
 	if c.Inertia != nil {
 		s.Inertia = *c.Inertia

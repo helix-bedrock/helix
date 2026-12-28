@@ -2,7 +2,6 @@ package player
 
 import (
 	"math"
-	"math/rand/v2"
 
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix-data/entityname"
@@ -26,12 +25,6 @@ const (
 	// over the definition's 0.15.
 	hookHalf   = 0.25
 	hookHeight = 0.5
-	// hookCastSpeed is how long the look direction is before the angler's own speed is
-	// added; hookCastPower what the direction, made one long, is multiplied by after its
-	// gaussian spread of hookSpread (constructor, reloadHardcoded).
-	hookCastSpeed = 0.4
-	hookCastPower = 1.5
-	hookSpread    = 0.0075
 	// hookWaterSlices is how many slices of its box the water share is counted in.
 	hookWaterSlices = 5
 
@@ -89,9 +82,9 @@ type FishingHook struct {
 	biting, lureSpeed           int32
 	inGround, onGround, against bool
 	// groundAt is the block it is in while inGround.
-	groundAt               cube.Pos
-	gravity, waiting, gone bool
-	found                  []*world.Entity
+	groundAt      cube.Pos
+	gravity, gone bool
+	found         []*world.Entity
 }
 
 // Entity returns its entity.
@@ -141,21 +134,12 @@ func (p *Player) useFishingRod() bool {
 	return true
 }
 
-// castHook adds a hook in front of p as reloadHardcoded aims it: the look direction times
-// hookCastSpeed plus the angler's speed, made one long, spread by a gaussian on each axis,
-// times hookCastPower. It starts at the angler's drop attach point plus the angler's speed,
-// as BDS places it.
+// castHook shoots a hook as any projectile along p's look, from p's drop attach point plus p's
+// speed, which moves only the start, as on BDS 1.26.70.
 func (s *Host) castHook(r *world.Region, p *Player) *FishingHook {
-	rot := p.entity.Rotation()
 	start := p.AttachPos(AttachDrop).Add(p.move.velocity)
-	dir := rot.Direction().Mul(hookCastSpeed).Add(p.move.velocity)
-	if dir.Len() > 0 {
-		dir = dir.Normalize()
-	}
-	for n := range 3 {
-		dir[n] += float32(rand.NormFloat64()) * hookSpread //nolint:gosec // an aim, not a secret
-	}
-	h := &FishingHook{s: s, owner: p, vel: dir.Mul(hookCastPower), gravity: true, waiting: true, table: s.hookTable(r, start)}
+	spec, _ := s.projectileSpec(entityname.FishingHook, "")
+	h := &FishingHook{s: s, owner: p, vel: projectile.Aim(p.entity.Rotation().Direction(), spec.Power, spec.UncertaintyBase), gravity: true, table: s.hookTable(r, start)}
 	h.rot = projectile.Facing(h.vel)
 	s.addHook(r, h, start)
 	return h
@@ -260,11 +244,6 @@ func (h *FishingHook) tick(e *world.Entity) {
 		h.remove()
 		return
 	}
-	// The players who see a new one are told after entities tick, as for projectiles.
-	if h.waiting {
-		h.waiting = false
-		return
-	}
 	h.age++
 	pos := e.Position()
 	if h.float(r, pos) {
@@ -318,13 +297,38 @@ func (h *FishingHook) flyOrFish(r *world.Region, pos mgl32.Vec3) mgl32.Vec3 {
 	if !h.inGround {
 		moved = h.hitCheck(r, pos)
 	}
-	if moved || h.target != nil {
+	if !moved {
+		pos = h.move(r, pos)
+		if h.waterShare(r, pos) > 0 {
+			h.fish(r, pos)
+		}
+	} else if h.target != nil {
 		return pos
 	}
-	pos = h.move(r, pos)
-	if h.waterShare(r, pos) > 0 {
-		h.fish(r, pos)
+	return h.fly(r, pos)
+}
+
+// fly is every projectile's move after the hook's own (BDS runs both each tick): to the first
+// block in the way, left in it at rest, else drag and gravity; one on or in the ground stops.
+func (h *FishingHook) fly(r *world.Region, from mgl32.Vec3) mgl32.Vec3 {
+	if h.inGround || h.onGround {
+		h.vel, h.onGround = mgl32.Vec3{}, h.inGround
+		return from
 	}
+	pos := from.Add(h.vel)
+	if at, block, _, _, ok := h.s.clipBlocks(r, from, pos); ok {
+		pos = from.Add(h.vel.Mul(float32(at)))
+		h.s.projectileHitBlock(r, block, pos, false, false, h.owner, entityname.FishingHook)
+		h.vel, h.onGround, h.inGround, h.groundAt = mgl32.Vec3{}, true, true, block
+		return pos
+	}
+	spec, _ := h.s.projectileSpec(entityname.FishingHook, "")
+	inertia := spec.Inertia
+	if h.s.inWater(r, from.Add(mgl32.Vec3{0, hookHeight / 2, 0})) {
+		inertia = spec.LiquidInertia
+	}
+	h.vel = h.vel.Mul(inertia)
+	h.vel[1] -= spec.Gravity
 	return pos
 }
 
@@ -415,16 +419,14 @@ func (h *FishingHook) setGravity(on bool) {
 
 // hitCheck is the hook's look along this tick's flight: a block first, then the nearest
 // thing it can catch (Hookable) whose box, grown by hookTargetGrow, the flight enters before that block.
-// A hit entity becomes its target; a block leaves it in the ground, and the block hit, or the
-// one at 0 0 0 for an entity, reacts as to any projectile. Either way it does not
-// move this tick. The angler's own vehicle and riders are flown past. True if it hit something.
+// A hit entity becomes its target (the block at 0 0 0 reacts as to any hit); a block first in the
+// way is left to fly. Neither moves it. The angler's vehicle and riders are flown past. True if it hit.
 func (h *FishingHook) hitCheck(r *world.Region, from mgl32.Vec3) bool {
 	to := from.Add(h.vel)
 	limit := 2.0
 	hitBlock := false
-	var block cube.Pos
-	if at, pos, _, _, ok := h.s.clipBlocks(r, from, to); ok {
-		limit, hitBlock, block = at, true, pos
+	if at, _, _, _, ok := h.s.clipBlocks(r, from, to); ok {
+		limit, hitBlock = at, true
 	}
 	lo, hi := minVec(from, to), maxVec(from, to)
 	h.found = r.AppendEntitiesIn(h.found[:0], lo[0]-hookScanGrow, lo[2]-hookScanGrow, hi[0]+hookScanGrow, hi[2]+hookScanGrow)
@@ -462,8 +464,6 @@ func (h *FishingHook) hitCheck(r *world.Region, from mgl32.Vec3) bool {
 		best.hookedBy(h, r)
 		return true
 	case hitBlock:
-		h.s.projectileHitBlock(r, block, from.Add(h.vel.Mul(float32(limit))), false, false, h.owner, entityname.FishingHook)
-		h.inGround, h.groundAt = true, block
 		return true
 	}
 	return false
