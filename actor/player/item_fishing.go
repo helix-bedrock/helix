@@ -4,6 +4,7 @@ import (
 	"math"
 
 	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/entity/physics"
 	"github.com/helix-bedrock/helix-data/entityname"
 	"github.com/helix-bedrock/helix-data/itemname"
 	"github.com/helix-bedrock/helix/actor/projectile"
@@ -72,15 +73,17 @@ type FishingHook struct {
 	// table is its loot table, picked by the biome it was cast in.
 	table string
 
-	age                         int32
-	bob, fishAngle              float32
-	untilHooked, untilLured     int32
-	biting, lureSpeed           int32
+	age                     int32
+	bob, fishAngle          float32
+	untilHooked, untilLured int32
+	biting, lureSpeed       int32
+	// inGround is set by the projectile pass of the tick that ran it into a block, and only for
+	// that tick: BDS runs the hook's own step again every tick, which moves it out.
 	inGround, onGround, against bool
-	// groundAt is the block it is in while inGround.
-	groundAt      cube.Pos
-	gravity, gone bool
-	found         []*world.Entity
+	gravity, gone               bool
+	// depen is its depenetration state, which its own move uses and changes.
+	depen physics.Depenetration
+	found []*world.Entity
 }
 
 // Entity returns its entity.
@@ -287,14 +290,8 @@ func (h *FishingHook) hangOnTarget(r *world.Region) (mgl32.Vec3, bool) {
 // the move and, in water, fishing. It returns where the hook is now.
 func (h *FishingHook) flyOrFish(r *world.Region, pos mgl32.Vec3) mgl32.Vec3 {
 	h.setGravity(true)
-	moved := false
-	if h.inGround {
-		h.tickGround(r)
-	}
-	if !h.inGround {
-		moved = h.hitCheck(r, pos)
-	}
-	if !moved {
+	h.inGround = false
+	if moved := h.hitCheck(r, pos); !moved {
 		pos = h.move(r, pos)
 		if h.waterShare(r, pos) > 0 {
 			h.fish(r, pos)
@@ -306,20 +303,24 @@ func (h *FishingHook) flyOrFish(r *world.Region, pos mgl32.Vec3) mgl32.Vec3 {
 }
 
 // fly is every projectile's move after the hook's own (BDS runs both each tick): to the first
-// block in the way, left in it at rest, else drag and gravity; one on or in the ground stops.
+// block in the way, stuck in it at rest for this tick, else drag and gravity. One on the ground
+// stops, and stays on it only while a block holds it from below, as on BDS 1.26.70.
 func (h *FishingHook) fly(r *world.Region, from mgl32.Vec3) mgl32.Vec3 {
-	if h.inGround || h.onGround {
-		h.vel, h.onGround = mgl32.Vec3{}, h.inGround
+	spec, _ := h.s.projectileSpec(entityname.FishingHook, "")
+	if h.onGround {
+		h.vel = mgl32.Vec3{}
+		lo, hi := h.box(from)
+		h.onGround = h.s.shapes().Sweep(r, lo, hi, 1, -spec.Gravity) != -spec.Gravity
 		return from
 	}
 	pos := from.Add(h.vel)
 	if at, block, _, _, ok := h.s.clipBlocks(r, from, pos); ok {
 		pos = from.Add(h.vel.Mul(float32(at)))
 		h.s.projectileHitBlock(r, block, pos, false, false, h.owner, entityname.FishingHook)
-		h.vel, h.onGround, h.inGround, h.groundAt = mgl32.Vec3{}, true, true, block
+		h.s.stuckIn(r, block)
+		h.vel, h.onGround, h.inGround = mgl32.Vec3{}, true, true
 		return pos
 	}
-	spec, _ := h.s.projectileSpec(entityname.FishingHook, "")
 	inertia := spec.Inertia
 	if h.s.inWater(r, from.Add(mgl32.Vec3{0, spec.Height / 2, 0})) {
 		inertia = spec.LiquidInertia
@@ -327,15 +328,6 @@ func (h *FishingHook) fly(r *world.Region, from mgl32.Vec3) mgl32.Vec3 {
 	h.vel = h.vel.Mul(inertia)
 	h.vel[1] -= spec.Gravity
 	return pos
-}
-
-// tickGround is the tick of a hook in the ground, as any stuck projectile's: its block may fall
-// (stuckIn), and once that block has no box the hook flies again. As on BDS 1.26.70.
-func (h *FishingHook) tickGround(r *world.Region) {
-	h.s.stuckIn(r, h.groundAt)
-	if b, ok := r.Block(h.groundAt, 0); ok && len(h.s.shapes().At(r, h.groundAt, b)) == 0 {
-		h.inGround = false
-	}
 }
 
 // float is the start of the tick (BDS's _updateGravity inlined): the drag, lava taking the
@@ -492,24 +484,26 @@ func (h *FishingHook) hitOrigin(r *world.Region, at mgl32.Vec3) {
 	})
 }
 
-// move matches BDS by its speed through the blocks' boxes, y then x then z; a blocked
-// axis loses its speed.
+// move is BDS's actor move by its speed through the blocks' boxes (shape.Push): y then x then z,
+// first out of a block its box is in, the shortest way, while its depenetration state allows it.
+// An axis that went other than its speed touched something and loses its speed; a downward move
+// that is stopped lands it, and one with no up or down part keeps what it was.
 func (h *FishingHook) move(r *world.Region, pos mgl32.Vec3) mgl32.Vec3 {
-	h.onGround, h.against = false, false
-	for _, axis := range [...]int{1, 0, 2} {
-		lo, hi := h.box(pos)
-		d := h.s.shapes().Sweep(r, lo, hi, axis, h.vel[axis])
-		if d != h.vel[axis] {
-			if axis == 1 {
-				h.onGround = h.vel[1] < 0
-			} else {
-				h.against = true
-			}
-			h.vel[axis] = 0
-		}
-		pos[axis] += d
+	lo, hi := h.box(pos)
+	done, loaded := h.s.shapes().Push(r, lo, hi, h.vel, &h.depen)
+	if !loaded {
+		done = mgl32.Vec3{}
 	}
-	return pos
+	h.onGround = done[1] != h.vel[1] && h.vel[1] < 0 || h.onGround && done[1] == h.vel[1] && h.vel[1] == 0
+	h.against = false
+	for axis := range 3 {
+		if done[axis] == h.vel[axis] {
+			continue
+		}
+		h.against = h.against || axis != 1
+		h.vel[axis] = 0
+	}
+	return pos.Add(done)
 }
 
 // ownerHolds is the check that ends the tick: the angler must be alive in this region,
