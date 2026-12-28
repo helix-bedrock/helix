@@ -291,6 +291,10 @@ func (m *Mob) tickHazards(r *world.Region) {
 		m.tickBrittleIce(r, mglVec(b.Pos))
 		m.s.standOnOre(r, mglVec(b.Pos), m.m.Sneaking())
 	}
+	if b.Bounced && !m.Dead() {
+		m.soundNamed(packet.SoundEventBounce, m.m.BodyCentre())
+		m.s.postEntityGameEvent(r, gameevent.Bounce, mglVec(b.Pos), m)
+	}
 	if b.Landed && !m.Dead() {
 		land := (*Host).landed
 		if own := m.class().landed; own != nil {
