@@ -45,6 +45,8 @@ func (r *Region) markActors(pos mcdb.ChunkPos) {
 // act has e tick this tick, and fly after the entities it was called for before.
 func (r *Region) act(e *Entity) {
 	e.acts = r.ticks
+	r.marks++
+	e.actTurn = r.marks
 	if e.conf.Flight != nil {
 		r.flying = append(r.flying, e)
 	}

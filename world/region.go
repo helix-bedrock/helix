@@ -187,6 +187,10 @@ type Region struct {
 	// flying are the entities with a Flight that tick this tick, in the order the chunks marked
 	// them (markActors); reused, empty between ticks.
 	flying []*Entity
+	// marks counts the entities ever marked to tick (act), for Entity.actTurn.
+	marks uint64
+	// goneScratch is sweepRemoved's list of removed entities, reused.
+	goneScratch []*Entity
 	// ticked is how many of its entities ticked in its last tick, in Scheduler.ticked.
 	ticked atomic.Int64
 	// tickets are the ticket holds in the region's sections, by ticket.

@@ -101,3 +101,33 @@ func TestProjectileListMembers(t *testing.T) {
 		t.Fatal("TNT has no place in the list of every entity")
 	}
 }
+
+// TestRemovedGiveBackOrder checks the order places go back in when several entities leave in
+// one tick: the reverse of the order they ticked in, chunk by chunk, as measured on BDS
+// 1.26.70 with three snowballs hitting the ground in three chunks (helix-bedrock/helix#63):
+// the one in the chunk that ticked last first, then back, so the first to tick gets its
+// place again first.
+func TestRemovedGiveBackOrder(t *testing.T) {
+	s := &Scheduler{}
+	r := &Region{d: &Dimension{sched: s}}
+	// Added in this order, ticked in another: chunk (0,0) first, then (1,0), then (1,1).
+	a, b, c := newSlotTestEntity(r), newSlotTestEntity(r), newSlotTestEntity(r)
+	for _, e := range []*Entity{b, c, a} {
+		r.act(e)
+	}
+	slots := map[*Entity]int32{a: a.ownerSlot, b: b.ownerSlot, c: c.ownerSlot}
+	// sweepRemoved lists them newest first.
+	s.giveBack([]*Entity{c, b, a})
+	for i, want := range []*Entity{b, c, a} {
+		if got := s.owners.take(); got != slots[want] {
+			t.Fatalf("place %d taken again: %d, want %d", i, got, slots[want])
+		}
+	}
+}
+
+// newSlotTestEntity is an entity of r with its places in the lists.
+func newSlotTestEntity(r *Region) *Entity {
+	e := &Entity{}
+	r.d.sched.takeSlots(e)
+	return e
+}

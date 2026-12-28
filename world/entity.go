@@ -73,6 +73,9 @@ type Entity struct {
 	crossing bool
 	// acts is the region's tick count when it was last marked to tick (Region.act).
 	acts uint64
+	// actTurn is when it was last marked to tick, counted over all of its region's marks
+	// (Region.marks): the later it ticked, the sooner its places are given back (sweepRemoved).
+	actTurn uint64
 	// ownerSlot and flightSlot are its places in the world's lists of entities and of
 	// projectiles, counted from 1, 0 for none (Scheduler.takeSlots).
 	ownerSlot, flightSlot int32
@@ -404,7 +407,7 @@ func (e *Entity) Region() *Region {
 // setRegion sets the region the entity belongs to. Runs: with d.mu held.
 func (e *Entity) setRegion(r *Region) {
 	e.region = r
-	e.acts = 0 // it counts by its region's ticks
+	e.acts, e.actTurn = 0, 0 // they count by its region's ticks and marks
 	e.regionNow.Store(r)
 }
 
@@ -623,21 +626,21 @@ func (d *Dimension) OnEntityRemoved(fn func(e *Entity)) {
 
 // sweepRemoved drops the entities removed since it last ran.
 func (r *Region) sweepRemoved() {
-	removed := false
-	// The newest gives its places in the world's lists back first, so the oldest's are reused
-	// first: measured on BDS 1.26.70 with a /kill of two projectiles (helix-bedrock/helix#63).
+	gone := r.goneScratch[:0]
 	for i := len(r.entities) - 1; i >= 0; i-- {
 		e := r.entities[i]
 		e.inMu.Lock()
 		if e.removed {
-			removed = true
-			r.d.sched.giveSlots(e)
+			gone = append(gone, e)
 		}
 		e.inMu.Unlock()
 	}
-	if !removed {
+	if len(gone) == 0 {
 		return
 	}
+	r.d.sched.giveBack(gone)
+	clear(gone)
+	r.goneScratch = gone[:0]
 	r.sweeping = true
 	defer func() { r.sweeping = false }()
 	r.entities = slices.DeleteFunc(r.entities, func(e *Entity) bool {
@@ -645,6 +648,8 @@ func (r *Region) sweepRemoved() {
 		rem := e.removed
 		e.inMu.Unlock()
 		if rem {
+			// One removed since the places went back gives its own now.
+			r.d.sched.giveSlots(e)
 			r.removeEntity(e)
 			r.d.roll.drop(e)
 			if e.conf.Removed != nil {

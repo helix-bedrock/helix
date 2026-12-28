@@ -1,6 +1,7 @@
 package world
 
 import (
+	"cmp"
 	"slices"
 	"sync"
 )
@@ -64,6 +65,19 @@ func (s *Scheduler) giveSlots(e *Entity) {
 	s.owners.give(e.ownerSlot)
 	s.flyers.give(e.flightSlot)
 	e.ownerSlot, e.flightSlot = 0, 0
+}
+
+// giveBack empties the places of the entities in gone, which left in one tick, newest
+// first. Places go back in the reverse of the order the entities last ticked in: chunk by
+// chunk backwards, and in a chunk the last to come into it first, so the one that ticked first
+// gets its place again first. Measured on BDS 1.26.70 with gdb, for /kill and for hits of three
+// projectiles in one chunk and in three (helix-bedrock/helix#63). Those that never ticked go
+// last, the newest first. It sorts gone.
+func (s *Scheduler) giveBack(gone []*Entity) {
+	slices.SortStableFunc(gone, func(a, b *Entity) int { return cmp.Compare(b.actTurn, a.actTurn) })
+	for _, e := range gone {
+		s.giveSlots(e)
+	}
 }
 
 // countTicked records how many entities of r ticked this tick, players included, in the
