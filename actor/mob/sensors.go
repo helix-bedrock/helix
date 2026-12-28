@@ -118,6 +118,12 @@ func (m *Mob) dropInvalidTarget() {
 		return
 	}
 	t := m.actor(m.target)
+	if t != nil && !t.IsPlayer() && !t.Alive() && m.states != nil && m.states.Angry != nil {
+		// Hits land once every mob has thought, so minecraft:angry has not seen this death in the tick
+		// it happened, as BDS's does. It calms the mob down before a goal drops the target.
+		m.states.Angry.Tick(&m.stateEnv)
+		return
+	}
 	if t == nil || !t.Alive() || t.IsPlayer() && t.Invulnerable() {
 		m.SetTarget(behavior.NoID)
 	}

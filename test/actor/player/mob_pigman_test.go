@@ -11,7 +11,7 @@ import (
 )
 
 // TestPigmenTurnOnTheirOwn has one zombified piglin of an angry group hit another: the hit one and
-// the third turn on it, whoever they were after, and it calms down.
+// the third turn on it, whoever they were after, and it calms down. Its death calms them.
 func TestPigmenTurnOnTheirOwn(t *testing.T) {
 	w := playertest.OpenFloor(t)
 	var group [3]*mob.Mob
@@ -31,5 +31,14 @@ func TestPigmenTurnOnTheirOwn(t *testing.T) {
 	strike(hit, hitter)
 	w.Wait(t, func(*world.Region) bool {
 		return other.Target() == hitter.ID() && hit.Target() == hitter.ID() && !hitter.Flag(behavior.FlagAngry)
+	})
+	w.Run(func(r *world.Region) {
+		hitter.Hurt(100, behavior.NoID, mob.CauseEntityAttack, uint64(r.CurrentTick())) //nolint:gosec // ticks are not negative
+	})
+	w.WaitTicks(t, 5)
+	w.Run(func(*world.Region) {
+		if other.Flag(behavior.FlagAngry) || hit.Flag(behavior.FlagAngry) {
+			t.Error("still angry at a dead one")
+		}
 	})
 }
