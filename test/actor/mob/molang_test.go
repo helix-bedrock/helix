@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/helix-bedrock/helix/actor/mob"
+	"github.com/helix-bedrock/helix/actor/mob/molang"
 	"github.com/helix-bedrock/helix/internal/inside"
 )
 
@@ -19,11 +20,11 @@ func TestMolangVanilla(t *testing.T) {
 		"Math.Min(query.player_level * 7, 100)", "query.had_component_group('has_nectar')",
 		"!query.is_baby && query.last_hit_by_player ? Math.Random(1,3) : 0",
 	} {
-		if _, err := mob.ParseMolang(src); err != nil {
+		if _, err := molang.Parse(src); err != nil {
 			t.Errorf("%s: %v", src, err)
 		}
 	}
-	e, _ := mob.ParseMolang("1 + 2 * 3 >= 7 ? 4 : 5")
+	e, _ := molang.Parse("1 + 2 * 3 >= 7 ? 4 : 5")
 	if v := e.Eval(nil); v != 4 {
 		t.Errorf("got %v", v)
 	}
@@ -32,17 +33,17 @@ func TestMolangVanilla(t *testing.T) {
 // TestMolangScoreboard checks query.scoreboard asks the runtime for the mob's score and is
 // 0 without one.
 func TestMolangScoreboard(t *testing.T) {
-	e, err := mob.ParseMolang("q.scoreboard('kills') + 1")
+	e, err := molang.Parse("q.scoreboard('kills') + 1")
 	if err != nil {
 		t.Fatal(err)
 	}
 	rt := &mob.Runtime{}
 	m, _ := mob.InsideMob(inside.Open(), mob.Bare{ID: 7, Runtime: rt})
-	if v := e.Eval(m); v != 1 {
+	if v := m.EvalMolang(e); v != 1 {
 		t.Errorf("no scoreboard: got %v, want 1", v)
 	}
 	rt.Scores = func(obj string, id int64) (int32, bool) { return 41, obj == "kills" && id == 7 }
-	if v := e.Eval(m); v != 42 {
+	if v := m.EvalMolang(e); v != 42 {
 		t.Errorf("with score: got %v, want 42", v)
 	}
 }
@@ -84,7 +85,7 @@ func TestMolangMath(t *testing.T) {
 		"math.mod(-7, 4)":               -3,
 		"4 * 6 / 0":                     0,
 	} {
-		e, err := mob.ParseMolang(src)
+		e, err := molang.Parse(src)
 		if err != nil {
 			t.Errorf("%s: %v", src, err)
 			continue
@@ -111,7 +112,7 @@ func TestMolangDivideConstant(t *testing.T) {
 		"t.v = 5; return t.v / 0.0000001;":       0,
 		"t.v = 5; return t.v / -math.floor(49);": -(v * inverse),
 	} {
-		e, err := mob.ParseMolang(src)
+		e, err := molang.Parse(src)
 		if err != nil {
 			t.Fatalf("%s: %v", src, err)
 		}
@@ -127,10 +128,10 @@ func TestMolangRandom(t *testing.T) {
 		{0, 1, 3, 1, 1}, {0.5, 1, 3, 2, 2}, {0.999, 1, 3, 2.998, 3}, {1, 1, 3, 3, 3},
 		{0.5, 3, 1, 2, 2}, {0, 0.5, 2.5, 0.5, 0.5}, {0.4, 0.5, 2.5, 1.3, 1}, {1, 0.5, 2.5, 2.5, 2.5},
 	} {
-		if v := mob.MolangRandom(c.f, c.lo, c.hi); math.Abs(float64(v-c.float)) > 1e-5 {
+		if v := molang.Random(c.f, c.lo, c.hi); math.Abs(float64(v-c.float)) > 1e-5 {
 			t.Errorf("random(%v, %v) at %v: got %v, want %v", c.lo, c.hi, c.f, v, c.float)
 		}
-		if v := mob.MolangRandomInt(c.f, c.lo, c.hi); v != c.whole {
+		if v := molang.RandomInt(c.f, c.lo, c.hi); v != c.whole {
 			t.Errorf("random_integer(%v, %v) at %v: got %v, want %v", c.lo, c.hi, c.f, v, c.whole)
 		}
 	}
@@ -149,7 +150,7 @@ func TestMolangStatements(t *testing.T) {
 		"v.x.a = 1; v.x.b = 2; v.y = v.x; return v.y.a + v.y.b * 2;": 5,
 		"v.x = 'a'; return v.x == 'a';":                              1,
 	} {
-		e, err := mob.ParseMolang(src)
+		e, err := molang.Parse(src)
 		if err != nil {
 			t.Errorf("%s: %v", src, err)
 			continue
@@ -157,12 +158,12 @@ func TestMolangStatements(t *testing.T) {
 		if v := e.Eval(nil); v != want {
 			t.Errorf("%s: got %v, want %v", src, v, want)
 		}
-		if v := e.Eval(&mob.Mob{}); v != want {
+		if v := (&mob.Mob{}).EvalMolang(e); v != want {
 			t.Errorf("%s: for a mob got %v, want %v", src, v, want)
 		}
 	}
 	for _, src := range []string{"v.x = 1", "return 3; return 4;", "v.x = 1; return v.x", "1 = 2;", "1 2", "", "{ 1; ", "loop(3, {v.x = 1;});"} {
-		if _, err := mob.ParseMolang(src); err == nil {
+		if _, err := molang.Parse(src); err == nil {
 			t.Errorf("%q parsed", src)
 		}
 	}
@@ -172,11 +173,11 @@ func TestMolangStatements(t *testing.T) {
 		src  string
 		want float32
 	}{{"v.x = 4; t.x = 5; return 0;", 0}, {"v.x + (t.x ?? 1)", 5}} {
-		e, err := mob.ParseMolang(c.src)
+		e, err := molang.Parse(c.src)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if v := e.Eval(m); v != c.want {
+		if v := m.EvalMolang(e); v != c.want {
 			t.Errorf("%s: got %v, want %v", c.src, v, c.want)
 		}
 	}

@@ -31,6 +31,7 @@ import (
 	"github.com/helix-bedrock/helix/actor/mob/blaze"
 	"github.com/helix-bedrock/helix/actor/mob/camel"
 	"github.com/helix-bedrock/helix/actor/mob/creeper"
+	"github.com/helix-bedrock/helix/actor/mob/molang"
 	"github.com/helix-bedrock/helix/actor/mob/npc"
 	"github.com/helix-bedrock/helix/actor/mob/panda"
 	"github.com/helix-bedrock/helix/actor/mob/shulker"
@@ -99,7 +100,7 @@ type Mob struct {
 	monster bool
 	// molangVars are the variable. variables Molang expressions set on the mob, by full
 	// lower-case name (variable.x); nil until the first one.
-	molangVars map[string]molangValue
+	molangVars molang.Variables
 	sel        goal.Selector
 	nv         *nav.Navigation
 	navigate   navigator

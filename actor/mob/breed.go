@@ -15,6 +15,7 @@ import (
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/identifier"
 	"github.com/helix-bedrock/helix-data/itemname"
+	"github.com/helix-bedrock/helix/actor/mob/molang"
 )
 
 // Breeding, growing up and leashes: the entity library's breedable, ageable and leashable
@@ -166,8 +167,8 @@ func (m *Mob) BredExperience() int32 {
 // nearest whole number, as on BDS. Molang that does not compile counts 0.
 func (m *Mob) rewardSum(expressions []string) (sum int32) {
 	for _, src := range expressions {
-		if e, err := ParseMolang(src); err == nil {
-			sum += int32(math.Round(float64(e.Eval(m))))
+		if e, err := molang.Parse(src); err == nil {
+			sum += int32(math.Round(float64(m.EvalMolang(e))))
 		}
 	}
 	return max(sum, 0)

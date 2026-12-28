@@ -14,6 +14,7 @@ import (
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/commandword"
 	"github.com/helix-bedrock/helix-data/identifier"
+	"github.com/helix-bedrock/helix/actor/mob/molang"
 )
 
 // The Mob is its definition's Host.
@@ -72,12 +73,12 @@ func (m *Mob) Trigger(t *definition.Trigger, ctx definition.Tester, g *definitio
 
 // Molang evaluates a property default or set_property value (molang.go) for this mob.
 func (m *Mob) Molang(expr string, _ definition.Tester) (definition.Value, bool) {
-	e, err := ParseMolang(expr)
+	e, err := molang.Parse(expr)
 	if err != nil {
 		m.rt.Log.Debug("mob molang", "type", m.typ, "expr", expr, "err", err)
 		return definition.Value{}, false
 	}
-	return definition.Value{Number: e.Eval(m)}, true
+	return definition.Value{Number: m.EvalMolang(e)}, true
 }
 
 // resolver is the component.Resolver of one mob.
@@ -266,7 +267,7 @@ func (resolver) HoldsItem(a behavior.Actor, items []string) bool {
 // Molang compiles an expression (molang.go). It is evaluated for the mob the resolver is for:
 // every Molang the components hold is about the mob itself.
 func (r resolver) Molang(expr string) (func(behavior.Mob) float32, bool) {
-	e, err := ParseMolang(expr)
+	e, err := molang.Parse(expr)
 	if err != nil {
 		r.m.rt.Log.Debug("mob molang", "type", r.m.typ, "expr", expr, "err", err)
 		return nil, false

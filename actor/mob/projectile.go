@@ -3,6 +3,7 @@ package mob
 import (
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/helix-data/identifier"
+	"github.com/helix-bedrock/helix/actor/mob/molang"
 )
 
 // The flying and shooting goals' hooks: circle_around_anchor (behavior.Circler) and
@@ -43,8 +44,8 @@ func (m *Mob) ReflectProjectile(typ string) (azimuth, elevation, scale float32, 
 			if expr == "" {
 				return def
 			}
-			if e, err := ParseMolang(expr); err == nil {
-				return e.Eval(m)
+			if e, err := molang.Parse(expr); err == nil {
+				return m.EvalMolang(e)
 			}
 			return def
 		}

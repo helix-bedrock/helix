@@ -1,4 +1,4 @@
-package mob
+package molang
 
 import (
 	"errors"
@@ -8,9 +8,9 @@ import (
 	"strings"
 )
 
-// molangCalls are the functions by lower-case name, with their argument counts (max -1: any).
-var molangCalls = map[string]struct {
-	id       molangCallID
+// calls are the functions by lower-case name, with their argument counts (max -1: any).
+var calls = map[string]struct {
+	id       Call
 	min, max int
 }{
 	"math.random": {callMathRandom, 2, 2}, "math.random_integer": {callMathRandomInt, 2, 2},
@@ -26,30 +26,30 @@ var molangCalls = map[string]struct {
 	"math.min_angle": {callMathMinAngle, 1, 1}, "math.hermite_blend": {callMathHermiteBlend, 1, 1},
 	"math.lerprotate": {callMathLerpRotate, 3, 3}, "math.inverse_lerp": {callMathInverseLerp, 3, 3},
 
-	"query.last_hit_by_player":  {callLastHitByPlayer, 0, 0},
-	"query.equipment_count":     {callEquipmentCount, 0, 0},
-	"query.is_baby":             {callIsBaby, 0, 0},
-	"query.has_any_family":      {callHasAnyFamily, 1, -1},
-	"query.head_is_in_water":    {callHeadInWater, 0, 0},
-	"query.is_in_water":         {callIsInWater, 0, 0},
-	"query.is_using_item":       {callIsUsingItem, 0, 0},
-	"query.had_component_group": {callHadComponentGroup, 1, 1},
-	"query.is_on_ground":        {callIsOnGround, 0, 0},
-	"query.is_on_fire":          {callIsOnFire, 0, 0},
-	"query.property":            {callProperty, 1, 1},
-	"query.player_level":        {callPlayerLevel, 0, 0},
-	"query.variant":             {callVariant, 0, 0},
-	"query.mark_variant":        {callMarkVariant, 0, 0},
-	"query.skin_id":             {callSkinID, 0, 0},
-	"query.anger_level":         {callAngerLevel, 0, 1},
-	"query.health":              {callHealth, 0, 0},
-	"query.max_health":          {callMaxHealth, 0, 0},
-	"query.scoreboard":          {callScoreboard, 1, 1},
+	"query.last_hit_by_player":  {QueryLastHitByPlayer, 0, 0},
+	"query.equipment_count":     {QueryEquipmentCount, 0, 0},
+	"query.is_baby":             {QueryIsBaby, 0, 0},
+	"query.has_any_family":      {QueryHasAnyFamily, 1, -1},
+	"query.head_is_in_water":    {QueryHeadInWater, 0, 0},
+	"query.is_in_water":         {QueryIsInWater, 0, 0},
+	"query.is_using_item":       {QueryIsUsingItem, 0, 0},
+	"query.had_component_group": {QueryHadComponentGroup, 1, 1},
+	"query.is_on_ground":        {QueryIsOnGround, 0, 0},
+	"query.is_on_fire":          {QueryIsOnFire, 0, 0},
+	"query.property":            {QueryProperty, 1, 1},
+	"query.player_level":        {QueryPlayerLevel, 0, 0},
+	"query.variant":             {QueryVariant, 0, 0},
+	"query.mark_variant":        {QueryMarkVariant, 0, 0},
+	"query.skin_id":             {QuerySkinID, 0, 0},
+	"query.anger_level":         {QueryAngerLevel, 0, 1},
+	"query.health":              {QueryHealth, 0, 0},
+	"query.max_health":          {QueryMaxHealth, 0, 0},
+	"query.scoreboard":          {QueryScoreboard, 1, 1},
 }
 
-// ParseMolang parses a Molang expression, or statements ending in a return. Runs: anywhere.
-func ParseMolang(src string) (*MolangExpr, error) {
-	p := molangParser{src: src}
+// Parse parses a Molang expression, or statements ending in a return. Runs: anywhere.
+func Parse(src string) (*Expr, error) {
+	p := parser{src: src}
 	e, err := p.statements(false)
 	if err != nil {
 		return nil, err
@@ -61,21 +61,21 @@ func ParseMolang(src string) (*MolangExpr, error) {
 	return e, nil
 }
 
-type molangParser struct {
+type parser struct {
 	src string
 	i   int
 }
 
-var errMolangEnd = errors.New("molang: unexpected end")
+var errEnd = errors.New("molang: unexpected end")
 
-func (p *molangParser) space() {
+func (p *parser) space() {
 	for p.i < len(p.src) && strings.IndexByte(" \t\r\n", p.src[p.i]) >= 0 {
 		p.i++
 	}
 }
 
 // eat consumes tok when it comes next.
-func (p *molangParser) eat(tok string) bool {
+func (p *parser) eat(tok string) bool {
 	p.space()
 	if strings.HasPrefix(p.src[p.i:], tok) {
 		p.i += len(tok)
@@ -86,8 +86,8 @@ func (p *molangParser) eat(tok string) bool {
 
 // statements parses statements up to the end, or to the } that closes braces. One expression
 // without ; or = gives itself; with either the text is a list, and has to end with a ;.
-func (p *molangParser) statements(braces bool) (*MolangExpr, error) {
-	var list []*MolangExpr
+func (p *parser) statements(braces bool) (*Expr, error) {
+	var list []*Expr
 	closed, complete := true, braces
 	for {
 		p.space()
@@ -101,7 +101,7 @@ func (p *molangParser) statements(braces bool) (*MolangExpr, error) {
 		if !closed {
 			return nil, fmt.Errorf("molang: missing ; at %d", p.i)
 		}
-		if len(list) > 0 && list[len(list)-1].kind == molangReturn {
+		if len(list) > 0 && list[len(list)-1].kind == kindReturn {
 			return nil, fmt.Errorf("molang: unreachable statement after return at %d", p.i)
 		}
 		e, err := p.statement()
@@ -109,48 +109,48 @@ func (p *molangParser) statements(braces bool) (*MolangExpr, error) {
 			return nil, err
 		}
 		list, closed = append(list, e), false
-		complete = complete || e.kind == molangAssign
+		complete = complete || e.kind == kindAssign
 	}
 	switch {
 	case len(list) == 0:
-		return nil, errMolangEnd
+		return nil, errEnd
 	case !complete:
 		return list[0], nil
 	case !closed:
 		return nil, fmt.Errorf("molang: missing ; at %d", p.i)
 	}
-	return &MolangExpr{kind: molangBlock, args: list}, nil
+	return &Expr{kind: kindBlock, args: list}, nil
 }
 
 // statement parses one statement: return, an assignment or an expression.
-func (p *molangParser) statement() (*MolangExpr, error) {
+func (p *parser) statement() (*Expr, error) {
 	p.space()
 	const word = "return"
 	if end := p.i + len(word); end < len(p.src) && strings.EqualFold(p.src[p.i:end], word) &&
-		!isMolangName(p.src[end]) && p.src[end] != '.' {
+		!isName(p.src[end]) && p.src[end] != '.' {
 		p.i = end
 		v, err := p.expression()
 		if err != nil {
 			return nil, err
 		}
-		return &MolangExpr{kind: molangReturn, args: []*MolangExpr{v}}, nil
+		return &Expr{kind: kindReturn, args: []*Expr{v}}, nil
 	}
 	l, err := p.expression()
 	if err != nil || !p.eat("=") {
 		return l, err
 	}
-	if l.kind != molangVar {
+	if l.kind != kindVar {
 		return nil, fmt.Errorf("molang: only a variable can be set, at %d", p.i)
 	}
 	v, err := p.expression()
 	if err != nil {
 		return nil, err
 	}
-	return &MolangExpr{kind: molangAssign, args: []*MolangExpr{l, v}}, nil
+	return &Expr{kind: kindAssign, args: []*Expr{l, v}}, nil
 }
 
 // expression parses a value: ?: parts joined by ??, the loosest operator.
-func (p *molangParser) expression() (*MolangExpr, error) {
+func (p *parser) expression() (*Expr, error) {
 	l, err := p.ternary()
 	if err != nil {
 		return nil, err
@@ -160,12 +160,12 @@ func (p *molangParser) expression() (*MolangExpr, error) {
 		if err != nil {
 			return nil, err
 		}
-		l = &MolangExpr{kind: molangCoalesce, args: []*MolangExpr{l, r}}
+		l = &Expr{kind: kindCoalesce, args: []*Expr{l, r}}
 	}
 	return l, nil
 }
 
-func (p *molangParser) ternary() (*MolangExpr, error) {
+func (p *parser) ternary() (*Expr, error) {
 	c, err := p.binary(0)
 	if err != nil {
 		return nil, err
@@ -179,24 +179,24 @@ func (p *molangParser) ternary() (*MolangExpr, error) {
 	if err != nil {
 		return nil, err
 	}
-	b := &MolangExpr{kind: molangNumber}
+	b := &Expr{kind: kindNumber}
 	if p.eat(":") {
 		if b, err = p.ternary(); err != nil {
 			return nil, err
 		}
 	}
-	return &MolangExpr{kind: molangCond, args: []*MolangExpr{c, a, b}}, nil
+	return &Expr{kind: kindCond, args: []*Expr{c, a, b}}, nil
 }
 
-// molangLevels are the binary operators by precedence, loosest first. Longer operators come
+// levels are the binary operators by precedence, loosest first. Longer operators come
 // first in a level so <= is not read as <. Division binds tighter than multiplication, as in
 // BDS: a * b / c is a * (b / c), which rounds differently.
-var molangLevels = [][]string{
+var levels = [][]string{
 	{"||"}, {"&&"}, {"==", "!="}, {"<=", ">=", "<", ">"}, {"+", "-"}, {"*"}, {"/"},
 }
 
-func (p *molangParser) binary(level int) (*MolangExpr, error) {
-	if level == len(molangLevels) {
+func (p *parser) binary(level int) (*Expr, error) {
+	if level == len(levels) {
 		return p.unary()
 	}
 	l, err := p.binary(level + 1)
@@ -205,7 +205,7 @@ func (p *molangParser) binary(level int) (*MolangExpr, error) {
 	}
 	for {
 		op := ""
-		for _, o := range molangLevels[level] {
+		for _, o := range levels[level] {
 			if p.eat(o) {
 				op = o
 				break
@@ -220,50 +220,50 @@ func (p *molangParser) binary(level int) (*MolangExpr, error) {
 		}
 		if op == "/" && !l.constant() && r.constant() {
 			// BDS multiplies by the inverse of a fixed divisor, which can round differently.
-			op, r = "*", &MolangExpr{kind: molangNumber, num: molangDivide(1, r.number(&molangRun{}))}
+			op, r = "*", &Expr{kind: kindNumber, num: divide(1, r.number(&run{}))}
 		}
-		l = &MolangExpr{kind: molangBinary, op: op, args: []*MolangExpr{l, r}}
+		l = &Expr{kind: kindBinary, op: op, args: []*Expr{l, r}}
 	}
 }
 
 // constant reports whether e is made of numbers only, so it has the same value every time.
-func (e *MolangExpr) constant() bool {
+func (e *Expr) constant() bool {
 	switch e.kind {
-	case molangNumber:
+	case kindNumber:
 		return true
-	case molangNeg, molangNot, molangBinary:
-	case molangCall:
+	case kindNeg, kindNot, kindBinary:
+	case kindCall:
 		if e.call <= callMathDieRollInt || e.call > callMathInverseLerp {
 			return false
 		}
 	default:
 		return false
 	}
-	return !slices.ContainsFunc(e.args, func(a *MolangExpr) bool { return !a.constant() })
+	return !slices.ContainsFunc(e.args, func(a *Expr) bool { return !a.constant() })
 }
 
-func (p *molangParser) unary() (*MolangExpr, error) {
+func (p *parser) unary() (*Expr, error) {
 	switch {
 	case p.eat("!"):
 		e, err := p.unary()
 		if err != nil {
 			return nil, err
 		}
-		return &MolangExpr{kind: molangNot, args: []*MolangExpr{e}}, nil
+		return &Expr{kind: kindNot, args: []*Expr{e}}, nil
 	case p.eat("-"):
 		e, err := p.unary()
 		if err != nil {
 			return nil, err
 		}
-		return &MolangExpr{kind: molangNeg, args: []*MolangExpr{e}}, nil
+		return &Expr{kind: kindNeg, args: []*Expr{e}}, nil
 	}
 	return p.primary()
 }
 
-func (p *molangParser) primary() (*MolangExpr, error) {
+func (p *parser) primary() (*Expr, error) {
 	p.space()
 	if p.i >= len(p.src) {
-		return nil, errMolangEnd
+		return nil, errEnd
 	}
 	c := p.src[p.i]
 	switch {
@@ -284,17 +284,17 @@ func (p *molangParser) primary() (*MolangExpr, error) {
 			return nil, err
 		}
 		if !p.eat("}") {
-			return nil, errMolangEnd
+			return nil, errEnd
 		}
 		return e, nil
 	case c == '\'':
 		end := strings.IndexByte(p.src[p.i+1:], '\'')
 		if end < 0 {
-			return nil, errMolangEnd
+			return nil, errEnd
 		}
 		s := p.src[p.i+1 : p.i+1+end]
 		p.i += end + 2
-		return &MolangExpr{kind: molangString, str: s}, nil
+		return &Expr{kind: kindString, str: s}, nil
 	case c >= '0' && c <= '9' || c == '.':
 		j := p.i
 		for j < len(p.src) && (p.src[j] >= '0' && p.src[j] <= '9' || p.src[j] == '.') {
@@ -308,59 +308,59 @@ func (p *molangParser) primary() (*MolangExpr, error) {
 		if j < len(p.src) && (p.src[j] == 'f' || p.src[j] == 'F') {
 			p.i++
 		}
-		return &MolangExpr{kind: molangNumber, num: float32(v)}, nil
-	case isMolangName(c):
+		return &Expr{kind: kindNumber, num: float32(v)}, nil
+	case isName(c):
 		return p.name()
 	}
 	return nil, fmt.Errorf("molang: unexpected %q at %d", c, p.i)
 }
 
-func isMolangName(c byte) bool {
+func isName(c byte) bool {
 	return c == '_' || c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z'
 }
 
 // What the names in an expression start with, before the dot.
 const (
-	// molangVariable stays with the mob, molangTemp for one evaluation; molangQuery asks about the
-	// mob; molangContext is not supported.
-	molangVariable = "variable"
-	molangTemp     = "temp"
-	molangQuery    = "query"
-	molangContext  = "context"
+	// prefixVariable stays with the mob, prefixTemp for one evaluation; prefixQuery asks about the
+	// mob; prefixContext is not supported.
+	prefixVariable = "variable"
+	prefixTemp     = "temp"
+	prefixQuery    = "query"
+	prefixContext  = "context"
 )
 
-// molangPrefixes are BDS's short forms.
-var molangPrefixes = map[string]string{"q": molangQuery, "v": molangVariable, "t": molangTemp, "c": molangContext}
+// prefixes are BDS's short forms.
+var prefixes = map[string]string{"q": prefixQuery, "v": prefixVariable, "t": prefixTemp, "c": prefixContext}
 
-func (p *molangParser) name() (*MolangExpr, error) {
+func (p *parser) name() (*Expr, error) {
 	j := p.i
-	for j < len(p.src) && (isMolangName(p.src[j]) || p.src[j] == '.' || p.src[j] >= '0' && p.src[j] <= '9') {
+	for j < len(p.src) && (isName(p.src[j]) || p.src[j] == '.' || p.src[j] >= '0' && p.src[j] <= '9') {
 		j++
 	}
 	name := strings.ToLower(p.src[p.i:j])
 	p.i = j
 	switch name {
 	case "true":
-		return &MolangExpr{kind: molangNumber, num: 1}, nil
+		return &Expr{kind: kindNumber, num: 1}, nil
 	case "false":
-		return &MolangExpr{kind: molangNumber, num: 0}, nil
+		return &Expr{kind: kindNumber, num: 0}, nil
 	case "this":
 		// The current value in BDS; in the data it is only query.anger_level(this).
-		return &MolangExpr{kind: molangNumber}, nil
+		return &Expr{kind: kindNumber}, nil
 	}
 	if head, rest, ok := strings.Cut(name, "."); ok {
-		if long, ok := molangPrefixes[head]; ok {
+		if long, ok := prefixes[head]; ok {
 			name = long + "." + rest
 		}
 	}
-	if head, rest, _ := strings.Cut(name, "."); (head == molangVariable || head == molangTemp) && rest != "" {
-		return &MolangExpr{kind: molangVar, str: name}, nil
+	if head, rest, _ := strings.Cut(name, "."); (head == prefixVariable || head == prefixTemp) && rest != "" {
+		return &Expr{kind: kindVar, str: name}, nil
 	}
-	fn, ok := molangCalls[name]
+	fn, ok := calls[name]
 	if !ok {
 		return nil, fmt.Errorf("molang: %s not supported", name)
 	}
-	e := &MolangExpr{kind: molangCall, call: fn.id}
+	e := &Expr{kind: kindCall, call: fn.id}
 	if p.eat("(") && !p.eat(")") {
 		for {
 			a, err := p.expression()
