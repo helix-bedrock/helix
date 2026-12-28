@@ -5,6 +5,7 @@ import (
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
+	"github.com/helix-bedrock/world/mcdb"
 )
 
 // horizontal are the four sides, in the order BDS spreads to them.
@@ -14,9 +15,9 @@ func horizontal(i int) cube.Face { return direction.Spread()[i&3] }
 func opposite(i int) int { return i ^ 1 }
 
 // drop is how much a liquid's depth grows per block it spreads: 1 for
-// water, 2 for lava, 1 for lava in an ultra-warm dimension.
-func (l *Liquids) drop(k Kind) int {
-	if k == Lava && !l.UltraWarm {
+// water, 2 for lava, 1 for lava where it is ultra-warm (world.UltraWarm).
+func drop(k Kind, dim mcdb.Dimension) int {
+	if k == Lava && !world.UltraWarm(dim) {
 		return 2
 	}
 	return 1
@@ -29,8 +30,8 @@ func (l *Liquids) tick(r *world.Region, pos cube.Pos, k Kind) {
 	lq := &l.liq[k]
 	inLayer0 := l.layerOf(r, pos, lq.typ) == 0
 	depth := l.depthOf(r, pos, k)
-	drop := l.drop(k)
-	delay := l.TickDelay(k)
+	drop := drop(k, r.Dimension().ID())
+	delay := TickDelay(k, r.Dimension().ID())
 	unchanged := true
 	if depth > 0 {
 		newDepth := l.settle(r, pos, k, drop)
@@ -385,7 +386,7 @@ func (l *Liquids) spreadTo(r *world.Region, pos, from cube.Pos, face cube.Face, 
 	if !l.set(r, pos, layer, b) {
 		return
 	}
-	r.ScheduleTick(pos, l.liq[k].states[0], l.TickDelay(k), 0)
+	r.ScheduleTick(pos, l.liq[k].states[0], TickDelay(k, r.Dimension().ID()), 0)
 }
 
 // pop throws out the drops of a block a liquid replaces.

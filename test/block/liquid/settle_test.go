@@ -62,7 +62,7 @@ func settleColumn(tb testing.TB, saved bool) (*liquid.Liquids, *chunk.Column, ui
 func TestSettleSkipsSavedTicks(t *testing.T) {
 	liq, col, water := settleColumn(t, false)
 	col.ScheduledBlocks = append(col.ScheduledBlocks, chunk.ScheduledBlockUpdate{Pos: cube.Pos{32 + 4, 50, -48 + 5}, Block: water})
-	edge := liq.Settle(mcdb.ChunkPos{2, -3}, col, nil)
+	edge := liq.Settle(mcdb.Overworld, mcdb.ChunkPos{2, -3}, col, nil)
 	queued := map[cube.Pos]int{}
 	for _, u := range col.ScheduledBlocks {
 		queued[u.Pos]++
@@ -89,7 +89,7 @@ func BenchmarkSettleSea(b *testing.B) {
 	b.ReportAllocs()
 	for b.Loop() {
 		col.ScheduledBlocks = saved[:len(saved):len(saved)]
-		edge = liq.Settle(mcdb.ChunkPos{2, -3}, col, edge[:0])
+		edge = liq.Settle(mcdb.Overworld, mcdb.ChunkPos{2, -3}, col, edge[:0])
 	}
 }
 

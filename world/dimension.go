@@ -333,6 +333,10 @@ func (d *Dimension) Scheduler() *Scheduler { return d.sched }
 // ID is which dimension this is: mcdb.Overworld, mcdb.Nether or mcdb.End. Runs: anywhere.
 func (d *Dimension) ID() mcdb.Dimension { return d.conf.Dim }
 
+// UltraWarm reports whether dim is so hot that lava runs further and faster in it and icicles
+// melt: the Nether. Runs: anywhere.
+func UltraWarm(dim mcdb.Dimension) bool { return dim == mcdb.Nether }
+
 // Store is the store the dimension loads and saves its chunks with. Runs: anywhere.
 func (d *Dimension) Store() mcdb.WorldStore { return d.conf.Store }
 

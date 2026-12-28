@@ -20,6 +20,7 @@ import (
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
+	"github.com/helix-bedrock/world/mcdb"
 )
 
 // Kind is a liquid.
@@ -70,12 +71,9 @@ type blockInfo struct {
 // state, so one Liquids serves every dimension. Its methods run on region
 // ticks.
 type Liquids struct {
-	blocks *registry.Blocks
-	info   []blockInfo
-	liq    [kindCount]liquid
-	// UltraWarm is set for an ultra-warm dimension (the nether): lava
-	// spreads further and faster there.
-	UltraWarm                                                      bool
+	blocks                                                         *registry.Blocks
+	info                                                           []blockInfo
+	liq                                                            [kindCount]liquid
 	stone, cobble, obsidian, basalt, blueIce, soulSoil, brittleIce uint32
 	// drops throws out the drops of a block a liquid pops; nil for none.
 	drops DropFunc
@@ -173,17 +171,13 @@ func (l *Liquids) Block(k Kind, depth int) (uint32, bool) {
 	return l.liq[k].states[depth], true
 }
 
-// TickDelay is how many ticks liquid k waits between spreads: 5 for
-// water, 30 for lava, 10 in an ultra-warm dimension.
-func (l *Liquids) TickDelay(k Kind) int32 { return TickDelay(k, l.UltraWarm) }
-
-// TickDelay is how many ticks liquid k waits between spreads, in an
-// ultra-warm dimension or not.
-func TickDelay(k Kind, ultraWarm bool) int32 {
+// TickDelay is how many ticks liquid k waits between spreads in dimension dim: 5 for water,
+// 30 for lava, 10 for lava where it is ultra-warm (world.UltraWarm).
+func TickDelay(k Kind, dim mcdb.Dimension) int32 {
 	switch {
 	case k == Water:
 		return 5
-	case k == Lava && ultraWarm:
+	case k == Lava && world.UltraWarm(dim):
 		return 10
 	case k == Lava:
 		return 30
@@ -227,7 +221,7 @@ func (l *Liquids) Placed(r *world.Region, pos cube.Pos, block uint32, _ uint8) {
 		return
 	}
 	if l.unflow(r, pos, i) {
-		r.ScheduleTick(pos, l.liq[i.kind].states[i.depth], l.TickDelay(i.kind), 0)
+		r.ScheduleTick(pos, l.liq[i.kind].states[i.depth], TickDelay(i.kind, r.Dimension().ID()), 0)
 	}
 }
 
@@ -247,7 +241,7 @@ func (l *Liquids) NeighbourChanged(r *world.Region, pos, _ cube.Pos, block uint3
 	if li, ok := l.at(lb); !ok || li.kind != i.kind || li.flowing {
 		return
 	}
-	delay := l.TickDelay(i.kind)
+	delay := TickDelay(i.kind, r.Dimension().ID())
 	if !r.ScheduledTickAt(pos, lb, delay) {
 		r.ScheduleTick(pos, lb, delay, 0)
 	}

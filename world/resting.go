@@ -435,11 +435,11 @@ func (d *Dimension) sweepResting() {
 // step, not BDS's.
 type Settler interface {
 	// Settle runs on a loading worker, many at once, on the column just generated or
-	// loaded at pos, before its saved queue is taken. It adds to col.ScheduledBlocks (due after col.Tick) the ticks the chunk
+	// loaded at pos of dimension dim, before its saved queue is taken. It adds to col.ScheduledBlocks (due after col.Tick) the ticks the chunk
 	// alone shows are needed, and returns, appended to edge, the blocks on the chunk's
 	// side that need one only if the next chunk lets them move, with Tick holding the
 	// delay.
-	Settle(pos mcdb.ChunkPos, col *chunk.Column, edge []chunk.ScheduledBlockUpdate) []chunk.ScheduledBlockUpdate
+	Settle(dim mcdb.Dimension, pos mcdb.ChunkPos, col *chunk.Column, edge []chunk.ScheduledBlockUpdate) []chunk.ScheduledBlockUpdate
 	// SettleEdges runs on the chunk's ticks with the edge blocks Settle returned. It
 	// returns, in edge's array, those it cannot decide yet because the next chunk is not
 	// loaded; they are passed again once a chunk beside it loaded or changed, for up to
@@ -462,7 +462,7 @@ func (d *Dimension) settleChunk(pos mcdb.ChunkPos, col *chunk.Column) (edge []ch
 		}
 		settleBufs.Put(buf)
 	}()
-	*buf = d.conf.Settler.Settle(pos, col, (*buf)[:0])
+	*buf = d.conf.Settler.Settle(d.conf.Dim, pos, col, (*buf)[:0])
 	if len(*buf) == 0 {
 		return nil
 	}

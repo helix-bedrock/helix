@@ -197,7 +197,7 @@ func TestPowderSnowLeavesWaterlessColumn(t *testing.T) {
 		flowing, _ := tk.BlockTicker.(*liquid.Liquids).Block(liquid.Water, 0)
 		r.SetBlock(source, 0, flowing)
 		r.UpdateNeighbours(source)
-		r.ScheduleTick(source, flowing, liquid.TickDelay(liquid.Water, false), 0)
+		r.ScheduleTick(source, flowing, liquid.TickDelay(liquid.Water, mcdb.Overworld), 0)
 	})
 	if fail != "" {
 		t.Fatal(fail)

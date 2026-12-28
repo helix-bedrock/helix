@@ -237,7 +237,7 @@ func (p *Player) pourLiquid(r *world.Region, clicked cube.Pos, face int32, liq b
 		return cube.Pos{}, false, false
 	}
 	r.UpdateNeighbours(pos)
-	r.ScheduleTick(pos, block, liquid.TickDelay(liq.kind, false), 0)
+	r.ScheduleTick(pos, block, liquid.TickDelay(liq.kind, r.Dimension().ID()), 0)
 	return pos, false, true
 }
 

@@ -31,9 +31,9 @@ func settleSides() [5]cube.Pos {
 // move, and returns the liquid on the chunk's edge whose way out is only into
 // the neighbouring chunk, with Tick holding its delay. Runs: a loading
 // worker, many at once.
-func (l *Liquids) Settle(pos mcdb.ChunkPos, col *chunk.Column, edge []chunk.ScheduledBlockUpdate) []chunk.ScheduledBlockUpdate {
+func (l *Liquids) Settle(dim mcdb.Dimension, pos mcdb.ChunkPos, col *chunk.Column, edge []chunk.ScheduledBlockUpdate) []chunk.ScheduledBlockUpdate {
 	c := col.Chunk
-	queued := QueuedTicks(pos, col)
+	queued := QueuedTicks(dim, pos, col)
 	for i, sub := range c.Sub() {
 		if !l.subHasLiquid(sub) {
 			continue
@@ -52,13 +52,15 @@ type queuedSet struct {
 	bits []uint64
 	// chunkX and chunkZ are the chunk's position, minY and maxY its height range.
 	chunkX, chunkZ, minY, maxY int
+	// dim is the dimension the chunk is in, which sets how fast its lava runs.
+	dim mcdb.Dimension
 }
 
 // QueuedTicks is the positions col's saved queue already ticks, so a loaded
 // chunk's liquid is not queued twice.
-func QueuedTicks(pos mcdb.ChunkPos, col *chunk.Column) queuedSet {
+func QueuedTicks(dim mcdb.Dimension, pos mcdb.ChunkPos, col *chunk.Column) queuedSet {
 	r := col.Chunk.Range()
-	q := queuedSet{chunkX: int(pos[0]), chunkZ: int(pos[1]), minY: r[0], maxY: r[1]}
+	q := queuedSet{dim: dim, chunkX: int(pos[0]), chunkZ: int(pos[1]), minY: r[0], maxY: r[1]}
 	if len(col.ScheduledBlocks) == 0 {
 		return q
 	}
@@ -197,7 +199,7 @@ func (l *Liquids) settleMixed(pos mcdb.ChunkPos, col *chunk.Column, s *subBlocks
 	if queued.has(world) {
 		return edge
 	}
-	delay := l.TickDelay(i.kind)
+	delay := TickDelay(i.kind, queued.dim)
 	if l.opensInSub(col.Chunk, s, i.kind, x, y, z, idx) {
 		col.ScheduledBlocks = append(col.ScheduledBlocks, chunk.ScheduledBlockUpdate{Pos: world, Block: lb, Tick: col.Tick + int64(delay)})
 		return edge
@@ -263,7 +265,7 @@ func (l *Liquids) settleUniform(pos mcdb.ChunkPos, col *chunk.Column, sub *chunk
 		}
 	}
 	i, _ := l.at(lb)
-	delay := int64(l.TickDelay(i.kind))
+	delay := int64(TickDelay(i.kind, queued.dim))
 	for y := baseY + 1; y < baseY+16; y++ {
 		for x := range uint8(16) {
 			for z := range uint8(16) {
@@ -292,7 +294,7 @@ func (l *Liquids) SettleBlock(pos mcdb.ChunkPos, col *chunk.Column, sub *chunk.S
 	if queued.has(world) {
 		return edge
 	}
-	delay := l.TickDelay(i.kind)
+	delay := TickDelay(i.kind, queued.dim)
 	if l.opensInChunk(col.Chunk, i.kind, x, y, z) {
 		col.ScheduledBlocks = append(col.ScheduledBlocks, chunk.ScheduledBlockUpdate{Pos: world, Block: lb, Tick: col.Tick + int64(delay)})
 		return edge

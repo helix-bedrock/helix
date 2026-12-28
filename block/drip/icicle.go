@@ -6,7 +6,6 @@ import (
 	"github.com/helix-bedrock/helix/block/attach"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
-	"github.com/helix-bedrock/world/mcdb"
 
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/statename"
@@ -65,7 +64,7 @@ func (t *Ticker) tickIcicle(r *world.Region, pos cube.Pos, block uint32) {
 		return
 	}
 	k := t.KindOfID(block)
-	ultraWarm := r.Dimension().ID() == mcdb.Nether
+	ultraWarm := world.UltraWarm(r.Dimension().ID())
 	light := r.BlockLight(pos)
 	if light < meltLight && !ultraWarm {
 		if rand.Float32() < growOdds { //nolint:gosec // gameplay chance, not a secret

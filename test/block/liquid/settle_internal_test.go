@@ -59,7 +59,7 @@ func TestSettleMixedMatchesBlocks(t *testing.T) {
 		pos := mcdb.ChunkPos{-3, 5}
 		col := &chunk.Column{Chunk: c, Tick: 100}
 		col.ScheduledBlocks = append(col.ScheduledBlocks, chunk.ScheduledBlockUpdate{Pos: cube.Pos{-48 + 3, r[0] + 20, 80 + 4}, Block: water})
-		queued := liquid.QueuedTicks(pos, col)
+		queued := liquid.QueuedTicks(mcdb.Overworld, pos, col)
 		ref := &chunk.Column{Chunk: c, Tick: 100, ScheduledBlocks: slices.Clone(col.ScheduledBlocks)}
 		var gotEdge, wantEdge []chunk.ScheduledBlockUpdate
 		for i, sub := range c.Sub()[:3] {

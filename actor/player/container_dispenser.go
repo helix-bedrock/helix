@@ -321,7 +321,7 @@ func (s *Host) machinePour(r *world.Region, pos cube.Pos, liq bucketLiquid) bool
 		return false
 	}
 	r.UpdateNeighbours(pos)
-	r.ScheduleTick(pos, block, liquid.TickDelay(liq.kind, false), 0)
+	r.ScheduleTick(pos, block, liquid.TickDelay(liq.kind, r.Dimension().ID()), 0)
 	return true
 }
 

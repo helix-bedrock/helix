@@ -12,7 +12,7 @@ import (
 // chunk's side.
 type sideSettler struct{ n int }
 
-func (s sideSettler) Settle(_ mcdb.ChunkPos, _ *chunk.Column, edge []chunk.ScheduledBlockUpdate) []chunk.ScheduledBlockUpdate {
+func (s sideSettler) Settle(_ mcdb.Dimension, _ mcdb.ChunkPos, _ *chunk.Column, edge []chunk.ScheduledBlockUpdate) []chunk.ScheduledBlockUpdate {
 	for i := range s.n {
 		edge = append(edge, chunk.ScheduledBlockUpdate{Pos: cube.Pos{0, i, 0}, Tick: 5})
 	}
