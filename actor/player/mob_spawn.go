@@ -201,7 +201,7 @@ func (s *Host) generatedMob(m world.GeneratedMob) (*Mob, bool) {
 // spawnStructureMobs spawns the mobs the generator placed in the chunk at pos (and the End
 // pillars' crystals), as the chunk is finished.
 func (s *Host) spawnStructureMobs(r *world.Region, pos mcdb.ChunkPos) {
-	for _, m := range r.Dimension().GeneratedMobs(pos) {
+	for _, m := range r.GeneratedMobs(pos) {
 		switch {
 		case m.Source == world.SourceEndPillar:
 			s.spawnPillarCrystal(r, m)

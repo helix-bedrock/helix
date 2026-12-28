@@ -35,7 +35,7 @@ var (
 )
 
 // TakeMobs is world.MobGenerator's: the mobs the chunk's structures placed.
-func (n *Nether) TakeMobs(pos mcdb.ChunkPos) []world.GeneratedMob { return n.mobs.take(pos) }
+func (n *Nether) TakeMobs(pos mcdb.ChunkPos) ([]world.GeneratedMob, bool) { return n.mobs.take(pos) }
 
 // SetPlayers is world.PlayerCounter's: the terrain cache stays while players are there, as large
 // as they need.
@@ -47,9 +47,9 @@ func (n *Nether) SpawnAreas(pos mcdb.ChunkPos, dst []chunk.SpawnArea) []chunk.Sp
 }
 
 // RestoreMobs is world.MobRestorer's: it generates the chunk again for its mobs, if it has any.
-func (n *Nether) RestoreMobs(pos mcdb.ChunkPos) {
-	if n.mobs.known(pos) {
-		return
+func (n *Nether) RestoreMobs(pos mcdb.ChunkPos) []world.GeneratedMob {
+	if mobs, ok := n.mobs.take(pos); ok {
+		return mobs
 	}
 	wc, ok := n.pool.Get().(*nether.Chunk)
 	if !ok {
@@ -57,8 +57,9 @@ func (n *Nether) RestoreMobs(pos mcdb.ChunkPos) {
 	}
 	defer n.pool.Put(wc)
 	n.cache.get().Generate(pos[0], pos[1], wc)
-	n.mobs.put(pos, wc.Entities)
+	mobs := n.mobs.made(pos, wc.Entities)
 	wc.BlockEntities, wc.Entities = wc.BlockEntities[:0], wc.Entities[:0]
+	return mobs
 }
 
 // NewNether builds the vanilla Nether for seed over the server's own blocks and biomes.
@@ -128,16 +129,16 @@ var (
 )
 
 // TakeMobs is world.MobGenerator's: the mobs the chunk's structures placed.
-func (e *End) TakeMobs(pos mcdb.ChunkPos) []world.GeneratedMob { return e.mobs.take(pos) }
+func (e *End) TakeMobs(pos mcdb.ChunkPos) ([]world.GeneratedMob, bool) { return e.mobs.take(pos) }
 
 // SetPlayers is world.PlayerCounter's: the terrain cache stays while players are there, as large
 // as they need.
 func (e *End) SetPlayers(players, across int) { e.cache.setPlayers(players, across) }
 
 // RestoreMobs is world.MobRestorer's: it generates the chunk again for its mobs, if it has any.
-func (e *End) RestoreMobs(pos mcdb.ChunkPos) {
-	if e.mobs.known(pos) {
-		return
+func (e *End) RestoreMobs(pos mcdb.ChunkPos) []world.GeneratedMob {
+	if mobs, ok := e.mobs.take(pos); ok {
+		return mobs
 	}
 	wc, ok := e.pool.Get().(*end.Chunk)
 	if !ok {
@@ -145,8 +146,9 @@ func (e *End) RestoreMobs(pos mcdb.ChunkPos) {
 	}
 	defer e.pool.Put(wc)
 	e.cache.get().Generate(pos[0], pos[1], wc)
-	e.mobs.put(pos, endMobs(wc.Entities))
+	mobs := e.mobs.made(pos, endMobs(wc.Entities))
 	wc.BlockEntities, wc.Entities = wc.BlockEntities[:0], wc.Entities[:0]
+	return mobs
 }
 
 // endMobs keeps the entities the End places that the server spawns on a chunk's first

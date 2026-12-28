@@ -62,79 +62,104 @@ const SourceEndPillar = "end_spike"
 
 // MobGenerator is a Generator whose chunks hold mobs. TakeMobs returns the
 // mobs of the chunk at pos that GenerateColumn made, and forgets them, so each
-// is handed out once. It may be called from any goroutine.
+// is handed out once. ok is false when it does not know them: it never made the
+// chunk, or gave its mobs away already. It may be called from any goroutine.
 type MobGenerator interface {
-	TakeMobs(pos mcdb.ChunkPos) []GeneratedMob
+	TakeMobs(pos mcdb.ChunkPos) (mobs []GeneratedMob, ok bool)
 }
 
-// MobRestorer is a MobGenerator that can work out a chunk's mobs again. RestoreMobs
-// readies for TakeMobs the mobs of a chunk that was saved before its first tick, whose mobs
-// were lost when the server stopped. It is called on worker goroutines, many at once.
+// MobRestorer is a MobGenerator that can work out a chunk's mobs again. RestoreMobs returns
+// the mobs of a chunk that TakeMobs no longer knows before its first tick: it was saved and the
+// server stopped, or it was made twice at once, for its region and for a player's view, and the
+// view dropped them. It is called on worker goroutines, many at once.
 type MobRestorer interface {
-	RestoreMobs(pos mcdb.ChunkPos)
+	RestoreMobs(pos mcdb.ChunkPos) []GeneratedMob
 }
 
-// mobState is how far the generator is with the mobs of a chunk that has not ticked yet.
+// mobState is how far the world is with the generated mobs of a chunk that has not ticked yet.
 type mobState uint8
 
 const (
-	// mobsMade: the generator has them, or the chunk had its first tick already.
-	mobsMade mobState = iota
-	// mobsLost: the chunk was read from the store, so they must be worked out again.
-	mobsLost
-	// mobsComing: a worker is working them out.
+	// mobsWanted: nobody asked the generator for them yet.
+	mobsWanted mobState = iota
+	// mobsComing: a worker is working them out again.
 	mobsComing
+	// mobsHere: the chunk has them (Chunk.generated).
+	mobsHere
 )
 
 // mobsReady reports whether c can tick as far as its generated mobs go. The first call for a
-// chunk that lost them has a worker make them again; the chunk ticks once they are there. That
-// waits for the first tick because it means generating the chunk again, which a chunk that is
-// loaded and never ticks (edge.go) does not need.
+// chunk before its first tick takes them from the generator, or has a worker make them again
+// when it no longer knows them; the chunk ticks once they are there. That waits for the first
+// tick because it may mean generating the chunk again, which a chunk that is loaded and never
+// ticks (edge.go) does not need.
 func (r *Region) mobsReady(c *Chunk) bool {
-	if c.mobs == mobsLost {
-		c.mobs = mobsComing
-		d, pos := r.d, c.pos
-		d.pool.do(pos, prioNeeded, func() {
-			defer d.sched.recovered(d.log)
-			d.restoreMobs(pos)
-			if !d.RunIfLoaded(pos, func(r *Region) {
-				switch r.chunks[pos] {
-				case c:
-					c.mobs = mobsMade
-				case nil:
-					d.GeneratedMobs(pos)
-				default: // Loaded again meanwhile: its own first tick asks for them.
-				}
-			}) {
-				d.GeneratedMobs(pos)
-			}
-		})
+	if c.col.Finalisation != chunk.FinalisationNeedsPopulation {
+		return true
 	}
-	return c.mobs == mobsMade
+	if c.mobs == mobsWanted {
+		r.takeMobs(c)
+	}
+	return c.mobs == mobsHere
 }
 
-// restoreMobs asks the generator for the mobs of a saved chunk that has not had its first
-// tick, recovering a panic in it so one bad chunk does not keep the chunk from ticking.
-func (d *Dimension) restoreMobs(pos mcdb.ChunkPos) {
-	g, ok := d.conf.Generator.(MobRestorer)
+// takeMobs gives c the mobs its generator placed in it, now or once a worker made them again.
+func (r *Region) takeMobs(c *Chunk) {
+	d, pos := r.d, c.pos
+	c.mobs = mobsHere
+	g, ok := d.conf.Generator.(MobGenerator)
 	if !ok {
 		return
 	}
+	if c.generated, ok = g.TakeMobs(pos); ok {
+		return
+	}
+	again, ok := g.(MobRestorer)
+	if !ok {
+		return
+	}
+	c.mobs = mobsComing
+	d.pool.do(pos, prioNeeded, func() {
+		defer d.sched.recovered(d.log)
+		mobs := d.restoreMobs(again, pos)
+		d.RunIfLoaded(pos, func(r *Region) {
+			// Loaded again meanwhile, its own first tick asks for them.
+			if r.chunks[pos] == c {
+				c.generated, c.mobs = mobs, mobsHere
+			}
+		})
+	})
+}
+
+// restoreMobs asks the generator for the mobs of a chunk that has not had its first
+// tick, recovering a panic in it so one bad chunk does not keep the chunk from ticking.
+func (d *Dimension) restoreMobs(g MobRestorer, pos mcdb.ChunkPos) (mobs []GeneratedMob) {
 	defer func() {
 		if r := recover(); r != nil {
 			d.log.Error("restore chunk mobs", "pos", pos, "panic", r)
 		}
 	}()
-	g.RestoreMobs(pos)
+	return g.RestoreMobs(pos)
 }
 
-// GeneratedMobs takes the mobs the dimension's generator placed in the chunk at
-// pos (see MobGenerator); nil when it places none. Runs: anywhere.
-func (d *Dimension) GeneratedMobs(pos mcdb.ChunkPos) []GeneratedMob {
-	if g, ok := d.conf.Generator.(MobGenerator); ok {
-		return g.TakeMobs(pos)
+// GeneratedMobs takes the mobs the dimension's generator placed in the chunk at pos, which is on
+// its first tick; nil at any other time and once taken. Runs: owner of the chunk.
+func (r *Region) GeneratedMobs(pos mcdb.ChunkPos) []GeneratedMob {
+	c, ok := r.chunks[pos]
+	if !ok {
+		return nil
 	}
-	return nil
+	mobs := c.generated
+	c.generated = nil
+	return mobs
+}
+
+// dropMobs has the generator forget the mobs of a chunk that will not tick for now: its first
+// tick has them made again, so the generator keeps nothing meanwhile.
+func (d *Dimension) dropMobs(pos mcdb.ChunkPos) {
+	if g, ok := d.conf.Generator.(MobGenerator); ok {
+		g.TakeMobs(pos)
+	}
 }
 
 // PlayerCounter is a Generator that keeps what it worked out for the land around players, so that

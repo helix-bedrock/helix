@@ -218,8 +218,10 @@ type Chunk struct {
 	// asleep is set while the chunk's saved entities wait for it to tick before they come
 	// into the world (edge.go).
 	asleep bool
-	// mobs is how far the generator is with the mobs of the chunk's first tick.
-	mobs mobState
+	// mobs is how far the world is with the mobs of the chunk's first tick, and generated those
+	// mobs from mobsHere until that tick.
+	mobs      mobState
+	generated []GeneratedMob
 	// blockEntities are the chunk's block entities, tickingEntities the
 	// positions of those that tick, in the order they came (shuffled each tick before use).
 	blockEntities   map[cube.Pos]BlockEntity

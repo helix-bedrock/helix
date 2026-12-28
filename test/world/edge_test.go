@@ -168,27 +168,21 @@ func heldChunks(sim, radius int32) []mcdb.ChunkPos {
 	return held
 }
 
-// mobMaker is a generator of one mob a chunk, which RestoreMobs makes again.
+// mobMaker is a generator of one mob a chunk, which it no longer knows once asked: RestoreMobs
+// makes it again.
 type mobMaker struct {
 	world.Generator
 	mu       sync.Mutex
-	mobs     map[mcdb.ChunkPos]int
 	restored map[mcdb.ChunkPos]int
 }
 
-func (m *mobMaker) TakeMobs(pos mcdb.ChunkPos) []world.GeneratedMob {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	n := m.mobs[pos]
-	delete(m.mobs, pos)
-	return make([]world.GeneratedMob, n)
-}
+func (m *mobMaker) TakeMobs(mcdb.ChunkPos) ([]world.GeneratedMob, bool) { return nil, false }
 
-func (m *mobMaker) RestoreMobs(pos mcdb.ChunkPos) {
+func (m *mobMaker) RestoreMobs(pos mcdb.ChunkPos) []world.GeneratedMob {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	m.mobs[pos] = 1
 	m.restored[pos]++
+	return make([]world.GeneratedMob, 1)
 }
 
 // populated is a Spawner counting the generated mobs each chunk's first tick finds.
@@ -200,7 +194,7 @@ type populated struct {
 func (*populated) SpawnTick(*world.Region, mcdb.ChunkPos) {}
 
 func (p *populated) PopulationSpawn(r *world.Region, pos mcdb.ChunkPos) {
-	n := len(r.Dimension().GeneratedMobs(pos))
+	n := len(r.GeneratedMobs(pos))
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	p.mobs[pos] += n
@@ -209,7 +203,7 @@ func (p *populated) PopulationSpawn(r *world.Region, pos mcdb.ChunkPos) {
 // TestGeneratedMobsAtFirstTick checks a chunk read from the store that never ticked has its
 // generated mobs made again for its first tick, once, and not for being loaded alone.
 func TestGeneratedMobsAtFirstTick(t *testing.T) {
-	gen := &mobMaker{mobs: map[mcdb.ChunkPos]int{}, restored: map[mcdb.ChunkPos]int{}}
+	gen := &mobMaker{restored: map[mcdb.ChunkPos]int{}}
 	sp := &populated{mobs: map[mcdb.ChunkPos]int{}}
 	reg := regtest.Vanilla(t)
 	stone, _ := reg.Blocks.Block(blockname.Stone)
@@ -255,6 +249,24 @@ func TestGeneratedMobsAtFirstTick(t *testing.T) {
 	if n := count(sp.mobs, &sp.mu); n != 1 {
 		t.Errorf("the chunk got %d mobs, want 1", n)
 	}
+}
+
+// TestGeneratedMobsTaken checks a chunk just generated gets its mobs though someone else, a view
+// that made the same chunk, had the generator give them away before its first tick.
+func TestGeneratedMobsTaken(t *testing.T) {
+	gen := &mobMaker{restored: map[mcdb.ChunkPos]int{}}
+	sp := &populated{mobs: map[mcdb.ChunkPos]int{}}
+	d := regiontest.OpenFlat(t, regtest.Vanilla(t), func(c *world.Config) {
+		gen.Generator, c.Generator, c.Spawner = c.Generator, gen, sp
+	})
+	pos := mcdb.ChunkPos{3, 3}
+	ticket := d.KeepLoaded(world.Chunks(pos), true)
+	defer ticket.Release()
+	regiontest.Poll(t, "the mob at the first tick", func() bool {
+		sp.mu.Lock()
+		defer sp.mu.Unlock()
+		return sp.mobs[pos] == 1
+	})
 }
 
 // TestTouchedChunk checks a chunk of the view past the ring is not loaded by a plain read, is

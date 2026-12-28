@@ -67,7 +67,7 @@ func (d *Dimension) loadView(pos mcdb.ChunkPos) {
 			}
 			if !stored {
 				// A region had it, and what it is there is what the players must see.
-				d.GeneratedMobs(pos)
+				d.dropMobs(pos)
 				if !d.postAt(pos, func(o *Region) { o.produce(pos, prioView) }) {
 					d.poolLoad(pos, prioView, nil)
 				}
@@ -76,7 +76,7 @@ func (d *Dimension) loadView(pos mcdb.ChunkPos) {
 		}
 		// Its structure mobs are left to the chunk's first tick, which works them out
 		// again (MobRestorer), so a chunk only seen keeps nothing in the generator.
-		d.GeneratedMobs(pos)
+		d.dropMobs(pos)
 	} else {
 		col.Chunk.ReplaceBiomes(d.resolveBiome)
 	}

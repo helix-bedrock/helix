@@ -51,15 +51,14 @@ func TestMobStashKnown(t *testing.T) {
 	empty, full, never := mcdb.ChunkPos{1, 2}, mcdb.ChunkPos{1, 3}, mcdb.ChunkPos{1, 4}
 	s.put(empty, nil)
 	s.put(full, make([]structure.EntitySpawn, 2))
-	if !s.known(empty) || !s.known(full) || s.known(never) {
-		t.Errorf("known: %v, %v, %v, want true, true, false", s.known(empty), s.known(full), s.known(never))
-	}
-	s.take(empty)
-	if n := len(s.take(full)); n != 2 {
-		t.Errorf("%d mobs, want 2", n)
-	}
-	if !s.known(empty) || s.known(full) {
-		t.Errorf("after they are taken: %v, %v, want true, false", s.known(empty), s.known(full))
+	for _, w := range []struct {
+		pos  mcdb.ChunkPos
+		mobs int
+		ok   bool
+	}{{empty, 0, true}, {full, 2, true}, {never, 0, false}, {empty, 0, true}, {full, 0, false}} {
+		if mobs, ok := s.take(w.pos); len(mobs) != w.mobs || ok != w.ok {
+			t.Errorf("chunk %v: %d mobs, known %v, want %d, %v", w.pos, len(mobs), ok, w.mobs, w.ok)
+		}
 	}
 }
 

@@ -56,7 +56,7 @@ var (
 
 // TakeMobs is world.MobGenerator's: the villagers, golems, animals, pillagers and
 // other mobs the chunk's structures placed.
-func (v *Vanilla) TakeMobs(pos mcdb.ChunkPos) []world.GeneratedMob { return v.mobs.take(pos) }
+func (v *Vanilla) TakeMobs(pos mcdb.ChunkPos) ([]world.GeneratedMob, bool) { return v.mobs.take(pos) }
 
 // SetPlayers is world.PlayerCounter's: the terrain cache stays while players are there, as large
 // as they need.
@@ -78,9 +78,9 @@ func appendSpawnAreas(dst []chunk.SpawnArea, areas []structure.SpawnArea) []chun
 }
 
 // RestoreMobs is world.MobRestorer's: it generates the chunk again for its mobs, if it has any.
-func (v *Vanilla) RestoreMobs(pos mcdb.ChunkPos) {
-	if v.mobs.known(pos) {
-		return
+func (v *Vanilla) RestoreMobs(pos mcdb.ChunkPos) []world.GeneratedMob {
+	if mobs, ok := v.mobs.take(pos); ok {
+		return mobs
 	}
 	wc, ok := v.pool.Get().(*overworld.Chunk)
 	if !ok {
@@ -88,8 +88,9 @@ func (v *Vanilla) RestoreMobs(pos mcdb.ChunkPos) {
 	}
 	defer v.pool.Put(wc)
 	v.cache.get().Generate(pos[0], pos[1], wc)
-	v.mobs.put(pos, wc.Entities)
+	mobs := v.mobs.made(pos, wc.Entities)
 	wc.BlockEntities, wc.Entities, wc.Ticks = wc.BlockEntities[:0], wc.Entities[:0], wc.Ticks[:0]
+	return mobs
 }
 
 // NewVanilla builds the vanilla overworld for seed over the server's own

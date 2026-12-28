@@ -548,7 +548,7 @@ func (r *Region) release(pos mcdb.ChunkPos) {
 		if c.col.Finalisation == chunk.FinalisationNeedsPopulation {
 			// Never ticked: its first tick works its structure mobs out again, so the
 			// generator does not keep them meanwhile.
-			r.d.GeneratedMobs(pos)
+			r.d.dropMobs(pos)
 		}
 	}
 	s := r.d.sectionOf(pos)
@@ -633,9 +633,6 @@ func (r *Region) arrive(pos mcdb.ChunkPos, col *chunk.Column, nc *NetChunk, how 
 	c.border = borderBits(col.Extra[borderTag])
 	c.ticks, c.randomTicks = how.ticks.pending, how.ticks.random
 	c.ticks.rebase(r.CurrentTick())
-	if _, ok := r.d.conf.Generator.(MobRestorer); ok && !how.generated && col.Finalisation == chunk.FinalisationNeedsPopulation {
-		c.mobs = mobsLost
-	}
 	r.chunks[pos] = c
 	r.joinLight(c)
 	resting := r.restWaking(pos)

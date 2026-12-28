@@ -13,7 +13,7 @@ import (
 // and drops the entry of a chunk generated only to be shown, or unloaded before
 // its first tick; when that chunk had mobs, its first tick generates it again for them
 // (world.MobRestorer), as one saved before its first tick and loaded after a
-// restart is. It is safe for use by many goroutines at once.
+// restart is, or one a region and a view generated at once. It is safe for use by many goroutines at once.
 type mobStash struct {
 	m sync.Map
 	// none are the chunks generated without a mob.
@@ -23,9 +23,16 @@ type mobStash struct {
 // put keeps the mobs of the chunk at pos, replacing what it had: a chunk
 // generated again places the same mobs.
 func (s *mobStash) put(pos mcdb.ChunkPos, spawns []structure.EntitySpawn) {
+	if mobs := s.made(pos, spawns); mobs != nil {
+		s.m.Store(pos, mobs)
+	}
+}
+
+// made returns the mobs worldgen placed in the chunk at pos, and remembers a chunk without any.
+func (s *mobStash) made(pos mcdb.ChunkPos, spawns []structure.EntitySpawn) []world.GeneratedMob {
 	if len(spawns) == 0 {
 		s.none.add(pos)
-		return
+		return nil
 	}
 	mobs := make([]world.GeneratedMob, len(spawns))
 	for i, e := range spawns {
@@ -36,24 +43,18 @@ func (s *mobStash) put(pos mcdb.ChunkPos, spawns []structure.EntitySpawn) {
 			OneIn: e.OneIn, LootTable: e.LootTable, Variant: e.Variant, Saved: e.NBT,
 		}
 	}
-	s.m.Store(pos, mobs)
+	return mobs
 }
 
-// known reports whether the chunk at pos need not be generated again for its mobs: they are
-// still kept, or it is known to have none.
-func (s *mobStash) known(pos mcdb.ChunkPos) bool {
-	_, ok := s.m.Load(pos)
-	return ok || s.none.has(pos)
-}
-
-// take returns and forgets the mobs of the chunk at pos.
-func (s *mobStash) take(pos mcdb.ChunkPos) []world.GeneratedMob {
+// take returns and forgets the mobs of the chunk at pos. ok is false when they are not known: not
+// kept, and the chunk may have some.
+func (s *mobStash) take(pos mcdb.ChunkPos) (mobs []world.GeneratedMob, ok bool) {
 	v, ok := s.m.LoadAndDelete(pos)
 	if !ok {
-		return nil
+		return nil, s.none.has(pos)
 	}
-	mobs, _ := v.([]world.GeneratedMob)
-	return mobs
+	mobs, ok = v.([]world.GeneratedMob)
+	return mobs, ok
 }
 
 const (
