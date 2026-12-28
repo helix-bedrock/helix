@@ -10,6 +10,7 @@ import (
 	"github.com/helix-bedrock/helix-data/blockfamily"
 	"github.com/helix-bedrock/helix-data/itemname"
 	"github.com/helix-bedrock/helix/actor/mob"
+	"github.com/helix-bedrock/helix/game/gameevent"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
@@ -169,6 +170,7 @@ func (k *LeashKnot) Break(r *world.Region) {
 	k.gone = true
 	pos := k.entity.Position()
 	playSound(r, k.block(), soundEvent{name: packet.SoundEventBreakLeashKnot, pos: pos, extra: -1}, nil)
+	k.s.postEntityGameEvent(r, gameevent.BlockDetach, pos, k)
 	id := behavior.ID(k.entity.UniqueID())
 	for _, o := range k.s.leashedTo(r, id) {
 		// The lead drops at the knot, where it was tied, not at the mob.
@@ -252,6 +254,7 @@ func (p *Player) tieToFence(r *world.Region, u *BlockUse) bool {
 	if tied {
 		k.held = true
 		playSound(r, u.Pos, soundEvent{name: packet.SoundEventPlaceLeashKnot, pos: centre, extra: -1}, nil)
+		p.s.postEntityGameEvent(r, gameevent.BlockAttach, centre, p)
 	}
 	return tied
 }
