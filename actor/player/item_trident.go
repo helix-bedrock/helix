@@ -81,8 +81,10 @@ func (p *Player) releaseTrident(held ItemStack, used int32) {
 		playSound(r, p.eyeBlock(), soundEvent{name: packet.SoundEventTridentThrow, pos: p.AttachPos(AttachWeapon), extra: -1, entity: entityname.Player}, nil)
 		return
 	}
+	// A released trident starts at its thrower's eyes: as on BDS 1.26.70, this throw takes no
+	// offset from the definition, where a thrown item's does (spec.Start).
 	eyes, rot := p.EyePosition(), p.entity.Rotation()
-	t := p.s.newProjectile(spec, spec.Start(eyes, rot), rot.Direction(), spec.Power, p)
+	t := p.s.newProjectile(spec, eyes, rot.Direction(), spec.Power, p)
 	t.carryTrident(held)
 	t.slot = int32(p.inventory.held) //nolint:gosec // an inventory slot
 	if p.creative() {
