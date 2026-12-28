@@ -227,12 +227,14 @@ func (m *Mob) dragonPose() dragon.Pose {
 	}
 }
 
-// dragonStep is the dragon's move of the tick in place of the physics every other mob
-// runs: its crystals, its flight toward the fly target and its hits.
+// dragonStep is the dragon's own part of the tick, after the physics every mob runs carried it
+// on with the speed its last flight step left: its crystals, its flight toward the fly target
+// and its hits. So it moves twice a tick, and the friction of the air slows it in between.
 func (m *Mob) dragonStep() {
 	d := m.drag
-	m.dragonSounds()
-	m.body.PrevPos = m.body.Pos
+	if d == nil {
+		return
+	}
 	d.past.Record(m.yaw, m.body.Pos.Y)
 	m.dragonCrystals()
 	if d.target != (behavior.Vec3{}) {
@@ -255,6 +257,9 @@ func (m *Mob) dragonStep() {
 // dragonSounds plays its flap and growl, then moves the wing beat on by last tick's move.
 func (m *Mob) dragonSounds() {
 	d := m.drag
+	if d == nil {
+		return
+	}
 	sitting := m.Flag(behavior.FlagSitting)
 	var rnd behavior.Random
 	if m.v.rnd != nil {

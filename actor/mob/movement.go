@@ -89,11 +89,11 @@ func (m *Mob) move() (remove bool) {
 		own(m)
 	}
 	m.stillTick = m.ridingStill()
-	if m.isDragon() {
-		m.dragonStep()
-	} else if !m.stillTick {
+	if !m.stillTick {
+		m.dragonSounds()
 		m.physicsTick()
 		m.squidStep()
+		m.dragonStep()
 		m.movedTick()
 	}
 	if own := m.class.moved; own != nil {
