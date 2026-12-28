@@ -20,6 +20,8 @@ const (
 	noDamageScale = 0.00001
 	// clipLimit is how many blocks a ray of exposure walks before it gives up.
 	clipLimit = 200
+	// exposureLift raises every ray of exposure above its row of the box, in blocks.
+	exposureLift = 0.1
 )
 
 // Exploded is a block type's answer to an explosion taking it (BDS's onExploded), called
@@ -178,7 +180,8 @@ func clearFall(o *world.Entity) {
 	}
 }
 
-// exposure is the share of rays from a grid in the box that reach the explosion.
+// exposure is the share of rays from a grid in the box that reach the explosion. As on BDS 1.26.70,
+// the rows of the grid start exposureLift above the box's bottom.
 func (s *Host) exposure(r *world.Region, at, lo, hi mgl32.Vec3) float32 {
 	if lo[0] <= at[0] && at[0] <= hi[0] && lo[1] <= at[1] && at[1] <= hi[1] && lo[2] <= at[2] && at[2] <= hi[2] {
 		return 1
@@ -190,7 +193,7 @@ func (s *Host) exposure(r *world.Region, at, lo, hi mgl32.Vec3) float32 {
 	for fx := float32(0); fx <= 1; fx += stepX {
 		for fy := float32(0); fy <= 1; fy += stepY {
 			for fz := float32(0); fz <= 1; fz += stepZ {
-				from := mgl32.Vec3{size[0]*fx + lo[0] + offX, size[1]*fy + lo[1], size[2]*fz + lo[2] + offZ}
+				from := mgl32.Vec3{size[0]*fx + lo[0] + offX, size[1]*fy + lo[1] + exposureLift, size[2]*fz + lo[2] + offZ}
 				if !s.rayBlocked(r, from, at) {
 					clear++
 				}
