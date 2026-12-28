@@ -239,12 +239,7 @@ func (s *Host) TickSnifferEgg(r *world.Region, pos cube.Pos, block uint32) {
 // the last stage hatches a ghastling and removes the block, spawned or not; out of water each
 // tick dries it a stage, down to 0. BDS spawns the happy ghast with minecraft:spawn_baby; a
 // born one gets the same, as its entity_born runs that event.
-const (
-	driedGhastMaxStage = 3
-	// particleDriedGhastHatch is the particle type BDS 1.26.60 shows at the block's centre
-	// when the ghastling hatches.
-	particleDriedGhastHatch = 53
-)
+const driedGhastMaxStage = 3
 
 // TickDriedGhast implements egg.DriedGhastBlocks. Runs: owner of the region.
 func (s *Host) TickDriedGhast(r *world.Region, pos cube.Pos, block uint32) {
@@ -255,10 +250,15 @@ func (s *Host) TickDriedGhast(r *world.Region, pos cube.Pos, block uint32) {
 	}
 	switch {
 	case wet && level >= driedGhastMaxStage:
-		at := blockVec(pos)
-		if baby, ok := s.newMob(entityname.HappyGhast, mgl32.Vec3{at[0] + 0.5, at[1], at[2] + 0.5}, 0, definition.InitBorn, ""); ok {
+		// As measured on BDS, the ghastling starts on top of the block's shape, and no particles show.
+		at := blockVec(pos).Add(mgl32.Vec3{0.5, 0, 0.5})
+		props := s.reg.Blocks.Properties(block)
+		for _, b := range props.CollisionAt(pos[0], pos[2]) {
+			at[1] = max(at[1], float32(pos[1])+b[4])
+		}
+		if baby, ok := s.newMob(entityname.HappyGhast, at, 0, definition.InitBorn, ""); ok {
 			baby.spawn(r, SpawnHatch)
-			levelEvent(r, pos, blockCenter(pos), packet.LevelEventParticleLegacyEvent|particleDriedGhastHatch, 0)
+			playSound(r, pos, soundEvent{name: packet.SoundEventSpawn, pos: blockCenter(pos), extra: -1, entity: baby.m.Type(), baby: baby.m.Baby()}, nil)
 		}
 		if r.SetBlock(pos, 0, s.reg.Blocks.Air()) {
 			r.UpdateNeighbours(pos)
@@ -273,8 +273,8 @@ func (s *Host) TickDriedGhast(r *world.Region, pos cube.Pos, block uint32) {
 func (s *Host) setDriedGhastStage(r *world.Region, pos cube.Pos, block uint32, level int32) {
 	if next := s.withState(block, statename.RehydrationLevel, level); next != block && r.SetState(pos, next) {
 		r.UpdateNeighbours(pos)
-		// BDS 1.26.60 plays state_change at the block's centre with the block as data.
-		playSound(r, pos, s.blockSound(packet.SoundEventStateChange, blockCenter(pos), next), nil)
+		// As measured on BDS: at the block's centre, with the block it was as data.
+		playSound(r, pos, s.blockSound(packet.SoundEventStateChange, blockCenter(pos), block), nil)
 	}
 }
 
