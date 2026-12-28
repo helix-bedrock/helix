@@ -6,6 +6,7 @@ import (
 
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/entity/behavior"
+	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/entityname"
 	"github.com/helix-bedrock/helix-data/itemname"
 	"github.com/helix-bedrock/helix/game/item"
@@ -184,6 +185,52 @@ func TestLoadedPearlMovesNobody(t *testing.T) {
 		fresh.teleportOwner(r, to)
 		if got := p.entity.Position(); got == start {
 			t.Errorf("a thrown pearl left its thrower at %v, want near %v", got, to)
+		}
+	})
+}
+
+// TestReturningTridentHangsAfterLoad is as measured on BDS 1.26.70: a loyal trident flying
+// back from a wall when it is saved keeps the wall's block and point; read back with its owner
+// gone, that block holds it where it is, in mid-air, and nothing ends it.
+func TestReturningTridentHangsAfterLoad(t *testing.T) {
+	t.Parallel()
+	p, d := ownerWorld(t)
+	onRegion(d, func(r *world.Region) {
+		wall := cube.Pos{8, 90, 14}
+		stone, _ := p.s.reg.Blocks.Block(blockname.Stone)
+		r.SetBlock(wall, 0, stone)
+		spec, _ := p.s.projectileSpec(entityname.ThrownTrident, "")
+		face := mgl32.Vec3{float32(wall[0]) + 0.5, float32(wall[1]) + 0.5, float32(wall[2])}
+		shot := p.s.SpawnProjectile(r.Dimension(), spec, face, mgl32.Vec3{0, 0, 1}, spec.Power, p)
+		shot.carryTrident(ItemStack{Name: itemname.Trident, Count: 1, Tag: map[string]any{"ench": []any{map[string]any{"id": item.EnchantLoyalty, "lvl": int16(3)}}}})
+		shot.lie(wall, face)
+		shot.entity.Apply(world.Movement{Pos: face, Rot: shot.rot, OnGround: true, Tick: shot.entity.Tick()})
+		shot.stuckTicks = tridentReturnAfter
+		for range tridentReturnAfter {
+			if !shot.tridentReturns(r, shot.entity) {
+				t.Fatal("the trident does not fly back")
+			}
+		}
+		saved, ok := shot.saveEntity(shot.entity)
+		if !ok {
+			t.Fatal("not saved")
+		}
+		shot.remove(shot.entity)
+		p.s.global.list.Store(&[]*Player{})
+		id := p.s.newUniqueID()
+		if !p.s.loadEntity(r, mcdb.ChunkPos{}, chunk.Entity{ID: id, Data: saved.Data}) {
+			t.Fatal("not loaded")
+		}
+		back, _ := p.s.entityByID(r, behavior.ID(id)).(*Projectile)
+		if back == nil {
+			t.Fatal("the loaded trident is not there")
+		}
+		at := back.entity.Position()
+		for range projectileLife / 10 {
+			back.tick(back.entity)
+		}
+		if back.gone || back.entity.Position() != at {
+			t.Errorf("gone %v at %v, want it hanging at %v", back.gone, back.entity.Position(), at)
 		}
 	})
 }

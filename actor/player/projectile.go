@@ -79,6 +79,8 @@ const (
 
 	// projectileKeyStuckTo is the block a stuck one is in, as BDS saves it; only while stuck.
 	projectileKeyStuckTo = "StuckToBlockPos"
+	// projectileKeyHitPoint is the point it stuck at (stuckPoint), as BDS saves it.
+	projectileKeyHitPoint = "CollisionPos"
 	// projectileKeyPlayer is BDS's "a player shot it" byte; projectileKeyCreative its
 	// "only creative players may take it" byte.
 	projectileKeyPlayer   = "player"
@@ -149,8 +151,8 @@ type Projectile struct {
 	stuckAt         cube.Pos
 	// stuckPoint is where it was when it stuck, set while pointKnown. As BDS, it stays stuck
 	// while the block at stuckAt has a box there, even after a piston pushed it away from
-	// that block (helix-bedrock/helix#10). pointKnown is false for one loaded from disk until
-	// its first stuck tick, which takes where it is. One that never stuck has BDS's default
+	// that block (helix-bedrock/helix#10). pointKnown is false for one read from an old Helix
+	// save without it until its first stuck tick, which takes where it is. One that never stuck has BDS's default
 	// place: the block at the world origin and its corner (see heldBy).
 	stuckPoint mgl32.Vec3
 	pointKnown bool

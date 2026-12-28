@@ -32,10 +32,17 @@ func (t *Projectile) saveEntity(e *world.Entity) (chunk.Entity, bool) {
 	delete(data, projectileKeyPickup)
 	delete(data, projectileKeyStuckAt)
 	delete(data, projectileKeyStuckTo)
-	if t.stuck {
+	// BDS's on-ground flag: stuck, or kept by a trident flying back from the ground (see
+	// returnStep), which BDS saves with the block and the point it stuck at. Measured on BDS
+	// 1.26.70: such a trident read back with no owner hangs where it is, held by that block.
+	ground := t.stuck || e.OnGround()
+	if ground {
 		data[projectileKeyStuckTo] = []int32{int32(t.stuckAt[0]), int32(t.stuckAt[1]), int32(t.stuckAt[2])} //nolint:gosec // block positions fit
 	}
-	data[nbtkey.OnGround] = flagByte(t.stuck)
+	if t.pointKnown {
+		data[projectileKeyHitPoint] = []float32{t.stuckPoint[0], t.stuckPoint[1], t.stuckPoint[2]}
+	}
+	data[nbtkey.OnGround] = flagByte(ground)
 	t.saveOwner(data)
 	t.saveTrident(data)
 	if t.isPotion() {
@@ -116,6 +123,11 @@ func (s *Host) loadProjectile(r *world.Region, at mcdb.ChunkPos, saved chunk.Ent
 	// BDS's keys: the block it is stuck in, and who may take it.
 	if at, ok := savedCubePos(saved.Data[projectileKeyStuckTo]); ok && savedStuck(saved.Data) {
 		t.stuck, t.stuckAt = true, at
+	}
+	// BDS reads the point back as the corner of the block it is in.
+	if v, isList := floats(saved.Data[projectileKeyHitPoint]); isList && len(v) == 3 {
+		at := world.BlockAt(mgl32.Vec3{v[0], v[1], v[2]})
+		t.stuckPoint, t.pointKnown = mgl32.Vec3{float32(at[0]), float32(at[1]), float32(at[2])}, true
 	}
 	t.loadOwner(saved.Data)
 	// What Helix saved before.
