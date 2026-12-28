@@ -2,7 +2,6 @@ package player
 
 import (
 	"encoding/json"
-	"math/rand/v2"
 	"slices"
 	"strconv"
 
@@ -214,9 +213,9 @@ func (s *Host) throwInteractLoot(r *world.Region, o *Mob, table string, up float
 // spawn speed plus the interaction's push.
 func (s *Host) spawnInteractDrop(r *world.Region, it ItemStack, from mgl32.Vec3) {
 	vel := mgl32.Vec3{
-		dropDrift() + (rand.Float32()-rand.Float32())*spawnPushSide, //nolint:gosec // an item's scatter, not a secret
-		dropUp + rand.Float32()*spawnPushUp,                         //nolint:gosec // an item's scatter, not a secret
-		dropDrift() + (rand.Float32()-rand.Float32())*spawnPushSide, //nolint:gosec // an item's scatter, not a secret
+		dropDrift(r) + (r.Rand().Float32()-r.Rand().Float32())*spawnPushSide,
+		dropUp + r.Rand().Float32()*spawnPushUp,
+		dropDrift(r) + (r.Rand().Float32()-r.Rand().Float32())*spawnPushSide,
 	}
 	s.spawnItemFor(r, s.freshStack(it), from, vel, mobDropDelay, 0)
 }

@@ -71,7 +71,7 @@ func (p *Player) hiveCreativeDrop(r *world.Region, pos cube.Pos, block uint32) (
 	if !ok {
 		return BlockDrop{}, false
 	}
-	return NewBlockDrop(pos, it), true
+	return NewBlockDrop(r, pos, it), true
 }
 
 // hiveFromItem puts a placed hive item's honey and bees in the new hive.

@@ -3,7 +3,6 @@ package player
 import (
 	"fmt"
 	"math"
-	"math/rand/v2"
 
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/entity/spawn"
@@ -402,7 +401,7 @@ func gridUnit(n int) float32 {
 
 // blastRay walks one ray until it fades.
 func (s *Host) blastRay(r *world.Region, cc *world.ChunkCache, e *Explosion, dir mgl32.Vec3, seen map[cube.Pos]struct{}, out []cube.Pos) []cube.Pos {
-	left := (rand.Float32()*explosionRandom + explosionBase) * e.Radius //nolint:gosec // an explosion, not a secret
+	left := (r.Rand().Float32()*explosionRandom + explosionBase) * e.Radius
 	return s.walkRay(r, cc, e, dir, left, seen, out)
 }
 
@@ -481,7 +480,7 @@ func (s *Host) takeBlocks(r *world.Region, e *Explosion, blocks []cube.Pos) []cu
 	var smoke []cube.Pos
 	var drops, released []blastDrop
 	for _, pos := range blocks {
-		if rand.IntN(smokeOdds) == 0 { //nolint:gosec // smoke, not a secret
+		if r.Rand().IntN(smokeOdds) == 0 {
 			smoke = append(smoke, pos)
 		}
 		b, ok := r.Block(pos, 0)
@@ -504,7 +503,7 @@ func (s *Host) takeBlocks(r *world.Region, e *Explosion, blocks []cube.Pos) []cu
 	}
 	if s.rules().DoTileDrops {
 		for _, drop := range drops {
-			thrown := NewBlockDrop(drop.pos, drop.stack)
+			thrown := NewBlockDrop(r, drop.pos, drop.stack)
 			s.spawnItemFor(r, thrown.Stack, thrown.Pos, thrown.Velocity, thrown.PickupDelay, 0)
 		}
 	}
@@ -525,7 +524,7 @@ type blastDrop struct {
 // blastDrops adds what a block leaves to the explosion's drops: equal items pile up, as
 // high as more kinds of drops allow.
 func (s *Host) blastDrops(r *world.Region, block uint32, radius float32, pos cube.Pos, drops []blastDrop) []blastDrop {
-	items, _ := s.game.sys.Drops(s, block, &loot.Context{Explosion: true, Radius: radius})
+	items, _ := s.game.sys.Drops(s, block, &loot.Context{Rand: r.Rand(), Explosion: true, Radius: radius})
 	items = s.blockEntityDrops(r, pos, items)
 	for _, it := range items {
 		limit := min(int(it.MaxStack(s.reg)), dropStackStep*(len(drops)/dropStackEvery)+dropStackStep)
@@ -555,7 +554,7 @@ func (s *Host) lightBlast(r *world.Region, blocks []cube.Pos) {
 		return
 	}
 	for _, pos := range blocks {
-		if b, has := r.Block(pos, 0); has && b == reg.Air() && rand.IntN(fireOdds) == 0 { //nolint:gosec // fire, not a secret
+		if b, has := r.Block(pos, 0); has && b == reg.Air() && r.Rand().IntN(fireOdds) == 0 {
 			r.SetBlock(pos, 0, fire)
 			r.UpdateNeighbours(pos)
 		}

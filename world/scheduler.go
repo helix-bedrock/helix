@@ -60,6 +60,8 @@ type Scheduler struct {
 	ticked         atomic.Int64
 	// fuses is the world's list of primed fuses, for the order they burn in (Region.burnFuses).
 	fuses slotList
+	// seeds seeds the generators of the regions and dimensions (newRandom).
+	seeds lockedSource
 }
 
 // PanicHandler is told of a panic the world recovered: what was panicked with and the stack.

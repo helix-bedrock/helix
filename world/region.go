@@ -2,6 +2,7 @@ package world
 
 import (
 	"maps"
+	"math/rand/v2"
 	"slices"
 	"sync"
 	"sync/atomic"
@@ -209,8 +210,10 @@ type Region struct {
 	// before they tick and the order chunks tick in (shuffleZone), standing in for BDS's level random (one per region, so regions
 	// tick in parallel); shuffled is the reused list of them in that order.
 	shuffleState uint64
-	shuffled     []shuffledTicker
-	ticks        uint64
+	// rnd is the generator of every other roll (Rand).
+	rnd      *rand.Rand
+	shuffled []shuffledTicker
+	ticks    uint64
 	// chunkPackets are the packets for the players who have a chunk, block
 	// changes among them, sent at the end of the tick.
 	chunkPackets []chunkPacket

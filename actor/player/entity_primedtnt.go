@@ -3,7 +3,6 @@ package player
 import (
 	"maps"
 	"math"
-	"math/rand/v2"
 
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/entity/physics"
@@ -92,7 +91,7 @@ func (t *PrimedTNT) SetFire(fire bool) { t.fire = fire }
 
 // SpawnTNT adds lit TNT to w with its feet at feet and BDS's hop. Runs: as w's Add does.
 func (s *Host) SpawnTNT(w world.Place, feet mgl32.Vec3, fuse int32, owner *Player) *PrimedTNT {
-	angle := rand.Float64() * 2 * math.Pi //nolint:gosec // a hop, not a secret
+	angle := w.Rand().Float64() * 2 * math.Pi
 	t := &PrimedTNT{
 		s: s, fuse: fuse, lit: true, power: s.redstone.Get().TNT.Power, owner: owner,
 		vel: mgl32.Vec3{float32(-math.Sin(angle)) * tntSpread, tntHop, float32(-math.Cos(angle)) * tntSpread},
@@ -346,7 +345,7 @@ func (tntBlock) Exploded(s *Host, r *world.Region, pos cube.Pos, block uint32, e
 	if !s.rules().TNTExplodes || !s.mayPrime(r, pos, e.Attacker, e) {
 		return
 	}
-	s.SpawnTNT(r, tntFeet(pos), s.blastFuse(), e.Attacker).litFrom(pos, block)
+	s.SpawnTNT(r, tntFeet(pos), s.blastFuse(r), e.Attacker).litFrom(pos, block)
 }
 
 // litFrom records the TNT block t was lit from.

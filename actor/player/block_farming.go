@@ -56,7 +56,7 @@ func (p *Player) tillWithHoe(r *world.Region, u *BlockUse) bool {
 		return false
 	}
 	if k.Drop != "" {
-		d := NewBlockDrop(u.Pos, ItemStack{Name: k.Drop, Count: 1})
+		d := NewBlockDrop(r, u.Pos, ItemStack{Name: k.Drop, Count: 1})
 		p.s.spawnItemFor(r, d.Stack, d.Pos, d.Velocity, d.PickupDelay, 0)
 	}
 	if k.ToolUsed {
@@ -145,12 +145,12 @@ func (p *Player) pickGlowBerries(r *world.Region, u *BlockUse) bool {
 // dropPicked drops a picked plant's drops (its berries, by the block as it was) at pos and
 // plays the pick sound: the shared part of picking by hand and of raid_garden.
 func (s *Host) dropPicked(r *world.Region, pos cube.Pos, block uint32, sound string) {
-	items, _ := s.game.sys.Drops(s, block, &loot.Context{})
+	items, _ := s.game.sys.Drops(s, block, &loot.Context{Rand: r.Rand()})
 	if !s.rules().DoTileDrops {
 		items = nil
 	}
 	for _, it := range items {
-		d := NewBlockDrop(pos, it)
+		d := NewBlockDrop(r, pos, it)
 		s.spawnItemFor(r, d.Stack, d.Pos, d.Velocity, d.PickupDelay, 0)
 	}
 	playSound(r, pos, soundEvent{name: sound, pos: blockCenter(pos), extra: -1}, nil)
@@ -227,7 +227,7 @@ const composterParticleUp = 0.75
 // composter spawns it (0.15 to 0.85 into the block on each axis, picked up after 10 ticks,
 // as a block's drop).
 func (s *Host) dropComposterBoneMeal(r *world.Region, pos cube.Pos) {
-	d := NewBlockDrop(pos, ItemStack{Name: itemname.BoneMeal, Count: 1})
+	d := NewBlockDrop(r, pos, ItemStack{Name: itemname.BoneMeal, Count: 1})
 	s.spawnItemFor(r, d.Stack, d.Pos, d.Velocity, d.PickupDelay, 0)
 }
 

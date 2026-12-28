@@ -55,6 +55,9 @@ type Context struct {
 	State func(name string) (int32, bool)
 	// CustomName is the name of the block's block entity, if any.
 	CustomName string
+	// Rand is what the drop is rolled from: the region's generator (world.Region.Rand), so that a world put back
+	// drops the same again. Nil rolls from one of the process, for a table looked at outside a world.
+	Rand *rand.Rand
 }
 
 // Stack is an item that dropped.
@@ -147,19 +150,31 @@ type walker struct {
 	res   Result
 }
 
-func randInt(n int32) int32 {
-	if n <= 0 {
+// randInt rolls 0 to n-1, 0 when n is not positive.
+func (c *Context) randInt(n int32) int32 {
+	switch {
+	case n <= 0:
 		return 0
+	case c.Rand == nil:
+		return rand.Int32N(n) //nolint:gosec // a drop, not a secret
 	}
-	return rand.Int32N(n) //nolint:gosec // a drop, not a secret
+	return c.Rand.Int32N(n)
+}
+
+// randFloat rolls 0 to 1.
+func (c *Context) randFloat() float32 {
+	if c.Rand == nil {
+		return rand.Float32() //nolint:gosec // a drop, not a secret
+	}
+	return c.Rand.Float32()
 }
 
 // inChance is BDS's chance test: a in b.
-func inChance(a, b int32) bool {
+func (c *Context) inChance(a, b int32) bool {
 	if b <= 0 {
 		return false
 	}
-	return a >= b || randInt(b) < a
+	return a >= b || c.randInt(b) < a
 }
 
 func (w *walker) copies(s Stack, n int32) {
@@ -186,7 +201,7 @@ func (w *walker) drops(n *data.DropNode) {
 	}
 	switch n.Kind {
 	case data.DropXPRange:
-		w.res.XP += w.xp[0] + randInt(w.xp[1]-w.xp[0]+1)
+		w.res.XP += w.xp[0] + w.c.randInt(w.xp[1]-w.xp[0]+1)
 	case data.DropSelf:
 		w.copies(w.self(), w.count(n.Count))
 	case data.DropSelfStates:
@@ -217,12 +232,12 @@ func (w *walker) drops(n *data.DropNode) {
 	case data.DropCrop:
 		w.copies(Stack{Name: n.Product}, w.count(n.Count))
 		for range max(w.c.Fortune+cropBonusRolls, 1) {
-			if !inChance(cropMiss, cropSpan) {
+			if !w.c.inChance(cropMiss, cropSpan) {
 				w.copies(Stack{Name: n.Seeds}, 1)
 			}
 		}
 	case data.DropItemNineMinusSix:
-		w.copies(Stack{Name: n.Name}, max(randInt(mushroomSpan), mushroomOff)-mushroomOff)
+		w.copies(Stack{Name: n.Name}, max(w.c.randInt(mushroomSpan), mushroomOff)-mushroomOff)
 	case data.DropPopcountMultiface:
 		if c := bits.OnesCount32(uint32(w.state(n.State))); c > 0 { //nolint:gosec // state bits
 			s := w.self()
@@ -256,7 +271,7 @@ func decay(stacks []Stack, from int, c *Context) []Stack {
 	}
 	kept := stacks[:from]
 	for _, s := range stacks[from:] {
-		if rand.Float32() < 1/c.Radius { //nolint:gosec // a drop, not a secret
+		if c.randFloat() < 1/c.Radius {
 			kept = append(kept, s)
 		}
 	}
@@ -278,12 +293,12 @@ func (w *walker) test(n *data.DropNode) bool {
 	case data.DropOr:
 		return w.test(n.A) || w.test(n.B)
 	case data.DropOneIn:
-		return inChance(1, n.N)
+		return w.c.inChance(1, n.N)
 	case data.DropOneInByFortune:
-		return inChance(1, int32(byFortune(n.Table, w.c.Fortune)))
+		return w.c.inChance(1, int32(byFortune(n.Table, w.c.Fortune)))
 	case data.DropChanceByFortune:
 		chance := float32(byFortune(n.Table, w.c.Fortune))
-		return chance >= 1 || (chance > 0 && rand.Float32() < chance) //nolint:gosec // a drop, not a secret
+		return chance >= 1 || (chance > 0 && w.c.randFloat() < chance)
 	case data.DropNotExplosion:
 		return !w.c.Explosion
 	case data.DropStateIsBool, data.DropStateIs:
@@ -311,17 +326,17 @@ func (w *walker) count(n *data.DropNode) int32 {
 	case data.DropConstant:
 		return n.N
 	case data.DropUniform:
-		return n.Min + randInt(n.Max-n.Min+1)
+		return n.Min + w.c.randInt(n.Max-n.Min+1)
 	case data.DropFortuneMultiplier:
 		c := w.count(n.Of)
 		if w.c.Fortune > 0 {
-			c *= max(randInt(w.c.Fortune+2), 1)
+			c *= max(w.c.randInt(w.c.Fortune+2), 1)
 		}
 		return c
 	case data.DropFortuneUniformBonus:
 		c := w.count(n.Of)
 		if w.c.Fortune > 0 {
-			c += randInt(w.c.Fortune + 1)
+			c += w.c.randInt(w.c.Fortune + 1)
 		}
 		return c
 	case data.DropLimit:
@@ -331,7 +346,7 @@ func (w *walker) count(n *data.DropNode) int32 {
 	case data.DropStemSeeds:
 		var c int32
 		for range stemRolls {
-			if inChance(w.state(n.State)+1, stemSpan) {
+			if w.c.inChance(w.state(n.State)+1, stemSpan) {
 				c++
 			}
 		}
@@ -370,7 +385,7 @@ func tableRule(raw []byte) (Rule, error) {
 				total += weightOf(e.Weight)
 			}
 			for range p.Rolls {
-				pick := randInt(total)
+				pick := c.randInt(total)
 				for _, e := range p.Entries {
 					if pick -= weightOf(e.Weight); pick >= 0 {
 						continue

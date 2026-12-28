@@ -81,7 +81,7 @@ func (h *Host) MineLoot(r *world.Region, pos cube.Pos, tool ItemStack) []ItemSta
 // ThrowItem drops a stack at a position with a new item's usual small jump. Runs: owner of the
 // chunk.
 func (h *Host) ThrowItem(r *world.Region, at mgl32.Vec3, it ItemStack) {
-	h.spawnItemFor(r, it, at, mgl32.Vec3{dropDrift(), dropUp, dropDrift()}, blockDropDelay, 0)
+	h.spawnItemFor(r, it, at, mgl32.Vec3{dropDrift(r), dropUp, dropDrift(r)}, blockDropDelay, 0)
 }
 
 // WornSlot is the armour slot an item is worn in; false for one that is not worn. Runs:

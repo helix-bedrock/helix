@@ -129,7 +129,7 @@ func (m *Mob) DropLoot(_ *mob.Mob, table string, at behavior.Vec3, killed behavi
 				m.s.spawnMobDrop(r, it, pos)
 				continue
 			}
-			m.s.spawnItemFor(r, m.s.freshStack(it), pos, mgl32.Vec3{dropDrift(), dropUp, dropDrift()}, pickupDelay, 0)
+			m.s.spawnItemFor(r, m.s.freshStack(it), pos, mgl32.Vec3{dropDrift(r), dropUp, dropDrift(r)}, pickupDelay, 0)
 		}
 	}
 }

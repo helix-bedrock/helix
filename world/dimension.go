@@ -14,6 +14,7 @@ import (
 	"fmt"
 	"log/slog"
 	"math"
+	"math/rand/v2"
 	"runtime"
 	"slices"
 	"sync"
@@ -104,6 +105,8 @@ type Dimension struct {
 	entityView atomic.Int32
 	// randomTickSpeed is the live RandomTickSpeed.
 	randomTickSpeed atomic.Int32
+	// rnd is the generator for rolls outside the regions (Rand).
+	rnd *rand.Rand
 	// bordersOff turns the walls of border blocks off (see SetBorderBlocks).
 	bordersOff atomic.Bool
 	// entityLoader turns saved entities into live ones.
@@ -300,6 +303,7 @@ func New(conf Config) (*Dimension, error) {
 	if d.sched == nil {
 		d.sched, d.ownSched = NewScheduler(0), true
 	}
+	d.rnd = rand.New(&lockedSource{pcg: *rand.NewPCG(d.sched.seeds.Uint64(), d.sched.seeds.Uint64())}) //nolint:gosec // gameplay randomness
 	return d, nil
 }
 

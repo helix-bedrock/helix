@@ -1,7 +1,6 @@
 package player
 
 import (
-	"math/rand/v2"
 	"strings"
 
 	"github.com/helix-bedrock/helix-data/blockfamily"
@@ -55,10 +54,10 @@ func (c *Chest) tickFed(r *world.Region, pos, front cube.Pos, depth int) {
 			fed[2] = c.hopperAt(r, mate.pos.Side(cube.FaceDown))
 		}
 	}
-	if rand.IntN(2) == 0 { //nolint:gosec // gameplay randomness
+	if r.Rand().IntN(2) == 0 {
 		fed[0], fed[1] = fed[1], fed[0]
 	}
-	if i := rand.IntN(3); i != 2 { //nolint:gosec // gameplay randomness
+	if i := r.Rand().IntN(3); i != 2 {
 		fed[i], fed[2] = fed[2], fed[i]
 	}
 	for _, h := range fed {

@@ -2,6 +2,7 @@ package world
 
 import (
 	"math"
+	"math/rand/v2"
 	"slices"
 	"sync"
 	"sync/atomic"
@@ -517,6 +518,8 @@ type Place interface {
 	Add(e *Entity)
 	// RunAt runs fn on the region that owns the chunk at pos.
 	RunAt(pos mcdb.ChunkPos, fn func(*Region))
+	// Rand is the generator for what is rolled about the entity before it is added.
+	Rand() *rand.Rand
 }
 
 // NewEntity is [Dimension.NewEntity]. Runs: anywhere.

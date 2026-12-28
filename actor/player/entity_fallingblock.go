@@ -331,7 +331,7 @@ func (f *FallingBlock) breakApart(r *world.Region, e *world.Entity, at cube.Pos)
 		if s.game != nil && s.game.sys.Drops != nil {
 			drops = s.game.sys.Drops
 		}
-		items, _ = drops(s, f.block, &loot.Context{})
+		items, _ = drops(s, f.block, &loot.Context{Rand: r.Rand()})
 	} else if it, ok := s.pickedItem(f.block); ok && !f.crumbles {
 		items = []ItemStack{it}
 	}

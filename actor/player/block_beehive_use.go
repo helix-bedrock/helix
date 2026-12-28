@@ -78,7 +78,7 @@ func (s *Host) dropHoneycomb(r *world.Region, pos cube.Pos) {
 	}
 	if comb, ok := s.NewItem(itemname.Honeycomb, 1, 0); ok {
 		for range hiveCombs {
-			s.throwBlockDrop(r, NewBlockDrop(pos, comb))
+			s.throwBlockDrop(r, NewBlockDrop(r, pos, comb))
 		}
 	}
 }

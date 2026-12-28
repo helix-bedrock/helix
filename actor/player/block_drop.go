@@ -2,7 +2,6 @@ package player
 
 import (
 	"maps"
-	"math/rand/v2"
 
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix-data/itemname"
@@ -58,11 +57,11 @@ type BlockDrop struct {
 }
 
 // NewBlockDrop returns a drop thrown from the block at pos as BDS throws them: a
-// random spot inside the block, with its usual delay.
-func NewBlockDrop(pos cube.Pos, s ItemStack) BlockDrop {
+// random spot inside the block, with its usual delay. w is where it goes, whose generator is used.
+func NewBlockDrop(w world.Place, pos cube.Pos, s ItemStack) BlockDrop {
 	return BlockDrop{
-		Stack: s, Pos: blockVec(pos).Add(mgl32.Vec3{dropOffset(), dropOffset(), dropOffset()}),
-		Velocity: mgl32.Vec3{dropDrift(), dropUp, dropDrift()}, PickupDelay: blockDropDelay,
+		Stack: s, Pos: blockVec(pos).Add(mgl32.Vec3{dropOffset(w), dropOffset(w), dropOffset(w)}),
+		Velocity: mgl32.Vec3{dropDrift(w), dropUp, dropDrift(w)}, PickupDelay: blockDropDelay,
 	}
 }
 
@@ -125,7 +124,7 @@ func (p *Player) blockDrops(r *world.Region, pos cube.Pos, block uint32) ([]Bloc
 			items = p.hiveSilkDrops(r, pos, block, items)
 			drops = make([]BlockDrop, 0, len(items))
 			for _, it := range items {
-				drops = append(drops, NewBlockDrop(pos, it))
+				drops = append(drops, NewBlockDrop(r, pos, it))
 			}
 		}
 	}
@@ -133,7 +132,7 @@ func (p *Player) blockDrops(r *world.Region, pos cube.Pos, block uint32) ([]Bloc
 	if c := p.s.chestAt(r, pos); p.creative() && p.s.rules().DoTileDrops && c != nil && c.shulker && !container.SlotsEmpty(c.items[:]) {
 		items, _ := g.sys.Drops(p.s, block, p.breakContext(r, pos))
 		for _, it := range p.s.shulkerDrops(r, pos, items) {
-			drops = append(drops, NewBlockDrop(pos, it))
+			drops = append(drops, NewBlockDrop(r, pos, it))
 		}
 	}
 	if d, ok := p.hiveCreativeDrop(r, pos, block); ok {
@@ -243,7 +242,7 @@ func (p *Player) breakContext(r *world.Region, pos cube.Pos) *loot.Context {
 
 // toolContext is breakContext for any tool.
 func (s *Host) toolContext(r *world.Region, pos cube.Pos, held ItemStack) *loot.Context {
-	c := &loot.Context{Tool: held.Name, CustomName: customNameAt(r, pos)}
+	c := &loot.Context{Rand: r.Rand(), Tool: held.Name, CustomName: customNameAt(r, pos)}
 	held.EachEnchant(func(id, level int16) {
 		e, ok := s.game.enchant(id)
 		if !ok || !minesEnchanted(held) {
@@ -276,7 +275,7 @@ func customNameAt(r *world.Region, pos cube.Pos) string {
 // through the Drops system. No player broke it, so no break or drops event fires.
 // With dotiledrops off it leaves nothing. Runs: on the region tick.
 func (s *Host) FallBlock(r *world.Region, pos cube.Pos, block uint32) {
-	items, _ := s.game.sys.Drops(s, block, &loot.Context{})
+	items, _ := s.game.sys.Drops(s, block, &loot.Context{Rand: r.Rand()})
 	items = s.blockEntityDrops(r, pos, items)
 	if !s.rules().DoTileDrops {
 		items = nil
@@ -286,7 +285,7 @@ func (s *Host) FallBlock(r *world.Region, pos cube.Pos, block uint32) {
 	}
 	levelEvent(r, pos, blockCenter(pos), packet.LevelEventParticlesDestroyBlock, int32(s.reg.Blocks.Hash(block))) //nolint:gosec // hashes are sent as int32
 	for _, it := range items {
-		d := NewBlockDrop(pos, it)
+		d := NewBlockDrop(r, pos, it)
 		s.spawnItemFor(r, d.Stack, d.Pos, d.Velocity, d.PickupDelay, 0)
 	}
 	s.releaseSilverfish(r, pos, block)
@@ -299,9 +298,9 @@ func (s *Host) PopBlock(r *world.Region, pos cube.Pos, block uint32) {
 	if !s.rules().DoTileDrops {
 		return
 	}
-	items, _ := s.game.sys.Drops(s, block, &loot.Context{})
+	items, _ := s.game.sys.Drops(s, block, &loot.Context{Rand: r.Rand()})
 	for _, it := range items {
-		d := NewBlockDrop(pos, it)
+		d := NewBlockDrop(r, pos, it)
 		s.spawnItemFor(r, d.Stack, d.Pos, d.Velocity, d.PickupDelay, 0)
 	}
 }
@@ -315,10 +314,12 @@ func (s *Host) throwDrops(r *world.Region, drops []BlockDrop) {
 	}
 }
 
-func dropOffset() float32 {
-	return rand.Float32()*dropSpan + dropInset //nolint:gosec // an item's scatter, not a secret
+// dropOffset is where in a block, on one axis, a dropped item appears.
+func dropOffset(w world.Place) float32 {
+	return w.Rand().Float32()*dropSpan + dropInset
 }
 
-func dropDrift() float32 {
-	return rand.Float32()*dropDriftSpan - dropDriftSpan/2 //nolint:gosec // an item's scatter, not a secret
+// dropDrift is how fast a dropped item starts to drift on one axis.
+func dropDrift(w world.Place) float32 {
+	return w.Rand().Float32()*dropDriftSpan - dropDriftSpan/2
 }

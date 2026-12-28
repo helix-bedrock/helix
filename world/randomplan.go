@@ -1,6 +1,9 @@
 package world
 
 import (
+	"math/rand/v2"
+	"sync"
+
 	"github.com/helix-bedrock/world/chunk"
 	"github.com/helix-bedrock/world/cube"
 	"github.com/helix-bedrock/world/mcdb"
@@ -271,3 +274,33 @@ func (r *Region) randomTickAt(subs []*chunk.SubChunk, pos cube.Pos, ticks uint8,
 		}
 	}
 }
+
+// lockedSource is a generator any goroutine may draw from.
+type lockedSource struct {
+	// mu guards pcg.
+	mu sync.Mutex
+	// pcg is the generator.
+	pcg rand.PCG
+}
+
+// Uint64 is the generator's next number.
+func (s *lockedSource) Uint64() uint64 {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.pcg.Uint64()
+}
+
+// newRandom returns a generator of its own, seeded from the world's.
+func (s *Scheduler) newRandom() *rand.Rand {
+	return rand.New(rand.NewPCG(s.seeds.Uint64(), s.seeds.Uint64())) //nolint:gosec // gameplay randomness
+}
+
+// Rand is the region's generator, for every roll that changes the world: its state is a part of the world, so a
+// world put back to an earlier tick (/playback) rolls the same again, which the global functions of math/rand never
+// do. A mob or player that has a generator of its own uses that. Runs: owner, and not inside Parallel, where only an
+// entity's own generator may be used.
+func (r *Region) Rand() *rand.Rand { return r.rnd }
+
+// Rand is a generator for what is rolled outside the regions, such as for an entity a plugin or the console adds.
+// Runs: anywhere.
+func (d *Dimension) Rand() *rand.Rand { return d.rnd }

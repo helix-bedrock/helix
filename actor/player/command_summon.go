@@ -1,8 +1,6 @@
 package player
 
 import (
-	"math/rand/v2"
-
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/helix-data/entityname"
@@ -120,7 +118,7 @@ var summonActors = map[string]func(s *Host, w world.Place, pos mgl32.Vec3, yaw f
 	nameTNT: func(s *Host, w world.Place, pos mgl32.Vec3, _ float32, event string) *world.Entity {
 		fuse := s.redstone.Get().TNT.Fuse
 		if event == eventFromExplosion {
-			fuse = s.blastFuse()
+			fuse = s.blastFuse(w)
 		}
 		return s.SpawnTNT(w, pos, fuse, nil).entity
 	},
@@ -175,8 +173,8 @@ var summonActors = map[string]func(s *Host, w world.Place, pos mgl32.Vec3, yaw f
 	},
 }
 
-// blastFuse is the fuse of TNT set off by an explosion, a random one between the configured two.
-func (s *Host) blastFuse() int32 {
+// blastFuse is the fuse of TNT set off by an explosion, a random one between the configured two. w is where it goes.
+func (s *Host) blastFuse(w world.Place) int32 {
 	conf := &s.redstone.Get().TNT
-	return conf.BlastFuseMin + rand.Int32N(conf.BlastFuseMax-conf.BlastFuseMin+1) //nolint:gosec // gameplay randomness
+	return conf.BlastFuseMin + w.Rand().Int32N(conf.BlastFuseMax-conf.BlastFuseMin+1)
 }

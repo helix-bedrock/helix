@@ -1,8 +1,6 @@
 package player
 
 import (
-	"math/rand/v2"
-
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/itemname"
@@ -55,7 +53,7 @@ func (s *Host) Dispense(r *world.Region, pos cube.Pos, block uint32) {
 	if !c.machine.dropper {
 		c.unpackLoot(nil) // BDS rolls a dispenser's loot as it fires, a dropper's not
 	}
-	slot := c.randomFullSlot()
+	slot := c.randomFullSlot(r)
 	center := blockCenter(pos)
 	if slot < 0 {
 		playSound(r, pos, soundEvent{name: packet.SoundEventBlockClickFail, pos: center, extra: -1}, nil)
@@ -194,14 +192,14 @@ func (s *Host) dispenseSpecial(d dispense) bool {
 
 // randomFullSlot is a random slot of the machine holding something, each as likely, or
 // -1 if all are empty.
-func (c *Chest) randomFullSlot() int {
+func (c *Chest) randomFullSlot(r *world.Region) int {
 	slot, seen := -1, 0
 	for i := range c.machine.size {
 		if c.items[i].Empty() {
 			continue
 		}
 		seen++
-		if rand.IntN(seen) == 0 { //nolint:gosec // gameplay randomness
+		if r.Rand().IntN(seen) == 0 {
 			slot = i
 		}
 	}
@@ -233,13 +231,13 @@ func (s *Host) eject(r *world.Region, stack ItemStack, pos cube.Pos, dir, at mgl
 		at[1] = float32(pos[1]) + ejectLow
 	}
 	eject := &s.redstone.Get().Dispenser
-	speed := eject.Speed + rand.Float32()*eject.SpeedExtra //nolint:gosec // gameplay randomness
+	speed := eject.Speed + r.Rand().Float32()*eject.SpeedExtra
 	vel := mgl32.Vec3{dir[0] * speed, ejectUp, dir[2] * speed}
 	if dir[1] > 0 {
 		vel[1] = speed
 	}
 	for n := range 3 {
-		vel[n] += float32(rand.NormFloat64()) * eject.Spread //nolint:gosec // gameplay randomness
+		vel[n] += float32(r.Rand().NormFloat64()) * eject.Spread
 	}
 	switch {
 	case dir[1] == 0:

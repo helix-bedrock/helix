@@ -233,7 +233,7 @@ func (e *jukeboxEntity) eject(r *world.Region, pos cube.Pos) {
 	}
 	disc := e.record
 	e.takeOut(r, pos)
-	e.s.throwDrops(r, []BlockDrop{NewBlockDrop(e.freeSpot(r, pos), disc)})
+	e.s.throwDrops(r, []BlockDrop{NewBlockDrop(r, e.freeSpot(r, pos), disc)})
 }
 
 // takeOut stops the song and leaves the jukebox empty.
@@ -264,7 +264,7 @@ func (e *jukeboxEntity) BlockEntityRemoved(r *world.Region, pos cube.Pos) {
 	disc := e.record
 	e.stopSong(r, pos)
 	e.record = ItemStack{}
-	e.s.throwDrops(r, []BlockDrop{NewBlockDrop(e.freeSpot(r, pos), disc)})
+	e.s.throwDrops(r, []BlockDrop{NewBlockDrop(r, e.freeSpot(r, pos), disc)})
 }
 
 // TickBlockEntity is BDS's jukebox tick: every second, a note while the song lasts, and

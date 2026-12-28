@@ -2,6 +2,7 @@ package world
 
 import (
 	"container/heap"
+	"math/rand/v2"
 	"runtime"
 	"runtime/debug"
 	"slices"
@@ -61,7 +62,7 @@ func (w *Workers) start() {
 // from any goroutine.
 func (w *Workers) NewScheduler() *Scheduler {
 	w.begin.Do(w.start)
-	s := &Scheduler{workers: w, stop: make(chan struct{})}
+	s := &Scheduler{workers: w, stop: make(chan struct{}), seeds: lockedSource{pcg: *rand.NewPCG(rand.Uint64(), rand.Uint64())}} //nolint:gosec // gameplay randomness
 	s.SetCurrentTick(0)
 	return s
 }

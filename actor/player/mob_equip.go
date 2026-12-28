@@ -489,7 +489,7 @@ func (m *Mob) dropEquipment(r *world.Region, at mgl32.Vec3, byPlayer bool, looti
 // spawnMobDrop throws an item out where a mob is, as BDS: the usual
 // scatter and a 10 tick pick-up delay.
 func (s *Host) spawnMobDrop(r *world.Region, it ItemStack, at mgl32.Vec3) {
-	s.spawnItemFor(r, s.freshStack(it), at, mgl32.Vec3{dropDrift(), dropUp, dropDrift()}, mobDropDelay, 0)
+	s.spawnItemFor(r, s.freshStack(it), at, mgl32.Vec3{dropDrift(r), dropUp, dropDrift(r)}, mobDropDelay, 0)
 }
 
 // dropExperience drops the mob's death experience when its death has run its course.

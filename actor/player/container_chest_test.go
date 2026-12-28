@@ -381,7 +381,7 @@ func TestBlockDropsEvent(t *testing.T) {
 		_ = OnBlockDrops(s, func(e *BlockDropsEvent) {
 			harvest = e.Harvest
 			if e.Player.s.reg.Blocks.Name(e.Block) == "minecraft:glass" {
-				e.Drops = append(e.Drops, NewBlockDrop(e.Pos, ItemStack{Name: "minecraft:diamond", Count: 3}))
+				e.Drops = append(e.Drops, NewBlockDrop(e.Region, e.Pos, ItemStack{Name: "minecraft:diamond", Count: 3}))
 				e.XP = 11
 			}
 		}, Normal)

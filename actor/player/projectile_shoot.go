@@ -3,7 +3,6 @@ package player
 import (
 	"errors"
 	"math"
-	"math/rand/v2"
 
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix-data/entityname"
@@ -262,7 +261,7 @@ func (s *Host) dispenseProjectile(r *world.Region, pos cube.Pos, at, dir mgl32.V
 	aim := dir.Add(mgl32.Vec3{0, shot.lift, 0})
 	if shot.spread != 0 {
 		for n := range 3 {
-			aim[n] += float32(rand.NormFloat64() * shot.spread) //nolint:gosec // an aim, not a secret
+			aim[n] += float32(r.Rand().NormFloat64() * shot.spread)
 		}
 	}
 	t := s.newProjectile(spec, at, aim, spec.Power, nil)

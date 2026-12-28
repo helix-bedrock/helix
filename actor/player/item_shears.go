@@ -53,7 +53,7 @@ func (p *Player) useShearsOn(r *world.Region, clicked cube.Pos, face int32) bool
 		r.UpdateNeighbours(clicked)
 	}
 	if seed, ok := p.s.NewItem(itemname.PumpkinSeeds, 1, 0); ok {
-		d := NewBlockDrop(clicked, seed)
+		d := NewBlockDrop(r, clicked, seed)
 		p.s.spawnItemFor(r, d.Stack, d.Pos, d.Velocity, d.PickupDelay, 0)
 	}
 	p.hurtHeld(1)

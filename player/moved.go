@@ -2021,7 +2021,9 @@ const NBTSelf = moved.NBTSelf
 func NewAbilitySet(a0 ...moved.Ability) moved.AbilitySet { return moved.NewAbilitySet(a0...) }
 
 // NewBlockDrop is player.NewBlockDrop.
-func NewBlockDrop(a0 cube.Pos, a1 moved.ItemStack) moved.BlockDrop { return moved.NewBlockDrop(a0, a1) }
+func NewBlockDrop(a0 world.Place, a1 cube.Pos, a2 moved.ItemStack) moved.BlockDrop {
+	return moved.NewBlockDrop(a0, a1, a2)
+}
 
 // NewContextSource is player.NewContextSource.
 func NewContextSource(a0 command.Source) *moved.ContextSource { return moved.NewContextSource(a0) }
