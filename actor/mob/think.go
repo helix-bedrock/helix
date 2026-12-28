@@ -426,6 +426,9 @@ type Snapshot struct {
 	lastHurtBy    behavior.ID
 	lastHurtMob   behavior.ID
 	lastHurtStamp int32
+	group         int32
+	strength      int32
+	hasStrength   bool
 	dimension     int
 	families      []string
 	comps         definition.Group
@@ -510,6 +513,8 @@ func (m *Mob) snapshot() {
 	s.headPitch, s.headYaw, s.bodyYaw, s.yaw = m.pitch, m.headYaw, m.bodyYaw, m.yaw
 	s.monster = m.Monster()
 	s.target, s.lastHurtBy, s.lastHurtMob, s.lastHurtStamp = m.target, m.lastHurtBy, m.lastHurtMob, m.lastHurtStamp
+	s.group = m.GroupSize()
+	s.strength, s.hasStrength = m.Strength()
 	s.dimension = m.Dimension()
 	s.families = append(s.families[:0], m.families...)
 	s.comps = m.inst.Components()

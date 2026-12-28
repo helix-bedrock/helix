@@ -574,3 +574,31 @@ func absf(f float32) float32 {
 	}
 	return f
 }
+
+// Strength implements behavior.Avoider: minecraft:strength's value, what a wolf fears a llama by.
+func (m *Mob) Strength() (int32, bool) {
+	if m.strengthDef == nil {
+		return 0, false
+	}
+	return m.lookupInt(dataStrength)
+}
+
+// GroupSize implements behavior.Avoider: the last count of minecraft:group_size, 1 without it. Piglins
+// and hoglins flee from each other when theirs is the smaller.
+func (m *Mob) GroupSize() int32 {
+	if m.states == nil || m.states.GroupSize == nil {
+		return 1
+	}
+	return max(m.states.GroupSize.Count(), 1)
+}
+
+// Strength implements behavior.Avoider.
+func (s *Snapshot) Strength() (int32, bool) { return s.strength, s.hasStrength }
+
+// GroupSize implements behavior.Avoider.
+func (s *Snapshot) GroupSize() int32 { return s.group }
+
+var (
+	_ behavior.Avoider = (*Mob)(nil)
+	_ behavior.Avoider = (*Snapshot)(nil)
+)
