@@ -61,6 +61,8 @@ type Config struct {
 	// WorldType is the world type by name; empty means flat, so the ground is the same
 	// everywhere and generation costs nothing.
 	WorldType string
+	// LevelSaveInterval is how often level.dat is saved, 0 for the server's default.
+	LevelSaveInterval time.Duration
 	// Dir is the folder the world is made in. Empty means a new temporary folder, removed
 	// when the world closes.
 	Dir string
@@ -194,7 +196,7 @@ func serverConfig(conf Config, dir string, memory *network.Memory) helix.Config 
 	}
 	seed := worldSeed
 	c.Seed = &seed
-	c.TickCores = conf.Cores
+	c.TickCores, c.LevelSaveInterval = conf.Cores, conf.LevelSaveInterval
 	c.OnlineMode = false
 	c.NetherNet.Enabled = false
 	c.Transports = []network.Transport{memory}

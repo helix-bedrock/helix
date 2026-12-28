@@ -122,7 +122,8 @@ func TestRepeats(t *testing.T) {
 			defer release()
 			start := time.Now()
 			h.Quiet()
-			img, err := image.Take(image.WorldRules(0), nil, w.Dim, w.Host)
+			var img *image.Image
+			w.Host.Still(func() { img, err = image.Take(image.WorldRules(0), nil, w.Dim, w.Host) })
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -148,7 +149,7 @@ func TestRepeats(t *testing.T) {
 			first := run()
 			happened(t, first)
 			start = time.Now()
-			img.Restore()
+			w.Host.Still(img.Restore)
 			t.Logf("restored in %v; the first run ended with %d entities, blocks changed: %v", time.Since(start), len(first[ticks-1].entities), first[0].blocks != first[ticks-1].blocks)
 			compare(t, first, run())
 		})

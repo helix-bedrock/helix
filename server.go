@@ -471,7 +471,7 @@ func (s *Server) periodic(host *player.Host, quit <-chan struct{}, done chan<- s
 			return
 		case <-clocks.C:
 			host.SyncClocks()
-			s.operators.ReloadIfChanged()
+			host.Apart(s.operators.ReloadIfChanged)
 		case <-saves.C:
 			if err := s.world.SaveLevel(); err != nil {
 				s.log.Error("Save level.dat", "err", err)
@@ -569,7 +569,7 @@ func (s *Server) updateStatus() {
 		OnlineAuth: s.conf.OnlineMode, SelfSignedAuth: !s.conf.OnlineMode,
 	}
 	if h := s.Host(); h != nil {
-		st.GameMode = int32(h.DefaultGameMode()) //nolint:gosec // a game mode
+		h.Apart(func() { st.GameMode = int32(h.DefaultGameMode()) }) //nolint:gosec // a game mode
 	}
 	s.listener.SetStatus(st)
 }

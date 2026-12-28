@@ -60,8 +60,18 @@ func (w *World) Close() error {
 	return nil
 }
 
-// SaveLevel writes level.dat with the world tick and the time as they are now.
-func (w *World) SaveLevel() error {
+// SaveLevel writes level.dat with the world tick and the time as they are now, never while the world is being put back to
+// an earlier tick (player.Host.Apart).
+func (w *World) SaveLevel() (err error) {
+	if w.conf.Host == nil || w.conf.Host() == nil {
+		return w.saveLevel()
+	}
+	w.conf.Host().Apart(func() { err = w.saveLevel() })
+	return err
+}
+
+// saveLevel is SaveLevel once nothing copies the world.
+func (w *World) saveLevel() error {
 	w.levelMu.Lock()
 	defer w.levelMu.Unlock()
 	if err := errors.Join(w.saveScoreboard(), w.saveMobEvents(), w.saveTickingAreas(), w.saveSchedule()); err != nil {

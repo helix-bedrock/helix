@@ -212,6 +212,8 @@ type Host struct {
 	commands *command.Manager
 	game     *gameplay
 	global   *global `image:"-"`
+	// apart keeps work on no region out while the memory of the world is copied or put back (host_tickstate.go).
+	apart sync.RWMutex
 	// connections works out the arms of fences and the like as they are placed.
 	connections *connect.Table
 	// attach is what holds torches, lanterns and ladders.

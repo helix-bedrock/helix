@@ -55,7 +55,10 @@ func (s *Host) clockRegistry(p *Player) *packet.SyncWorldClocks {
 // SyncClocks tells everyone online the time, which BDS does every 256 ticks, a player with a
 // time of its own that time. Clients run their clocks themselves between these. Waits for
 // nothing. Runs: anywhere.
-func (s *Host) SyncClocks() {
+func (s *Host) SyncClocks() { s.Apart(s.syncClocks) }
+
+// syncClocks is SyncClocks once nothing copies the world.
+func (s *Host) syncClocks() {
 	if s.clock == nil {
 		return
 	}

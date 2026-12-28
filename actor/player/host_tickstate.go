@@ -279,3 +279,19 @@ func (p *Player) keepRideTicking(r *world.Region) {
 		}
 	}
 }
+
+// Apart runs fn, which reads the Host or the world's settings from a goroutine of its own, such as the one saving
+// level.dat, while nothing copies or puts back their memory (debug/playback), so it never sees a world that is half of
+// one tick and half of another. fn must not wait for a region or the global owner, nor call Apart. Runs: anywhere but in Still.
+func (h *Host) Apart(fn func()) {
+	h.apart.RLock()
+	defer h.apart.RUnlock()
+	fn()
+}
+
+// Still runs fn while no work of Apart runs. Hold the dimensions and the clock first (HoldClock).
+func (h *Host) Still(fn func()) {
+	h.apart.Lock()
+	defer h.apart.Unlock()
+	fn()
+}
