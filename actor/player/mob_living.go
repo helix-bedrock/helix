@@ -117,6 +117,9 @@ func (s *Host) contactHurt(l Living, c burnContact, moved mgl32.Vec3) {
 		if abs32(moved[0]) <= berryMoveLimit && abs32(moved[2]) <= berryMoveLimit {
 			return
 		}
+		if m, ok := l.(*Mob); ok && m.class().berriesSpare {
+			return
+		}
 		block = blockname.SweetBerryBush
 	default:
 		return
