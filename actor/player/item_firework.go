@@ -281,23 +281,22 @@ func vanillaFirework(r *world.Region, f *FireworkRocket) {
 	}
 	at := e.Position()
 	for _, o := range r.AppendEntitiesIn(nil, at[0]-fireworkReach, at[2]-fireworkReach, at[0]+fireworkReach, at[2]+fireworkReach) {
-		head := o.Position()
+		// The sight ray ends at the target's head point: a pig's or a cow's is ahead of its body
+		// along its head's yaw, so one that faces a wall has it inside the wall and is not hurt.
+		var head mgl32.Vec3
 		var mob *Mob
 		switch t := o.Owner().(type) {
 		case *Player:
 			if t == f.attached || t.dead() || t.mode() == GameModeSpectator {
 				continue
 			}
+			head = t.AttachPos(AttachHead)
 		case *Mob:
 			// BDS fetches the targets with type mask 256, every mob, not only players.
-			if t.Dead() {
+			if t.Dead() || t.m == nil {
 				continue
 			}
-			lo, hi, ok := t.BlastBox()
-			if !ok {
-				continue
-			}
-			mob, head = t, mgl32.Vec3{(lo[0] + hi[0]) / 2, hi[1], (lo[2] + hi[2]) / 2}
+			mob, head = t, mglVec(t.m.AttachPos(int(AttachHead)))
 		default:
 			continue
 		}
