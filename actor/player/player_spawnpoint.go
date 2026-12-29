@@ -95,8 +95,9 @@ func (p *Player) spawnSet(next spawnPointState) bool {
 	return true
 }
 
-// spawnUnsetDimension is the dimension BDS sends with no respawn point set.
-const spawnUnsetDimension int32 = -1
+// spawnUnsetDimension is the dimension BDS sends with no respawn point set: the one after the last,
+// which is no dimension.
+const spawnUnsetDimension = spawnEnd + 1
 
 // noSpawnBlock is the block of a respawn point that has none, as BDS saves it.
 var noSpawnBlock = cube.Pos{int(unsetSpawn), int(unsetSpawn), int(unsetSpawn)}
