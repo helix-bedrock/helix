@@ -67,13 +67,22 @@ func TestRaiderInOtherRegion(t *testing.T) {
 	t.Cleanup(v.Close)
 	v.Move(far, 2)
 	regiontest.WaitZone(t, v)
+	// The horn is waited for in the village's region; the raider's chunk is read in its own
+	// region once the frozen world stands still.
+	var horns []mcdb.ChunkPos
 	w.waitVillage(t, func(*world.Region) bool {
+		horns = horns[:0]
 		for _, s := range regiontest.Sent[*packet.LevelSoundEvent](log) {
-			if s.SoundType == "raid.horn" && world.ChunkPos(int32(s.Position[0]), int32(s.Position[2])) == away.Entity().Chunk() {
-				return true
+			if s.SoundType == "raid.horn" {
+				horns = append(horns, world.ChunkPos(int32(s.Position[0]), int32(s.Position[2])))
 			}
 		}
-		return false
+		return len(horns) > 0
+	})
+	regiontest.Run(w.Dim, far, func(*world.Region) {
+		if !slices.Contains(horns, away.Entity().Chunk()) {
+			t.Errorf("horn heard in %v, raider in %v", horns, away.Entity().Chunk())
+		}
 	})
 	regiontest.Run(w.Dim, far, func(*world.Region) {
 		away.TakeDamage(1000, player.DamageSource{Cause: player.DamageEntityAttack, Attacker: w.Player})
