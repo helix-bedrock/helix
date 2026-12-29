@@ -1,30 +1,22 @@
 package player
 
 import (
-	"slices"
-
 	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/helix-data/entityname"
+	"github.com/helix-bedrock/helix-data/itemname"
 	"github.com/helix-bedrock/helix/actor/mob"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
 )
 
-// Dispensers putting armour on, as BDS 1.26.60 does it.
+// Dispensers putting things on the mobs and players in front, as BDS 1.26.70 does it.
 //
-// Humanoid armour (through BDS's equip helper) goes on the first mob in the block in front whose armour slot for it is
-// empty and that may wear it (the filter): a mob whose class has both the
-// Monster and Humanoid categories, an armour stand, or a player who is not spectating.
-// One item goes on, it leaves the dispenser, and the click plays at the front block's
-// corner. No mob there takes it, and the item is thrown out as usual.
-//
-// Horse armour goes into the first equip slot of a
-// mob in front whose accepted_items take it, when that inventory slot is
-// empty; armor.equip_generic and the click play at the dispense point. BDS does not
-// check that the horse is tamed.
-//
-// Not built: wolf armour, saddles, harnesses, nautilus armour, heads, shields and items
-// with a wearable component (ComponentItem, SaddleItem, HarnessItem, NautilusArmorItem,
-// SkullItem and ShieldItem each have a dispense of their own, not read).
+// What an animal wears goes on with dispenseGear (block_dispense_mob.go). Anything else worn, a
+// shield and what is held like a tool go on the first in the block in front whose slot for it is
+// empty and that may wear it: a mob whose class has both the Monster and Humanoid categories, an
+// armour stand, or, for armour, a player who is not spectating. A sulfur cube takes a block the
+// same way. The click then plays at the front block's corner. With no one there to take it, the
+// item is thrown out as usual.
 
 // typeArmorStand is the armour stand's actor type (ActorType 0x13D).
 const typeArmorStand = 61
@@ -41,8 +33,8 @@ const humanoidArmourSlots = 4
 func humanoidMonsterType(id int32) bool {
 	switch id {
 	case 32, 47, 110, 155, // Zombie
-		36,      // PigZombie
-		44, 116, // ZombieVillager
+		36,                   // PigZombie
+		44,                   // ZombieVillager; its version 2 takes nothing, as measured on BDS 1.26.70
 		34, 46, 48, 144, 151, // Skeleton
 		45, 57, 104, 114, // witch, vindicator, evoker, pillager
 		123, 127: // Piglin
@@ -51,23 +43,30 @@ func humanoidMonsterType(id int32) bool {
 	return false
 }
 
-// dispenseArmour runs the armour dispense of the item fired, if it has one. False if the
-// item is no armour or nothing in front took it.
+// dispenseArmour puts the item fired on somebody in front. False if it is nothing to put on or
+// nobody took it.
 func (s *Host) dispenseArmour(d dispense) bool {
-	it := d.c.items[d.slot]
-	t, ok := s.reg.Items.ByName(it.Name)
-	if !ok {
-		return false
+	if s.dispenseGear(d) {
+		return true
 	}
+	slot, ok := s.dispensedSlot(d.c.items[d.slot].Name)
+	return ok && s.dispenseWorn(d, slot)
+}
+
+// dispensedSlot is the equipment slot a dispenser puts an item in, false for one it puts in none.
+func (s *Host) dispensedSlot(name string) (int, bool) {
+	t, ok := s.reg.Items.ByName(name)
 	switch {
-	case slices.Contains(t.Tags, tagHorseArmor):
-		return s.dispenseHorseArmour(d, it)
+	case !ok:
+		return 0, false
 	case t.Wearable && !t.BodyArmor && t.ArmorSlot < humanoidArmourSlots:
-		if _, armour := s.game.combat.armor[it.Name]; armour {
-			return s.dispenseHumanoidArmour(d, it, int(t.ArmorSlot))
-		}
+		return mob.EquipHead + int(t.ArmorSlot), true
+	case name == itemname.Shield:
+		return mob.EquipOffhand, true
+	case s.heldByMobs(name) || cubeBlock(t.Tags):
+		return mob.EquipMainhand, true
 	}
-	return false
+	return 0, false
 }
 
 // frontEntities lists the entities standing in the chunks of the block in front, and that
@@ -85,14 +84,18 @@ func boxesTouch(alo, ahi, blo, bhi mgl32.Vec3) bool {
 	return alo[0] < bhi[0] && ahi[0] > blo[0] && alo[1] < bhi[1] && ahi[1] > blo[1] && alo[2] < bhi[2] && ahi[2] > blo[2]
 }
 
-// dispenseHumanoidArmour is the equip helper for a helmet, chestplate, leggings, boots,
-// turtle shell or elytra worn in armour slot armour (0 head to 3 feet).
-func (s *Host) dispenseHumanoidArmour(d dispense, it ItemStack, armour int) bool {
+// heldByMobs reports an item a dispenser puts in a mob's hand: one held like a tool that places no
+// block, so a sword or a stick but no bamboo.
+func (s *Host) heldByMobs(name string) bool {
+	_, block := s.reg.Blocks.Block(name)
+	return s.game.handEquipped[name] && !block
+}
+
+// dispenseWorn puts the item fired in equipment slot slot of the first in front that takes it there.
+func (s *Host) dispenseWorn(d dispense, slot int) bool {
 	lo, hi, found := frontEntities(d)
-	one := it
-	one.Count = 1
 	for _, e := range found {
-		if !s.equipDispensed(e, lo, hi, armour, one) {
+		if !s.equipDispensed(e, lo, hi, slot, d.one()) {
 			continue
 		}
 		d.takeOne()
@@ -102,18 +105,18 @@ func (s *Host) dispenseHumanoidArmour(d dispense, it ItemStack, armour int) bool
 	return false
 }
 
-// equipDispensed puts one dispensed armour piece on the entity, if it may wear it and its
-// slot is empty.
-func (s *Host) equipDispensed(e *world.Entity, lo, hi mgl32.Vec3, armour int, one ItemStack) bool {
+// equipDispensed puts one dispensed item in equipment slot slot of the entity, if it may have it
+// and the slot is empty.
+func (s *Host) equipDispensed(e *world.Entity, lo, hi mgl32.Vec3, slot int, one ItemStack) bool {
 	switch o := e.Owner().(type) {
 	case *Player:
-		return o.wearDispensed(lo, hi, armour, one)
+		return slot >= mob.EquipHead && o.wearDispensed(lo, hi, slot-mob.EquipHead, one)
 	case *Mob:
-		if o.gone || !s.wearsDispensedArmour(o) {
+		slot, may := s.dispensedSlotOf(o, one.Name, slot)
+		if o.gone || !may {
 			return false
 		}
 		blo, bhi, ok := o.mobBox()
-		slot := mob.EquipHead + armour
 		if !ok || !boxesTouch(lo, hi, blo, bhi) || !o.items.stacks[slot].Empty() {
 			return false
 		}
@@ -122,6 +125,19 @@ func (s *Host) equipDispensed(e *world.Entity, lo, hi mgl32.Vec3, armour int, on
 		return true
 	}
 	return false
+}
+
+// dispensedSlotOf is the slot of the mob a dispenser puts the item in when it is meant for slot, false
+// for a mob that may not have it. A sulfur cube takes a block in, whatever else the block is for.
+func (s *Host) dispensedSlotOf(o *Mob, name string, slot int) (int, bool) {
+	if o.m.Type() == entityname.SulfurCube {
+		t, ok := s.reg.Items.ByName(name)
+		return mob.EquipMainhand, ok && cubeBlock(t.Tags) && !o.m.Baby()
+	}
+	if slot == mob.EquipMainhand && (!s.heldByMobs(name) || o.m.Type() == entityname.Drowned) {
+		return slot, false // a drowned wears what it is given but holds nothing, as measured on BDS 1.26.70
+	}
+	return slot, s.wearsDispensedArmour(o)
 }
 
 // wearsDispensedArmour is the filter for a mob: a humanoid monster or an armour
@@ -161,37 +177,9 @@ func (p *Player) wearDispensed(lo, hi mgl32.Vec3, armour int, one ItemStack) boo
 	return true
 }
 
-// dispenseHorseArmour puts one horse armour into the first equip slot that takes it of a
-// mob in front, when that slot is empty.
-func (s *Host) dispenseHorseArmour(d dispense, it ItemStack) bool {
-	lo, hi, found := frontEntities(d)
-	one := it
-	one.Count = 1
-	for _, e := range found {
-		o, ok := e.Owner().(*Mob)
-		if !ok || o.gone {
-			continue
-		}
-		blo, bhi, ok := o.mobBox()
-		if !ok || !boxesTouch(lo, hi, blo, bhi) {
-			continue
-		}
-		k, ok := horseArmourSlot(o, it.Name)
-		if !ok || !o.m.Inventory()[k].Empty() {
-			continue
-		}
-		o.setInventorySlot(k, mobItem(s.freshStack(one)))
-		playSound(d.r, d.front, soundEvent{name: packet.SoundEventEquipGeneric, pos: d.at, extra: -1}, nil)
-		playSound(d.r, d.front, soundEvent{name: packet.SoundEventBlockClick, pos: d.at, extra: -1}, nil)
-		d.takeOne()
-		return true
-	}
-	return false
-}
-
-// horseArmourSlot is the first of the mob's equip slots whose accepted_items take the
+// gearSlot is the first of the mob's equip slots whose accepted_items take the
 // item, and that its inventory has.
-func horseArmourSlot(o *Mob, name string) (int, bool) {
+func gearSlot(o *Mob, name string) (int, bool) {
 	n := min(len(o.m.EquipSlots()), len(o.m.Inventory()))
 	for k := range n {
 		if o.m.EquipSlotTakes(k, name) {

@@ -190,6 +190,8 @@ func InsideJukebox(k inside.Key, r *world.Region, pos cube.Pos) *JukeboxInside {
 type ProjectileInside struct {
 	// FireTicks is how long it burns.
 	FireTicks *int32
+	// Potion is the potion ID a thrown potion carries.
+	Potion *int16
 	// Start is where it was shot from.
 	Start func() mgl32.Vec3
 	// Power, Punch and Pierce are what its bow's enchantments of these names give it: Power's level, the push in
@@ -216,7 +218,7 @@ func InsideProjectile(k inside.Key, t *Projectile) *ProjectileInside {
 		return nil
 	}
 	return &ProjectileInside{
-		FireTicks: &t.fireTicks, Start: func() mgl32.Vec3 { return t.start }, Power: &t.power, Pierce: &t.pierce, Punch: &t.punch, Gone: func() bool { return t.gone }, Add: t.add, TeleportOwner: t.teleportOwner,
+		FireTicks: &t.fireTicks, Potion: &t.potion, Start: func() mgl32.Vec3 { return t.start }, Power: &t.power, Pierce: &t.pierce, Punch: &t.punch, Gone: func() bool { return t.gone }, Add: t.add, TeleportOwner: t.teleportOwner,
 		Deflect: func(dir mgl32.Vec3, by *Player) { t.deflect(dir, by) }, HitMob: t.hitMob, Fly: func(r *world.Region) { t.fly(r, t.entity) },
 	}
 }

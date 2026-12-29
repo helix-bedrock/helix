@@ -131,7 +131,7 @@ func (s *Host) dispenseBottle(d dispense) bool {
 		return false
 	}
 	d.swapOne(ItemStack{Name: changed, Count: 1})
-	playSound(d.r, d.pos, soundEvent{name: packet.SoundEventBlockClick, pos: d.mouth(), extra: -1}, nil)
+	d.sound(packet.SoundEventBlockClick, -1)
 	return true
 }
 

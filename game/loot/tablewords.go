@@ -38,6 +38,8 @@ func TablePath(short string) string { return tablePaths + short + tableExt }
 const (
 	// TableSheepShear is a sheep's wool.
 	TableSheepShear = tablePaths + "entities/sheep_shear" + tableExt
+	// TableArmadilloBrush is the scute brushed off an armadillo.
+	TableArmadilloBrush = tablePaths + "entities/armadillo_brush" + tableExt
 	// TableSnowGolemShear is a snow golem's pumpkin.
 	TableSnowGolemShear = tablePaths + "entities/snow_golem_shear" + tableExt
 	// TableBoggedShear is a bogged's mushrooms.

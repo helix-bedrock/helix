@@ -95,17 +95,15 @@ func (p *Player) useBoneMeal(r *world.Region, clicked cube.Pos, click mgl32.Vec3
 // as by a player in survival; if it grew, a click, the growth particles and one bone meal
 // used up, else a failed click and nothing used. Either way the dispenser smokes, as BDS's
 // does when an item's dispense returns true, which bone meal's always does.
-func (s *Host) dispenseBoneMeal(r *world.Region, c *Chest, slot int, front cube.Pos, at mgl32.Vec3) {
-	f := s.farm
+func (s *Host) dispenseBoneMeal(d dispense) {
+	r, front, f := d.r, d.front, s.farm
 	if f == nil || !s.fertilizeAllowed(r, nil, front) || !f.Fertilize(r, front, false, false) {
-		playSound(r, front, soundEvent{name: packet.SoundEventBlockClickFail, pos: at, extra: dispenseBoneMealFail}, nil)
+		d.sound(packet.SoundEventBlockClickFail, dispenseBoneMealFail)
 		return
 	}
-	playSound(r, front, soundEvent{name: packet.SoundEventBlockClick, pos: at, extra: -1}, nil)
+	d.sound(packet.SoundEventBlockClick, -1)
 	levelEvent(r, front, blockVec(front), packet.LevelEventParticleCropGrowth, 0)
-	it := c.items[slot]
-	it.Count--
-	c.Inventory(r).SetItem(slot, it)
+	d.takeOne()
 }
 
 // dispenseBoneMealFail is the data of BDS's failed click when bone meal grows nothing.

@@ -15,7 +15,7 @@ animals have been through it.
 | Items and inventory | ✅ done |
 | Blocks | ✅ done |
 | Farming and plants | ✅ done |
-| Containers and crafting | ✅ done, except dispensers firing potions |
+| Containers and crafting | ✅ done |
 | Redstone | ✅ done, except command block minecarts; small BDS quirks still being copied |
 | Commands | ✅ mostly done, 8 left |
 | Mobs | 🧪 every mob coded, being tested one by one |
@@ -172,7 +172,7 @@ names, is in the [full notes](#full-notes) at the bottom.
 - ✅ Barrels, stonecutters, brewing stands
 - ✅ Cartography tables
 - ✅ Dispensers putting armour on players, mobs and armour stands
-- ⬜ Dispensers firing potions
+- ✅ Dispensers firing splash and lingering potions, lighting fire, placing shulker boxes and boats, and every other item vanilla dispensers treat in their own way
 
 ## Redstone
 
@@ -256,7 +256,7 @@ The big pieces we know about. There are surely mechanics nobody has found yet.
 - 🟡 Load testing: 400 players in one region, heavy redstone, mass entities (harness and scenarios built, 9,000 cows in one region hold 20 TPS; bot players next)
 - 🟡 Movement anti-cheat and anti X-ray (on the `anti-cheat` branch, not stable; reach, aim, line of sight and break speed checks are on main)
 - ⬜ Months of testing on real servers before a stable release
-- ⬜ Dispensers firing potions, command block minecarts
+- ⬜ Command block minecarts
 
 [API_DESIGN.md](https://github.com/helix-bedrock/.github/blob/main/API_DESIGN.md) lists which
 topics are designed. **The API is not stable yet:** names and behaviour may still change between

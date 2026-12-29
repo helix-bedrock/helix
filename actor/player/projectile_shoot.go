@@ -231,8 +231,8 @@ func dispensedShotOf(item string) (dispensedShot, bool) {
 		return shot, true
 	}
 	switch id := throwable(item); id {
-	case "", nameEnderPearl, nameSplashPotion, nameLingeringPotion:
-		// Dispensed potions wait: this is not given the item's meta, the potion's ID.
+	case "", nameEnderPearl:
+		// An ender pearl is thrown out as any item: nobody would go with it.
 		return dispensedShot{}, false
 	default:
 		return dispensedShot{projectile: id, sound: packet.LevelEventSoundLaunch, lift: dispenseLift}, true
@@ -271,6 +271,7 @@ func (s *Host) dispenseProjectile(r *world.Region, pos cube.Pos, at, dir mgl32.V
 	if shot.projectile == entityname.ThrownTrident {
 		t.carryTrident(it)
 	}
+	t.potion = it.Meta
 	t.climate = eggClimate(it.Name)
 	if !t.launch(r) {
 		return false

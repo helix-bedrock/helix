@@ -81,6 +81,19 @@ func SnowParts(at Blocks, head cube.Pos) ([3]cube.Pos, bool) {
 	return [3]cube.Pos{head, body, feet}, at(body) == blockname.Snow && at(feet) == blockname.Snow
 }
 
+// Body reports the body of a snow, copper or iron golem under head, which a carved or lit pumpkin
+// there would complete.
+func Body(at Blocks, head cube.Pos) bool {
+	if _, ok := SnowParts(at, head); ok {
+		return true
+	}
+	if _, ok := CopperOf(at(head.Side(cube.FaceDown))); ok {
+		return true
+	}
+	_, ok := IronParts(at, head)
+	return ok
+}
+
 // Copper is the copper block a copper golem is built on.
 type Copper struct {
 	// stage is its oxidation stage, 0 fresh to 3 oxidized.

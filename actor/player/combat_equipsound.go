@@ -6,6 +6,7 @@ import (
 	"github.com/helix-bedrock/helix/world"
 
 	"github.com/helix-bedrock/helix-data/entityname"
+	"github.com/helix-bedrock/helix-data/itemname"
 )
 
 const (
@@ -15,7 +16,7 @@ const (
 
 // equipHeight is how far above the feet armour put in an armour slot sounds, as measured on
 // BDS 1.26.70: a helmet at the head, a chestplate and leggings at half the wearer's height,
-// boots at the feet.
+// boots at the feet, a shield (its slot is no armour slot) at half the height.
 func equipHeight(slot int, head, height float32) float32 {
 	switch slot {
 	case armorHead:
@@ -27,13 +28,13 @@ func equipHeight(slot int, head, height float32) float32 {
 }
 
 // equipHeard reports whether putting on now where was was makes a sound: something that is
-// worn, and not what was there already. Taking armour off is silent.
+// worn, a shield too, and not what was there already. Taking armour off is silent.
 func (s *Host) equipHeard(was, now ItemStack) bool {
 	if now.Empty() || was.Same(now) {
 		return false
 	}
 	t, ok := s.reg.Items.ByName(now.Name)
-	return ok && t.Wearable
+	return ok && (t.Wearable || now.Name == itemname.Shield)
 }
 
 // playEquipSound plays the sound of what the player now wears in an armour slot to every
@@ -52,10 +53,10 @@ func (p *Player) playEquipSound(slot int, was ItemStack) {
 }
 
 // playEquipSound plays the sound of what the mob now wears in an equipment slot, when it is
-// armour and not what was there. Runs: r's owner.
+// armour, or a shield in its other hand, and not what was there. Runs: r's owner.
 func (m *Mob) playEquipSound(r *world.Region, slot int, was ItemStack) {
 	armour := slot - mob.EquipHead
-	if armour < 0 || armour >= humanoidArmourSlots || r == nil || m.entity == nil {
+	if armour < 0 && slot != mob.EquipOffhand || armour >= humanoidArmourSlots || r == nil || m.entity == nil {
 		return
 	}
 	now := m.items.stacks[slot]

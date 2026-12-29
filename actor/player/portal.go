@@ -474,16 +474,6 @@ func teleportCause(cause int32) protocol.Optional[protocol.TeleportData] {
 	return protocol.Option(protocol.TeleportData{TeleportCause: cause})
 }
 
-// lightPortal is flint and steel's portal lighting (BDS tries it before setting fire):
-// true if the fire at pos made a
-// portal instead.
-func (p *Player) lightPortal(r *world.Region, pos cube.Pos) bool {
-	if p.s.portals == nil {
-		return false
-	}
-	return p.s.portals.Light(r, mcdb.Dimension(p.s.dimensionID(r.Dimension())), pos)
-}
-
 // useEnderEye puts an eye of ender into the end portal frame at pos, if it has none:
 // the frame fills (sound), the eye is used up outside creative, and a finished ring
 // opens the end portal (sound). It reports whether the eye went in.

@@ -20,10 +20,10 @@ const (
 	machineBucketPour = 1000
 	// ejectLow is how high above the bottom of the block an item thrown sideways starts.
 	ejectLow = 0.3
-	// shotDrop is how far below ejectReach from the centre a shot projectile starts, whichever
+	// dispenseDrop is how far below ejectReach from the centre the dispense point is, whichever
 	// way the dispenser faces: 0.3 above the bottom sideways, 1.0 above it facing up and 0.4
 	// below it facing down, as measured on BDS 1.26.70.
-	shotDrop = 0.2
+	dispenseDrop = 0.2
 	// ejectUp is the upward speed, in blocks per tick, of an item thrown sideways or
 	// down; BDS throws an item from a machine facing down upwards too.
 	ejectUp = 0.2
@@ -39,8 +39,7 @@ const (
 // Dispense fires the dispenser or dropper at pos, as BDS does: a random slot holding
 // something; a dropper's goes into a container in front of it if there is one, or stays when that
 // has no room, and otherwise the item flies out, with smoke and a click. Nothing to give clicks and
-// fails. Items with a behaviour of their own in a dispenser (arrows, buckets and so
-// on) are not built, so those fly out too. Runs: owner of the chunk.
+// fails. Items with a behaviour of their own in a dispenser are dispenseSpecial's. Runs: owner of the chunk.
 func (s *Host) Dispense(r *world.Region, pos cube.Pos, block uint32) {
 	c := s.chestAt(r, pos)
 	if c == nil || c.machine == nil {
@@ -54,14 +53,16 @@ func (s *Host) Dispense(r *world.Region, pos cube.Pos, block uint32) {
 		c.unpackLoot(nil) // BDS rolls a dispenser's loot as it fires, a dropper's not
 	}
 	slot := c.randomFullSlot(r)
-	center := blockCenter(pos)
+	fail := func() {
+		playSound(r, pos, soundEvent{name: packet.SoundEventBlockClickFail, pos: blockVec(pos), extra: int32(s.reg.Blocks.Hash(block))}, nil) //nolint:gosec // hashes are sent as int32
+	}
 	if slot < 0 {
-		playSound(r, pos, soundEvent{name: packet.SoundEventBlockClickFail, pos: center, extra: -1}, nil)
+		fail()
 		return
 	}
 	face, front := s.frontOf(block, pos)
 	if !s.dispenseAllowed(r, pos, c, slot, face) {
-		playSound(r, pos, soundEvent{name: packet.SoundEventBlockClickFail, pos: center, extra: -1}, nil)
+		fail()
 		return
 	}
 	c.transferRefused = false
@@ -71,7 +72,7 @@ func (s *Host) Dispense(r *world.Region, pos cube.Pos, block uint32) {
 				it.Count--
 				c.Inventory(r).SetItem(slot, it)
 			} else if c.transferRefused {
-				playSound(r, pos, soundEvent{name: packet.SoundEventBlockClickFail, pos: center, extra: -1}, nil)
+				fail()
 			}
 			return
 		}
@@ -80,25 +81,19 @@ func (s *Host) Dispense(r *world.Region, pos cube.Pos, block uint32) {
 		}
 	}
 	dir := faceVec(face)
-	d := dispense{r: r, c: c, slot: slot, pos: pos, front: front, face: face, dir: dir, at: center.Add(dir.Mul(ejectReach))}
+	d := dispense{r: r, c: c, slot: slot, pos: pos, front: front, face: face, dir: dir, at: dispensePoint(pos, dir)}
 	if !c.machine.dropper && s.dispenseSpecial(d) {
 		return
 	}
-	it := c.items[slot]
-	one := it
-	one.Count = 1
+	one := d.one()
 	d.takeOne()
-	if one.Name == nameTNT && !c.machine.dropper && s.rules().TNTExplodes {
-		s.dispenseTNT(r, front)
-	} else {
-		s.eject(r, one, pos, dir, d.at)
-	}
+	s.eject(r, one, pos, dir, d.at)
 	d.smoke()
-	d.click()
+	d.thrownClick()
 }
 
 // dispense is one firing of a dispenser or dropper c at pos: the slot it fires from,
-// the block in front, which way it faces and where items come out.
+// the block in front, which way it faces and the point it dispenses from (dispensePoint).
 type dispense struct {
 	r     *world.Region
 	c     *Chest
@@ -110,10 +105,11 @@ type dispense struct {
 	at    mgl32.Vec3
 }
 
-// shotStart is where a projectile the dispenser shoots starts: at, shotDrop lower.
-func (d dispense) shotStart() mgl32.Vec3 {
-	at := d.at
-	at[1] -= shotDrop
+// dispensePoint is where a dispenser at pos facing dir dispenses from: projectiles start there, and
+// its sounds and smoke come from there.
+func dispensePoint(pos cube.Pos, dir mgl32.Vec3) mgl32.Vec3 {
+	at := blockCenter(pos).Add(dir.Mul(ejectReach))
+	at[1] -= dispenseDrop
 	return at
 }
 
@@ -134,48 +130,57 @@ func (d dispense) swapOne(into ItemStack) {
 	}
 }
 
-// mouth is where BDS dispenses from: at, but ejectLow above the bottom of the block when the
-// dispenser faces a side.
-func (d dispense) mouth() mgl32.Vec3 {
-	at := d.at
-	if d.dir[1] == 0 {
-		at[1] = float32(d.pos[1]) + ejectLow
-	}
-	return at
-}
-
 // smoke shows the dispense smoke on the side fired from.
 func (d dispense) smoke() {
-	levelEvent(d.r, d.pos, d.mouth(), packet.LevelEventParticlesShoot, int32(d.dir[0])+3*int32(d.dir[2])+4)
+	levelEvent(d.r, d.pos, d.at, packet.LevelEventParticlesShoot, int32(d.dir[0])+3*int32(d.dir[2])+4)
 }
 
-// click plays the dispense click.
-func (d dispense) click() {
-	playSound(d.r, d.pos, soundEvent{name: packet.SoundEventBlockClick, pos: blockCenter(d.pos), extra: -1}, nil)
+// sound plays a sound with its data where the dispenser dispenses from.
+func (d dispense) sound(name string, extra int32) {
+	playSound(d.r, d.pos, soundEvent{name: name, pos: d.at, extra: extra}, nil)
+}
+
+// thrownClick plays the click of an item thrown out, which carries the block in front as BDS's does.
+func (d dispense) thrownClick() {
+	extra := int32(-1)
+	if b, ok := d.r.Block(d.front, 0); ok {
+		extra = int32(d.c.s.reg.Blocks.Hash(b)) //nolint:gosec // hashes are sent as int32
+	}
+	d.sound(packet.SoundEventBlockClick, extra)
 }
 
 // dispenseSpecial runs what a dispenser does with an item that has a behaviour of its
-// own: buckets, carts, bone meal, wither skulls, armour (block_dispense_armour.go), fireworks and projectiles. False if the item has none
+// own (block_dispense_use.go, block_dispense_mob.go, block_dispense_armour.go). False if the item has none
 // here, so it is thrown out.
 func (s *Host) dispenseSpecial(d dispense) bool {
-	r, c, it := d.r, d.c, d.c.items[d.slot]
-	click := false
+	r, it := d.r, d.c.items[d.slot]
 	switch {
-	case c.useBucket(r, d.front, d.slot, d.at, d.pos, d.dir):
+	case s.dispenseBucket(d):
 	case IsCartItem(it.Name) && s.dispenseCart(r, d.front, d.dir, it.Name):
 		d.takeOne()
-		click = true
+		d.sound(packet.SoundEventBlockClick, -1)
 	case it.Name == itemname.BoneMeal:
-		s.dispenseBoneMeal(r, c, d.slot, d.front, d.at)
+		s.dispenseBoneMeal(d)
 	case s.dispenseShears(d):
 	case s.bottleHive(d):
 	case s.dispenseBottle(d):
+	case s.dispenseTNT(d):
+	case s.dispenseFlint(d):
+	case s.dispenseShulker(d):
+	case s.dispenseBoat(d):
+	case s.dispenseSpawnEgg(d):
+	case s.dispenseWax(d):
+	case s.dispenseGlowstone(d):
+	case s.dispensePumpkin(d):
+	case s.dispenseBrush(d):
+	case s.dispenseSaddle(d):
+	case s.dispenseMountChest(d):
 	case s.dispenseWitherSkull(d):
 	case s.dispenseArmour(d):
 	case s.dispenseFirework(r, d.pos, d.face, d.at, it):
 		d.takeOne()
 	case shoots(it.Name):
-		if !s.dispenseProjectile(r, d.pos, d.shotStart(), d.dir, it) {
+		if !s.dispenseProjectile(r, d.pos, d.at, d.dir, it) {
 			// Refused (or no definition): it stays, and nothing more happens.
 			return true
 		}
@@ -184,9 +189,6 @@ func (s *Host) dispenseSpecial(d dispense) bool {
 		return false
 	}
 	d.smoke()
-	if click {
-		d.click()
-	}
 	return true
 }
 
@@ -250,40 +252,36 @@ func (s *Host) eject(r *world.Region, stack ItemStack, pos cube.Pos, dir, at mgl
 	s.spawnItemFor(r, stack, at, vel, chestPickupDelay, 0)
 }
 
-// useBucket is BDS's bucket in a dispenser: a filled one pours at front and an empty one
-// takes the source there. The other bucket then goes in the dispenser, or out as an item
-// if it is full. False if it did neither, and the bucket is thrown out like any item.
-func (c *Chest) useBucket(r *world.Region, front cube.Pos, slot int, at mgl32.Vec3, pos cube.Pos, dir mgl32.Vec3) bool {
-	s := c.s
-	it := c.items[slot]
-	var next string
-	extra := int32(machineBucketPour)
-	switch it.Name {
-	case itemname.Bucket:
-		fill, ok := s.takeLiquid(r, front)
+// dispenseBucket is BDS's bucket in a dispenser: a filled one pours what it holds in front, a mob
+// with it, and an empty one takes the source there. The other bucket then goes in the dispenser, or
+// out as an item if it is full. False if it did neither, and the bucket is thrown out like any item.
+func (s *Host) dispenseBucket(d dispense) bool {
+	it := d.c.items[d.slot]
+	next, extra := itemname.Bucket, int32(machineBucketPour)
+	if it.Name == itemname.Bucket {
+		fill, ok := s.takeLiquid(d.r, d.front)
 		if !ok {
 			return false
 		}
 		next, extra = fill.item, -1
-	case itemname.PowderSnowBucket:
-		if !s.machinePowderSnow(r, front) {
-			return false
-		}
-		next = itemname.Bucket
-	default:
-		liq, ok := bucketLiquids[it.Name]
-		if !ok || !s.machinePour(r, front, liq) {
-			return false
-		}
-		next = itemname.Bucket
+	} else if !s.pourInFront(d.r, d.front, it) {
+		return false
 	}
-	playSound(r, pos, soundEvent{name: packet.SoundEventBlockClick, pos: at, extra: extra}, nil)
-	it.Count--
-	c.Inventory(r).SetItem(slot, it)
-	if rest := c.Inventory(r).AddItem(ItemStack{Name: next, Count: 1, NetID: s.stackIDs.Add(1)}); !rest.Empty() {
-		s.eject(r, rest, pos, dir, at)
-	}
+	d.sound(packet.SoundEventBlockClick, extra)
+	d.swapOne(ItemStack{Name: next, Count: 1})
 	return true
+}
+
+// pourInFront empties a full bucket of any kind at front, false if it is none or may not go there.
+func (s *Host) pourInFront(r *world.Region, front cube.Pos, bucket ItemStack) bool {
+	if bucket.Name == itemname.PowderSnowBucket {
+		return s.machinePowderSnow(r, front)
+	}
+	if b, ok := mobBucketItem(bucket.Name); ok {
+		return s.pourMob(r, front, b, bucket)
+	}
+	liq, ok := bucketLiquids[bucket.Name]
+	return ok && s.machinePour(r, front, liq)
 }
 
 // machinePour is BDS's pouring with nobody holding the bucket: the liquid goes in at pos,
@@ -428,7 +426,8 @@ func (s *Host) dispenseWitherSkull(d dispense) bool {
 	}
 	d.takeOne()
 	s.buildWither(r, d.front)
-	playSound(r, d.front, soundEvent{name: packet.SoundEventBlockClick, pos: blockCenter(d.front), extra: -1}, nil)
+	playSound(r, d.front, soundEvent{name: packet.SoundEventPlace, pos: blockCenter(d.front), extra: int32(s.reg.Blocks.Hash(skull))}, nil) //nolint:gosec // hashes are sent as int32
+	d.sound(packet.SoundEventBlockClick, -1)
 	s.postBlockGameEvent(r, gameevent.BlockPlace, d.front, nil, skull, true)
 	return true
 }

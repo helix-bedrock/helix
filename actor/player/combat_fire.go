@@ -25,7 +25,7 @@ func (p *Player) lightFire(r *world.Region, clicked cube.Pos, face int32) bool {
 			return false
 		}
 		playSound(r, pos, soundEvent{name: packet.SoundEventIgnite, pos: blockCenter(pos), extra: -1}, nil)
-		if !p.lightPortal(r, pos) {
+		if !p.s.lightPortal(r, pos) {
 			p.setFire(r, pos)
 		}
 	}
@@ -38,11 +38,7 @@ func (p *Player) lightFire(r *world.Region, clicked cube.Pos, face int32) bool {
 // setFire puts the player's fire in the air at pos, false if a listener stopped it.
 func (p *Player) setFire(r *world.Region, pos cube.Pos) bool {
 	fire, ok := p.s.reg.Blocks.Block(blockname.Fire)
-	if !ok || !p.mayPlaceFire(pos, fire) || !r.SetBlock(pos, 0, fire) {
-		return false
-	}
-	r.UpdateNeighbours(pos)
-	return true
+	return ok && p.mayPlaceFire(pos, fire) && p.s.placeFire(r, pos, fire)
 }
 
 // fireChargeSoundData is the data BDS sends with the fire charge's sound.
@@ -96,7 +92,7 @@ func (p *Player) fireChargeLights(r *world.Region, clicked cube.Pos, target uint
 	if !p.s.igniteAllowed(r, pos, IgniteFireCharge, pos, p) {
 		return false
 	}
-	return p.lightPortal(r, pos) || f.MayPlace(r, pos) && p.setFire(r, pos)
+	return p.s.lightPortal(r, pos) || f.MayPlace(r, pos) && p.setFire(r, pos)
 }
 
 // mayPlaceFire runs BlockPlaceEvent for fire set by the player; false if a listener stopped

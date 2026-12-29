@@ -372,22 +372,30 @@ func (s *Host) PrimeBlock(r *world.Region, pos cube.Pos, owner *Player) bool {
 	return true
 }
 
-// lightTNT is BDS's TNT block lighting: the entity, and the fuse sound where it is.
+// lightTNT is BDS's TNT block lighting: the entity, and the fuse sound at the bottom of
+// the block.
 func (s *Host) lightTNT(r *world.Region, pos cube.Pos, block uint32, owner *Player) {
 	t := s.SpawnTNT(r, tntFeet(pos), s.redstone.Get().TNT.Fuse, owner)
 	t.litFrom(pos, block)
-	levelEvent(r, pos, t.entity.Position(), packet.LevelEventSoundFuse, 0)
+	levelEvent(r, pos, tntFeet(pos), packet.LevelEventSoundFuse, 0)
 }
 
 // PowerTNT is redstone reaching a TNT block. Runs: owner of the region.
 func (s *Host) PowerTNT(r *world.Region, pos cube.Pos) { s.PrimeBlock(r, pos, nil) }
 
-// dispenseTNT lights TNT dispensed into the block front.
-func (s *Host) dispenseTNT(r *world.Region, front cube.Pos) {
-	feet := tntFeet(front)
+// dispenseTNT is TNT in a dispenser: lit in front, unless the tntexplodes game rule is off. False
+// then, and for any other item.
+func (s *Host) dispenseTNT(d dispense) bool {
+	if d.c.items[d.slot].Name != nameTNT || !s.rules().TNTExplodes {
+		return false
+	}
+	feet := tntFeet(d.front)
 	feet[1] += tntDispenseUp
-	t := s.SpawnTNT(r, feet, s.redstone.Get().TNT.Fuse, nil)
-	levelEvent(r, front, t.entity.Position(), packet.LevelEventSoundFuse, 0)
+	s.SpawnTNT(d.r, feet, s.redstone.Get().TNT.Fuse, nil)
+	levelEvent(d.r, d.pos, d.at, packet.LevelEventSoundFuse, 0)
+	d.sound(packet.SoundEventBlockClick, -1)
+	d.takeOne()
+	return true
 }
 
 // brokenTNT lights TNT carrying the explode bit as a player breaks it.

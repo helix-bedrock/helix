@@ -137,7 +137,7 @@ func (s *Host) dispenseShears(d dispense) bool {
 	if changed, _ := s.game.wearStack(&it, 1, rolls{d.r.Rand()}); changed {
 		d.c.Inventory(d.r).SetItem(d.slot, it)
 	}
-	playSound(d.r, d.front, soundEvent{name: sound, pos: d.mouth(), extra: -1}, nil)
+	playSound(d.r, d.front, soundEvent{name: sound, pos: d.at, extra: -1}, nil)
 	playSound(d.r, d.front, soundEvent{name: packet.SoundEventBlockClick, pos: blockCenter(d.front), extra: -1}, nil)
 	s.postBlockGameEvent(d.r, gameevent.Shear, d.front, nil, 0, false)
 	return true
