@@ -69,10 +69,11 @@ func (p *Player) thrownItem(s ItemStack, randomly bool) *ItemActor {
 	return i
 }
 
-// throw puts a thrown item in the world where the player drops items.
+// throw puts a thrown item in the world where the player drops items: BDS starts its bottom
+// dropHeightBelowEyes below the eyes, and an item's position is ItemHalfSize above its bottom.
 func (p *Player) throw(r *world.Region, i *ItemActor) {
 	pos, rot := p.entity.Position(), p.entity.Rotation()
-	pos[1] -= dropHeightBelowEyes
+	pos[1] += ItemHalfSize - dropHeightBelowEyes
 	r.Add(i.enter(r, pos, rot))
 	p.entity.ItemsMoved()
 }
