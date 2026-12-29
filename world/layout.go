@@ -274,6 +274,10 @@ func (d *Dimension) absorb(dst, src *Region) {
 	for s, n := range src.sectionHolds {
 		dst.sectionHolds[s] += n
 	}
+	// Work run between two ticks (Held.Settle) leaves what it has to send to the next one.
+	dst.encodes = append(dst.encodes, src.encodes...)
+	dst.chunkPackets = append(dst.chunkPackets, src.chunkPackets...)
+	dst.outbox = append(dst.outbox, src.outbox...)
 	maps.Copy(dst.loading, src.loading)
 	for pos, fns := range src.awaiting {
 		dst.awaiting[pos] = append(dst.awaiting[pos], fns...)

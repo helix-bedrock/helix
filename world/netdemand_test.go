@@ -393,3 +393,53 @@ func TestChunkGoesWhenAllAsked(t *testing.T) {
 		v.Close()
 	}
 }
+
+// TestAbsorbKeepsWhatWaits has a command hold the world while a chunk is asked for: the work it
+// runs between two ticks leaves the chunk to be encoded, and packets to be sent, to its region's next
+// tick. A region that takes that one in before then must do it, or whoever needs the chunk waits for good.
+func TestAbsorbKeepsWhatWaits(t *testing.T) {
+	d, db := openDim(t, vanillaRegistry(t), t.TempDir())
+	defer func() { _ = db.Close() }()
+	defer func() { _ = d.Close() }()
+	pos, far := mcdb.ChunkPos{3, 4}, mcdb.ChunkPos{1000, 4}
+	for _, at := range []mcdb.ChunkPos{pos, far} {
+		defer d.KeepLoaded(Chunks(at), false).Release()
+		runAt(t, d, at, func(*Region) {})
+	}
+	sent := make(chan struct{}, 1)
+	v := d.AddViewer(func(pk packet.Packet) {
+		if pk, ok := pk.(*packet.LevelChunk); ok && pk.Position == (protocol.ChunkPos{pos[0], pos[1]}) {
+			sent <- struct{}{}
+		}
+	}, func() {})
+	defer v.Close()
+	h, ok := d.Hold()
+	if !ok {
+		t.Fatal("the dimension is closing")
+	}
+	src, found := h.RegionAt(pos)
+	dst, foundFar := h.RegionAt(far)
+	if !found || !foundFar || src == dst {
+		t.Fatal("the two chunks are not in two regions")
+	}
+	v.known[pos], v.waiting[pos] = true, true
+	d.want(pos, v)
+	h.Settle()
+	src.chunkPackets = append(src.chunkPackets, chunkPacket{chunk: pos})
+	src.outbox = append(src.outbox, outItem{})
+	d.mu.Lock()
+	d.absorbAll(dst, []*Region{src})
+	d.mu.Unlock()
+	if len(dst.chunkPackets) != 1 || len(dst.outbox) != 1 {
+		t.Errorf("%d chunk packets and %d entity packets came along, want 1 of each", len(dst.chunkPackets), len(dst.outbox))
+	}
+	clear(dst.chunkPackets)
+	clear(dst.outbox)
+	dst.chunkPackets, dst.outbox = dst.chunkPackets[:0], dst.outbox[:0]
+	h.Release()
+	select {
+	case <-sent:
+	case <-time.After(testwait.Limit):
+		t.Fatal("the player never got the chunk")
+	}
+}
