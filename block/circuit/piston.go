@@ -467,7 +467,7 @@ func (e *pistonEntity) change(r *world.Region, pos cube.Pos, block uint32, dir p
 	switch e.newState {
 	case pistonExpanding:
 		e.state, e.movable = pistonExpanding, false
-		if !e.collect(r, pos, front, dir, dir) || !e.ask(r, pos, Extend, dir) {
+		if !e.collect(r, pos, front, dir, dir) || e.overwrites(r, pos, front, true) || !e.ask(r, pos, Extend, dir) {
 			e.state, e.movable = pistonRetracted, true
 			e.attached, e.breaks = e.attached[:0], e.breaks[:0]
 			return false
@@ -501,7 +501,7 @@ func (e *pistonEntity) change(r *world.Region, pos cube.Pos, block uint32, dir p
 		if !pull {
 			e.attached, e.breaks = e.attached[:0], e.breaks[:0]
 		}
-		if !e.ask(r, pos, Retract, dir) {
+		if e.overwrites(r, pos, front, false) || !e.ask(r, pos, Retract, dir) {
 			e.stayOut()
 			return false
 		}
@@ -639,38 +639,9 @@ func (e *pistonEntity) spawnMoving(r *world.Region, pos cube.Pos, expanding bool
 			t.fall(r, at, b)
 		}
 	}
-	sortAlong(e.attached, pos, e.moveFrom(r, pos, expanding))
-	home := pos
-	for _, at := range e.attached {
-		move := e.moveFrom(r, home, expanding)
-		e.moveOne(r, home, at, move, expanding)
-		if at == home {
-			home = at.Side(pistonFaces[move])
-		}
+	for s := range e.moves(r, pos, expanding) {
+		e.moveOne(r, s.home, s.at, s.move, expanding)
 	}
-}
-
-// moveFrom is the way the piston standing at home moves blocks: the way its block there
-// points when expanding, the other way when drawing in.
-func (e *pistonEntity) moveFrom(r *world.Region, home cube.Pos, expanding bool) pistonFacing {
-	b, _ := r.Block(home, 0)
-	f := e.t.facingOf(b)
-	if expanding {
-		return f
-	}
-	return f.opposite()
-}
-
-// sortAlong puts the blocks farthest along move first (BDS's sort), which is
-// also the order BDS sets them down in.
-func sortAlong(l []cube.Pos, pos cube.Pos, move pistonFacing) {
-	step := pos.Side(pistonFaces[move])
-	dx, dy, dz := step[0]-pos[0], step[1]-pos[1], step[2]-pos[2]
-	slices.SortStableFunc(l, func(a, b cube.Pos) int {
-		da := (a[0]-pos[0])*dx + (a[1]-pos[1])*dy + (a[2]-pos[2])*dz
-		db := (b[0]-pos[0])*dx + (b[1]-pos[1])*dy + (b[2]-pos[2])*dz
-		return db - da
-	})
 }
 
 // moveOne turns the block at at into a moving block one on along move. A piston's arm

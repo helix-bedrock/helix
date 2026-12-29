@@ -114,6 +114,11 @@ type PistonConfig struct {
 	PushLimit int
 	// Step is how far the arm goes per tick, above 0 up to 1.
 	Step float32
+	// OverwriteOperatorBlocks lets a piston clear or write over a block only an operator may
+	// break (command, structure and world builder blocks), as BDS does where a piston
+	// placed already out clears its arm's cell. Off, Helix's default, such a move does not
+	// start, as if the block were in the way.
+	OverwriteOperatorBlocks bool
 }
 
 // TripwireConfig is how tripwire behaves.

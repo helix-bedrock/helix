@@ -36,6 +36,9 @@ const (
 	WorldBuilder Family = 1 << 21
 	// Operator is the three command blocks and the structure block.
 	Operator Family = 1 << 29
+	// OperatorOnly is every block a creative player who is no operator may not break: the
+	// operator blocks and the world builder's.
+	OperatorOnly = Operator | WorldBuilder
 )
 
 // Of reports whether the block state block is of the family, or of one of them if f joins
