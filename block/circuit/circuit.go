@@ -499,7 +499,7 @@ func (t *Ticker) NeighbourChanged(r *world.Region, pos, from cube.Pos, block uin
 				r.ScheduleTick(pos, block, 1, 0)
 			}
 		case kindPiston:
-			t.armNeighbour(r, pos, block)
+			t.armNeighbour(r, pos, from, block)
 		case kindPoweredRail, kindPlainRail, kindDetectorRail:
 			if !t.railSurvives(r, pos, block) {
 				r.ScheduleTick(pos, block, 1, 0)
@@ -529,7 +529,7 @@ func (t *Ticker) NeighbourChanged(r *world.Region, pos, from cube.Pos, block uin
 			t.hopperChanged(r, pos)
 		default:
 			if t.IsArm(block) {
-				t.armNeighbour(r, pos, block)
+				t.armNeighbour(r, pos, from, block)
 			}
 		}
 	}

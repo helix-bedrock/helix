@@ -50,64 +50,93 @@ func TestPistonArmTellsItsNeighbours(t *testing.T) {
 	w.waitAfter(t, func(r *world.Region) { place(r, power, w.reg.Blocks.Air()) }, pulsed)
 }
 
-// TestPistonWithoutItsArmGoes checks a piston that is out but has no arm in front goes a tick
-// later, without drops, and leaves what is in front, as on a real BDS 1.26.70: one whose arm is
-// replaced by obsidian or air, and one put down with its saved data (as a picked one) facing
-// into obsidian.
+// TestPistonWithoutItsArmGoes checks a piston that is out and whose arm is replaced by obsidian
+// or air goes a tick later, without drops, and leaves what is in front, as on a real BDS 1.26.70.
 func TestPistonWithoutItsArmGoes(t *testing.T) {
 	t.Parallel()
 	for _, kind := range []string{"minecraft:piston", "minecraft:sticky_piston"} {
 		for _, front := range []string{"minecraft:obsidian", "minecraft:air"} {
-			for _, loaded := range []bool{false, true} {
-				t.Run(fmt.Sprint(kind, front, loaded), func(t *testing.T) {
-					t.Parallel()
-					pistonWithoutArm(t, kind, front, loaded)
+			t.Run(fmt.Sprint(kind, front), func(t *testing.T) {
+				t.Parallel()
+				w := openWorld(t)
+				at := cube.Pos{1, surfaceY, 8}
+				extendedPiston(t, w, kind, at, at)
+				w.run(func(r *world.Region) { place(r, at.Side(cube.FaceNorth), w.state(t, front, nil)) })
+				w.wait(t, func(r *world.Region) bool { return w.name(r, at) == "minecraft:air" })
+				w.run(func(r *world.Region) {
+					if n := w.name(r, at.Side(cube.FaceNorth)); n != front {
+						t.Errorf("in front: %s, want %s", n, front)
+					}
 				})
-			}
+				noDrops(t, w)
+			})
 		}
 	}
 }
 
-// pistonWithoutArm is one case of TestPistonWithoutItsArmGoes: front is what takes the arm's
-// place, loaded if a copy is put down from the piston's saved data instead.
-func pistonWithoutArm(t *testing.T, kind, front string, loaded bool) {
-	w := openWorld(t)
+// TestPlacedOutPistonDrawsBack checks a piston put down out from its saved data (as a picked
+// one) with no power and a block where its arm would be stands, draws back on its own and
+// empties that block without drops, as on a real BDS 1.26.70: nothing in front survives it.
+func TestPlacedOutPistonDrawsBack(t *testing.T) {
+	t.Parallel()
+	for _, kind := range []string{"minecraft:piston", "minecraft:sticky_piston"} {
+		for _, front := range []string{"minecraft:obsidian", "minecraft:air", "minecraft:slime"} {
+			t.Run(fmt.Sprint(kind, front), func(t *testing.T) {
+				t.Parallel()
+				w := openWorld(t)
+				copied := cube.Pos{5, surfaceY, 8}
+				saved := extendedPiston(t, w, kind, cube.Pos{1, surfaceY, 8}, copied)
+				w.run(func(r *world.Region) {
+					place(r, copied.Side(cube.FaceNorth), w.state(t, front, nil))
+					place(r, copied, w.state(t, kind, map[string]any{"facing_direction": int32(3)}))
+					be, ok := r.Dimension().BlockEntityMaker().Load(copied, saved)
+					if !ok || !r.SetBlockEntity(copied, be) {
+						t.Error("the piston's data did not load")
+					}
+				})
+				w.wait(t, func(r *world.Region) bool {
+					be, ok := r.BlockEntity(copied)
+					return ok && be.SaveData(copied)["State"] == pistonIn
+				})
+				w.run(func(r *world.Region) {
+					if n := w.name(r, copied); n != kind {
+						t.Errorf("piston: %s, want %s", n, kind)
+					}
+					if n := w.name(r, copied.Side(cube.FaceNorth)); n != "minecraft:air" {
+						t.Errorf("in front: %s, want air", n)
+					}
+				})
+				noDrops(t, w)
+			})
+		}
+	}
+}
+
+// A piston's saved State when in, and when out all the way.
+const pistonIn, pistonOut = uint8(0), uint8(2)
+
+// extendedPiston puts a piston of kind facing north at at, powers it from behind until it is
+// out all the way and returns its saved data as if it were at copied.
+func extendedPiston(t *testing.T, w *testWorld, kind string, at, copied cube.Pos) map[string]any {
+	t.Helper()
 	piston := w.state(t, kind, map[string]any{"facing_direction": int32(3)})
-	inFront := w.state(t, front, nil)
 	block := w.state(t, "minecraft:redstone_block", nil)
-	at, power := cube.Pos{1, surfaceY, 8}, cube.Pos{1, surfaceY, 9}
-	copied := cube.Pos{5, surfaceY, 8}
 	w.run(func(r *world.Region) { place(r, at, piston) })
 	var saved map[string]any
-	const extended = uint8(2) // a piston's saved State when out all the way
-	w.waitAfter(t, func(r *world.Region) { place(r, power, block) }, func(r *world.Region) bool {
+	w.waitAfter(t, func(r *world.Region) { place(r, at.Side(cube.FaceSouth), block) }, func(r *world.Region) bool {
 		be, ok := r.BlockEntity(at)
 		if !ok {
 			return false
 		}
 		saved = be.SaveData(copied)
-		return saved["State"] == extended && saved["NewState"] == extended
+		return saved["State"] == pistonOut && saved["NewState"] == pistonOut
 	})
-	watch := at
-	if loaded {
-		watch = copied
-		w.run(func(r *world.Region) {
-			place(r, copied.Side(cube.FaceNorth), inFront)
-			place(r, copied, piston)
-			be, ok := r.Dimension().BlockEntityMaker().Load(copied, saved)
-			if !ok || !r.SetBlockEntity(copied, be) {
-				t.Error("the piston's data did not load")
-			}
-		})
-	} else {
-		w.run(func(r *world.Region) { place(r, at.Side(cube.FaceNorth), inFront) })
-	}
-	w.wait(t, func(r *world.Region) bool { return w.name(r, watch) == "minecraft:air" })
-	w.run(func(r *world.Region) {
-		if n := w.name(r, watch.Side(cube.FaceNorth)); n != front {
-			t.Errorf("in front: %s, want %s", n, front)
-		}
-	})
+	return saved
+}
+
+// noDrops fails t if a block of w broke with drops.
+func noDrops(t *testing.T, w *testWorld) {
+	t.Helper()
 	select {
 	case pos := <-w.fell:
 		t.Errorf("broke with drops at %v", pos)

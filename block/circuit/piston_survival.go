@@ -34,13 +34,17 @@ func (t *Ticker) ArmAlone(r *world.Region, pos cube.Pos, block uint32) bool {
 }
 
 // armNeighbour removes an arm whose piston is gone, and asks a piston that can no longer
-// stand to go a tick later (holds), as BDS.
-func (t *Ticker) armNeighbour(r *world.Region, pos cube.Pos, block uint32) {
+// stand to go a tick later (holds), as BDS: a piston looks only when the block in its front,
+// from, changed. So one put down out with no arm in front stands and draws back on its own.
+func (t *Ticker) armNeighbour(r *world.Region, pos, from cube.Pos, block uint32) {
 	if t.IsArm(block) {
 		behind := pos.Side(pistonFaces[t.facingOf(block)].Opposite())
 		if b, ok := r.Block(behind, 0); ok && t.kind(b) != kindPiston && r.SetBlock(pos, 0, t.blocks.Air()) {
 			r.UpdateNeighbours(pos)
 		}
+		return
+	}
+	if from != pos.Side(pistonFaces[t.facingOf(block)]) {
 		return
 	}
 	if e, ok := t.pistonAt(r, pos); ok && !e.holds(r, pos, block) {

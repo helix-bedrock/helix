@@ -189,11 +189,6 @@ func (e *pistonEntity) TickBlockEntity(r *world.Region, pos cube.Pos) {
 	if !ok || t.kind(block) != kindPiston {
 		return
 	}
-	// One that can no longer stand does not move: it waits for its removal.
-	if !e.holds(r, pos, block) {
-		r.ScheduleTick(pos, block, 1, 0)
-		return
-	}
 	dir := t.facingOf(block)
 	e.last = e.progress
 	sys := t.circuitOf(r).sys
@@ -504,7 +499,7 @@ func (e *pistonEntity) change(r *world.Region, pos cube.Pos, block uint32, dir p
 		}
 		r.UpdateNeighbours(pos)
 		// As BDS, the arm's place is emptied whatever stands there, without drops, and a liquid
-		// in the cell stays. A piston whose arm was replaced while out is already gone (holds).
+		// in the cell stays. A piston whose arm was replaced while out goes a tick after that (holds).
 		if r.SetBlock(front, 0, t.blocks.Air()) {
 			r.UpdateNeighbours(front)
 		}
