@@ -51,9 +51,24 @@ func (m *Mob) Equipment(slot int) behavior.Item {
 // engine's tick of the mob.
 func (m *Mob) SetEquipment(slot int, it behavior.Item) {
 	if slot >= 0 && slot < EquipSlots {
-		m.equip[slot] = it
-		if slot == EquipMainhand && it.Name != itemname.Crossbow {
-			m.charged = false
+		m.putEquip(slot, it)
+	}
+}
+
+// putEquip is every change of what the mob holds or wears: it puts the item in the slot and fires
+// the mob's minecraft:on_equipment_changed events when it is another one.
+func (m *Mob) putEquip(slot int, it behavior.Item) {
+	had := m.equip[slot]
+	m.equip[slot] = it
+	if slot == EquipMainhand && it.Name != itemname.Crossbow {
+		m.charged = false
+	}
+	if m.states == nil || m.states.EquipmentChanged == nil || m.stateEnv.Self == nil || had.Name == it.Name || had.Empty() && it.Empty() {
+		return
+	}
+	for name, s := range equipSlotNames {
+		if s == slot {
+			m.states.EquipmentChanged.Changed(&m.stateEnv, name, !it.Empty())
 		}
 	}
 }

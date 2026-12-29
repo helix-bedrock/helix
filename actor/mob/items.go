@@ -137,10 +137,7 @@ func (m *Mob) setEquip(slot int, it behavior.Item) {
 	if it.Empty() {
 		it = behavior.Item{}
 	}
-	m.equip[slot] = it
-	if slot == EquipMainhand && it.Name != itemname.Crossbow {
-		m.charged = false
-	}
+	m.putEquip(slot, it)
 	m.do(op{kind: opSetSlot, n: int32(slot), item: it})
 }
 
