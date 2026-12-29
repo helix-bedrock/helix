@@ -1,177 +1,253 @@
 # What Helix does
 
-Status as of 2026-12-13. Helix follows **Minecraft 1.26.70** (protocol 2259). Helix was **restarted
-from scratch with its own architecture.** Everything is written from BDS 1.26.60's and 1.26.70's code, so it should behave as vanilla does; the marks say how far each
-part has been checked.
+Status as of 2026-12-29. Helix follows **Minecraft 1.26.70** (protocol 2259).
+
+Helix is **in early development and not ready for real servers yet**. Nearly every vanilla part is
+built; the work now is making each one match the official server (BDS) exactly. The same scenes
+run on BDS and on Helix, and what differs gets fixed. The **main focus is every mob, one-to-one**.
+Villagers, the Wither, the Nether mobs, illagers, golems, bees, the warden and most hostile mobs and
+animals have been through it.
 
 | Mark | Means |
 |---|---|
-| ✅ | Works, and checked in game or against BDS (the basics at least; not every case) |
-| 🧪 | Built from BDS's code, not tested in game yet |
+| ✅ | Works in game |
+| 🧪 | Built; still being compared with BDS or waiting for a test in game |
 | 🟡 | Partly built: some of it is missing |
 | ⬜ | Not built yet |
 
-The full notes for each part (API names, what is assumed, what differs from BDS) are at the
-[bottom of this page](#full-notes).
+The same list, kept up to date with every mob and command one by one, is at
+[helixbedrock.com/progress](https://helixbedrock.com/progress/). How each part works, with API
+names, is in the [full notes](#full-notes) at the bottom.
 
 ## Server and world
 
-- ✅ Joining: NetherNet, Xbox Live login, encryption, resource packs
-- 🧪 Signing in to Microsoft's signaling service (only run against a fake service)
-- ⬜ RakNet on by default (it is off)
-- ✅ Opening and saving BDS worlds, in BDS's own format
-- ✅ Flat and void worlds
-- ✅ Vanilla terrain generation in the overworld (the worldgen library) and world types picked in `server.properties`
-- ✅ Loading, sending and saving chunks; keeping chunks loaded without a player
-- ✅ Regions ticking on many cores, merging and splitting as players move
-- ✅ Registry: blocks, items, biomes, entities, creative items and recipes, byte for byte BDS's
-- 🟡 Block ticks: random and scheduled ticks run; many blocks' tick behaviour is added, not all
-- 🧪 World time and the day cycle (`/time` with `-testcmds`)
-- 🧪 Random tick speed while running (`/tickspeed` with `-testcmds`, `Server.SetRandomTickSpeed`)
-- 🧪 Sky light and block light, kept per block as BDS keeps them (torches, lanterns, lava and every block that gives off light)
-- ⬜ Weather
-- 🧪 The void (damage below the world, items removed)
+- ✅ Joining over NetherNet with Xbox Live login, encryption and resource packs
+- ✅ Vanilla terrain generation, flat and void worlds
+- ✅ The Nether and the End
+- 🧪 Structure chests and mineshaft carts filled from their loot tables, explorer maps too
+- 🧪 New worlds spawning players on land, as BDS picks the place
+- ✅ Chunks loaded, sent and saved
+- ✅ Regions ticking in parallel, merging and splitting
+- ✅ Blocks, items, biomes, entities, recipes from Mojang's data
+- ✅ Sky light and block light
+- ✅ Day and night cycle
+- ✅ Weather: rain, thunder, lightning, snow and ice forming
+- ✅ Lag machine worlds: thousands of chests and shulker boxes kept on disk until used
+- 🧪 Helix's own world format: BDS worlds converted on start and exported back
+- 🧪 Chunks loaded by priority, terrain first, loads nobody waits for skipped
+- 🟡 Random and scheduled block ticks (most blocks tick; a few still to add)
+- 🟡 RakNet connections (built, off by default)
+- 🧪 Structure blocks and /structure: saving and loading structures
+- 🧪 Trial chambers: trial spawners, vaults, ominous trials and their rewards
+- 🧪 Achievements
+- ✅ A memory watchdog that warns when the server keeps growing
 
 ## Players
 
 - ✅ Spawning, seeing each other, the player list
-- ✅ Abilities, game modes, permission levels, attributes
-- 🧪 Sneaking, sprinting, swimming, gliding, crawling
-- ✅ Fall damage, hunger and exhaustion
-- ✅ Health, natural regeneration, starving
-- ✅ Hitting other players: damage, critical hits, knockback, armour
-- 🧪 Damage pipeline: every hurt is made of parts plugins can turn off or scale, one `OnHit` event, per-player enchantments
-- ✅ Totems
-- 🧪 Shields, putting armour on by using it
-- 🧪 Death, death messages, respawning
-- 🟡 Respawning at beds and respawn anchors, experience drops on death
-- 🧪 Riding (minecarts and boats so far)
-- ⬜ Server-side movement checks (left to the optional anti-cheat module)
+- ✅ Game modes, abilities, permission levels
+- ✅ Sneaking, sprinting, swimming, crawling
+- ✅ Health, regeneration, hunger and starving
+- ✅ Fall damage, fire and lava, the void
+- ✅ Combat: damage, critical hits, knockback, armour
+- ✅ Shields and totems of undying
+- ✅ Death, death messages and respawning
+- ✅ Respawning at beds
+- ✅ Elytra gliding
+- ✅ Riding minecarts and boats
+- ✅ Moving through nether and end portals
+- 🧪 Status effects, on players and mobs
+- 🧪 Drowning and air bubbles
+- 🧪 Riding mobs: horses, pigs and striders, saddles and steering
+- 🧪 Respawn anchors
+- 🧪 Respawning around the world spawn on a safe block, as BDS searches
+- 🧪 Adventure mode: can place on and can destroy lists
+- 🧪 Spears: jabs, charges and knocking riders off
+- 🧪 Slime, honey and magma blocks acting on players and mobs
+- 🧪 Chorus fruit teleporting and food cooldowns
+- 🧪 Pick block with data (Ctrl + pick block)
+- 🧪 Freezing in powder snow, Frost Walker
 
 ## Items and inventory
 
-- ✅ Inventory, held by the server: every change the client asks for is checked
-- ✅ Creative inventory
-- 🧪 Pick block
-- 🧪 Dropping and picking up items, items floating and joining up
-- 🧪 Eating food
-- 🧪 Tools wearing out and breaking
-- 🧪 Buckets (water and lava)
-- 🧪 Lodestone compasses: linking, tracking records saved as BDS 1.26.70, compasses spin once the lodestone breaks, and keep pointing at the old cell when a piston moves it (as BDS)
-- 🧪 Trial spawners as BDS 1.26.70: detection, waves per player, Trial Omen and ominous runs, ominous item spawners, rewards per player, cooldown; trial chamber spawners get their mob configs
-- 🧪 Vaults as BDS: player detection, key use with per-player rewards, unlocking and item ejection, shown item; trial chamber vaults get their key and loot table
-- 🧪 Sculk catalysts as BDS 1.26.70: a mob's death within 10 blocks becomes charge (its experience as a player kill, no orbs dropped), a player's death too with keepInventory off, bloom, charge cursors spreading veins, sculk, sensors and shriekers that cannot summon; cursor events as BDS's compound tags; saved cursors with BDS's keys. Not checked against BDS: whether players carry the mob category the trigger asks for, and which growths the density check counts
-- 🧪 Experience orbs and levels
+- ✅ Inventory, creative inventory, pick block
+- ✅ Dropping and picking up items, items joining up
+- ✅ Eating food
+- ✅ Tools wearing out and breaking
+- ✅ Water and lava buckets
+- ✅ Experience orbs and levels
 - ✅ Bows and arrows
-- 🟡 Snowballs, eggs, ender pearls: built, but not working in game yet
-- 🧪 Nether and End, nether and end portals, moving between dimensions
-- ⬜ Potions, milk, crossbows, tridents, mace, fishing
+- ✅ Fishing rods: casting, catching, reeling in mobs and players
+- ✅ Bundles, also inside open containers
+- ✅ Firework rockets
+- ✅ Goat horns
+- 🧪 Snowballs, eggs and ender pearls (flight compared with BDS tick by tick)
+- 🧪 Crossbows, tridents and the mace (trident and rocket flight compared with BDS tick by tick)
+- 🧪 Potions: drinking, splash and lingering (lingering clouds checked in game, the rest being tested)
+- 🧪 Tipped arrows
+- 🧪 Eggs hatching chicks, brown and blue eggs
+- 🧪 Wind charges and shears
+- 🧪 Spawn eggs and name tags
+- 🧪 Maps and locator maps
+- 🧪 Books and quills: writing and signing
+- 🧪 Bottles o' enchanting, recovery compasses, honey curing poison
+- 🧪 Eyes of ender and end crystals
+- 🧪 Axes stripping logs, brushing suspicious sand and gravel
+- 🧪 Locked items and items kept on death
+- 🧪 Ice balls
+- 🧪 Lodestone compasses
 
 ## Blocks
 
-- 🧪 Breaking blocks (speed, tools, enchantments, effects)
-- 🧪 Placing blocks, facing and turning as BDS places them
-- 🧪 Block drops and experience, for all 1,480 blocks
-- 🧪 Water and lava flowing, making obsidian, cobblestone, stone and basalt
-- 🧪 Bubble columns: soul sand and magma under water sources, pushing players, mobs, items and boats (boats over a column go out of control, sink in a down column after 3 s and splash; a sunk boat has no gravity and glides through the air until it hits something, and the ground slows it like any boat)
-- 🧪 Doors, trapdoors, fence gates, levers, buttons
-- 🧪 Fences, panes, bars, stair corners
+- ✅ Breaking: speed, tools, enchantments, drops and experience
+- ✅ Placing blocks facing and turning as in BDS
+- ✅ Water and lava flowing, cobblestone and obsidian
+- ✅ Doors, trapdoors, fence gates, levers, buttons
+- ✅ Fences, panes, bars, stair corners
+- ✅ Beds, cushions and sleeping through the night
+- ✅ Signs and hanging signs
+- ✅ Banners and looms
+- ✅ Paintings, item frames and glow item frames
+- ✅ Jukeboxes and music discs
+- ✅ Fire spreading and burning out
+- ✅ Sand, gravel, anvils and snow falling
+- ✅ Nether portals: lighting and travel
+- 🧪 Armour stands
+- 🧪 Candles, cakes and candle cakes
+- 🧪 Campfires
+- 🧪 Cauldrons: water, lava, powder snow, potions, dyeing and washing (also filling from rain and dripstone)
+- 🧪 Beacons: pyramids, effects and payment
+- 🧪 Scaffolding
+- 🧪 Shelves
+- 🧪 Lightning rods
+- 🧪 Chiseled bookshelves and lecterns
+- 🧪 Flower pots and decorated pots
+- 🧪 Falling dripstone, and falling anvils that hurt
+- 🧪 Border blocks, allow and deny blocks
+- 🧪 Beehives and bee nests: honey, shears and bottles
+- 🧪 Copper: oxidizing, waxing, scraping, copper golem statues
+- 🧪 Pointed dripstone and icicles growing and falling
+- 🧪 Brittle ice and frosted ice
+- 🧪 Skulls and heads placed on the face clicked
+- 🧪 Conduits
 - 🧪 Walls joining up
-- 🧪 Torches, lanterns, ladders falling off without support
-- 🧪 Beds, straw beds and cushions, sleeping through the night
-- 🧪 Banners (standing and on walls, patterns kept)
-- 🧪 Signs and hanging signs (placing, writing both sides, dyes, glow ink, wax)
-- 🧪 Jukeboxes and music discs
-- 🧪 Items and orbs pushed out of blocks
-- 🧪 Fire: spreading, burning blocks away, burning out, soul fire, lava setting fire, flint and steel and fire charges, putting fire out
-- 🧪 Burning: players and dropped items hurt by fire and lava, set on fire, put out by water; netherite does not burn
-- 🧪 Farming: hoes tilling, farmland wetting and drying, crops and melon and pumpkin stems growing, torchflowers, pitcher crops, nether wart, sweet berries (picking too), cocoa, sugar cane, cactus (and cactus flowers), cactus and berry bush damage, bamboo, kelp, saplings growing into trees, bone meal (also on grass, short grass and ferns, and from dispensers), trampling
-- ⬜ Cauldrons
-- 🧪 Weather: rain and thunder coming and going, /weather, /toggledownfall, lightning, ice and snow forming, rain wetting farmland and putting out fire, /fog
+- 🧪 Ice melting near light
+
+## Farming and plants
+
+- ✅ Hoes, farmland wetting and drying, trampling
+- ✅ Crops, melons, pumpkins, nether wart, cocoa
+- ✅ Sugar cane, cactus, bamboo, kelp, sweet berries
+- ✅ Saplings growing into trees
+- ✅ Bone meal, also from dispensers and on the sea floor
+- ✅ Seagrass, leaf litter, wildflowers and pink petals
+- ✅ Composters
+- ✅ Flowers and grass staying only on the right ground
+- 🧪 Vines, cave vines, weeping and twisting vines, dripleaves, sea pickles
+- 🧪 Chorus plants and flowers
 
 ## Containers and crafting
 
-- ✅ Chests, trapped chests, copper chests, double chests
-- 🧪 Ender chests
-- ✅ Shulker boxes (items kept when broken)
+- ✅ Chests, trapped, copper and double chests
+- ✅ Ender chests and shulker boxes
 - ✅ Furnaces, blast furnaces, smokers
-- 🧪 Hoppers, dispensers (shears take honeycomb, cut leads and shear mobs, fire charges fly as small fireballs), droppers, crafters
-- 🧪 Chest and hopper minecart windows
-- ⬜ Barrels, loot tables in chests
-- 🧪 Explorer maps from loot chests and cartographers: search for the structure, marker and biome preview as BDS
-- ✅ Crafting in the inventory and on the crafting table, and from the recipe book
-- 🧪 Special recipes: fireworks (rockets, stars, fade colours), banner copies and patterns, book copies, maps, decorated pots, shields with banners and repairs. Crafters make fireworks, banners and books, not yet the others
-- 🧪 Recipes that keep an item's data: dyed shulker boxes and bundles keep their contents and name (by hand, recipe book and crafter); dyed harnesses and cushions keep nothing, as in BDS
-- 🧪 Repairing two items in the crafting grid
-- ✅ Smithing tables: upgrades and armour trims
-- ⬜ Stonecutter, cartography table, brewing stand
-- 🧪 Unlocking recipes (by items, water and many items, `/recipe`, saved; tested with bots against BDS 1.26.70's answers, not in game yet)
-
-## Enchanting and repairing
-
-- ✅ Enchanting tables (the lead reports them working in game)
-- 🧪 Anvils: repairing, merging, books, renaming, anvils wearing
-- 🧪 Grindstones
-- 🧪 Looms
-- 🟡 Enchantment effects: most built; Fire Aspect, Smite, Bane, Depth Strider, Frost Walker and a few more are not
+- ✅ Hoppers, dispensers, droppers, crafters
+- ✅ Crafting, the recipe book, repairs in the grid
+- ✅ Smithing: upgrades and armour trims
+- ✅ Enchanting tables, anvils, grindstones
+- 🧪 Special recipes: fireworks, banners, maps, book copies, decorated pots, shields
+- 🧪 Barrels, stonecutters, brewing stands
+- 🧪 Cartography tables
+- 🧪 Dispensers putting armour on players, mobs and armour stands
+- ⬜ Dispensers firing potions
 
 ## Redstone
 
-- ✅ Wire, repeaters, torches, lamps, comparators
-- 🧪 Copper bulbs, every oxidation and waxed: toggle on power a game tick later, sounds, light by oxidation, comparator 15 when lit (BDS 1.26.70)
+- ✅ Wire, repeaters, torches, comparators
+- ✅ Lamps and copper bulbs
 - ✅ Pistons and sticky pistons
-- ✅ Observers, pressure plates, note blocks, daylight sensors, target blocks
-- ✅ Tripwire, bells, trapped chests
-- 🧪 Dragon and piglin heads: the mouth moves while powered (BDS 1.26.70's skull block entity)
-- 🧪 TNT and explosions
-- ✅ Rails and minecarts (plain, chest, hopper, TNT)
-- 🧪 Boats and chest boats (every wood and the bamboo raft; an empty boat floats, falls and slides on its own)
-- 🧪 Command blocks (impulse, repeating, chain)
+- 🧪 Pistons pushing mobs, minecarts and projectiles, so piston bolts work
+- ✅ Observers, pressure plates, daylight sensors, target blocks
+- ✅ Note blocks, bells, tripwire
+- ✅ TNT and explosions
+- ✅ Rails and minecarts: plain, chest, hopper, TNT
+- 🧪 Sculk sensors, calibrated sensors and shriekers (mobs, items, minecarts and projectiles are heard too)
+- 🧪 Sculk catalysts spreading sculk
+- 🧪 Command blocks: impulse, repeating and chain
 - ⬜ Command block minecarts
 
-Redstone basically fully works in game, but it was written from BDS's code and is not fully tested:
-it is not yet compared with BDS side by side, so timing, big circuits and edge cases are unproven.
+## Mobs
 
-## Commands
-- 🧪 `/particle`: BDS's syntax and answer
+- ✅ Natural spawning and despawning (off by default: the mob-spawning setting turns it on)
+- ✅ Fighting mobs, mobs attacking back
+- ✅ Mob equipment and death drops
+- 🧪 Mobs from their definitions: AI goals, movement, pathfinding (most mobs now run in the same scenes on BDS and Helix, and what differs is fixed)
+- ✅ Zombies breaking doors on hard
+- ✅ Piglins: bartering, fighting in groups, celebrating a hunt
+- 🧪 Parrots: shoulders, imitation and dancing
+- 🧪 Bees: nectar, hives and growing crops
+- 🧪 Camels: steering, sprinting and dashing
+- 🧪 Iron golems and snow golems built from blocks, iron golems repaired
+- 🧪 Cats, foxes, rabbits, llamas, pandas, slimes and witches
+- 🧪 Curing zombie villagers, with their trades and discounts kept
+- 🧪 Breeding, baby mobs growing up, leads
+- 🧪 Mob spawners, mobs saved with the world
+- 🧪 Taming, sitting and trusting; pets defending their owner
+- 🧪 Horse, donkey and llama inventories; horse and wolf armour
+- 🧪 Mob effects, mob armour, mobs changing into other mobs
+- 🧪 Creepers exploding, endermen carrying blocks and teleporting
+- 🧪 Pillagers with crossbows, captains with banners, ominous bottles
+- 🧪 Dyeing sheep and wolf collars
+- 🧪 Villages: villagers, beds, workstations, doors, trading, farming and sharing food (every part compared with BDS)
+- 🧪 Mobs placed by structures: villages, outposts, mansions, igloos, swamp huts, monuments, fortresses, End cities
+- 🧪 The Wither: boss bar, skulls, breaking blocks (the whole fight compared with BDS on three difficulties)
+- 🧪 Shulkers, guardians, blazes and ghasts with their own attacks
+- 🧪 Creakings and creaking hearts
+- 🧪 Sniffers digging, sniffer eggs hatching
+- 🧪 Copper golems sorting chests
+- 🧪 Happy ghasts, dried ghasts and ghastlings
+- 🧪 Mobs riding boats and minecarts, mobs using portals
+- 🧪 Raids and pillager patrols (raids compared with BDS)
+- 🧪 The Ender Dragon: fight, respawning, end gateways
+- 🧪 The warden, shriekers and sculk sensors calling it (compared with BDS)
+- 🧪 Wandering traders and their llamas (compared with BDS)
+- 🧪 NPCs with their dialogue and editor
 
-- 🧪 Command system (`command` package): commands as Go structs or built in code, no namespace prefix
-- 🧪 Suggestions as the client shows BDS's: enums, live (soft) enums, per-player lists, items and blocks
-- 🧪 BDS's prebuilt lists (game modes, effects, enchantments, entity types, biomes, game rules...)
-- 🧪 Selectors (@a @p @r @s @e @initiator) over every player in every region; `scores={obj=range,...}`; `family`, `dx/dy/dz` (against the target's box) and `rx/rxm/ry/rym` filter as BDS 1.26.70 does, `r`, `rm` and `dx/dy/dz` only find targets in the command's dimension; `hasitem`, `has_property` and `haspermission` too
-- 🧪 Scoreboards (BDS 1.26.70): `/scoreboard` with every subcommand and BDS's messages, sidebar/list/belowname slots sent to clients, players kept by unique ID while offline, fake players, saved in the world's `scoreboard` key in BDS's layout; `/execute if|unless score`; `/tellraw` and `/titleraw` with score and selector parts; plugin API `Server.Scoreboard()` (see full notes)
-- 🧪 BDS's error messages, permission levels, aliases, middleware
-- 🧪 Operators: BDS's permissions.json (by XUID, or by a name bound to the first Xbox Live account that joins with it; nothing granted with online mode off), `/op`, `/deop`, `/permission reload|list|set`, the server console as owner, `Server.Operators()`, `OnPermission`
-- 🧪 Reaching any player from any region: `Player.State` to read, `Player.Run` to act, `Host.Find`, `FindName`, `FindXUID`
-- 🧪 `/tick` (Helix's own, operators; BDS has none): `query` (target rate, state, mean and P50/P95/P99 tick time), `rate <1-10000>`, `freeze`, `unfreeze`, `step [time|stop]`, `sprint <time|stop>`; players and what they ride are never frozen; `Server.FreezeTicks`/`StepTicks`/`SprintTicks`/`TickState`/`TickTimes`, cancellable `TickStateEvent`; also a page of the `/debug` menu
-- 🧪 `/debug redstoneticks [radius|off]` (Helix's own debug system, operators): a number above each circuit part that changed in the last circuit evaluation, its place in the evaluation's order, coloured by phase, with its new strength, and the ticks left on circuit blocks with a block tick waiting; with `/tick freeze` and `/tick step` it shows what each step changed. Not tried in game.
-- 🧪 `/debug blockinfo [radius|off]` (Helix's own debug system, operators): a panel beside the block you look at with its name, position, every state, the second layer (waterlogging), sky and block light, the block ticks waiting with ticks left, and its block entity's saved data in short (top-level keys; items and lists are counted, never listed, so a container's contents never reach the client). Not tried in game.
-- 🧪 `/debug regions [radius|off]` (Helix's own debug system, operators): the border of your region and a panel refreshed once a second with the region's ID, chunks, players and entities, server and region TPS, and the region's last and average tick time in ms by part of the tick (players, block ticks with liquids, mobs and entities, redstone, light, chunk send, network send, save); `Region.PhaseTimes` records the parts only while a view asks. Not tried in game.
+## Commands and API
 
-## Not started
+- ✅ Command system with BDS's suggestions and errors
+- ✅ Selectors: @a @p @r @s @e
+- ✅ Events and replaceable systems for plugins
+- 🧪 Chat, /msg, /difficulty and /effect
+- 🧪 Operators: permissions.json, /op, /deop and the server console
+- 🧪 Plugin events: players, blocks, mobs, items, weather, world and more
+- 🧪 Forms, titles, sounds, boss bars and sidebars for plugins
+- ✅ `/clear`, `/fog`, `/give`, `/kill`, `/summon`, `/teleport`, `/tp`, `/toggledownfall`, `/weather`
+- 🧪 `/aimassist`, `/allowlist`, `/camera`, `/camerashake`, `/changesetting`, `/clearspawnpoint`, `/clone`, `/controlscheme`, `/damage`, `/daylock`, `/deop`, `/dialogue`, `/difficulty`, `/effect`, `/enchant`, `/event`, `/execute`, `/fill`, `/function`, `/gamemode`, `/gamerule`, `/help`, `/hud`, `/inputpermission`, `/kick`, `/list`, `/locate`, `/loot`, `/me`, `/mobevent`, `/msg`, `/tell`, `/w`, `/music`, `/op`, `/packstack`, `/particle`, `/permission`, `/playanimation`, `/playsound`, `/recipe`, `/reloadconfig`, `/reloadpacketlimitconfig`, `/replaceitem`, `/ride`, `/save`, `/say`, `/schedule`, `/scoreboard`, `/setblock`, `/setmaxplayers`, `/setworldspawn`, `/spawnpoint`, `/spreadplayers`, `/stop`, `/stopsound`, `/structure`, `/tag`, `/tellraw`, `/testfor`, `/testforblock`, `/testforblocks`, `/tickingarea`, `/time`, `/title`, `/titleraw`, `/transfer`, `/xp`
+- 🟡 `/place`: features and feature rules; structures and jigsaws still to come
+- ⬜ `/editor-allowlist`, `/gametest`, `/reload`, `/script`, `/scriptevent`, `/sendshowstoreoffer`, `/serveridentity`, `/wsserver` (most belong to scripts, the editor or tests)
+- 🧪 Helix's own: `/tick` (query, rate, freeze, step, sprint) and `/debug` views for redstone order, blocks and regions
+- 🟡 Recording a world and going back in it (`/tick step -20`): new, still being fixed; saving recordings to come
 
+## Still to build
 
-- ⬜ Mobs ([entity](https://github.com/helix-bedrock/entity))
-- 🧪 `/give` (in the `command/vanilla` package; plugins can remove or replace any built-in command)
-- 🧪 `/teleport` and `/tp` (BDS's ten overloads, players and any entity, selectors, ~ and ^, rotation and facing, other dimensions)
-- 🧪 `/execute` (BDS 1.26.70's chained subcommands: as, at, in, positioned, positioned as, rotated, rotated as, facing, facing entity, align, anchored, if/unless block, blocks, entity and score, run; `/execute in the_end run tp ~ ~ ~` changes dimension). Not built: block states in if block, block entities in if blocks, other entities' eye heights, commands.execute.failed
-- 🧪 `/place feature` and `/place featurerule`. Not built: `/place structure` and `/place jigsaw` (structures are only assembled while a chunk is generated), the cave carver features and clay with dripleaves
-- 🧪 `/gamerule` and `/daylock`: every rule changes the running server, is sent to players and saved. `recipesunlock`, `dolimitedcrafting`, `doinsomnia` and `functioncommandlimit` are only stored: Helix has no recipe unlocking, phantom spawning or functions yet.
-- 🧪 `/summon` (every BDS 1.26.70 form: rotation, facing, spawn event, name tag)
-- 🧪 `/tag` and the selector argument `tag=`: tags on players and entities, saved with them
-- 🧪 `/title`, `/say`, `/me`, `/list`, `/kick`, `/playsound`, `/stopsound`, `/hud`, `/camera`, `/aimassist`, `/controlscheme`, `/camerashake`, `/playanimation`, `/dialogue`, `/xp`
-- 🧪 `/stop`, `/setmaxplayers`, `/changesetting` and `/save hold|query|resume`. `allow-cheats` (server.properties) and `/changesetting allow-cheats` leave players the commands BDS leaves them. `/save hold` copies a snapshot of the world into `worlds/.save-hold/` and `/save query` lists that copy, as Helix's world files cannot be held still in place
-- 🧪 `/loot` (spawn, give, insert, replace; from a loot table, a mob's death or a block's drops; tested with bots against BDS 1.26.70's answers, not in game yet)
-- 🧪 `/music` and `/mobevent`. The ender dragon's event holds back the End's first dragon; the other two hold back pillager patrols and the wandering trader
-- 🧪 `/setblock`, `/fill`, `/clone`, `/testfor`, `/testforblock`, `/testforblocks` (block states, every mode; answers match a running BDS 1.26.70, tested with bots in `test/debug/sim/commands_test.go`, not tested in game). A command reaches the blocks of the region it runs on, and not from the console
-- ⬜ The other vanilla commands (/gamemode and the rest; test stand-ins with `-testcmds`)
-- 🧪 Forms, titles, the action bar, toasts, boss bars, sidebars and sounds (see below)
+The big pieces we know about. There are surely mechanics nobody has found yet.
+
+- 🟡 Load testing: 400 players in one region, heavy redstone, mass entities (harness and scenarios built, 9,000 cows in one region hold 20 TPS; bot players next)
+- 🟡 Movement anti-cheat and anti X-ray (on the `anti-cheat` branch, not stable; reach, aim, line of sight and break speed checks are on main)
+- ⬜ Plugin API: WASM plugins, sandbox, permissions, custom content
+- ⬜ Months of testing on real servers before a stable release
+- ⬜ Script API (`@minecraft/server` and the rest) for BDS add-ons
+- ⬜ Dispensers firing potions, command block minecarts
 
 [API_DESIGN.md](https://github.com/helix-bedrock/.github/blob/main/API_DESIGN.md) lists which
 topics are designed. **The API is not stable yet:** names and behaviour may still change between
 commits.
 
 ## Full notes
+
+These were written as each part was built, so a "not tested" or "not built" in them can be out of
+date. Where they and the lists above disagree, the lists are right.
 
 <details>
 <summary>Every part in detail</summary>
@@ -197,14 +273,14 @@ commits.
   `Config.Generators` (`generator.Type`). Empty means what level.dat says; a new world is vanilla.
   The options are a worldgen JSON file for vanilla (biomes, features, structures, terrain) and the
   flat layers for flat. Structure block entities (chests, beds, bells, spawners) come with their
-  chunks; chests keep their loot table and seed but are not filled when opened yet. Springs come with the
+  chunks. Springs come with the
   block tick BDS's spring feature leaves pending (one tick after generation, on the chunk's queue), so
   they pour out of cave walls in Helix's own liquid ticks. Unchanged
   generated chunks are not saved, as BDS. Players start on the ground of the spawn column
   (`world.Spawner`): BDS's spawn search is not ported. The Nether and the End open beside the
   overworld with worldgen's vanilla terrain (also in a flat world, as BDS; a void world's stay void);
-  the End crystal on top of each obsidian pillar spawns on its chunk's first tick, with its bedrock base showing. Text seeds are refused: how BDS turns text into a number
-  is not read. Vanilla terrain through Helix's registry is not yet compared block for block with a
+  the End crystal on top of each obsidian pillar spawns on its chunk's first tick, with its bedrock base showing. Text seeds become a number
+  as in BDS (`SeedFromText`). Vanilla terrain through Helix's registry is not yet compared block for block with a
   BDS world of the same seed; a check of 64 chunks gave real terrain at about 25 ms a chunk.
 - **Chunks:** each player's simulation zone (tick-distance) stays loaded and changed chunks are
   saved at the end of each tick. The view zone (view-distance) is loaded, encoded once, sent in
@@ -234,7 +310,7 @@ commits.
   there take 4 void damage a tick, creative and spectator too, as in BDS; everything else (items,
   orbs, TNT, carts, projectiles, cushions) is removed. `Systems.OutOfWorld` and `Systems.Void`
   replace the check and what it does, `OnVoid` can stop or change it, `TuneVoidDamage` sets the
-  damage, and an entity owner can answer with its own `OutOfWorld`. Trident Loyalty is not built.
+  damage, and an entity owner can answer with its own `OutOfWorld`.
 - **Abilities:** permission levels, game mode and attributes follow BDS 1.26.60 (layered abilities,
   its per-game-mode rules, its saved format) and are sent at join in BDS's order.
 - **Player data for plugins (tested with bots, not in game):** a player's place (`Position`,
@@ -461,7 +537,7 @@ commits.
   Shearing goes through `OnEntityInteract`. Not done: an event for a mob choosing its target, as
   mobs choose while thinking, where plugins may not run (`test/debug/sim/rideevents_test.go`,
   `actor/player/mob_animal_events_test.go`).
-- **Inventory:** items are loaded from and saved in BDS's format. Pick block works as BDS does (not yet tested in game; a block's data on the item is not built). Every inventory change the client
+- **Inventory:** items are loaded from and saved in BDS's format. Pick block works as BDS does (with Ctrl, the block's data too). Every inventory change the client
   asks for is checked as BDS checks it (stack network IDs, counts, stack sizes, armour slots and
   offhand items as BDS lists them, creative-only destroy and creative items) before it happens.
   Stricter than BDS on purpose: what a client says it holds is only compared, never kept, so a
@@ -662,19 +738,8 @@ commits.
   player's dimension is saved. End gateways (`actor/player/end_gateway.go`, from BDS 1.26.70's code): the block entity keeps Age and ExitPortal, ages in every dimension and sends itself again only when the spawning beam (age under 200) or the cooldown flips; in the End, once its cooldown is over, every player, mob, dropped item or projectile in its block (not thrown ender pearls, riders or those carrying riders) goes to the middle of the exit block, one above it, then it cools down 20 ticks with block event 1; mobs drop their lead. A gateway loaded with no exit (0, 0, 0) finds and builds its outer partner (`actor/player/end_gateway_exit.go`): 1024 blocks out on its heading, walked in over the generator's land and out over the void 16 blocks a step, the nearest end stone fit to stand on (a small island at height 75 when there is none), the partner 10 above the tallest block near it in its bedrock frame, and both exits set; the chunks load off the region ticks. As in BDS a gateway still without an exit sends those in it to 0, 0, 0, and one made with /setblock looks for a partner only once its chunk was saved and loaded again. The ring a dragon's death opens is ready for the dragon as `Server.SpawnEndGateway` (`end.go`): the next of the 20 places around the exit portal from the saved `Gateways` list, shuffled from the level seed as BDS, gets a gateway linked with an outer one. A mob, item or projectile whose exit chunk is not loaded has it loaded and goes as soon as it is. A gateway loaded with an exit has it checked as BDS does (`VerifyEndGateway`): one not on firm ground moves to the nearest end stone (an island is built if there is none), its partner's exit is checked the same way, and an old world's near-origin exit (no `EndGatewayBadPosChecked` tag) is first moved out on the gateway's heading. **Not built:** the credits on leaving the End, respawning the dragon with four end crystals, fire charges lighting portals, mobs, items and other entities going through portals, the yaw turn when the portal's axis
   differs, zombified piglins from portals, and the level-setting check BDS makes before lighting.
 
-### What is left
+### More parts
 
-- **World generation:** BDS's spawn search, filling structure chests from their loot tables when
-  first opened (the engine's job, not worldgen's), text seeds, and the mobs structures spawn.
-- **Block behaviour:** water and lava are the only blocks with behaviour so far. Lava does not set
-  fire, blocks liquids replace drop nothing, and placing a waterloggable block into water does not keep the water.
-  Walls, fences, panes, redstone wire, snow layers, scaffolding, petals, glow lichen
-  and dripstone are placed in their item's state (their state needs the neighbours), the second
-  door half is not placed, and clicking blocks that open or toggle (chests, doors, levers) is not
-  done. Buckets do not pick liquids up.
-- **Movement:** the client's position is taken as it is. BDS's server-side simulation and
-  corrections will come with the optional anti-cheat module. Other containers (chests and the
-  like, other than chests) do not open.
 - **Block use (first pass, not yet tested in game):** clicking a block follows BDS's order: the
   `OnBlockUse` event, the block's use, then the held item, and a held click stays with whichever the
   first click did. Doors, trapdoors, fence gates, levers and buttons work (new `block/blockuse` package). A door, trapdoor or gate opened by hand no longer shuts itself straight away: redstone took its new open state as power and then shut it when it found none (fixed 2026-11-05, not yet re-tested in game).
@@ -701,21 +766,6 @@ commits.
   on the player in BDS's `EnderChestInventory` and stay through death.
   Not done yet: loot tables, cats on chests, redstone from
   trapped chests, barrels.
-- **Death and respawn (first pass, not yet tested in game):** at 0 health the player dies as BDS
-  1.26.60's order has it: without `keepinventory`, vanishing items go and armour, offhand, cursor and
-  inventory are thrown at random (items kept on death stay), others see the death, the death screen
-  and the death message show, and the respawn button runs BDS's Respawn packets and brings the player
-  back with full health and hunger. Not done yet: experience drops, beds and respawn anchors, BDS's
-  search for a safe spot within `spawnradius` (Helix uses the world spawn itself) and waiting for the
-  chunks there. Which attributes reset is a first reading.
-- **Health:** Armour, Feather Falling, Protection, Resistance, absorption, the
-  invulnerability ticks after a hit, natural regeneration and starving are not done. Blocks
-  that change a fall (slime, hay, beds) are not ported; "in water" is the feet or eye block
-  holding water, not BDS's exact liquid-height check. Elytra durability is not done.
-- **Breaking leftovers:** only the placing
-  player blocks a placement (BDS checks every entity against the placed block's collision boxes).
-  Spears and other data-driven items do not wear yet. Stacking petals and leaf litter, and BDS's
-  own snow layer rule, are not done.
 - **Block drops (first pass, not yet tested in game):** survival players breaking a block with the
   right tool get BDS 1.26.60's drops for all 1,480 blocks (new `game/loot` package, from helix-data's
   `blocks.json` (block_drops) and its block loot tables). Plugins can change all of it (see Plugins above).
@@ -774,9 +824,6 @@ commits.
 - **Signs and hanging signs (written from BDS 1.26.60's code; the lead checked writing, glow ink, ink sacs and dyes in game on 2026-11-05, nothing compared with BDS side by side):** `actor/player/block_sign.go`. All 13 woods' standing, wall and hanging signs place as BDS's SignItem and HangingSignItem do: a sign never under a block, standing on top (16 ways), on the side clicked otherwise; a hanging sign under a block (attached and turned 16 ways when sneaking or when the block above has no full underside, else 4 ways) or hung from any other face across it, turned to face the player. Placing opens the editor on the front. The block entity saves FrontText, BackText (text, owner, colour, glow, outline, formatting) and IsWaxed as BDS does, and is sent with LockedForEditingBy. Clicking a sign opens the side the player sees (BDS's rule from the sign's rotation, taken from the block's middle rather than the sign's shape); honeycomb waxes it (then only the waxed sound plays), a glow ink sac makes that side glow, an ink sac takes the glow off, a dye colours the text with BDS's colour table, each only when there is text and something changes, and each used up outside creative. Adventure players cannot change signs, and a sign open in someone's editor is theirs until they finish. The client's edit is taken per side whose text changed, owned by the editor's XUID; Helix takes it only from the player editing (BDS's packet handler before that was not read). Standing and wall signs fall without solid material below or behind, ceiling hanging signs without something to hang from (a lantern's rule, BDS's support check read only roughly), side hanging signs never. API: `SignAt`, `SetSignAt`. Not built: signs that come with text on the item, a hanging sign lining up with one above it, text filtering, signs saved before 1.20's two sides.
 - **Banners and the loom (written from BDS 1.26.60's code, not tested in game):** `actor/player/item_banner.go` and `actor/player/container_loom.go`, with BDS's pattern table, dyes and pattern items in helix-data's banner table of `items.json` (dumped from BDS's memory). A banner goes standing on top of a block (turned the 16 ways a sign turns, by where the player looks) or hanging on the side clicked, never under a block, and only against a block whose material is solid; it falls off when that block goes. Its block entity saves Base, Type and Patterns as BDS does and is sent to clients so they draw it. Breaking it drops the banner with its colour as the aux value and its patterns and type in the tag, which placing brings back; pick block does the same. The loom opens its window and works out the result itself from the slots the server holds: a known pattern, a normal (not ominous) banner with fewer than 6 patterns, one of the 16 dyes (ink sacs, lapis, bone meal and cocoa beans are not dyes here, as in BDS), enough banners and dye for how many the client asks to make at once, and the pattern's own banner pattern item for creeper, skull, flower, Mojang, bricks, bordure, piglin, globe, flow and guster (never used up), nothing in that slot for the rest. One banner and one dye are used per banner made. As in BDS the loom also accepts the base and illager patterns with no item. API: `Systems.Loom` (what a loom makes), `OnLoom` (change or refuse a result), `Setup.Banners` (change the patterns, dyes, pattern items and the limit), `BannerAt` and `SetBannerAt`. **Shields with banners:** a shield and a banner anywhere in the crafting grid make the shield with the banner's colour (Base) and patterns, keeping the shield's own data, as BDS's shield recipe does (found by the UUID BDS sends it under in CraftingData, so the recipe book and grid both work); a shield that already has a banner takes none, a banner with more than 6 patterns is refused, and an ominous banner gives the illager pattern in white. Other items in the grid are not looked at, as in BDS, and are used up. API: `Systems.ShieldBanner`, `OnShieldBanner`. Not built: washing a pattern off a banner or shield in a cauldron (Helix has no cauldrons), the other banner crafting recipes (copying, adding a pattern on the crafting table), ominous banners from raids and loot (an ominous banner loaded from a world keeps its type).
 - **Redstone (written from BDS 1.26.60's code, not fully tested):** the lead has checked in game that wire, repeaters, torches, lamps, copper bulbs and comparators work, but only those basics. Nothing has been compared with BDS side by side, and timing, large circuits and edge cases are unproven, so do not treat redstone as one-to-one yet. The circuits are the new `redstone` library, connected by the `block/circuit` package: wire with BDS's connection rule, breaking a tick after losing its support, torches, repeaters, comparators, levers, buttons, redstone blocks, lamps, doors, trapdoors and fence gates. Wire, repeaters and comparators can only be placed where they survive. Items named differently from their block place it (redstone, repeaters, comparators, string, sugar cane, seeds, crops, berries, cocoa); seeds and crops have no check of what they stand on. Comparators save their output in BDS's block entity and read chests, saved containers, composters, cauldrons, cakes, candle cakes, end portal frames, beehives, respawn anchors and copper bulbs, through a solid block too, with BDS's click sound. Circuits move with their chunks when regions merge or split. Pistons and sticky pistons (BDS's push table, 12 block limit, slime and honey, blocks breaking, block entities carried along), hoppers, dispensers and droppers are built but untested in game. Pistons push dropped items, lit TNT and players out of the way and carry what stands on a block moving sideways (a straight push, not BDS's full sweep: no slime bounce, and only players stop at blocks; a player's client gets a movement correction), a moved double chest loses its partner, hoppers work with chests, hoppers, dispensers, droppers and furnaces (no composters or minecarts), and a dispenser throws every item but TNT, water buckets, lava buckets and empty buckets out as an item (no arrows, fish or powder snow buckets and so on; water still pours in the nether). Observers, pressure plates (wood for anything, stone and blackstone for mobs, weighted by count, seen by players and dropped items), note blocks (BDS's instrument table, tuning, saved note) and trapped chests are built but untested in game. Daylight sensors (written from BDS's code, not tested in game) read the sky every 20 clock ticks and give power by the sun, inverted ones by what the sky lacks; weather is left out as Helix has none, and they read the stored sky light (`Region.SkyLight`). Buttons (not tested in game) can only be placed on, and fall off without, a block whose face holds things, so not on doors, and arrows press and hold wood buttons and wood plates (BDS's box for buttons; a projectile's box on plates is assumed centred on it). Target blocks are built from BDS's code: a projectile's hit (`Host.HitTarget`) gives 1 to 15 by how near the centre of the face it lands, for 8 ticks or 20 for an arrow or trident, and `/targettest` with `-testcmds` does the same without one. A punch does nothing, as in BDS. Not ported: a flag BDS sets on the target's component whose meaning was not found, and its telemetry and script events. Note particles have no colour. Tripwire hooks and tripwire (attaching, setting off, cutting with and without shears, sounds) are built but untested in game. TNT and explosions are built from BDS's code but untested in game: redstone, flint and steel, fire charges, Fire Aspect, dispensers and other explosions light TNT; explosions break blocks by BDS's rays and resistance, drop items, hurt and push players, items, orbs, lit TNT and projectiles (a blast with no actor behind it, such as a bed's, takes projectiles away; TNT, mobs and wind charges only push them, as BDS), and can be run by plugins (`Explosion`, `Host.Explode`, `OnExplosion`, `Systems.Explode`, `Exploded`, `Blastable`, `Host.SpawnTNT`). Shields do not stop blasts yet, pistons push lit TNT only as straight pushes, and game rules are read when the world opens. Jukeboxes and music discs are built from BDS's code but untested in game: a disc goes in and plays, a click throws it out, the jukebox gives full power while the song lasts, a comparator reads the disc's level from BDS's table, and breaking it drops the disc. Hoppers do not feed jukeboxes (not checked in BDS). Water and lava flowing in front of an observer fire it, as in BDS; a block set to the state it already has no longer wakes observers. Comparators read 0 from lecterns, item frames, command blocks, crafters, chiseled bookshelves, shelves, sculk sensors, creaking hearts, copper golem statues and detector rails, whose block entities or carts are not run yet. Bells ring when clicked from the right side or when power comes, change between side and between-two with their holders, and fall without one. Crafters take items evenly over the enabled slots, make crafting table recipes on a redstone pulse into the container in front or out of the front, and comparators read them; recipes made in code (fireworks, banner copies) do not craft yet.
-- **Everything else** (mobs, combat, commands, UI) comes after core player gameplay.
-  [API_DESIGN.md](https://github.com/helix-bedrock/.github/blob/main/API_DESIGN.md) lists which
-  topics are designed.
 - **The API is not stable yet.** Names and behaviour may still change between commits.
 
 </details>

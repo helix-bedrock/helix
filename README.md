@@ -74,7 +74,9 @@ Helix is **in early development and not ready for real servers yet**. The road t
 3. ⬜ Plugin API and custom content (2027 to 2028).
 4. ⬜ Testing on real servers, then a stable release (around 2028).
 
-Our **main focus right now** is adding every entity in the game and a fully working entity AI system.
+Our **main focus right now** is checking every mob one-to-one: the same scenes run on BDS and on Helix, and
+what differs gets fixed. Villagers, the Wither, the Nether mobs, illagers, golems and most hostile mobs and
+animals have been through it.
 
 As a rough estimate, Helix is **about 60% of the way to a stable release**.
 
@@ -84,25 +86,27 @@ We are **actively looking for contributors**. If you know Go or Minecraft's mech
 [Contributing](#contributing).
 
 Live progress, by feature: [helixbedrock.com/progress](https://helixbedrock.com/progress/). Engine
-notes with API names: [STATUS.md](STATUS.md). Updated 2026-12-02.
+notes with API names: [STATUS.md](STATUS.md). Updated 2026-12-29.
 
 | Part | State |
 |---|---|
-| Networking and login (NetherNet, RakNet, Xbox Live, encryption, resource packs) | ✅ done |
-| World storage (Helix's own format; BDS worlds converted on start, and back with `-export-bds`) | ✅ done |
-| Registry (blocks, items, biomes, entities, creative items, recipes) | ✅ done |
-| Chunks, regions (parallel ticking, merge and split), light, weather, day cycle | ✅ done |
+| Networking and login (NetherNet, Xbox Live, encryption, resource packs) | ✅ works in game |
+| RakNet | 🟡 built, off by default |
+| World storage (Helix's own format; BDS worlds converted on start, and back with `-export-bds`) | ✅ works |
+| Chunks, regions (parallel ticking, merge and split), light, weather, day cycle | ✅ works in game |
 | Vanilla terrain ([worldgen](https://github.com/helix-bedrock/worldgen)), the Nether and the End, portals | ✅ works in game |
 | Players: movement, health, hunger, combat, shields, totems, elytra, beds | ✅ works in game |
 | Inventory, containers, crafting, smithing, enchanting, anvils | ✅ works in game |
 | Redstone ([redstone](https://github.com/helix-bedrock/redstone)), pistons, observers, TNT, rails and minecarts | ✅ works in game |
 | Farming, plants, falling blocks, fire, fishing, bundles, fireworks | ✅ works in game |
-| Mobs ([entity](https://github.com/helix-bedrock/entity)): spawning, fighting, equipment, drops | 🟡 works in game; **main focus now**, checked against BDS one mob at a time |
-| Potions, tipped arrows, effects, brewing, crossbows, tridents, mace, spears, breeding, leads, spawners, armour stands | 🧪 built, being tested in game |
-| Villages and trading, riding and taming, mob effects, maps, beacons, cauldrons, sculk sensors, beehives, curing villagers, golem building, structure loot | 🧪 built, being tested in game |
-| Command system, selectors, `/give`, `/summon`, `/teleport`, `/kill`, `/effect`, `/difficulty`, `/msg` | 🟡 works; most vanilla commands still to add |
-| Raids, Ender Dragon, Wither | ⬜ not started |
+| Mobs ([entity](https://github.com/helix-bedrock/entity)): AI, spawning, fighting, equipment, drops | 🧪 built; **main focus now**, compared with BDS one mob at a time |
+| Villages and trading, raids and patrols, wandering traders, the warden | 🧪 built and compared with BDS, being tested in game |
+| The Wither and the Ender Dragon | 🧪 built; the Wither fight compared with BDS, the dragon still to be |
+| Potions, effects, brewing, crossbows, tridents, mace, spears, breeding, leads, riding and taming | 🧪 built, being tested in game |
+| Maps, beacons, conduits, cauldrons, sculk, beehives, trial chambers, structure loot, structure blocks | 🧪 built, being tested in game |
+| Commands: all but 8 of BDS's, mostly script and editor ones; `/place` has no structures yet | 🧪 built, being tested in game |
 | Load testing (400 players in one region, heavy redstone, mass entities) | 🟡 test harness and scenarios built; bot players next |
+| Script API (`@minecraft/server`) for BDS add-ons | ⬜ not in yet |
 | Plugin API (WASM plugins, sandbox, custom content) | ⬜ not started |
 
 ### Anti-cheat branch
