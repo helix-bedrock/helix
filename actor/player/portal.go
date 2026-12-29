@@ -272,7 +272,7 @@ func (p *Player) areaLoaded(r *world.Region, at cube.Pos) bool { return portalAr
 // portalRand is the player's random source for building portals.
 func (p *Player) portalRand() *rand.Rand {
 	if p.portal.rng == nil {
-		p.portal.rng = rand.New(rand.NewPCG(rand.Uint64(), rand.Uint64())) //nolint:gosec // gameplay randomness
+		p.portal.rng = rand.New(rand.NewPCG(p.s.Rand().Uint64(), p.s.Rand().Uint64())) //nolint:gosec // gameplay randomness
 	}
 	return p.portal.rng
 }

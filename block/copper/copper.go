@@ -10,7 +10,6 @@
 package copper
 
 import (
-	"math/rand/v2"
 	"strings"
 
 	"github.com/helix-bedrock/helix-data/identifier"
@@ -170,7 +169,7 @@ func (k *Ticker) RandomTick(r *world.Region, pos cube.Pos, block uint32, layer u
 		k.BlockTicker.RandomTick(r, pos, block, layer)
 		return
 	}
-	first, second := rand.Float32(), rand.Float32() //nolint:gosec // game randomness
+	first, second := r.Rand().Float32(), r.Rand().Float32()
 	if first >= tickChance {
 		return
 	}

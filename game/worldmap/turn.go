@@ -3,7 +3,6 @@ package worldmap
 import (
 	"image/color"
 	"math"
-	"math/rand/v2"
 
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix/world"
@@ -125,7 +124,7 @@ func (c Turn) Draw(p *Palette, r *world.Region, dim mcdb.Dimension, pos mgl32.Ve
 	}
 	d.renderTick++
 	if d.renderTick-1 == renderTicks {
-		d.renderTick = rand.Int32N(renderJitter) //nolint:gosec // a redraw time
+		d.renderTick = r.Rand().Int32N(renderJitter)
 		p.render(r, d, int32(math.Floor(float64(pos[0]))), int32(math.Floor(float64(pos[2]))))
 	}
 }
@@ -164,7 +163,7 @@ func (c Turn) Follow(o Seen) {
 		last = int16(t.decoration.Rotation)
 	}
 	t.decoration = protocol.MapDecoration{
-		Type: kind, Rotation: MarkerRotation(d.dim, o.Yaw, last, markerCoin),
+		Type: kind, Rotation: MarkerRotation(d.dim, o.Yaw, last, func() bool { return o.Dimension.Rand().IntN(2) == 0 }),
 		X: markerOffset(dx), Y: markerOffset(dz), Colour: d.markerColour(o, c.now),
 	}
 	t.shown = true
@@ -218,9 +217,6 @@ func (d *Map) markerColour(o Seen, now int64) color.RGBA {
 	}
 	return o.Colour
 }
-
-// markerCoin decides at random whether a marker in the Nether turns this tick.
-func markerCoin() bool { return rand.IntN(2) == 0 } //nolint:gosec // gameplay randomness
 
 // MarkerRotation is the rotation of a player's marker in sixteenths of a turn: where the
 // player faces, but in the Nether, where maps do not work, the marker spins: from its last

@@ -6,8 +6,6 @@ package egg
 // is the player package's, reached through TurtleEggs.
 
 import (
-	"math/rand/v2"
-
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/helix/world"
@@ -98,7 +96,7 @@ func (t *TurtleTicker) QueuedTick(r *world.Region, pos cube.Pos, block uint32) {
 		t.eggs.TickEgg(r, pos, now)
 	}
 	if now, ok = r.Block(pos, 0); ok && t.isEgg(now) {
-		r.ScheduleRandomTick(pos, now, turtleNextDelay+rand.Int32N(turtleNextDelay), 0) //nolint:gosec // game randomness
+		r.ScheduleRandomTick(pos, now, turtleNextDelay+r.Rand().Int32N(turtleNextDelay), 0)
 	}
 }
 

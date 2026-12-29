@@ -138,14 +138,14 @@ func (s *Host) biomeHasTag(r *world.Region, pos cube.Pos, tag string) bool {
 func (h *FishingHook) lureSpeedAt(r *world.Region, pos mgl32.Vec3) int32 {
 	at := world.BlockAt(pos)
 	speed := int32(1)
-	if rand.Float32() < hookOceanChance && h.s.biomeHasTag(r, at, biomeTagOcean) { //nolint:gosec // gameplay randomness
+	if r.Rand().Float32() < hookOceanChance && h.s.biomeHasTag(r, at, biomeTagOcean) {
 		speed = 2
 	}
 	up := at.Add(cube.Pos{0, 1, 0})
-	if rand.Float32() < hookRainChance && h.s.inRain(r, mgl32.Vec3{float32(up[0]), float32(up[1]), float32(up[2])}) { //nolint:gosec // gameplay randomness
+	if r.Rand().Float32() < hookRainChance && h.s.inRain(r, mgl32.Vec3{float32(up[0]), float32(up[1]), float32(up[2])}) {
 		speed = 2
 	}
-	if rand.Float32() < hookSkyChance { //nolint:gosec // gameplay randomness
+	if r.Rand().Float32() < hookSkyChance {
 		rng := r.Dimension().Range()
 		if up[1] < rng.Max()+1 {
 			if up[1] < rng.Min() {
@@ -167,7 +167,7 @@ func (h *FishingHook) fish(r *world.Region, pos mgl32.Vec3) {
 		if h.biting == 0 {
 			h.untilHooked, h.untilLured = 0, 0
 		}
-		h.vel[1] -= rand.Float32() * rand.Float32() * rand.Float32() * hookNibble //nolint:gosec // gameplay randomness
+		h.vel[1] -= r.Rand().Float32() * r.Rand().Float32() * r.Rand().Float32() * hookNibble
 		return
 	}
 	h.lureSpeed = h.lureSpeedAt(r, pos)
@@ -175,7 +175,7 @@ func (h *FishingHook) fish(r *world.Region, pos mgl32.Vec3) {
 	case h.untilHooked > 0:
 		h.fishComing(r, pos)
 	case h.untilLured > 0:
-		h.lureTease(pos)
+		h.lureTease(r.Rand(), pos)
 	default:
 		h.newLureTime(r, pos)
 	}
@@ -187,7 +187,7 @@ func (h *FishingHook) fishComing(r *world.Region, pos mgl32.Vec3) {
 	rid := h.entity.RuntimeID()
 	h.untilHooked -= h.lureSpeed
 	if h.untilHooked > 0 {
-		h.fishAngle += float32(rand.NormFloat64()) * hookAngleStep //nolint:gosec // gameplay randomness
+		h.fishAngle += float32(r.Rand().NormFloat64()) * hookAngleStep
 		// BDS turns the angle to degrees, then takes the sine of that as radians.
 		deg := h.fishAngle * radianToDegrees
 		fx := float32(math.Sin(float64(deg))) * float32(h.untilHooked) * hookFishStep
@@ -201,7 +201,7 @@ func (h *FishingHook) fishComing(r *world.Region, pos mgl32.Vec3) {
 		}
 		return
 	}
-	h.biting = rand.Int32N(hookBiteRand) + hookBiteBase //nolint:gosec // gameplay randomness
+	h.biting = r.Rand().Int32N(hookBiteRand) + hookBiteBase
 	h.entity.Send(actorEvent(rid, packet.ActorEventFishhookHookTime))
 	// The event's own handling on the server: the hook dips and splashes.
 	h.vel[1] -= hookBiteDip
@@ -210,7 +210,7 @@ func (h *FishingHook) fishComing(r *world.Region, pos mgl32.Vec3) {
 
 // lureTease counts the lure time down, with teasing bubbles more likely as it runs out;
 // when it ends a fish starts coming.
-func (h *FishingHook) lureTease(pos mgl32.Vec3) {
+func (h *FishingHook) lureTease(rnd *rand.Rand, pos mgl32.Vec3) {
 	rid := h.entity.RuntimeID()
 	h.untilLured -= h.lureSpeed
 	chance := float32(hookTeaseBase)
@@ -222,17 +222,17 @@ func (h *FishingHook) lureTease(pos mgl32.Vec3) {
 	case l < 60:
 		chance += float32(60-l) * 0.01
 	}
-	if chance > rand.Float32() { //nolint:gosec // gameplay randomness
-		a := float64(rand.Float32()*360) * radianToDegrees  //nolint:gosec // gameplay randomness
-		dist := rand.Float32()*hookTeaseMore + hookTeaseFar //nolint:gosec // gameplay randomness
+	if chance > rnd.Float32() {
+		a := float64(rnd.Float32()*360) * radianToDegrees
+		dist := rnd.Float32()*hookTeaseMore + hookTeaseFar
 		fx := float32(math.Sin(a))*dist*hookFishStep + pos[0]
 		fz := float32(math.Cos(a))*dist*hookFishStep + pos[2]
 		h.entity.Send(actorData(rid, protocol.EntityMetadata{protocol.EntityDataKeyFishX: fx, protocol.EntityDataKeyFishZ: fz}))
 		h.entity.Send(actorEvent(rid, packet.ActorEventFishhookTease))
 	}
 	if h.untilLured <= 0 {
-		h.fishAngle = rand.Float32() * 360                       //nolint:gosec // gameplay randomness
-		h.untilHooked = rand.Int32N(hookComeRand) + hookComeBase //nolint:gosec // gameplay randomness
+		h.fishAngle = rnd.Float32() * 360
+		h.untilHooked = rnd.Int32N(hookComeRand) + hookComeBase
 	}
 }
 
@@ -243,7 +243,7 @@ func (h *FishingHook) newLureTime(r *world.Region, pos mgl32.Vec3) {
 	if h.owner.inRegion(r) {
 		lure = heldEnchant(h.owner.inventory.Held(), item.EnchantLure)
 	}
-	h.untilLured = hookLureBase - hookLurePerLevel*lure + rand.Int32N(hookLureRand) //nolint:gosec // gameplay randomness
+	h.untilLured = hookLureBase - hookLurePerLevel*lure + r.Rand().Int32N(hookLureRand)
 	if h.waterAnimalsNear(r, pos) {
 		h.untilLured = int32(math.Floor(float64(h.untilLured) * hookLureCrowdCut))
 	}
@@ -306,13 +306,13 @@ func (h *FishingHook) catch(r *world.Region) bool {
 		return false
 	}
 	luck := float32(heldEnchant(p.inventory.Held(), item.EnchantLuckOfTheSea)) + p.attributes.get(attrLuck)
-	c := s.lootContext(lootRandom{})
+	c := s.lootContext(rolls{r.Rand()})
 	c.Luck = luck
 	ev := FishCatchEvent{Player: p, Hook: h}
 	for _, d := range s.entityLoot.Roll(h.table, c, nil) {
 		for _, it := range s.lootStacks(d) {
 			ev.Items = append(ev.Items, it)
-			ev.Experience = append(ev.Experience, rand.Int32N(hookCatchXP)+1) //nolint:gosec // gameplay randomness
+			ev.Experience = append(ev.Experience, r.Rand().Int32N(hookCatchXP)+1)
 		}
 	}
 	if g := s.game; g.fishCatchEv.Has() {

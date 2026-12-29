@@ -54,7 +54,7 @@ func (p *Player) useEmptyMap(held ItemStack) bool {
 	filled = filled.WithTag(worldmap.TagNameIndex, p.mapIndex)
 	scale, _ := nbtnum.IntAt(held.Tag, worldmap.TagScale)
 	pos := p.eyeBlock()
-	d := p.s.maps.Create(p.s.mapDimension(p.dim), pos, uint8(min(max(scale, 0), worldmap.MaxScale))) //nolint:gosec // clamped
+	d := p.s.maps.Create(p.s.Rand(), p.s.mapDimension(p.dim), pos, uint8(min(max(scale, 0), worldmap.MaxScale))) //nolint:gosec // clamped
 	filled = filled.WithTag(worldmap.TagID, d.ID())
 	p.send(p.s.maps.Creation(d))
 	inv := &p.inventory
@@ -109,7 +109,7 @@ func (p *Player) tickMap(st *ItemStack, held bool, resend func()) {
 			return
 		}
 		// A filled map with no data is made where the player is, as BDS does.
-		d = p.s.maps.Create(dim, p.eyeBlock(), 0)
+		d = p.s.maps.Create(p.s.Rand(), dim, p.eyeBlock(), 0)
 		*st = st.WithTag(worldmap.TagID, d.ID())
 		resend()
 	}
@@ -233,7 +233,7 @@ func (s *Host) explorerMapItem(st ItemStack, destination string) ItemStack {
 	st.Meta = e.Meta
 	st = st.WithTag(worldmap.TagPlayers, uint8(1))
 	// An ID of its own keeps two maps from stacking before they are made.
-	st = st.WithTag(worldmap.TagID, s.maps.NewID())
+	st = st.WithTag(worldmap.TagID, s.maps.NewID(s.Rand()))
 	return st.WithTag(worldmap.TagUnmade, uint8(1))
 }
 
@@ -245,7 +245,7 @@ func (s *Host) makeExplorerMap(st ItemStack, at cube.Pos) ItemStack {
 	if !ok || s.overworld == nil {
 		return st
 	}
-	all := s.maps.CreateScales(s.mapDimension(s.overworld), at)
+	all := s.maps.CreateScales(s.Rand(), s.mapDimension(s.overworld), at)
 	d := all[worldmap.ExplorerScale]
 	d.SetUnlimited()
 	st = st.WithTag(worldmap.TagPlayers, uint8(1))

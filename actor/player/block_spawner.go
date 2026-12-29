@@ -3,7 +3,6 @@ package player
 import (
 	"maps"
 	"math"
-	"math/rand/v2"
 	"strings"
 
 	"github.com/go-gl/mathgl/mgl32"
@@ -239,9 +238,9 @@ func (m *MobSpawner) playerNear(r *world.Region, pos cube.Pos) bool {
 // spot draws one spawn spot, false when its block is taken or it is too far by blocks.
 func (m *MobSpawner) spot(r *world.Region, pos cube.Pos) (mgl32.Vec3, bool) {
 	rng := float32(m.spawnRange)
-	x := float32(pos[0]) + (rand.Float32()-rand.Float32())*rng + 0.5 //nolint:gosec // gameplay randomness
-	y := float32(pos[1] + rand.IntN(3) - 1)                          //nolint:gosec // gameplay randomness
-	z := float32(pos[2]) + (rand.Float32()-rand.Float32())*rng + 0.5 //nolint:gosec // gameplay randomness
+	x := float32(pos[0]) + (r.Rand().Float32()-r.Rand().Float32())*rng + 0.5
+	y := float32(pos[1] + r.Rand().IntN(3) - 1)
+	z := float32(pos[2]) + (r.Rand().Float32()-r.Rand().Float32())*rng + 0.5
 	at := mgl32.Vec3{x, y, z}
 	b := world.BlockAt(at)
 	if sg := m.s.spawning; sg != nil {
@@ -279,7 +278,7 @@ func (m *MobSpawner) nearbyCount(r *world.Region, pos cube.Pos) int32 {
 // spawnAt makes the spawner's entity at the spot: a mob if its own spawn check lets it, or any other actor
 // (TNT, a boat, an arrow) as /summon does, those /summon refuses included. Measured on BDS 1.26.70.
 func (m *MobSpawner) spawnAt(r *world.Region, pos cube.Pos, at mgl32.Vec3) bool {
-	if e, ok := m.s.placeActor(r, spawner.EntityType(m.entity), at, rand.Float32()*fullTurn, ""); ok { //nolint:gosec // gameplay randomness
+	if e, ok := m.s.placeActor(r, spawner.EntityType(m.entity), at, r.Rand().Float32()*fullTurn, ""); ok {
 		if e != nil {
 			lo, hi := EntityTarget{e: e}.body(m.s)
 			spawnerFlames(r, pos, hi[0]-lo[0], hi[1]-lo[1])
@@ -317,7 +316,7 @@ func spawnerFlames(r *world.Region, pos cube.Pos, width, height float32) {
 func (m *MobSpawner) resetDelay(r *world.Region, pos cube.Pos) {
 	m.delay = m.minDelay
 	if m.maxDelay > m.minDelay {
-		m.delay += rand.Int32N(m.maxDelay - m.minDelay) //nolint:gosec // gameplay randomness
+		m.delay += r.Rand().Int32N(m.maxDelay - m.minDelay)
 	}
 	m.chunk.Changed()
 	r.Broadcast(pos, &packet.BlockEvent{Position: blockPos(pos), EventType: blockEventSpawnerDelay}, nil)

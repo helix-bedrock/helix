@@ -2,7 +2,6 @@ package player
 
 import (
 	"maps"
-	"math/rand/v2"
 
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/entity/behavior"
@@ -239,7 +238,7 @@ func (c *Conduit) pickTarget(r *world.Region, at mgl32.Vec3) int64 {
 	if n == 0 {
 		return conduitNoTarget
 	}
-	return c.found[rand.IntN(n)].UniqueID() //nolint:gosec // gameplay randomness
+	return c.found[r.Rand().IntN(n)].UniqueID()
 }
 
 // sound plays a conduit sound at the block's corner to the players near it, as BDS does.

@@ -3,7 +3,6 @@ package player
 import (
 	"encoding/json"
 	"fmt"
-	"math/rand/v2"
 	"reflect"
 
 	"github.com/go-gl/mathgl/mgl32"
@@ -352,27 +351,7 @@ type breathWorld struct {
 }
 
 // Random is the random the breathable tick rolls with.
-func (w breathWorld) Random() behavior.Random { return breathRandom{} }
-
-// breathRandom is the random the breathable tick rolls Respiration with.
-type breathRandom struct{}
-
-// NextInt returns 0 to n-1, 0 for n of 0 or less.
-func (breathRandom) NextInt(n int32) int32 {
-	if n <= 0 {
-		return 0
-	}
-	return rand.Int32N(n) //nolint:gosec // gameplay randomness
-}
-
-// NextFloat returns 0 up to 1.
-func (breathRandom) NextFloat() float32 { return rand.Float32() } //nolint:gosec // gameplay randomness
-
-// NextBool returns true or false.
-func (breathRandom) NextBool() bool { return rand.IntN(2) == 0 } //nolint:gosec // gameplay randomness
-
-// NextGaussian returns a normally spread number.
-func (breathRandom) NextGaussian() float32 { return float32(rand.NormFloat64()) } //nolint:gosec // gameplay randomness
+func (w breathWorld) Random() behavior.Random { return rolls{w.r.Rand()} }
 
 // liquidIn returns the liquid at pos: the block itself, else its second layer.
 func (s *Host) liquidIn(r *world.Region, pos cube.Pos) (uint32, bool) {

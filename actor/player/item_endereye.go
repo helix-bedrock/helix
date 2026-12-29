@@ -2,7 +2,6 @@ package player
 
 import (
 	"math"
-	"math/rand/v2"
 
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix-data/entityname"
@@ -119,7 +118,7 @@ func (y *EnderEye) signalTo(from, target mgl32.Vec3) {
 		y.target = mgl32.Vec3{from[0] + dx/dist*enderEyeReach, from[1] + enderEyeRise, from[2] + dz/dist*enderEyeReach}
 	}
 	y.life = 0
-	y.survives = rand.IntN(enderEyeSurviveOdds) > 0 //nolint:gosec // gameplay chance, not a secret
+	y.survives = y.s.Rand().IntN(enderEyeSurviveOdds) > 0
 }
 
 func (y *EnderEye) config(uniqueID int64, runtimeID uint64, pos mgl32.Vec3) world.EntityConfig {

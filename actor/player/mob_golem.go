@@ -3,7 +3,6 @@ package player
 import (
 	"maps"
 	"math"
-	"math/rand/v2"
 
 	"github.com/helix-bedrock/helix/game/direction"
 
@@ -254,7 +253,7 @@ func (s *Host) serializeGolem(r *world.Region, pos cube.Pos, by *mob.Mob) {
 	}
 	g.state.Actor = saved.Data
 	g.chunk.Changed()
-	g.setPose(r, pos, rand.Int32N(golem.Poses)) //nolint:gosec // game randomness
+	g.setPose(r, pos, r.Rand().Int32N(golem.Poses))
 	o.m.RunEvent(golem.EventSerialized)
 }
 

@@ -1,8 +1,6 @@
 package player
 
 import (
-	"math/rand/v2"
-
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/helix/actor/mob"
@@ -59,7 +57,7 @@ func (b *LightningBolt) Entity() *world.Entity { return b.entity }
 
 // Strike makes a lightning bolt at pos. Runs: as w's Add does.
 func (s *Host) Strike(w world.Place, pos mgl32.Vec3) *LightningBolt {
-	b := &LightningBolt{s: s, life: boltLife, flashes: int32(rand.IntN(boltFlashes)) + 1} //nolint:gosec // weather, not a secret
+	b := &LightningBolt{s: s, life: boltLife, flashes: int32(w.Rand().IntN(boltFlashes)) + 1} //nolint:gosec // a few
 	// Set before the entity goes live: its region may tick it before Add returns.
 	b.entity = w.NewEntity(world.EntityConfig{
 		UniqueID: s.newUniqueID(), RuntimeID: s.runtimeIDs.Add(1), Pos: pos,
@@ -128,7 +126,7 @@ func (b *LightningBolt) tick(e *world.Entity) {
 		if b.setsFire() {
 			b.fire(r, pos)
 			for range boltSpreadFires {
-				b.fire(r, pos.Add(cube.Pos{rand.IntN(3) - 1, rand.IntN(3) - 1, rand.IntN(3) - 1})) //nolint:gosec // weather, not a secret
+				b.fire(r, pos.Add(cube.Pos{r.Rand().IntN(3) - 1, r.Rand().IntN(3) - 1, r.Rand().IntN(3) - 1}))
 			}
 		}
 	}
@@ -138,7 +136,7 @@ func (b *LightningBolt) tick(e *world.Entity) {
 			e.Remove()
 			return
 		}
-		if life <= -boltFlashWait-int32(rand.IntN(boltFlashSpread)) { //nolint:gosec // weather, not a secret
+		if life <= -boltFlashWait-e.Region().Rand().Int32N(boltFlashSpread) {
 			b.flashes--
 			b.life = 1
 			if b.setsFire() {
@@ -217,7 +215,7 @@ var horseTrapOneIn = [...]int{0, 134, 67, 45}
 // waits for a player.
 func (s *Host) rollHorseTrap(r *world.Region, at mgl32.Vec3) {
 	n := horseTrapOneIn[s.Difficulty()]
-	if n == 0 || !s.rules().DoMobSpawning || !s.inRain(r, at) || rand.IntN(n) != 0 { //nolint:gosec // weather, not a secret
+	if n == 0 || !s.rules().DoMobSpawning || !s.inRain(r, at) || r.Rand().IntN(n) != 0 {
 		return
 	}
 	at = blockVec(world.BlockAt(at))

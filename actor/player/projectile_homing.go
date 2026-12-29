@@ -2,7 +2,6 @@ package player
 
 import (
 	"math"
-	"math/rand/v2"
 
 	"github.com/go-gl/mathgl/mgl32"
 
@@ -123,7 +122,7 @@ func (t *Projectile) homeSelect(r *world.Region, pos mgl32.Vec3, axis int32) {
 		b = floorBlock(pos).Sub(cube.Pos{0, 1, 0})
 	}
 	goal := mgl32.Vec3{float32(b[0]) + 0.5, float32(b[1]) + half, float32(b[2]) + 0.5}
-	face := rand.IntN(6) //nolint:gosec // gameplay randomness
+	face := r.Rand().IntN(6)
 	c := mgl32.Vec3{float32(b[0]) + 0.5, float32(b[1]) + 0.5, float32(b[2]) + 0.5}.Sub(pos)
 	if c.Dot(c) >= homingNear {
 		cur := floorBlock(pos)
@@ -143,10 +142,10 @@ func (t *Projectile) homeSelect(r *world.Region, pos mgl32.Vec3, axis int32) {
 		}
 		if len(faces) == 0 {
 			for i := homingRetries; i > 0 && !empty(cur.Add(homingFaces[face])); i-- {
-				face = rand.IntN(6) //nolint:gosec // gameplay randomness
+				face = r.Rand().IntN(6)
 			}
 		} else {
-			face = faces[rand.IntN(len(faces))] //nolint:gosec // gameplay randomness
+			face = faces[r.Rand().IntN(len(faces))]
 		}
 		d := homingFaces[face]
 		goal = pos.Add(mgl32.Vec3{float32(d[0]), float32(d[1]), float32(d[2])})
@@ -163,7 +162,7 @@ func (t *Projectile) homeSelect(r *world.Region, pos mgl32.Vec3, axis int32) {
 	if way := goal.Sub(pos); way.Len() != 0 {
 		h.dir = way.Normalize().Mul(homingSpeed)
 	}
-	h.steps = homingStepTick * int32(rand.IntN(homingStepMax)+1) //nolint:gosec // gameplay randomness
+	h.steps = homingStepTick * int32(r.Rand().IntN(homingStepMax)+1)
 }
 
 // Homing, as BDS's projectile homing: the bullet flies at homingSpeed along one axis at a time

@@ -206,12 +206,12 @@ func (t *Trial) SpawnDue(now int64, cfg *Config) bool {
 }
 
 // Spot is a random spot a spawner at pos tries to spawn a mob at.
-func (c *Config) Spot(pos cube.Pos) mgl32.Vec3 {
+func (c *Config) Spot(rnd *rand.Rand, pos cube.Pos) mgl32.Vec3 {
 	reach := float32(c.SpawnRange)
 	return mgl32.Vec3{
-		float32(pos[0]) + reach*(rand.Float32()-rand.Float32()) + 0.5, //nolint:gosec // gameplay randomness
-		float32(pos[1] + rand.IntN(spawnRise) - 1),                    //nolint:gosec // gameplay randomness
-		float32(pos[2]) + reach*(rand.Float32()-rand.Float32()) + 0.5, //nolint:gosec // gameplay randomness
+		float32(pos[0]) + reach*(rnd.Float32()-rnd.Float32()) + 0.5,
+		float32(pos[1] + rnd.IntN(spawnRise) - 1),
+		float32(pos[2]) + reach*(rnd.Float32()-rnd.Float32()) + 0.5,
 	}
 }
 
@@ -233,8 +233,8 @@ func (t *Trial) Spawned(id, now int64, cfg *Config) {
 
 // Roll picks the next mob by weight from cfg. True when it is another than before; mobs that all weigh
 // nothing change nothing.
-func (t *Trial) Roll(cfg *Config) bool {
-	i := PickWeight(len(cfg.Mobs), func(i int) int32 { return cfg.Mobs[i].Weight })
+func (t *Trial) Roll(rnd *rand.Rand, cfg *Config) bool {
+	i := PickWeight(rnd, len(cfg.Mobs), func(i int) int32 { return cfg.Mobs[i].Weight })
 	if i < 0 || t.next == &cfg.Mobs[i] {
 		return false
 	}
@@ -243,11 +243,11 @@ func (t *Trial) Roll(cfg *Config) bool {
 }
 
 // PickReward picks the reward table of a finished run once it is time, which it reports.
-func (t *Trial) PickReward(now int64, cfg *Config) bool {
+func (t *Trial) PickReward(rnd *rand.Rand, now int64, cfg *Config) bool {
 	if !PickDue(now, t.cooldownEnd, cfg.Cooldown) {
 		return false
 	}
-	t.selectedLoot = PickTable(cfg.Eject)
+	t.selectedLoot = PickTable(rnd, cfg.Eject)
 	return true
 }
 

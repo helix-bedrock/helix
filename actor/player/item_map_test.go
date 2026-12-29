@@ -106,7 +106,7 @@ func TestMapSavedAfterFullDisk(t *testing.T) {
 	p := testPlayer(t)
 	st := &refusingStore{levelStore: &levelStore{Keys: map[string][]byte{}}, full: true}
 	p.s.maps = worldmap.NewStore(st, p.s.log)
-	made := p.s.maps.Create(mcdb.Overworld, cube.Pos{}, 0)
+	made := p.s.maps.Create(p.s.Rand(), mcdb.Overworld, cube.Pos{}, 0)
 	p.s.maps.Save()
 	st.full = false
 	p.s.maps.Save()

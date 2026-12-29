@@ -47,6 +47,13 @@ func scenes() map[string][]string {
 			"summon cow 0 -60 0", "summon sheep 3 -60 0", "summon chicken 0 -60 3", "summon zombie -6 -60 0", "summon iron_golem -10 -60 0",
 			"summon bat 5 -55 5", "summon villager 9 -60 9",
 		},
+		// What rolls on its own: shots, a boat's waves, lightning, weathering, dripstone and orbs over lava.
+		"rolls": {
+			"gamerule randomtickspeed 300", "time set midnight", "summon skeleton -6 -60 -6", "summon iron_golem 2 -60 -6", "summon witch 8 -60 -8",
+			"fill 10 -60 4 14 -60 8 water", "summon boat 12 -59 6", "summon lightning_bolt 4 -60 12", "fill -12 -60 6 -8 -58 10 copper_block",
+			"fill -16 -50 -16 -14 -50 -14 dripstone_block", "fill -16 -51 -16 -14 -51 -14 pointed_dripstone [\"hanging\"=true]", "fill -16 -49 -16 -14 -49 -14 water",
+			"fill -4 -60 14 -2 -60 16 lava", "summon xp_orb -3 -58 15", "summon xp_orb -3 -57 15",
+		},
 	}
 }
 

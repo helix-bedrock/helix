@@ -6,8 +6,6 @@ package egg
 // player package's, reached through SnifferEggs.
 
 import (
-	"math/rand/v2"
-
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/helix/world"
@@ -66,7 +64,7 @@ func (t *SnifferTicker) onMoss(r *world.Region, pos cube.Pos) bool {
 
 // schedule asks for the egg's next tick.
 func (t *SnifferTicker) schedule(r *world.Region, pos cube.Pos, block uint32) {
-	delay := float32(snifferMinDelay + rand.Int32N(snifferExtraDelay)) //nolint:gosec // game randomness
+	delay := float32(snifferMinDelay + r.Rand().Int32N(snifferExtraDelay))
 	if t.onMoss(r, pos) {
 		delay *= 0.5
 	}

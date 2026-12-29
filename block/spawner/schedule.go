@@ -58,8 +58,8 @@ func entryWeight(entry map[string]any, missing int32) int32 {
 }
 
 // PickTable picks a table by weight, "" from an empty list or one of tables that weigh nothing.
-func PickTable(l []Table) string {
-	i := PickWeight(len(l), func(i int) int32 { return l[i].Weight })
+func PickTable(rnd *rand.Rand, l []Table) string {
+	i := PickWeight(rnd, len(l), func(i int) int32 { return l[i].Weight })
 	if i < 0 {
 		return ""
 	}
@@ -68,7 +68,7 @@ func PickTable(l []Table) string {
 
 // PickWeight picks one of n entries by weight, as measured on BDS with weights a map maker may write:
 // none (-1) when they add up to nothing, and the first when they add up to less.
-func PickWeight(n int, weight func(i int) int32) int {
+func PickWeight(rnd *rand.Rand, n int, weight func(i int) int32) int {
 	var sum int32
 	for i := range n {
 		sum += weight(i)
@@ -79,7 +79,7 @@ func PickWeight(n int, weight func(i int) int32) int {
 	case sum < 0:
 		return 0
 	}
-	left := rand.Int32N(sum) //nolint:gosec // gameplay randomness
+	left := rnd.Int32N(sum)
 	for i := range n {
 		if left -= weight(i); left < 0 {
 			return i
@@ -105,12 +105,12 @@ const (
 
 // EjectVelocity is a thrown reward's velocity, as BDS: the same push towards +x and +z,
 // a lift, and gaussian noise on each axis.
-func EjectVelocity() mgl32.Vec3 {
-	push := float32((ejectSpeedMin + rand.Float64()*ejectSpeedSpread) * 0.5) //nolint:gosec // gameplay randomness
+func EjectVelocity(rnd *rand.Rand) mgl32.Vec3 {
+	push := float32((ejectSpeedMin + rnd.Float64()*ejectSpeedSpread) * 0.5)
 	return mgl32.Vec3{
-		push + float32(rand.NormFloat64()*ejectNoise),      //nolint:gosec // gameplay randomness
-		ejectLift + float32(rand.NormFloat64()*ejectNoise), //nolint:gosec // gameplay randomness
-		push + float32(rand.NormFloat64()*ejectNoise),      //nolint:gosec // gameplay randomness
+		push + float32(rnd.NormFloat64()*ejectNoise),
+		ejectLift + float32(rnd.NormFloat64()*ejectNoise),
+		push + float32(rnd.NormFloat64()*ejectNoise),
 	}
 }
 

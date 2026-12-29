@@ -155,7 +155,7 @@ func (h *Host) selectFrom(self *Player, in selectorSight, dim *world.Dimension, 
 		}
 		list = h.appendSeenEntities(list, in, &filter)
 	}
-	list = orderSelected(list, sel)
+	list = orderSelected(list, sel, h.Rand())
 	out := make([]command.Target, len(list))
 	for i, f := range list {
 		out[i] = f.t
@@ -316,7 +316,7 @@ func (h *Host) selectorCandidates(self *Player, sel command.Selector) []selected
 // orderSelected orders the players picked and keeps as many as the c argument asks:
 // nearest first (@r shuffled instead), the farthest first for a negative c, one for @p
 // and @r without c.
-func orderSelected(list []selected, sel command.Selector) []selected {
+func orderSelected(list []selected, sel command.Selector, rnd *rand.Rand) []selected {
 	count := 0
 	if a, ok := sel.Arg(command.SelectorCount); ok {
 		count, _ = strconv.Atoi(a.Value)
@@ -325,7 +325,7 @@ func orderSelected(list []selected, sel command.Selector) []selected {
 		count = 1
 	}
 	if sel.Kind == command.SelectRandom {
-		rand.Shuffle(len(list), func(i, j int) { list[i], list[j] = list[j], list[i] }) //nolint:gosec // gameplay randomness
+		rnd.Shuffle(len(list), func(i, j int) { list[i], list[j] = list[j], list[i] })
 	} else {
 		slices.SortStableFunc(list, func(a, b selected) int { return cmp.Compare(a.dist, b.dist) })
 	}

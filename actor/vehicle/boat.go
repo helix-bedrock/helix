@@ -92,8 +92,8 @@ func (b *Boat) PushedByWalker(pos, at mgl32.Vec3) {
 }
 
 // bigWave is big_wave_speed when BDS's draw falls under big_wave_probability, else 1.
-func bigWave() float32 {
-	if rand.Float32() <= boatBigWaveOdds { //nolint:gosec // gameplay odds
+func bigWave(rnd *rand.Rand) float32 {
+	if rnd.Float32() <= boatBigWaveOdds {
 		return boatBigWaveSpeed
 	}
 	return 1
@@ -238,8 +238,8 @@ func (b *Boat) sunk() bool {
 // float is the end of an empty boat's tick, at pos after its move: gravity and the lift of the water,
 // for the next tick's move. A sunk boat has neither, as BDS: its gravity is the buoyant component's.
 // It keeps whatever up or down speed it has (the drag down kick of a live sink) until it hits something.
-func (b *Boat) float(w World, r *world.Region, pos mgl32.Vec3) {
-	b.timer += float64((float32(math.Sqrt(float64(b.Vel[0]*b.Vel[0]+b.Vel[2]*b.Vel[2])))*boatTimerSpeed + 1) * bigWave() * boatTimerStep)
+func (b *Boat) float(w World, r *world.Region, rnd *rand.Rand, pos mgl32.Vec3) {
+	b.timer += float64((float32(math.Sqrt(float64(b.Vel[0]*b.Vel[0]+b.Vel[2]*b.Vel[2])))*boatTimerSpeed + 1) * bigWave(rnd) * boatTimerStep)
 	if b.sunk() {
 		return
 	}
@@ -263,8 +263,8 @@ func (b *Boat) float(w World, r *world.Region, pos mgl32.Vec3) {
 }
 
 // Move is the boat's move from pos through the blocks and solids, the other boats and carts
-// near it. It returns where it ends and whether it stands on something there.
-func (b *Boat) Move(w World, r *world.Region, pos mgl32.Vec3, ground bool, solids []Solid) (mgl32.Vec3, bool) {
+// near it, its waves rolled with rnd. It returns where it ends and whether it stands on something there.
+func (b *Boat) Move(w World, r *world.Region, rnd *rand.Rand, pos mgl32.Vec3, ground bool, solids []Solid) (mgl32.Vec3, bool) {
 	lo, hi := BoatBox(pos)
 	hitY := false
 	for _, axis := range [...]int{1, 0, 2} {
@@ -291,7 +291,7 @@ func (b *Boat) Move(w World, r *world.Region, pos mgl32.Vec3, ground bool, solid
 	// The entity inside system after the move: every bubble column cell pushes the boat, the
 	// one at the column's top no more than the ones under it.
 	b.Vel[1], _ = w.Shapes.BubblePushCells(r, lo, hi, b.Vel[1], true)
-	b.float(w, r, pos)
+	b.float(w, r, rnd, pos)
 	return pos, onGround
 }
 

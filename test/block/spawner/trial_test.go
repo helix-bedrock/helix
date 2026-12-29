@@ -28,7 +28,7 @@ func TestTrialSpawnerSaveLoad(t *testing.T) {
 	const now = 1234
 	pos := cube.Pos{1, 2, 3}
 	sp.Register(now, 5, 7)
-	if !sp.Start() || !sp.Roll(normal) || sp.Roll(normal) {
+	if !sp.Start() || !sp.Roll(rnd, normal) || sp.Roll(rnd, normal) {
 		t.Fatal("a run with players and one kind of mob did not start with it as the next one, for good")
 	}
 	sp.Spawned(11, now, normal)
@@ -43,7 +43,7 @@ func TestTrialSpawnerSaveLoad(t *testing.T) {
 	if back.Reward() != "" {
 		t.Fatalf("a run that is not over has the reward %q", back.Reward())
 	}
-	if !sp.PickReward(math.MaxInt64, ominous) {
+	if !sp.PickReward(rnd, math.MaxInt64, ominous) {
 		t.Fatal("no reward was picked")
 	}
 	back = known.LoadTrial(sp.Save(pos))
@@ -56,7 +56,7 @@ func TestTrialSpawnerSaveLoad(t *testing.T) {
 // the lift is 0.2, give or take the gaussian noise.
 func TestTrialEjectVelocity(t *testing.T) {
 	for range 1000 {
-		v := spawner.EjectVelocity()
+		v := spawner.EjectVelocity(rnd)
 		if v[0] < -0.2 || v[0] > 0.3 || v[2] < -0.2 || v[2] > 0.3 || v[1] < -0.05 || v[1] > 0.45 {
 			t.Fatalf("eject velocity %v", v)
 		}
@@ -193,7 +193,7 @@ func TestTrialRun(t *testing.T) {
 	if sp.SpawnDue(now, cfg) || !sp.Finished(now, cfg) {
 		t.Fatal("every mob is dead and the run is not over")
 	}
-	if sp.PickReward(now+39, cfg) || !sp.PickReward(now+40, cfg) || sp.Reward() == "" || !sp.RewardDue(now+60, cfg) || sp.RewardDue(now+61, cfg) {
+	if sp.PickReward(rnd, now+39, cfg) || !sp.PickReward(rnd, now+40, cfg) || sp.Reward() == "" || !sp.RewardDue(now+60, cfg) || sp.RewardDue(now+61, cfg) {
 		t.Fatal("the reward is picked 40 ticks after the end, and thrown every 30")
 	}
 	sp.Paid()
@@ -208,7 +208,7 @@ func TestTrialRestarts(t *testing.T) {
 	sp := known.LoadTrial(map[string]any{spawner.KeyNormalConfig: "minecraft:trial_chamber/melee/spider/normal"})
 	cfg := sp.Config(false)
 	sp.Register(0, 1)
-	sp.Roll(cfg)
+	sp.Roll(rnd, cfg)
 	sp.Spawned(5, 0, cfg)
 	sp.TurnOminous(100)
 	if between := int64(sp.Config(true).TicksBetween); sp.Next() != nil || len(sp.Mobs()) != 0 || !sp.Registered(1) || sp.SpawnDue(99+between, sp.Config(true)) {
@@ -234,7 +234,7 @@ func TestTrialSpot(t *testing.T) {
 	pos := cube.Pos{-10, 64, 10}
 	reach := float32(c.SpawnRange)
 	for range 1000 {
-		at := c.Spot(pos)
+		at := c.Spot(rnd, pos)
 		if x, z := at[0]+9.5, at[2]-10.5; x < -reach || x > reach || z < -reach || z > reach || at[1] < 63 || at[1] > 65 {
 			t.Fatalf("spot %v", at)
 		}

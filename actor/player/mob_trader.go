@@ -2,7 +2,6 @@ package player
 
 import (
 	"errors"
-	"math/rand/v2"
 	"sync"
 
 	"github.com/go-gl/mathgl/mgl32"
@@ -51,12 +50,6 @@ type traderSearch struct {
 	// began is the game tick it began.
 	began int64
 }
-
-// globalRand is the random numbers of the global owner.
-type globalRand struct{}
-
-func (globalRand) Float32() float32 { return rand.Float32() } //nolint:gosec // gameplay randomness
-func (globalRand) IntN(n int) int   { return rand.IntN(n) }   //nolint:gosec // gameplay randomness
 
 // setUpTraders makes the schedule of every open dimension, read from the world. Runs: boot, before
 // the dimensions tick.
@@ -138,14 +131,14 @@ func (t *traders) tick(now int64) {
 func (t *traders) next(now int64) *traderSearch {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	if t.schedule.Tick(now, globalRand{}) {
+	if t.schedule.Tick(now, rolls{t.s.Rand()}) {
 		t.unsaved = true
 	}
 	if !t.schedule.Due() || t.search != nil && now-t.search.began <= traderPatience {
 		return nil
 	}
 	t.search = nil
-	if columns := t.s.traderColumns(globalRand{}); len(columns) > 0 {
+	if columns := t.s.traderColumns(rolls{t.s.Rand()}); len(columns) > 0 {
 		t.search = &traderSearch{t: t, columns: columns, began: now}
 	}
 	return t.search

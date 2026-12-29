@@ -1,7 +1,6 @@
 package player
 
 import (
-	"math/rand/v2"
 	"slices"
 
 	"github.com/go-gl/mathgl/mgl32"
@@ -70,7 +69,7 @@ func (s *Host) eggState(block uint32, key string, values []string) int {
 // TickEgg implements egg.TurtleEggs. Runs: owner of the region.
 func (s *Host) TickEgg(r *world.Region, pos cube.Pos, block uint32) {
 	sun := s.TimeOfDay()
-	if (sun <= eggSunFrom || sun >= eggSunTo) && rand.IntN(eggOtherOdds) != 0 { //nolint:gosec // game randomness
+	if (sun <= eggSunFrom || sun >= eggSunTo) && r.Rand().IntN(eggOtherOdds) != 0 {
 		return
 	}
 	if c := s.eggState(block, statename.CrackedState, eggCracks[:]); c+1 < len(eggCracks) {
@@ -186,7 +185,7 @@ func (s *Host) trampleEggs(r *world.Region, pos cube.Pos, volume float32, typ st
 	if !ok || s.reg.Blocks.Name(b) != nameTurtleEgg || volume < eggTrampleVolume || !may || mobClasses[typ].sparesEggs {
 		return
 	}
-	if rand.IntN(odds) != 0 { //nolint:gosec // game randomness
+	if r.Rand().IntN(odds) != 0 {
 		return
 	}
 	left, _ := s.eggsLeft(r, pos, b, packet.SoundEventTurtleEggBreak)
@@ -337,11 +336,11 @@ func (t *Projectile) hatch(r *world.Region, pos mgl32.Vec3) {
 	if h == nil || h.Definition == "" {
 		return
 	}
-	if h.FirstChance < rand.Float32() { //nolint:gosec // game randomness
+	if h.FirstChance < r.Rand().Float32() {
 		return
 	}
 	n := h.FirstCount
-	if h.SecondChance >= rand.Float32() { //nolint:gosec // game randomness
+	if h.SecondChance >= r.Rand().Float32() {
 		n = h.SecondCount
 	}
 	at := world.BlockAt(pos)

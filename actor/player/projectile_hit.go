@@ -83,7 +83,7 @@ func (t *Projectile) source() DamageSource {
 
 // impactDamage is what the projectile does to what it hits now, before armour.
 func (t *Projectile) impactDamage() float32 {
-	return t.spec.Damage(t.vel.Len(), t.power, t.critical, t.s.Difficulty())
+	return t.spec.Damage(t.s.Rand(), t.vel.Len(), t.power, t.critical, t.s.Difficulty())
 }
 
 // hitPlayer hurts and pushes a player. A definition that damages only one family, as a
@@ -387,5 +387,5 @@ const (
 // grantXP is the bottle breaking where it hit: the splash, then the orbs.
 func (t *Projectile) grantXP(r *world.Region, at mgl32.Vec3) {
 	t.splashShow(r, at, xpBottleColour, false)
-	t.s.SpawnExperience(r, at, t.spec.XP())
+	t.s.SpawnExperience(r, at, t.spec.XP(r.Rand()))
 }

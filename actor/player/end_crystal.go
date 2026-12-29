@@ -2,7 +2,6 @@ package player
 
 import (
 	"maps"
-	"math/rand/v2"
 
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/entity/physics"
@@ -84,7 +83,7 @@ func (s *Host) spawnEndCrystal(w world.Place, feet mgl32.Vec3, rot world.Rotatio
 // pillar's bedrock block, with its base showing, turned a random way. Unlike structure
 // mobs it does not wait for the doMobSpawning game rule.
 func (s *Host) spawnPillarCrystal(r *world.Region, m world.GeneratedMob) {
-	yaw := rand.Float32() * 360 //nolint:gosec // gameplay randomness
+	yaw := r.Rand().Float32() * 360
 	rot := world.Rotation{Yaw: yaw, HeadYaw: yaw}
 	s.spawnEndCrystal(r, mgl32.Vec3{m.X, m.Y, m.Z}, rot, map[string]any{crystalShowBottomKey: uint8(1)})
 }

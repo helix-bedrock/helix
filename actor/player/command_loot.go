@@ -23,7 +23,7 @@ func (h *Host) TableLoot(name string) ([]ItemStack, bool) {
 	if h.entityLoot == nil || !h.entityLoot.Has(table) {
 		return nil, false
 	}
-	return h.rollStacks(table, h.lootContext(lootRandom{})), true
+	return h.rollStacks(table, h.lootContext(rolls{h.Rand()})), true
 }
 
 // rollStacks rolls a table into items.

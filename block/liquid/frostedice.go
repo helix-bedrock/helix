@@ -1,8 +1,6 @@
 package liquid
 
 import (
-	"math/rand/v2"
-
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
@@ -78,7 +76,7 @@ func (t *FrostedIceTicker) IsFrosted(block uint32) bool {
 
 // schedule asks for the ice's next tick, with the default state as BDS queues it.
 func (t *FrostedIceTicker) schedule(r *world.Region, pos cube.Pos, block uint32) {
-	r.ScheduleRandomTick(pos, t.blocks.Default(block), minDelay+rand.Int32N(extraDelay), 0) //nolint:gosec // game randomness
+	r.ScheduleRandomTick(pos, t.blocks.Default(block), minDelay+r.Rand().Int32N(extraDelay), 0)
 }
 
 // Placed asks for the first tick of ice put down.
@@ -116,7 +114,7 @@ func (t *FrostedIceTicker) QueuedTick(r *world.Region, pos cube.Pos, block uint3
 // it needs at most one frosted ice block among its six neighbours, and the brightness at
 // the ice must pass the state's limit.
 func (t *FrostedIceTicker) melts(r *world.Region, pos cube.Pos, block uint32) bool {
-	if rand.IntN(crowdedChance) != 0 { //nolint:gosec // game randomness
+	if r.Rand().IntN(crowdedChance) != 0 {
 		n := 0
 		for _, f := range sides {
 			if b, ok := r.Block(pos.Side(f), 0); ok && t.IsFrosted(b) {

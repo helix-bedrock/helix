@@ -1,7 +1,6 @@
 package player
 
 import (
-	"math/rand/v2"
 	"unicode/utf8"
 
 	"github.com/google/uuid"
@@ -187,9 +186,9 @@ func (p *Player) mapLock(items []ItemStack) (ItemStack, uint8) {
 	if d.Info().Locked {
 		return ItemStack{}, protocol.ItemStackResponseStatusInvalidCraftRequest
 	}
-	id := rand.Int64N(mapLockedIDRange) //nolint:gosec // an ID, not a secret
+	id := s.Rand().Int64N(mapLockedIDRange)
 	for s.maps.ByID(id) != nil {
-		id = rand.Int64N(mapLockedIDRange) //nolint:gosec // an ID, not a secret
+		id = s.Rand().Int64N(mapLockedIDRange)
 	}
 	p.requests.craft.after.lockedMap = d.LockedCopy(id)
 	out := mapResult(m).WithTag(worldmap.TagID, id)

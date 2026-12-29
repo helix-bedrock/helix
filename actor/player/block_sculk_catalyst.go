@@ -64,7 +64,7 @@ type SculkCatalyst struct {
 
 // newSculkCatalyst makes a catalyst's block entity with no cursors.
 func (s *Host) newSculkCatalyst() *SculkCatalyst {
-	return &SculkCatalyst{s: s, rnd: rand.New(rand.NewPCG(rand.Uint64(), rand.Uint64()))} //nolint:gosec // gameplay randomness
+	return &SculkCatalyst{s: s, rnd: rand.New(rand.NewPCG(s.Rand().Uint64(), s.Rand().Uint64()))} //nolint:gosec // gameplay randomness
 }
 
 // GameEventRange is how far the catalyst hears.

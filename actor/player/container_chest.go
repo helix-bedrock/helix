@@ -293,19 +293,21 @@ func (s *Host) spillSlots(r *world.Region, items []ItemStack, origin mgl32.Vec3,
 		}
 		at, vel := origin, mgl32.Vec3{}
 		if scatter {
-			at = origin.Add(mgl32.Vec3{chestThrowOffset(), chestThrowOffset(), chestThrowOffset()})
-			vel = mgl32.Vec3{chestThrowDrift(), chestThrowDrift() + chestThrowUp, chestThrowDrift()}
+			at = origin.Add(mgl32.Vec3{chestThrowOffset(r.Rand()), chestThrowOffset(r.Rand()), chestThrowOffset(r.Rand())})
+			vel = mgl32.Vec3{chestThrowDrift(r.Rand()), chestThrowDrift(r.Rand()) + chestThrowUp, chestThrowDrift(r.Rand())}
 		}
 		s.spawnItemFor(r, it, at, vel, pickupDelay, 0)
 	}
 }
 
-func chestThrowOffset() float32 {
-	return rand.Float32()*chestThrowSpan + chestThrowInset //nolint:gosec // an item's scatter, not a secret
+// chestThrowOffset is how far along an axis of its block a dropped slot lands.
+func chestThrowOffset(rnd *rand.Rand) float32 {
+	return rnd.Float32()*chestThrowSpan + chestThrowInset
 }
 
-func chestThrowDrift() float32 {
-	return float32(rand.NormFloat64()) * chestThrowSpeed //nolint:gosec // an item's scatter, not a secret
+// chestThrowDrift is its speed along an axis.
+func chestThrowDrift(rnd *rand.Rand) float32 {
+	return float32(rnd.NormFloat64()) * chestThrowSpeed
 }
 
 // TickBlockEntity is BDS's chest tick: tell clients of changes, keep the pair

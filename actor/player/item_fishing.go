@@ -139,7 +139,7 @@ func (p *Player) useFishingRod() bool {
 func (s *Host) castHook(r *world.Region, p *Player) *FishingHook {
 	start := p.AttachPos(AttachDrop).Add(p.move.velocity)
 	spec, _ := s.projectileSpec(entityname.FishingHook, "")
-	h := &FishingHook{s: s, owner: p, vel: projectile.Aim(p.entity.Rotation().Direction(), spec.Power, spec.UncertaintyBase), gravity: true, table: s.hookTable(r, start)}
+	h := &FishingHook{s: s, owner: p, vel: projectile.Aim(s.Rand(), p.entity.Rotation().Direction(), spec.Power, spec.UncertaintyBase), gravity: true, table: s.hookTable(r, start)}
 	h.rot = projectile.Facing(h.vel)
 	s.addHook(r, h, start)
 	return h

@@ -1,8 +1,6 @@
 package player
 
 import (
-	"math/rand/v2"
-
 	"github.com/go-gl/mathgl/mgl32"
 
 	"github.com/helix-bedrock/entity/behavior"
@@ -90,7 +88,7 @@ func (s *Host) TickPortal(r *world.Region, pos cube.Pos, block uint32) {
 		return
 	}
 	diff := s.Difficulty()
-	if diff <= 0 || !piglin.PortalSpawns(rand.Int32N(piglin.PortalOdds), diff) { //nolint:gosec // gameplay randomness
+	if diff <= 0 || !piglin.PortalSpawns(r.Rand().Int32N(piglin.PortalOdds), diff) {
 		return
 	}
 	at := pos
@@ -112,7 +110,7 @@ func (s *Host) TickPortal(r *world.Region, pos cube.Pos, block uint32) {
 	}
 	axis, _ := s.reg.Blocks.States(block)[statename.PortalAxis].(string)
 	spot := piglin.PortalSpot(blockVec(at), axis == "z")
-	s.SpawnMob(r, entityname.ZombiePigman, spot, rand.Float32()*360) //nolint:gosec // a look direction
+	s.SpawnMob(r, entityname.ZombiePigman, spot, r.Rand().Float32()*360)
 }
 
 // importantBlockDestroyed matches BDS when a chest minecart or a boat with a chest is destroyed

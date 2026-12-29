@@ -130,6 +130,8 @@ func LoadFurnaceFacts() (*FurnaceFacts, error) {
 type FurnaceBlock interface {
 	// Registry gives most items per slot and the items of recipes.
 	Registry() *registry.Registry
+	// Rand is what the furnace rolls with.
+	Rand() *rand.Rand
 	// Item is what a slot holds and SetItem changes it for everyone looking.
 	Item(slot int) item.Stack
 	SetItem(slot int, s item.Stack)
@@ -251,7 +253,7 @@ func (f *Furnace) StoreExperience(xp float32) { f.storedXP += int32(xp * furnace
 
 // TakeExperience empties it of the experience waiting in it and returns that, rounded at random.
 func (f *Furnace) TakeExperience() int32 {
-	xp := RoundExperience(f.StoredExperience())
+	xp := RoundExperience(f.block.Rand(), f.StoredExperience())
 	f.storedXP = 0
 	return xp
 }
@@ -368,7 +370,7 @@ func (f *Furnace) Tick() {
 	_, can := f.canSmelt()
 	if f.burn > 0 {
 		if f.soundIn >= f.soundNext {
-			f.soundNext = rand.Int32N(furnaceSoundSpread) + furnaceSoundMin //nolint:gosec // a sound's timing, not a secret
+			f.soundNext = f.block.Rand().Int32N(furnaceSoundSpread) + furnaceSoundMin
 			f.soundIn = 0
 			f.block.PlaySound(f.kind.Sound)
 		}
@@ -506,13 +508,13 @@ func FurnaceGives(slot int, s item.Stack) bool {
 }
 
 // RoundExperience is BDS's rounding of experience: down, or up with the chance of the part
-// past the whole number.
-func RoundExperience(v float32) int32 {
+// past the whole number, rolled with rnd.
+func RoundExperience(rnd *rand.Rand, v float32) int32 {
 	if v <= 0 {
 		return 0
 	}
 	whole := int32(v)
-	if frac := v - float32(whole); frac > 0 && rand.Float32() < frac { //nolint:gosec // experience, not a secret
+	if frac := v - float32(whole); frac > 0 && rnd.Float32() < frac {
 		whole++
 	}
 	return whole

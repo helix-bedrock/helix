@@ -1,6 +1,7 @@
 package item_test
 
 import (
+	"math/rand/v2"
 	"testing"
 
 	"github.com/helix-bedrock/helix-data/itemname"
@@ -71,7 +72,7 @@ func TestOldItemOwnTag(t *testing.T) {
 	}
 	// An old rocket still flies, for BDS's lifetime of a rocket with no Flight, and old and new
 	// ones meeting in a slot (hopper, chest, cursor, ground) never join.
-	if life := old.RocketLifetime(); life < 10 || life > 10+5+6 {
+	if life := old.RocketLifetime(rand.New(rand.NewPCG(1, 2))); life < 10 || life > 10+5+6 {
 		t.Errorf("old rocket lifetime %d", life)
 	}
 	if _, joined := container.AddOne(old, item.New(itemname.FireworkRocket, 1, 0), 64); joined {

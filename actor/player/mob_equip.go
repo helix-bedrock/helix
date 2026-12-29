@@ -2,7 +2,6 @@ package player
 
 import (
 	"math"
-	"math/rand/v2"
 	"slices"
 
 	"github.com/helix-bedrock/helix/game/crafting"
@@ -65,12 +64,6 @@ type mobItems struct {
 type lootRandom struct{ r *mob.Random }
 
 func (l lootRandom) Intn(n int32) int32 {
-	if l.r == nil {
-		if n <= 0 {
-			return 0
-		}
-		return rand.Int32N(n) //nolint:gosec // gameplay randomness
-	}
 	return l.r.NextInt(n)
 }
 
@@ -78,9 +71,6 @@ func (l lootRandom) Intn(n int32) int32 {
 func (l lootRandom) Int32N(n int32) int32 { return l.Intn(n) }
 
 func (l lootRandom) Float() float32 {
-	if l.r == nil {
-		return rand.Float32() //nolint:gosec // gameplay randomness
-	}
 	return l.r.NextFloat()
 }
 

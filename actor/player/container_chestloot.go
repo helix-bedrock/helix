@@ -1,7 +1,6 @@
 package player
 
 import (
-	"math/rand/v2"
 	"slices"
 
 	"github.com/helix-bedrock/helix/world"
@@ -69,7 +68,7 @@ func (s *Host) rollLoot(slots []ItemStack, table string, seed int32, opener *Pla
 		return
 	}
 	if seed == 0 {
-		seed = rand.Int32() //nolint:gosec // gameplay randomness, as BDS draws a seed
+		seed = s.Rand().Int32() // as BDS draws a seed
 	}
 	rnd := containerLootRandom{wgrand.NewMT(uint32(seed))} //nolint:gosec // the seed's bits as saved
 	ctx := s.lootContext(rnd)

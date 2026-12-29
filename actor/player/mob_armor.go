@@ -108,7 +108,7 @@ func (m *Mob) wearArmour(damage float32, c DamageCause) {
 		if _, absorbs := g.combat.absorbs[s.Name]; absorbs || s.Empty() || fire && g.fireResistant[s.Name] {
 			continue // armour that takes hits whole wears by those alone
 		}
-		if _, b := g.wearStack(s, n, lootRandom{}); b {
+		if _, b := g.wearStack(s, n, rolls{m.s.Rand()}); b {
 			broke = true
 		}
 	}
@@ -146,7 +146,7 @@ func (m *Mob) thornsHurt(r *world.Region, by behavior.ID, cause DamageCause) {
 				return
 			}
 			if wear := e.AfterHurt(m, attacker, level); wear > 0 {
-				g.wearStack(s, wear, lootRandom{})
+				g.wearStack(s, wear, rolls{m.s.Rand()})
 				worn = true
 			}
 		})

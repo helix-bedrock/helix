@@ -178,7 +178,7 @@ func (m *Mob) tickWitch() {
 	if m.m.Type() != entityname.Witch || m.entity == nil {
 		return
 	}
-	if (mobRand{}).Float32() < witchSpellChance {
+	if m.s.Rand().Float32() < witchSpellChance {
 		m.actorEvent(packet.ActorEventWitchHatMagic)
 	}
 }

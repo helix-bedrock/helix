@@ -2,7 +2,6 @@ package player
 
 import (
 	"maps"
-	"math/rand/v2"
 	"slices"
 
 	"github.com/helix-bedrock/helix-data/data"
@@ -467,7 +466,7 @@ func baneAfterAttack(target Living, level int16) {
 	if !ok || m == nil || level <= 0 || !hasFamily(target, familyArthropod) {
 		return
 	}
-	d := baneSlowTicks + rand.Int32N(baneSlowPerLevel*int32(level)) //nolint:gosec // gameplay randomness
+	d := baneSlowTicks + m.s.Rand().Int32N(baneSlowPerLevel*int32(level))
 	m.giveEffect(effect.Instance{ID: EffectSlowness, Duration: d})
 }
 
@@ -500,7 +499,7 @@ func thornsAfterHurt(wearer, attacker Living, level int16) int32 {
 		}
 		rng = w.rng
 	case *Mob:
-		rng = globalRoll{}
+		rng = w.s.Rand()
 	default:
 		return 0
 	}
@@ -542,15 +541,6 @@ type thornsRoll interface {
 	Float32() float32
 	Int32N(n int32) int32
 }
-
-// globalRoll is thornsRoll from the shared random source, for mobs.
-type globalRoll struct{}
-
-// Float32 is a number in [0, 1).
-func (globalRoll) Float32() float32 { return rand.Float32() } //nolint:gosec // gameplay randomness
-
-// Int32N is a number in [0, n).
-func (globalRoll) Int32N(n int32) int32 { return rand.Int32N(n) } //nolint:gosec // gameplay randomness
 
 // AddEnchant adds an enchantment by the rules a table's own go by, and reports whether
 // it went on. A book becomes an enchanted book. Runs: anywhere.

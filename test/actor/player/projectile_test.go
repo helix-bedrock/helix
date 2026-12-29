@@ -1,6 +1,7 @@
 package player_test
 
 import (
+	"math/rand/v2"
 	"testing"
 
 	"github.com/go-gl/mathgl/mgl32"
@@ -38,14 +39,15 @@ func TestProjectileSpecs(t *testing.T) {
 func TestProjectileDamage(t *testing.T) {
 	_, in := playertest.OpenHost(t, nil)
 	arrow, _ := in.PlayerArrow()
-	if got := arrow.Damage(3, 0, false, 0); got != 6 {
+	rnd := rand.New(rand.NewPCG(1, 2)) //nolint:gosec // a test
+	if got := arrow.Damage(rnd, 3, 0, false, 0); got != 6 {
 		t.Errorf("full speed arrow %v, want 6", got)
 	}
-	if got := arrow.Damage(3, 1, false, 0); got != 9 {
+	if got := arrow.Damage(rnd, 3, 1, false, 0); got != 9 {
 		t.Errorf("with Power I %v, want 9", got)
 	}
 	for range 50 {
-		if got := arrow.Damage(3, 0, true, 0); got < 6 || got > 11 {
+		if got := arrow.Damage(rnd, 3, 0, true, 0); got < 6 || got > 11 {
 			t.Fatalf("critical %v, want 6 to 11", got)
 		}
 	}
@@ -171,6 +173,7 @@ func TestProjectileStartsBelowEyes(t *testing.T) {
 // An ice ball is all definition: a snowball's flight, damage only from its speed (rounded
 // up), a push, its own particle and the land sound, and no effect on what it hits.
 func TestIceBallSpec(t *testing.T) {
+	rnd := rand.New(rand.NewPCG(1, 2)) //nolint:gosec // a test
 	_, in := playertest.OpenHost(t, nil)
 	ice, ok := in.ProjectileSpec(entityname.IceBall, "")
 	if !ok || ice.Power != 1.5 || ice.Gravity != 0.03 || ice.DamageMin != 0 || ice.DamageMax != 0 || ice.PowerMultiplier != 1.3 ||
@@ -178,10 +181,10 @@ func TestIceBallSpec(t *testing.T) {
 		ice.ParticleCount != 6 || !ice.ParticleOnEntity || !ice.ParticleOnOther || ice.HitSound != "land" || len(ice.HitEffects) != 0 {
 		t.Errorf("ice ball %+v", ice)
 	}
-	if got := ice.Damage(1.5, 0, false, 0); got != 2 {
+	if got := ice.Damage(rnd, 1.5, 0, false, 0); got != 2 {
 		t.Errorf("thrown at full speed %v, want 2", got)
 	}
-	if got := ice.Damage(0.5, 0, false, 0); got != 1 {
+	if got := ice.Damage(rnd, 0.5, 0, false, 0); got != 1 {
 		t.Errorf("slow %v, want 1", got)
 	}
 }

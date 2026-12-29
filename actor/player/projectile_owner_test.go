@@ -2,6 +2,7 @@ package player
 
 import (
 	"math"
+	"math/rand/v2"
 	"testing"
 
 	"github.com/go-gl/mathgl/mgl32"
@@ -135,6 +136,7 @@ func TestArrowSavesBow(t *testing.T) {
 // 3 damage or less: about 31, 16 and 5 of 100 hits on BDS on easy, normal and hard, where a few of the bows had
 // Power. A mob's crossbow and a player's bow do not ask the difficulty.
 func TestMobArrowDamageByDifficulty(t *testing.T) {
+	rnd := rand.New(rand.NewPCG(1, 2)) //nolint:gosec // a test
 	t.Parallel()
 	p := testPlayer(t)
 	const shots, speed = 20000, 1.5
@@ -145,7 +147,7 @@ func TestMobArrowDamageByDifficulty(t *testing.T) {
 		}
 		n := 0
 		for range shots {
-			if spec.Damage(speed, 0, false, difficulty) <= 3 {
+			if spec.Damage(rnd, speed, 0, false, difficulty) <= 3 {
 				n++
 			}
 		}

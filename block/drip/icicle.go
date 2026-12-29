@@ -1,8 +1,6 @@
 package drip
 
 import (
-	"math/rand/v2"
-
 	"github.com/helix-bedrock/helix/block/attach"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
@@ -67,7 +65,7 @@ func (t *Ticker) tickIcicle(r *world.Region, pos cube.Pos, block uint32) {
 	ultraWarm := world.UltraWarm(r.Dimension().ID())
 	light := r.BlockLight(pos)
 	if light < meltLight && !ultraWarm {
-		if rand.Float32() < growOdds { //nolint:gosec // gameplay chance, not a secret
+		if r.Rand().Float32() < growOdds {
 			t.Grow(r, pos, k)
 		}
 		return

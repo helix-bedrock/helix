@@ -301,6 +301,13 @@ func (s *Scheduler) newRandom() *rand.Rand {
 // entity's own generator may be used.
 func (r *Region) Rand() *rand.Rand { return r.rnd }
 
+// ThinkRand is a generator for what e rolls in its Physics or Think, which may run beside those of other entities and
+// so cannot share the region's: the same for the same entity at the same tick, whichever comes first. Ask for it once a
+// phase. Runs: e's region, inside Parallel too.
+func (e *Entity) ThinkRand() *rand.Rand {
+	return rand.New(rand.NewPCG(e.conf.RuntimeID, e.tick)) //nolint:gosec // gameplay randomness
+}
+
 // Rand is a generator for what is rolled outside the regions, such as for an entity a plugin or the console adds.
 // Runs: anywhere.
 func (d *Dimension) Rand() *rand.Rand { return d.rnd }

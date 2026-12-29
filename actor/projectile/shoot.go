@@ -31,14 +31,14 @@ const (
 
 // Aim is BDS's shoot: dir made one long, off by a gaussian on each axis, times
 // the speed.
-func Aim(dir mgl32.Vec3, speed, uncertainty float32) mgl32.Vec3 {
+func Aim(rnd *rand.Rand, dir mgl32.Vec3, speed, uncertainty float32) mgl32.Vec3 {
 	if dir.Len() < 0.001 {
 		dir = mgl32.Vec3{}
 	} else {
 		dir = dir.Normalize()
 	}
 	for n := range 3 {
-		dir[n] += float32(rand.NormFloat64()) * spread * uncertainty //nolint:gosec // an aim, not a secret
+		dir[n] += float32(rnd.NormFloat64()) * spread * uncertainty
 	}
 	return dir.Mul(speed)
 }
@@ -81,11 +81,11 @@ const (
 
 // speedDamage is the damage a hit at speed blocks a tick does beside the base. difficulty is the
 // level's, 0 for peaceful to 3 for hard.
-func (spec *Spec) speedDamage(speed float32, difficulty int32) float32 {
+func (spec *Spec) speedDamage(rnd *rand.Rand, speed float32, difficulty int32) float32 {
 	if spec.DifficultyDamage != DifficultyAdditive && spec.DifficultyDamage != DifficultyMultiplicative {
 		return speed * spec.PowerMultiplier
 	}
-	change := float32(rand.NormFloat64())*damageSpread + float32(difficulty)*damagePerDifficulty //nolint:gosec // damage, not a secret
+	change := float32(rnd.NormFloat64())*damageSpread + float32(difficulty)*damagePerDifficulty
 	if spec.DifficultyDamage == DifficultyAdditive {
 		return speed*spec.PowerMultiplier + change
 	}
@@ -95,8 +95,8 @@ func (spec *Spec) speedDamage(speed float32, difficulty int32) float32 {
 // Damage is BDS's impact damage on what it may damage: the base, its
 // speed times the multiplier with the difficulty's change, the bow's Power, rounded up if the
 // definition says, then a critical hit's random extra.
-func (spec *Spec) Damage(speed float32, power int32, critical bool, difficulty int32) float32 {
-	damage := spec.DamageMin + rand.Float32()*(spec.DamageMax-spec.DamageMin) + spec.speedDamage(speed, difficulty) //nolint:gosec // damage, not a secret
+func (spec *Spec) Damage(rnd *rand.Rand, speed float32, power int32, critical bool, difficulty int32) float32 {
+	damage := spec.DamageMin + rnd.Float32()*(spec.DamageMax-spec.DamageMin) + spec.speedDamage(rnd, speed, difficulty)
 	if power > 0 {
 		damage *= float32(power)*powerPerLevel + powerBase
 	}
@@ -104,17 +104,17 @@ func (spec *Spec) Damage(speed float32, power int32, critical bool, difficulty i
 		damage = float32(math.Ceil(float64(damage)))
 	}
 	if critical {
-		damage += rand.Float32() * (critShare*damage + critFlat) //nolint:gosec // damage, not a secret
+		damage += rnd.Float32() * (critShare*damage + critFlat)
 	}
 	return damage
 }
 
 // XP is the experience one leaves where it hits (grant_xp), BDS's roll: the least, plus a random
 // number below the difference when there is one.
-func (spec *Spec) XP() int32 {
+func (spec *Spec) XP(rnd *rand.Rand) int32 {
 	lo, hi := spec.XPMin, spec.XPMax
 	if hi > lo {
-		return lo + rand.Int32N(hi-lo) //nolint:gosec // gameplay randomness
+		return lo + rnd.Int32N(hi-lo)
 	}
 	return lo
 }

@@ -1,6 +1,7 @@
 package container_test
 
 import (
+	"math/rand/v2"
 	"slices"
 	"testing"
 
@@ -31,6 +32,7 @@ type oven struct {
 const fuelTicks = 6
 
 func (o *oven) Registry() *registry.Registry { return o.reg }
+func (o *oven) Rand() *rand.Rand             { return rand.New(rand.NewPCG(1, 2)) } //nolint:gosec // a test
 func (o *oven) Item(slot int) item.Stack     { return o.slots[slot] }
 func (o *oven) SetItem(slot int, s item.Stack) {
 	if s.Count == 0 {

@@ -32,27 +32,27 @@ type StructureCartFunc func(s *Host, r *world.Region, m world.GeneratedMob) *Min
 func vanillaStructureCart(s *Host, r *world.Region, m world.GeneratedMob) *Minecart {
 	at := mgl32.Vec3{m.X, m.Y, m.Z}
 	pos := world.BlockAt(at)
-	if !s.naturalSpawning() || !cartSpotChosen(m.OneIn, pos) || !s.cartSpotFree(r, pos) {
+	if !s.naturalSpawning() || !cartSpotChosen(r.Rand(), m.OneIn, pos) || !s.cartSpotFree(r, pos) {
 		return nil
 	}
-	rail, ok := s.reg.Blocks.StateID(blockname.Rail, map[string]any{statename.RailDirection: rand.Int32N(railDirections)}) //nolint:gosec // gameplay randomness
+	rail, ok := s.reg.Blocks.StateID(blockname.Rail, map[string]any{statename.RailDirection: r.Rand().Int32N(railDirections)})
 	if !ok || !r.SetBlock(pos, 0, rail) {
 		return nil
 	}
 	cart := s.SpawnMinecart(r, m.Identifier, at)
 	if cart != nil && m.LootTable != "" {
-		cart.saved = map[string]any{nbtkey.LootTable: m.LootTable, nbtkey.LootTableSeed: rand.Int32()} //nolint:gosec // gameplay randomness
+		cart.saved = map[string]any{nbtkey.LootTable: m.LootTable, nbtkey.LootTableSeed: r.Rand().Int32()}
 	}
 	return cart
 }
 
 // cartSpotChosen rolls the spot's 1 in oneIn chance as many times as BDS gives it.
-func cartSpotChosen(oneIn int32, pos cube.Pos) bool {
+func cartSpotChosen(rnd *rand.Rand, oneIn int32, pos cube.Pos) bool {
 	if oneIn <= 0 {
 		return true
 	}
 	for range cartSpotRolls(pos) {
-		if rand.Int32N(oneIn) == 0 { //nolint:gosec // gameplay randomness
+		if rnd.Int32N(oneIn) == 0 {
 			return true
 		}
 	}

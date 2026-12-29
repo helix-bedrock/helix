@@ -82,10 +82,10 @@ func (st *Store) Add(d *Map) {
 	st.mu.Unlock()
 }
 
-// NewID is an ID no map has.
-func (st *Store) NewID() int64 {
+// NewID is an ID no map has, rolled with rnd.
+func (st *Store) NewID(rnd *rand.Rand) int64 {
 	for {
-		id := rand.Int64N(math.MaxInt64) //nolint:gosec // an ID, not a secret
+		id := rnd.Int64N(math.MaxInt64)
 		if st.ByID(id) == nil {
 			return id
 		}
@@ -125,16 +125,17 @@ func (st *Store) Save() {
 }
 
 // Create makes a new map at a block, with its larger maps (BDS's createMapSavedData): one
-// map for every scale, each the parent of the one below, and returns the one of scale.
-func (st *Store) Create(dim mcdb.Dimension, pos cube.Pos, scale uint8) *Map {
-	return st.CreateScales(dim, pos)[min(scale, MaxScale)]
+// map for every scale, each the parent of the one below, and returns the one of scale. Their
+// IDs are rolled with rnd.
+func (st *Store) Create(rnd *rand.Rand, dim mcdb.Dimension, pos cube.Pos, scale uint8) *Map {
+	return st.CreateScales(rnd, dim, pos)[min(scale, MaxScale)]
 }
 
 // CreateScales is create, returning the map of every scale.
-func (st *Store) CreateScales(dim mcdb.Dimension, pos cube.Pos) (all [MaxScale + 1]*Map) {
+func (st *Store) CreateScales(rnd *rand.Rand, dim mcdb.Dimension, pos cube.Pos) (all [MaxScale + 1]*Map) {
 	parent := int64(-1)
 	for sc := int(MaxScale); sc >= 0; sc-- {
-		d := New(st.NewID(), dim)
+		d := New(st.NewID(rnd), dim)
 		d.parent = parent
 		d.setOrigin(uint8(sc), int32(pos[0]), int32(pos[2])) //nolint:gosec // block X and Z fit int32
 		st.Add(d)

@@ -2,6 +2,7 @@
 package spawner_test
 
 import (
+	"math/rand/v2"
 	"testing"
 
 	"github.com/helix-bedrock/helix-data/entityname"
@@ -9,6 +10,9 @@ import (
 	"github.com/helix-bedrock/helix/game/loot"
 	"github.com/helix-bedrock/world/cube"
 )
+
+// rnd is what the tests roll with.
+var rnd = rand.New(rand.NewPCG(1, 2)) //nolint:gosec // a test
 
 // configs is what trial spawners do, from helix-data.
 func configs(t testing.TB) spawner.Configs {
@@ -120,7 +124,7 @@ func TestTrialWeights(t *testing.T) {
 		want    int
 	}{{nil, -1}, {[]int32{0, 0, 0}, -1}, {[]int32{-1, -2, 1}, 0}, {[]int32{0, -1, 3}, 2}, {[]int32{0, 4}, 1}} {
 		for range 20 {
-			if got := spawner.PickWeight(len(c.weights), func(i int) int32 { return c.weights[i] }); got != c.want {
+			if got := spawner.PickWeight(rnd, len(c.weights), func(i int) int32 { return c.weights[i] }); got != c.want {
 				t.Fatalf("weights %v give %d, want %d", c.weights, got, c.want)
 			}
 		}

@@ -1,8 +1,6 @@
 package player
 
 import (
-	"math/rand/v2"
-
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix/actor/vehicle"
 	"github.com/helix-bedrock/helix/game/gameevent"
@@ -70,12 +68,12 @@ func (b *Boat) sink() {
 // splash is BDS's above column hook for an out of control boat at pos: the splash particle
 // a little off the boat, and 1 in 30 the splash sound and game event.
 func (b *Boat) splash(r *world.Region, pos mgl32.Vec3) {
-	r1, r2 := rand.Float32(), rand.Float32() //nolint:gosec // looks only
+	r1, r2 := r.Rand().Float32(), r.Rand().Float32()
 	r.SpawnParticle(particle.WaterSplash, mgl32.Vec3{pos[0] - r1, pos[1] + boatSplashUp, pos[2] - r2})
-	if rand.IntN(boatSplashOdds) != 0 { //nolint:gosec // looks only
+	if r.Rand().IntN(boatSplashOdds) != 0 {
 		return
 	}
-	pitch := int32(boatSplashPitch + boatSplashPitchSpread*rand.Float32()) //nolint:gosec // looks only
+	pitch := int32(boatSplashPitch + boatSplashPitchSpread*r.Rand().Float32())
 	playSound(r, world.BlockAt(pos), soundEvent{name: packet.SoundEventSplash, pos: pos, extra: pitch}, nil)
 	b.s.postGameEvent(r, gameevent.Splash, pos, nil, 0, false)
 }

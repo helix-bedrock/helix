@@ -2,7 +2,6 @@ package vanilla
 
 import (
 	"math"
-	"math/rand/v2"
 	"strconv"
 
 	"github.com/go-gl/mathgl/mgl32"
@@ -136,8 +135,8 @@ func (s *spread) run(src command.Source, out *command.Output, targets []command.
 // random is a point anywhere in the square.
 func (s *spread) random() spreadPoint {
 	return spreadPoint{
-		x: s.x + (rand.Float64()*2-1)*s.reach, //nolint:gosec // a scatter, not a secret
-		z: s.z + (rand.Float64()*2-1)*s.reach, //nolint:gosec // a scatter, not a secret
+		x: s.x + (s.d.Rand().Float64()*2-1)*s.reach,
+		z: s.z + (s.d.Rand().Float64()*2-1)*s.reach,
 	}
 }
 

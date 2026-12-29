@@ -2,7 +2,6 @@ package player
 
 import (
 	"math"
-	"math/rand/v2"
 
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix/actor/mob"
@@ -322,7 +321,7 @@ func (o *Mob) standDropEquipment(r *world.Region) {
 		if it.Empty() {
 			continue
 		}
-		at := pos.Add(mgl32.Vec3{rand.Float32()*0.5 - 0.25, rand.Float32()*1.5 + 0.25, rand.Float32()*0.5 - 0.25}) //nolint:gosec // a scatter, not a secret
+		at := pos.Add(mgl32.Vec3{r.Rand().Float32()*0.5 - 0.25, r.Rand().Float32()*1.5 + 0.25, r.Rand().Float32()*0.5 - 0.25})
 		o.s.spawnMobDrop(r, it, at)
 		o.setItem(slot, ItemStack{})
 	}

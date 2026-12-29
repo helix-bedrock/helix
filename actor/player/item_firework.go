@@ -2,7 +2,6 @@ package player
 
 import (
 	"maps"
-	"math/rand/v2"
 
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix/actor/projectile"
@@ -115,14 +114,14 @@ func OnFirework(s *Setup, fn func(e *FireworkEvent), p Priority, opts ...ListenO
 // LaunchFirework adds a firework rocket made from item at pos, flying along dir, or riding
 // with attached when it is not nil, as BDS's rocket init starts one. Runs: as w's Add does.
 func (s *Host) LaunchFirework(w world.Place, pos, dir mgl32.Vec3, item ItemStack, attached *Player) *FireworkRocket {
-	f := &FireworkRocket{s: s, dir: dir, item: item, attached: attached, lifetime: item.RocketLifetime()}
+	f := &FireworkRocket{s: s, dir: dir, item: item, attached: attached, lifetime: item.RocketLifetime(w.Rand())}
 	f.launch(w, pos)
 	return f
 }
 
 // launch adds the rocket to w at pos, flying along its dir.
 func (f *FireworkRocket) launch(w world.Place, pos mgl32.Vec3) {
-	jitter := mgl32.Vec3{float32(rand.NormFloat64()), float32(rand.NormFloat64()), float32(rand.NormFloat64())} //nolint:gosec // a flight, not a secret
+	jitter := mgl32.Vec3{float32(w.Rand().NormFloat64()), float32(w.Rand().NormFloat64()), float32(w.Rand().NormFloat64())}
 	f.vel = projectile.RocketLaunch(f.dir, jitter)
 	// Set before the entity goes live: its region may tick it before Add returns.
 	f.entity = w.NewEntity(f.config(f.s.newUniqueID(), pos))
@@ -404,7 +403,7 @@ func (s *Host) dispenseFirework(r *world.Region, pos cube.Pos, face cube.Face, a
 	dir := faceVec(face)
 	one := item
 	one.Count = 1
-	f := &FireworkRocket{s: s, dir: dir, item: one, lifetime: one.RocketLifetime(), dispensed: true}
+	f := &FireworkRocket{s: s, dir: dir, item: one, lifetime: one.RocketLifetime(r.Rand()), dispensed: true}
 	f.launch(r, projectile.RocketDispensed(at, dir))
 	playSound(r, pos, soundEvent{name: packet.SoundEventBlockClick, pos: at, extra: -1}, nil)
 	return true

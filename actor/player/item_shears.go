@@ -134,7 +134,7 @@ func (s *Host) dispenseShears(d dispense) bool {
 	default:
 		return true
 	}
-	if changed, _ := s.game.wearStack(&it, 1, lootRandom{}); changed {
+	if changed, _ := s.game.wearStack(&it, 1, rolls{d.r.Rand()}); changed {
 		d.c.Inventory(d.r).SetItem(d.slot, it)
 	}
 	playSound(d.r, d.front, soundEvent{name: sound, pos: d.mouth(), extra: -1}, nil)

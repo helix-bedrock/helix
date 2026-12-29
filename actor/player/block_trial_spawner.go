@@ -119,7 +119,7 @@ func (t *TrialSpawner) TickBlockEntity(r *world.Region, pos cube.Pos) {
 			t.tickActive(r, pos, block, now, cfg, ominous)
 		}
 	case spawner.WaitingEject:
-		if t.rules.PickReward(now, cfg) {
+		if t.rules.PickReward(r.Rand(), now, cfg) {
 			t.setBlock(r, pos, block, spawner.Ejecting, ominous)
 		}
 	case spawner.Ejecting:
@@ -310,7 +310,7 @@ func (t *TrialSpawner) spawnMob(r *world.Region, pos cube.Pos, now int64, cfg *s
 		return
 	}
 	s := t.s
-	at := cfg.Spot(pos)
+	at := cfg.Spot(r.Rand(), pos)
 	b := world.BlockAt(at)
 	id, ok := r.Block(b, 0)
 	if !ok {
@@ -372,7 +372,7 @@ func (t *TrialSpawner) makeActor(r *world.Region, sd *spawner.Mob, at mgl32.Vec3
 
 // rollSpawnData picks the next mob by weight from cfg and shows it. Mobs that all weigh nothing give none.
 func (t *TrialSpawner) rollSpawnData(r *world.Region, pos cube.Pos, cfg *spawner.Config) {
-	if t.rules.Roll(cfg) {
+	if t.rules.Roll(r.Rand(), cfg) {
 		r.SendBlockEntity(pos)
 	}
 }

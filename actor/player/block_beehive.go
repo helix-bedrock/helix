@@ -3,7 +3,6 @@ package player
 import (
 	"maps"
 	"math"
-	"math/rand/v2"
 	"strings"
 
 	"github.com/go-gl/mathgl/mgl32"
@@ -196,7 +195,7 @@ func (h *Beehive) TickBlockEntity(r *world.Region, pos cube.Pos) {
 	if h.spawnBees {
 		// BDS also checks a level setting here that was not identified.
 		if h.s.rules().DoMobSpawning {
-			for range rand.IntN(2) + 2 { //nolint:gosec // gameplay randomness
+			for range r.Rand().IntN(2) + 2 {
 				h.bees = append(h.bees, hiveOccupant{id: entityname.Bee, ticks: hiveSpawnStay})
 			}
 		}
@@ -206,7 +205,7 @@ func (h *Beehive) TickBlockEntity(r *world.Region, pos cube.Pos) {
 	if len(h.bees) == 0 {
 		return
 	}
-	if rand.IntN(hiveWorkOdds) <= hiveWorkBelow { //nolint:gosec // a sound's timing
+	if r.Rand().IntN(hiveWorkOdds) <= hiveWorkBelow {
 		playSound(r, pos, soundEvent{name: packet.SoundEventBeehiveWork, pos: blockCenter(pos), extra: -1}, nil)
 	}
 	kept := h.bees[:0]
@@ -230,7 +229,7 @@ func (h *Beehive) tickOccupant(r *world.Region, pos cube.Pos, b *hiveOccupant) b
 	if r.Dimension() == h.s.overworld && (h.s.SkyDarken(r) >= hiveDarkStay || h.s.Rain(r) > hiveRainStay) {
 		return false
 	}
-	if b.ticks != 0 || rand.IntN(hiveExitOdds) != 0 { //nolint:gosec // gameplay randomness
+	if b.ticks != 0 || r.Rand().IntN(hiveExitOdds) != 0 {
 		return false
 	}
 	face := faceSouth
@@ -369,9 +368,9 @@ func (h *Beehive) evictAll(r *world.Region, pos cube.Pos, angry bool) {
 	bees := h.bees
 	h.bees = nil
 	for i := range bees {
-		face := rand.IntN(4) + faceNorth //nolint:gosec // gameplay randomness
+		face := r.Rand().IntN(4) + faceNorth
 		if n > 0 {
-			face = open[rand.IntN(n)] //nolint:gosec // gameplay randomness
+			face = open[r.Rand().IntN(n)]
 		}
 		if o := h.revive(r, pos, &bees[i], face); o != nil {
 			o.m.RunEvent(event)
@@ -420,7 +419,7 @@ func (s *Host) deliverNectar(r *world.Region, pos cube.Pos) {
 		return
 	}
 	level++
-	if rand.IntN(hiveHoneyBonusOdds) == 0 { //nolint:gosec // gameplay randomness
+	if r.Rand().IntN(hiveHoneyBonusOdds) == 0 {
 		level++
 	}
 	s.setHoneyLevel(r, pos, min(level, hiveHoneyMax))

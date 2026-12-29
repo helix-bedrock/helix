@@ -2,7 +2,6 @@ package player
 
 import (
 	"math"
-	"math/rand/v2"
 
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix/actor/mob"
@@ -58,7 +57,7 @@ func anvilWear(name string) int {
 // wearAnvil is causeFallDamage's anvil part, for a fall of blocks: by chance the anvil wears
 // one step, or breaks when it was already damaged.
 func (f *FallingBlock) wearAnvil(blocks float32) {
-	if !f.anvil || blocks <= 0 || float64(blocks)*anvilWearPerBlock+anvilWearBase <= float64(rand.Float32()) { //nolint:gosec // gameplay chance, not a secret
+	if !f.anvil || blocks <= 0 || float64(blocks)*anvilWearPerBlock+anvilWearBase <= float64(f.s.Rand().Float32()) {
 		return
 	}
 	wear := anvilWear(f.s.reg.Blocks.Name(f.block))

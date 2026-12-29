@@ -2,7 +2,6 @@ package player
 
 import (
 	"maps"
-	"math/rand/v2"
 
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix-data/entityname"
@@ -69,7 +68,7 @@ func (o *OminousItemSpawner) Item() ItemStack { return o.item }
 // spawnOminousItemSpawner adds an item spawner at pos carrying item, with its creation
 // sound. Runs: owner of r.
 func (s *Host) spawnOminousItemSpawner(r *world.Region, pos mgl32.Vec3, item ItemStack) {
-	o := &OminousItemSpawner{s: s, item: item, life: ominousSpawnerMinLife + rand.Int32N(ominousSpawnerLifeSpread)} //nolint:gosec // gameplay randomness
+	o := &OminousItemSpawner{s: s, item: item, life: ominousSpawnerMinLife + r.Rand().Int32N(ominousSpawnerLifeSpread)}
 	uid := s.newUniqueID()
 	o.entity = r.NewEntity(o.config(uid, pos))
 	r.Add(o.entity)
@@ -177,7 +176,7 @@ func (o *OminousItemSpawner) release(r *world.Region, pos mgl32.Vec3) {
 		down := mgl32.Vec3{0, -1, 0}
 		t := s.newProjectile(spec, pos, down, spec.Power, nil)
 		// Its own base uncertainty, with no cut for the difficulty (BDS 1.26.70).
-		t.vel = projectile.Aim(down, spec.Power, spec.UncertaintyBase)
+		t.vel = projectile.Aim(r.Rand(), down, spec.Power, spec.UncertaintyBase)
 		t.rot = projectile.Facing(t.vel)
 		if id == nameArrow {
 			t.aux = arrowAux(o.item)

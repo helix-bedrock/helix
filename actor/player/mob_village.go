@@ -1,7 +1,6 @@
 package player
 
 import (
-	"math/rand/v2"
 	"sync"
 
 	"github.com/go-gl/mathgl/mgl32"
@@ -65,12 +64,7 @@ func (v *villages) manager(d *world.Dimension) *village.Manager {
 		mgr, _ := m.(*village.Manager)
 		return mgr
 	}
-	m, loaded := v.managers.LoadOrStore(d, village.NewManager(villageEnv{v}, v.table, func(n int32) int32 {
-		if n <= 0 {
-			return 0
-		}
-		return rand.Int32N(n) //nolint:gosec // gameplay randomness
-	}))
+	m, loaded := v.managers.LoadOrStore(d, village.NewManager(villageEnv{v}, v.table, rolls{d.Rand()}.Intn))
 	mgr, _ := m.(*village.Manager)
 	if !loaded && mgr != nil {
 		if st := v.store(); st != nil {
@@ -230,7 +224,7 @@ func (e villageEnv) BlockSpot(r *world.Region, pos cube.Pos) behavior.Vec3 {
 		}
 	}
 	spot := func(axis int, off float32) float32 {
-		return float32(pos[axis]) + rand.Float32()*size[axis] + off //nolint:gosec // a particle's place
+		return float32(pos[axis]) + r.Rand().Float32()*size[axis] + off
 	}
 	return behavior.Vec3{X: spot(0, claimInset), Y: spot(1, claimRise), Z: spot(2, claimInset)}
 }

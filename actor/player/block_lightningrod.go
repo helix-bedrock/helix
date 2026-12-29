@@ -1,8 +1,6 @@
 package player
 
 import (
-	"math/rand/v2"
-
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix-data/blockfamily"
 	"github.com/helix-bedrock/helix/block/circuit"
@@ -39,7 +37,7 @@ func (s *Host) boltHitBlocks(r *world.Region, pos cube.Pos) {
 	if !s.isCleanableCopper(r, target) {
 		return
 	}
-	for range rodHitsBase + rand.IntN(rodHitsSpread) { //nolint:gosec // weather, not a secret
+	for range rodHitsBase + r.Rand().IntN(rodHitsSpread) {
 		s.lightningHitBlock(r, target)
 		s.cleanCopperWalk(r, target)
 	}
@@ -49,7 +47,7 @@ func (s *Host) boltHitBlocks(r *world.Region, pos cube.Pos) {
 // waxed, hits it and moves there; a step that finds none in its tries ends the walk.
 func (s *Host) cleanCopperWalk(r *world.Region, start cube.Pos) {
 	at := start
-	for range rand.IntN(rodWalkSpread) + 1 { //nolint:gosec // weather, not a secret
+	for range r.Rand().IntN(rodWalkSpread) + 1 {
 		next, ok := s.copperNeighbour(r, at)
 		if !ok {
 			return
@@ -63,7 +61,7 @@ func (s *Host) cleanCopperWalk(r *world.Region, start cube.Pos) {
 // copper that is not waxed.
 func (s *Host) copperNeighbour(r *world.Region, at cube.Pos) (cube.Pos, bool) {
 	for range rodWalkTries {
-		p := cube.Pos{at[0] - 1 + rand.IntN(3), at[1] - 1 + rand.IntN(3), at[2] - 1 + rand.IntN(3)} //nolint:gosec // weather, not a secret
+		p := cube.Pos{at[0] - 1 + r.Rand().IntN(3), at[1] - 1 + r.Rand().IntN(3), at[2] - 1 + r.Rand().IntN(3)}
 		if s.isCleanableCopper(r, p) {
 			return p, true
 		}

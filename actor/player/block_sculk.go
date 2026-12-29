@@ -3,7 +3,6 @@ package player
 import (
 	"maps"
 	"math"
-	"math/rand/v2"
 
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/entity/definition"
@@ -529,9 +528,9 @@ func (s *Host) wardenReply(r *world.Region, pos cube.Pos, level int32) {
 		return
 	}
 	at := mgl32.Vec3{
-		float32(pos[0] + rand.IntN(2*replySpread+1) - replySpread), //nolint:gosec // a sound position, not a secret
-		float32(pos[1] + rand.IntN(2*replySpread+1) - replySpread), //nolint:gosec // a sound position, not a secret
-		float32(pos[2] + rand.IntN(2*replySpread+1) - replySpread), //nolint:gosec // a sound position, not a secret
+		float32(pos[0] + r.Rand().IntN(2*replySpread+1) - replySpread),
+		float32(pos[1] + r.Rand().IntN(2*replySpread+1) - replySpread),
+		float32(pos[2] + r.Rand().IntN(2*replySpread+1) - replySpread),
 	}
 	b, _ := r.Block(pos, 0)
 	playSound(r, pos, s.blockSound(name, at, b), nil)
@@ -543,8 +542,8 @@ func (s *Host) wardenReply(r *world.Region, pos cube.Pos, level int32) {
 // none was found.
 func (s *Host) summonWarden(r *world.Region, pos cube.Pos) bool {
 	for range summonTries {
-		x := pos[0] + rand.IntN(2*summonSpread+1) - summonSpread //nolint:gosec // a spawn position, not a secret
-		z := pos[2] + rand.IntN(2*summonSpread+1) - summonSpread //nolint:gosec // a spawn position, not a secret
+		x := pos[0] + r.Rand().IntN(2*summonSpread+1) - summonSpread
+		z := pos[2] + r.Rand().IntN(2*summonSpread+1) - summonSpread
 		for y := pos[1] + summonHeight; y >= pos[1]-summonHeight; y-- {
 			at := cube.Pos{x, y, z}
 			if !s.wardenFits(r, at) {

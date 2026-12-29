@@ -1,8 +1,6 @@
 package player
 
 import (
-	"math/rand/v2"
-
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/statename"
@@ -30,7 +28,7 @@ const (
 // one of the same liquid with no potion and no dye that is not full. Runs: owner of the
 // region.
 func (s *Host) CauldronPrecipitation(r *world.Region, pos cube.Pos, downfall, temperature float32) {
-	if rand.Float32()*0.5 > downfall { //nolint:gosec // gameplay chance, not a secret
+	if r.Rand().Float32()*0.5 > downfall {
 		return
 	}
 	b, ok := r.Block(pos, 0)

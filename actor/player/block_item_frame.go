@@ -3,7 +3,6 @@ package player
 import (
 	"maps"
 	"math"
-	"math/rand/v2"
 
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix-data/statename"
@@ -167,7 +166,7 @@ func (f *ItemFrame) Take(r *world.Region, pos cube.Pos, drop, sound bool) {
 	}
 	item := f.item
 	f.item, f.rotation = ItemStack{}, 0
-	if drop && f.dropChance > 0 && f.dropChance >= rand.Float32() { //nolint:gosec // a drop, not a secret
+	if drop && f.dropChance > 0 && f.dropChance >= r.Rand().Float32() {
 		at := blockVec(pos).Add(mgl32.Vec3{frameDropFromCorner, frameDropFromCorner, frameDropFromCorner})
 		f.s.spawnItemFor(r, item, at, mgl32.Vec3{}, frameDropDelay, 0)
 	}
@@ -186,7 +185,7 @@ func (f *ItemFrame) BlockEntityRemoved(r *world.Region, pos cube.Pos) {
 	}
 	item := f.item
 	f.item = ItemStack{}
-	if f.dropChance > 0 && f.dropChance >= rand.Float32() { //nolint:gosec // a drop, not a secret
+	if f.dropChance > 0 && f.dropChance >= r.Rand().Float32() {
 		at := blockVec(pos).Add(mgl32.Vec3{frameDropFromCorner, frameDropFromCorner, frameDropFromCorner})
 		f.s.spawnItemFor(r, item, at, mgl32.Vec3{}, frameDropDelay, 0)
 	}

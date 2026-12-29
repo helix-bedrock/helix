@@ -1,8 +1,6 @@
 package player
 
 import (
-	"math/rand/v2"
-
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix-data/entityname"
 	"github.com/helix-bedrock/helix/world"
@@ -125,7 +123,7 @@ func (s *Host) BlowEndCrystal(r *world.Region, id int64, at mgl32.Vec3) {
 // again: base showing, turned a random way, beam at target and invulnerable until the
 // dragon is back. Runs: the region.
 func (s *Host) SpawnRespawnCrystal(r *world.Region, feet mgl32.Vec3, target protocol.BlockPos) FoundCrystal {
-	yaw := rand.Float32() * 360 //nolint:gosec // gameplay randomness
+	yaw := r.Rand().Float32() * 360
 	saved := map[string]any{
 		crystalShowBottomKey: uint8(1),
 		crystalBeamXKey:      target[0], crystalBeamYKey: target[1], crystalBeamZKey: target[2],

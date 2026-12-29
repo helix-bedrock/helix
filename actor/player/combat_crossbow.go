@@ -188,7 +188,7 @@ func (p *Player) shootCrossbow(held ItemStack) {
 func (p *Player) shootCrossbowRocket(r *world.Region, loaded ItemStack, dir mgl32.Vec3) {
 	one := loaded
 	one.Count = 1
-	f := &FireworkRocket{s: p.s, dir: dir, item: one, lifetime: one.RocketLifetime(), shot: true}
+	f := &FireworkRocket{s: p.s, dir: dir, item: one, lifetime: one.RocketLifetime(r.Rand()), shot: true}
 	f.launch(r, p.entity.Position())
 }
 

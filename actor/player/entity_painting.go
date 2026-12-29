@@ -4,7 +4,6 @@ import (
 	"errors"
 	"maps"
 	"math"
-	"math/rand/v2"
 	"slices"
 
 	"github.com/go-gl/mathgl/mgl32"
@@ -297,7 +296,7 @@ func (s *Host) pickMotive(r *world.Region, wall cube.Pos, dir int32, near *[]*wo
 	if len(fit) == 0 {
 		return Motive{}, false
 	}
-	return fit[rand.IntN(len(fit))], true //nolint:gosec // a picture, not a secret
+	return fit[r.Rand().IntN(len(fit))], true
 }
 
 // SpawnPainting hangs a painting showing m on the block wall, facing dir (0 south, 1 west, 2
@@ -351,7 +350,7 @@ func (p *Painting) tick(e *world.Entity) {
 	}
 	low := int32(math.Floor(paintingCheck * (1 - paintingCheckSpread)))
 	high := int32(math.Ceil(paintingCheck * (1 + paintingCheckSpread)))
-	p.check = low + rand.Int32N(high-low) //nolint:gosec // a delay, not a secret
+	p.check = low + e.Region().Rand().Int32N(high-low)
 	pos := e.Position()
 	at := world.BlockAt(pos)
 	for dx := -1; dx <= 1; dx++ {

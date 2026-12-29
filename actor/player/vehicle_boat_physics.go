@@ -99,6 +99,6 @@ func (b *Boat) plan(r *world.Region, e *world.Entity) thought {
 	}
 	lo, hi := vehicle.BoatBox(pos)
 	b.near, b.stacked = appendStacked(r, e, b.near, b.stacked, lo, hi)
-	pos, onGround := b.motion.Move(w, r, pos, ground, b.stacked)
+	pos, onGround := b.motion.Move(w, r, e.ThinkRand(), pos, ground, b.stacked)
 	return thought{pos: pos, hitY: onGround, ok: true}
 }

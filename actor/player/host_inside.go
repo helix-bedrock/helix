@@ -228,7 +228,7 @@ func InsideHost(k inside.Key, s *Host) *HostInside {
 			t.mu.Lock()
 			defer t.mu.Unlock()
 			for now := int64(0); !t.schedule.Due(); now += daytime.DayLength {
-				t.schedule.Tick(now, globalRand{})
+				t.schedule.Tick(now, rolls{s.Rand()})
 			}
 		},
 		TickTraders: s.traderTick,

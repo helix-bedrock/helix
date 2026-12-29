@@ -3,7 +3,6 @@ package player
 import (
 	"maps"
 	"math"
-	"math/rand/v2"
 	"strings"
 
 	"github.com/go-gl/mathgl/mgl32"
@@ -106,7 +105,7 @@ func cushionRideRules() *ride.Rules {
 }
 
 func (s *Host) newCushion(color uint8) *Cushion {
-	return &Cushion{s: s, color: color, seats: ride.New(cushionRideRules()), check: cushionCheckMin + rand.Int32N(cushionCheckSpread)} //nolint:gosec // a delay, not a secret
+	return &Cushion{s: s, color: color, seats: ride.New(cushionRideRules()), check: cushionCheckMin + s.Rand().Int32N(cushionCheckSpread)}
 }
 
 // SpawnCushion adds a cushion of the colour given, facing yaw. Runs: as w's Add does.
@@ -175,7 +174,7 @@ func (c *Cushion) tick(e *world.Entity) {
 	if c.check--; c.check > 0 {
 		return
 	}
-	c.check = cushionCheckMin + rand.Int32N(cushionCheckSpread) //nolint:gosec // a delay, not a secret
+	c.check = cushionCheckMin + e.Region().Rand().Int32N(cushionCheckSpread)
 	if !c.resting(r) {
 		c.Break(r, true)
 	}

@@ -3,7 +3,6 @@ package player
 import (
 	"errors"
 	"maps"
-	"math/rand/v2"
 
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix/game/structure"
@@ -280,7 +279,7 @@ func (s *Host) structureBlockLoad(r *world.Region, pos cube.Pos, sb *StructureBl
 	}
 	seed := uint32(sb.Seed) //nolint:gosec // the seed's low 32 bits, as BDS
 	if sb.Seed == 0 {
-		seed = rand.Uint32() //nolint:gosec // integrity's pick, not a secret
+		seed = r.Rand().Uint32()
 	}
 	at := pos.Add(cube.Pos{int(sb.Offset[0]), int(sb.Offset[1]), int(sb.Offset[2])})
 	s.LoadStructureAt(r, t, at, StructureLoad{

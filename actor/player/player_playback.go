@@ -1,6 +1,7 @@
 package player
 
 import (
+	"math/rand/v2"
 	"slices"
 
 	"github.com/helix-bedrock/helix/world"
@@ -14,6 +15,50 @@ import (
 func (h *Host) Dimensions() []*world.Dimension {
 	return slices.DeleteFunc([]*world.Dimension{h.overworld, h.nether, h.end}, func(d *world.Dimension) bool { return d == nil })
 }
+
+// Rand is the generator for what is rolled where no region is at hand: its state is a part of the world, so a world put
+// back to an earlier tick rolls the same again. On a region use the region's (world.Region.Rand). Runs: anywhere.
+func (h *Host) Rand() *rand.Rand {
+	if h.overworld != nil {
+		return h.overworld.Rand()
+	}
+	return rand.New(noWorld{}) //nolint:gosec // gameplay randomness
+}
+
+// noWorld is what a Host without a world rolls with.
+type noWorld struct{}
+
+// Uint64 is the next number.
+func (noWorld) Uint64() uint64 { return rand.Uint64() } //nolint:gosec // gameplay randomness
+
+// rolls is a generator of the world as the rules of loot, effects, breathing and traders roll with it.
+type rolls struct{ *rand.Rand }
+
+// Intn is a number in [0, n), 0 when n is 0 or less.
+func (r rolls) Intn(n int32) int32 {
+	if n <= 0 {
+		return 0
+	}
+	return r.Rand.Int32N(n)
+}
+
+// Int32N is Intn.
+func (r rolls) Int32N(n int32) int32 { return r.Intn(n) }
+
+// NextInt is Intn.
+func (r rolls) NextInt(n int32) int32 { return r.Intn(n) }
+
+// Float is a number in [0, 1).
+func (r rolls) Float() float32 { return r.Float32() }
+
+// NextFloat is Float.
+func (r rolls) NextFloat() float32 { return r.Float32() }
+
+// NextBool is true half the time.
+func (r rolls) NextBool() bool { return r.IntN(2) == 0 }
+
+// NextGaussian is a number of the normal distribution around 0.
+func (r rolls) NextGaussian() float32 { return float32(r.NormFloat64()) }
 
 // InputTap is given a packet a player sent before the world gets it, and reports whether it keeps it: then only Feed
 // brings it to the world. While there is one, handled packets are not read into again, so it may keep them. Runs: the player's network goroutine.

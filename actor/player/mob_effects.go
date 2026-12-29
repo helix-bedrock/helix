@@ -2,7 +2,6 @@ package player
 
 import (
 	"math"
-	"math/rand/v2"
 	"slices"
 
 	"github.com/helix-bedrock/entity/attribute"
@@ -501,12 +500,6 @@ func (o *Mob) effectsDied() {
 	}
 }
 
-// mobRand is the random a mob's death and hurt effects roll with.
-type mobRand struct{}
-
-func (mobRand) Float32() float32 { return rand.Float32() } //nolint:gosec // gameplay randomness
-func (mobRand) IntN(n int) int   { return rand.IntN(n) }   //nolint:gosec // gameplay randomness
-
 // siteOf is the mob's effectSite: its feet, its height and the way its body faces.
 func (o *Mob) siteOf() (effectSite, bool) {
 	if o.entity == nil || o.entity.Region() == nil {
@@ -514,7 +507,7 @@ func (o *Mob) siteOf() (effectSite, bool) {
 	}
 	_, h := o.m.Size()
 	pitch, yaw, _, _ := o.m.Rotation()
-	return effectSite{s: o.s, r: o.entity.Region(), feet: o.entity.Position(), height: h, view: world.LookVector(yaw, pitch), rng: mobRand{}, source: o.entity}, true
+	return effectSite{s: o.s, r: o.entity.Region(), feet: o.entity.Position(), height: h, view: world.LookVector(yaw, pitch), rng: rolls{o.entity.Region().Rand()}, source: o.entity}, true
 }
 
 // mobDied runs a death effect's work at a dying mob.

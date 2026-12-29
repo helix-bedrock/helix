@@ -10,8 +10,6 @@
 package drip
 
 import (
-	"math/rand/v2"
-
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/statename"
@@ -199,7 +197,7 @@ func (t *Ticker) RandomTick(r *world.Region, pos cube.Pos, block uint32, layer u
 		return
 	}
 	if layer == 0 && int(block) < len(t.kinds) && isSulfur(t.kinds[block]) {
-		if rand.Float32() < growOdds { //nolint:gosec // gameplay chance, not a secret
+		if r.Rand().Float32() < growOdds {
 			t.Grow(r, pos, t.kinds[block])
 		}
 		return
@@ -215,15 +213,15 @@ func (t *Ticker) RandomTick(r *world.Region, pos cube.Pos, block uint32, layer u
 		if lava {
 			odds = lavaOdds
 		}
-		if rand.Float32() <= odds { //nolint:gosec // gameplay chance, not a secret
+		if r.Rand().Float32() <= odds {
 			t.dripFromBase(r, pos, lava)
 		}
 	}
-	if t.falls == nil || rand.Float32() >= growOdds { //nolint:gosec // gameplay chance, not a secret
+	if t.falls == nil || r.Rand().Float32() >= growOdds {
 		return
 	}
 	// Half of the time it is the stalagmite below that grows.
-	if rand.IntN(2) == 0 { //nolint:gosec // gameplay chance, not a secret
+	if r.Rand().IntN(2) == 0 {
 		t.Grow(r, pos, t.kinds[block])
 	} else {
 		t.GrowStalagmite(r, pos, t.kinds[block])

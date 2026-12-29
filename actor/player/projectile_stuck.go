@@ -1,7 +1,6 @@
 package player
 
 import (
-	"math/rand/v2"
 	"slices"
 
 	"github.com/go-gl/mathgl/mgl32"
@@ -206,7 +205,7 @@ func (t *Projectile) pickedUpBy(r *world.Region, e *world.Entity, p *Player) boo
 	}
 	switch t.pickup {
 	case arrowPickupCreative, arrowPickupInfinity:
-		pitch := int32((((rand.Float32()-rand.Float32())*popPitchSpread + 1) * popPitchScale)) //nolint:gosec // a pitch, not a secret
+		pitch := int32((((r.Rand().Float32()-r.Rand().Float32())*popPitchSpread + 1) * popPitchScale))
 		levelEvent(r, world.BlockAt(e.Position()), e.Position(), packet.LevelEventSoundInfinityArrowPickup, pitch)
 	default:
 		item := t.item

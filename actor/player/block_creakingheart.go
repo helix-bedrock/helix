@@ -3,7 +3,6 @@ package player
 import (
 	"maps"
 	"math"
-	"math/rand/v2"
 
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/entity/behavior"
@@ -206,7 +205,7 @@ func (h *CreakingHeart) TickBlockEntity(r *world.Region, pos cube.Pos) {
 		h.cooldown--
 		return
 	}
-	h.cooldown = heartCooldown + rand.Int32N(heartCooldownSpread) //nolint:gosec // gameplay randomness
+	h.cooldown = heartCooldown + r.Rand().Int32N(heartCooldownSpread)
 	if o := h.mob(r); o != nil {
 		h.missing = 0
 		if h.night(r) && heartDistSq(pos, o) <= heartKeepDistSq {
@@ -292,8 +291,8 @@ func (h *CreakingHeart) spawn(r *world.Region, pos cube.Pos) {
 func (h *CreakingHeart) spawnCreaking(r *world.Region, pos cube.Pos) {
 	s := h.s
 	for range heartSpawnTries {
-		x := pos[0] + rand.IntN(2*heartSpawnSpread+1) - heartSpawnSpread //nolint:gosec // gameplay randomness
-		z := pos[2] + rand.IntN(2*heartSpawnSpread+1) - heartSpawnSpread //nolint:gosec // gameplay randomness
+		x := pos[0] + r.Rand().IntN(2*heartSpawnSpread+1) - heartSpawnSpread
+		z := pos[2] + r.Rand().IntN(2*heartSpawnSpread+1) - heartSpawnSpread
 		at, ok := h.surface(r, cube.Pos{x, pos[1] + heartSpawnUp, z})
 		if !ok {
 			continue
@@ -395,7 +394,7 @@ func (s *Host) creakingEvent(r *world.Region, pos cube.Pos, event string, by *mo
 // heart, on free sides picked at random.
 func (h *CreakingHeart) growResin(r *world.Region, pos cube.Pos) {
 	s := h.s
-	left := 2 + rand.IntN(2) //nolint:gosec // gameplay randomness
+	left := 2 + r.Rand().IntN(2)
 	type log struct {
 		pos   cube.Pos
 		depth int
@@ -405,7 +404,7 @@ func (h *CreakingHeart) growResin(r *world.Region, pos cube.Pos) {
 	for len(queue) > 0 {
 		cur := queue[0]
 		queue = queue[1:]
-		for _, i := range rand.Perm(6) { //nolint:gosec // gameplay randomness
+		for _, i := range r.Rand().Perm(6) {
 			face := cube.Face(i) //nolint:gosec // 0 to 5
 			n := cur.pos.Side(face)
 			b, ok := r.Block(n, 0)

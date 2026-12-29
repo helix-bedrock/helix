@@ -3,7 +3,6 @@ package vanilla
 import (
 	"errors"
 	"math"
-	"math/rand/v2"
 	"slices"
 	"strconv"
 	"strings"
@@ -557,6 +556,10 @@ type sbPlayersRandom struct {
 // refuses min equal to max too.
 func (c sbPlayersRandom) Run(src command.Source, out *command.Output) {
 	obj := string(c.Objective)
+	h, ok := hostOf(src, out)
+	if !ok {
+		return
+	}
 	b, ok := writable(src, out, obj)
 	if !ok {
 		return
@@ -574,7 +577,7 @@ func (c sbPlayersRandom) Run(src command.Source, out *command.Output) {
 	var name string
 	done := 0
 	for _, t := range list {
-		v := int32(int64(c.Min) + int64(rand.Uint64N(span))) //nolint:gosec // within min..max
+		v := int32(int64(c.Min) + int64(h.Rand().Uint64N(span))) //nolint:gosec // within min..max
 		if b.SetScore(obj, t.key, v) == nil {
 			if done == 0 {
 				name, first = t.name, v

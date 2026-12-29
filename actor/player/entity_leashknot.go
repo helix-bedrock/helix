@@ -3,7 +3,6 @@ package player
 import (
 	"maps"
 	"math"
-	"math/rand/v2"
 
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/entity/behavior"
@@ -122,7 +121,7 @@ func (k *LeashKnot) tick(e *world.Entity) {
 	}
 	low := int32(math.Floor(paintingCheck * (1 - paintingCheckSpread)))
 	high := int32(math.Ceil(paintingCheck * (1 + paintingCheckSpread)))
-	k.check = low + rand.Int32N(high-low) //nolint:gosec // a delay, not a secret
+	k.check = low + e.Region().Rand().Int32N(high-low)
 	// What is tied to it may stand in a chunk that is still loading, as after a start: it is
 	// there only once every chunk a lead could reach ticks, so two looks in a row must agree.
 	at, g := e.Position(), float32(boatLeashChunkMargin)

@@ -2,7 +2,6 @@ package player
 
 import (
 	"maps"
-	"math/rand/v2"
 	"strconv"
 
 	"github.com/helix-bedrock/helix/game/crafting"
@@ -212,7 +211,7 @@ func (c *Campfire) TickBlockEntity(r *world.Region, pos cube.Pos) {
 			c.cook(r, pos, i)
 		}
 	}
-	if rand.IntN(campfireCrackleOdds) == 0 { //nolint:gosec // a sound's timing, not a secret
+	if r.Rand().IntN(campfireCrackleOdds) == 0 {
 		playSound(r, pos, soundEvent{name: packet.SoundEventCampfireCrackle, pos: blockVec(pos).Add(mgl32.Vec3{0.5, 0.5, 0.5}), extra: -1}, nil)
 	}
 	c.chunk.Changed()

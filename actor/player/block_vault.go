@@ -154,7 +154,7 @@ func (v *Vault) setDisplay(r *world.Region, pos cube.Pos, it ItemStack) {
 func (v *Vault) pickDisplay(r *world.Region, pos cube.Pos) {
 	var it ItemStack
 	if v.rules.Configured() {
-		rnd := lootRandom{}
+		rnd := rolls{r.Rand()}
 		c := v.s.lootContext(rnd)
 		if items := v.roll(v.rules.DisplayTable(), c); len(items) > 0 {
 			it = items[rnd.Intn(int32(len(items)))] //nolint:gosec // a loot roll's stacks
@@ -182,7 +182,7 @@ func (v *Vault) roll(table string, c *loot.EntityContext) []ItemStack {
 func (v *Vault) ejectNext(r *world.Region, pos cube.Pos) {
 	it, next, progress := v.rules.Eject()
 	at := blockVec(pos).Add(mgl32.Vec3{0.5, vault.EjectUp, 0.5})
-	v.s.spawnItemFor(r, it, at, vault.EjectVelocity(lootRandom{}), 0, 0)
+	v.s.spawnItemFor(r, it, at, vault.EjectVelocity(rolls{r.Rand()}), 0, 0)
 	v.sound(r, pos, blockVec(pos).Add(mgl32.Vec3{0.5, vault.EjectSoundUp, 0.5}), packet.SoundEventVaultEjectItem, int32(progress*vault.ProgressScale))
 	v.setDisplay(r, pos, next)
 	levelEvent(r, pos, blockVec(pos), packet.LevelEventAnimationVaultEjectItem, 0)

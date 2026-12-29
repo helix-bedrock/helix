@@ -129,11 +129,11 @@ const (
 	rocketLifeRandB     = 7
 )
 
-// RocketLifetime is BDS's lifetime for an item.
-func (s Stack) RocketLifetime() int32 {
+// RocketLifetime is BDS's lifetime for an item, rolled with rnd.
+func (s Stack) RocketLifetime(rnd *rand.Rand) int32 {
 	life := int32(rocketLifeBase)
 	if v, ok := s.Rocket()[RocketFlightTag]; ok {
 		life = rocketLifePerFlight*nbtnum.Int(v) + rocketLifeBase
 	}
-	return life + rand.Int32N(rocketLifeRandA) + rand.Int32N(rocketLifeRandB) //nolint:gosec // a flight, not a secret
+	return life + rnd.Int32N(rocketLifeRandA) + rnd.Int32N(rocketLifeRandB)
 }

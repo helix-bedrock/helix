@@ -2,7 +2,6 @@ package player
 
 import (
 	"maps"
-	"math/rand/v2"
 	"slices"
 
 	"github.com/helix-bedrock/helix/game/container"
@@ -293,7 +292,7 @@ func (s *Host) EnchantItem(it ItemStack, cost, bonus int32, treasure bool) ItemS
 		return it
 	}
 	b := s.game.book()
-	return b.Apply(it, b.Draw(wgrand.NewMT(rand.Uint32()), it.Name, cost, bonus, treasure)) //nolint:gosec // a draw, not a secret
+	return b.Apply(it, b.Draw(wgrand.NewMT(s.Rand().Uint32()), it.Name, cost, bonus, treasure))
 }
 
 // vanillaEnchantRequire is BDS's requirement: outside creative the level must reach the
@@ -431,7 +430,7 @@ func (p *Player) EnchantSeed() int32 {
 
 // drawEnchantSeed gives the player a new random seed for its table options.
 func (p *Player) drawEnchantSeed() {
-	p.enchant.seed, p.enchant.seeded = int32(wgrand.NewMT(rand.Uint32()).Uint32()>>1), true //nolint:gosec // a table's draw, not a secret, and one bit is shifted out
+	p.enchant.seed, p.enchant.seeded = int32(wgrand.NewMT(p.s.Rand().Uint32()).Uint32()>>1), true //nolint:gosec // one bit is shifted out
 }
 
 // SetEnchantSeed sets the seed and works out a table's options again if one is open.

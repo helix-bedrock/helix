@@ -75,9 +75,9 @@ type spawnGrid struct {
 
 // newSpawnGrid starts a grid of radius r. Its step is the largest prime no more than 2r
 // (2 for small squares).
-func newSpawnGrid(r uint32) spawnGrid {
+func newSpawnGrid(rnd *rand.Rand, r uint32) spawnGrid {
 	n := (2*r + 1) * (2*r + 1)
-	return spawnGrid{r: r, n: n, step: largestPrimeUpTo(2 * r), start: rand.Uint32N(n)} //nolint:gosec // gameplay randomness
+	return spawnGrid{r: r, n: n, step: largestPrimeUpTo(2 * r), start: rnd.Uint32N(n)}
 }
 
 // largestPrimeUpTo is the step rule of BDS's grid: the largest prime up to v, at least 2.
@@ -159,8 +159,8 @@ type Search struct {
 // around each, and the leaf fallback once an outer cell's inner cells are used up. False
 // when every column failed, for [Search.Fallback] to take over.
 func (q *Search) Find() (cube.Pos, bool) {
-	inner := min(uint32(q.Radius), spawnInnerRadius)            //nolint:gosec // radius is positive
-	outer := newSpawnGrid(outerRadius(uint32(q.Radius), inner)) //nolint:gosec // radius is positive
+	inner := min(uint32(q.Radius), spawnInnerRadius)                             //nolint:gosec // radius is positive
+	outer := newSpawnGrid(q.Region.Rand(), outerRadius(uint32(q.Radius), inner)) //nolint:gosec // radius is positive
 	for {
 		base, ok := outer.nextWithin([2]int32{}, spawnOuterStep, q.Radius)
 		if !ok {
@@ -177,7 +177,7 @@ func (q *Search) Find() (cube.Pos, bool) {
 
 // searchCell tries the inner cells around one outer cell.
 func (q *Search) searchCell(base [2]int32, inner uint32) (cube.Pos, bool) {
-	cells := newSpawnGrid(inner)
+	cells := newSpawnGrid(q.Region.Rand(), inner)
 	for {
 		off, ok := cells.nextWithin(base, 1, q.Radius)
 		if !ok {
@@ -271,7 +271,7 @@ func (q *Search) Fallback() (cube.Pos, bool) {
 	if feet, ok := q.safe(base, q.Raise); ok {
 		return feet, true
 	}
-	grid := newSpawnGrid(FallbackRadius)
+	grid := newSpawnGrid(q.Region.Rand(), FallbackRadius)
 	for {
 		off, ok := grid.nextWithin([2]int32{}, 1, FallbackRadius)
 		if !ok {

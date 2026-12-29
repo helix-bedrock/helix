@@ -256,7 +256,7 @@ func (s *Host) SpawnProjectile(w world.Place, spec ProjectileSpec, pos, dir mgl3
 // reaches its first AddActor (a thrown potion's type, its shooter).
 func (s *Host) newProjectile(spec ProjectileSpec, pos, dir mgl32.Vec3, speed float32, owner *Player) *Projectile {
 	uncertainty := max(spec.UncertaintyBase-spec.UncertaintyPerDifficulty*float32(s.Difficulty()), 0)
-	t := &Projectile{s: s, spec: spec, owner: owner, ownerID: behavior.NoID, slot: tridentNoSlot, global: owner != nil, pointKnown: true, vel: projectile.Aim(dir, speed, uncertainty), start: pos}
+	t := &Projectile{s: s, spec: spec, owner: owner, ownerID: behavior.NoID, slot: tridentNoSlot, global: owner != nil, pointKnown: true, vel: projectile.Aim(s.Rand(), dir, speed, uncertainty), start: pos}
 	if spec.Homing {
 		t.vel = mgl32.Vec3{} // it starts at rest: its steering alone moves it
 	}

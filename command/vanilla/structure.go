@@ -2,7 +2,6 @@ package vanilla
 
 import (
 	"errors"
-	"math/rand/v2"
 	"strconv"
 	"strings"
 
@@ -306,7 +305,7 @@ func runStructureLoad(src command.Source, out *command.Output, a structureLoadAr
 		o.AnimationMode = protocol.AnimationModeLayers + indexOf(structureAnimations[:], string(a.animation.Value))
 		o.AnimationTicks = int32(a.seconds.Value * 20)
 	}
-	o.Seed = rand.Uint32() //nolint:gosec // integrity's pick, not a secret
+	o.Seed = host.Rand().Uint32()
 	if a.seed.Set && a.seed.Value != "" {
 		o.Seed = structure.Seed(a.seed.Value)
 	}

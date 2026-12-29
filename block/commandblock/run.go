@@ -2,7 +2,6 @@ package commandblock
 
 import (
 	"math"
-	"math/rand/v2"
 	"strconv"
 	"strings"
 
@@ -260,7 +259,7 @@ func (t *Table) run(r *world.Region, pos cube.Pos, block uint32, cb *Block, by R
 		return true
 	case seargeHelp:
 		cb.setSuccess(1)
-		cb.setOutput(seargeLine+strconv.Itoa(1+rand.IntN(seargeLines)), nil, mode, conditional) //nolint:gosec // an easter egg, not security
+		cb.setOutput(seargeLine+strconv.Itoa(1+r.Rand().IntN(seargeLines)), nil, mode, conditional)
 		return true
 	}
 	successes, first := by.RunCommand(r, pos, cb.runName(), text)

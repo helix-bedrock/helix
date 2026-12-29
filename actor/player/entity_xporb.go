@@ -3,7 +3,6 @@ package player
 import (
 	"maps"
 	"math"
-	"math/rand/v2"
 
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/entity/state"
@@ -134,11 +133,11 @@ func (s *Host) spawnOrbOrMerge(r *world.Region, pos mgl32.Vec3, value int32) {
 	// way across and xpOrbSpreadUp upward, facing a random way. Orbs loaded from a save
 	// keep their saved motion instead.
 	o.body.Vel = mgl32.Vec3{
-		(rand.Float32()*2 - 1) * xpOrbSpreadSide, //nolint:gosec // gameplay randomness
-		rand.Float32() * xpOrbSpreadUp,           //nolint:gosec // gameplay randomness
-		(rand.Float32()*2 - 1) * xpOrbSpreadSide, //nolint:gosec // gameplay randomness
+		(r.Rand().Float32()*2 - 1) * xpOrbSpreadSide,
+		r.Rand().Float32() * xpOrbSpreadUp,
+		(r.Rand().Float32()*2 - 1) * xpOrbSpreadSide,
 	}
-	rot := world.Rotation{Yaw: rand.Float32() * 360} //nolint:gosec // gameplay randomness
+	rot := world.Rotation{Yaw: r.Rand().Float32() * 360}
 	rot.HeadYaw = rot.Yaw
 	o.entity = r.NewEntity(o.config(s.newUniqueID(), s.runtimeIDs.Add(1), pos, rot))
 	r.Add(o.entity)
@@ -254,8 +253,9 @@ func (o *XPOrb) think(e *world.Entity) {
 	st := thought{ok: true}
 	if m, _ := liquid.MaterialAt(o.s.reg.Blocks, r, world.BlockAt(e.Position())); m == registry.MaterialLava {
 		vel[1] = xpOrbLavaUp
-		vel[0] = (rand.Float32() - rand.Float32()) * xpOrbLavaSide //nolint:gosec // an orb's path, not a secret
-		vel[2] = (rand.Float32() - rand.Float32()) * xpOrbLavaSide //nolint:gosec // an orb's path, not a secret
+		rnd := e.ThinkRand()
+		vel[0] = (rnd.Float32() - rnd.Float32()) * xpOrbLavaSide
+		vel[2] = (rnd.Float32() - rnd.Float32()) * xpOrbLavaSide
 		st.lava = true
 	}
 	middle, shapes := orbMiddle(e.Position()), o.s.shapes()
@@ -402,7 +402,7 @@ func (o *XPOrb) nearestPlayer(r *world.Region, pos mgl32.Vec3) *Player {
 // touch is BDS's player touch: one chance in xpOrbTakeOneIn each tick, then the
 // player takes it. Worn or held items with Mending drink what they can first.
 func (o *XPOrb) touch(r *world.Region, e *world.Entity, p *Player) {
-	if rand.IntN(xpOrbTakeOneIn) != 0 { //nolint:gosec // an orb's timing, not a secret
+	if r.Rand().IntN(xpOrbTakeOneIn) != 0 {
 		return
 	}
 	levelEvent(r, world.BlockAt(e.Position()), e.Position(), packet.LevelEventSoundExperienceOrbPickup, 0)

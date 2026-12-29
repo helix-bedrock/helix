@@ -35,8 +35,8 @@ func (m *Mob) witherAttack(r *world.Region, target behavior.Actor) {
 		if !w.SideDue(i, tick) || !w.CanShoot(m.m.WantsDash()) {
 			continue
 		}
-		if w.Looks(i, tick, int64(mobRand{}.IntN(wither.LookSpread)), hard) {
-			rnd := func(n float32) float32 { return (mobRand{}.Float32()*2 - 1) * n }
+		if w.Looks(i, tick, int64(r.Rand().IntN(wither.LookSpread)), hard) {
+			rnd := func(n float32) float32 { return (r.Rand().Float32()*2 - 1) * n }
 			m.witherShoot(1, mglVec(b.Pos).Add(mgl32.Vec3{rnd(wither.StraySide), rnd(wither.StrayUp), rnd(wither.StraySide)}), true)
 		}
 		m.witherSideHead(r, i, tick, hard)
@@ -88,7 +88,7 @@ func (m *Mob) witherSideHead(r *world.Region, i int, tick int64, hard bool) {
 			}
 		}
 		for range min(len(near), 10) {
-			p := near[mobRand{}.IntN(len(near))]
+			p := near[r.Rand().IntN(len(near))]
 			if id := behavior.ID(p.entity.UniqueID()); !p.invulnerable() && id != m.m.Target() {
 				w.Heads[i] = id
 				break
@@ -104,7 +104,7 @@ func (m *Mob) witherSideHead(r *world.Region, i int, tick int64, hard bool) {
 	}
 	if hard {
 		m.witherShoot(i+1, mglVec(wither.TargetPos(a)), false)
-		w.Shoots(i, tick, int64(mobRand{}.IntN(wither.ShotSpread)))
+		w.Shoots(i, tick, int64(r.Rand().IntN(wither.ShotSpread)))
 	}
 }
 

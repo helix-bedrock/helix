@@ -104,7 +104,7 @@ func (m *Mob) arrive(r *world.Region, a *portalArrival) bool {
 	to := mcdb.Dimension(s.dimensionID(r.Dimension()))
 	found, ok := s.portals.Find(r, to, at, portal.Origin{})
 	if !ok {
-		found = s.portals.Make(r, to, a.target, portal.Origin{}, rand.New(rand.NewPCG(rand.Uint64(), rand.Uint64()))) //nolint:gosec // gameplay randomness
+		found = s.portals.Make(r, to, a.target, portal.Origin{}, rand.New(rand.NewPCG(r.Rand().Uint64(), r.Rand().Uint64()))) //nolint:gosec // gameplay randomness
 	}
 	m.Teleport(found.Pos)
 	return true

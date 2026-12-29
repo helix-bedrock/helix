@@ -1,8 +1,6 @@
 package player
 
 import (
-	"math/rand/v2"
-
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
 )
@@ -22,7 +20,7 @@ type FeaturePlacer interface {
 // it does not fit there. Runs: r.
 func (h *Host) PlaceFeature(r *world.Region, feature string, pos cube.Pos) bool {
 	p, ok := h.features()
-	return ok && p.PlaceFeature(r, feature, pos, rand.Uint32(), h.featureEntity(r)) //nolint:gosec // where leaves grow is no secret
+	return ok && p.PlaceFeature(r, feature, pos, r.Rand().Uint32(), h.featureEntity(r))
 }
 
 // PlaceFeatureRule applies a feature rule of world generation once to the chunk of pos, as

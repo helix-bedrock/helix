@@ -225,7 +225,7 @@ func TestCrafterMakesSpecials(t *testing.T) {
 	}
 	brick := ItemStack{Name: itemname.Brick, Count: 1}
 	onRegion(d, func(r *world.Region) {
-		charted := ItemStack{Name: itemname.FilledMap, Count: 1}.WithTag(worldmap.TagID, p.s.maps.Create(mcdb.Overworld, at, 0).ID())
+		charted := ItemStack{Name: itemname.FilledMap, Count: 1}.WithTag(worldmap.TagID, p.s.maps.Create(p.s.Rand(), mcdb.Overworld, at, 0).ID())
 		for name, c2 := range map[string]struct {
 			grid  map[int]ItemStack
 			count uint8
