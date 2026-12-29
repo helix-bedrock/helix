@@ -10,7 +10,8 @@ import (
 )
 
 // A mob's tick has two halves. The thinking half is TickPhysics (physics, world.EntityConfig
-// Physics), Publish, Goals (Serial) and Tick (navigation and the controls, Think); the region
+// Physics), Publish, Goals (Serial) and Tick (navigation, the controls, the state components and
+// the sensors, Think); the region
 // runs each over every mob before the next, as BDS runs its systems. Goals runs one mob at a
 // time, newest first, and changes other mobs' AI state at once, as BDS's goal system does.
 // The other phases run many mobs at once on different cores in a crowded region, so there a

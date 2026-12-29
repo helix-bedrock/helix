@@ -64,7 +64,6 @@ func (m *Mob) move() (remove bool) {
 		// It knows the liquid it appeared in before anything asks for it: the sun does not light it there.
 		m.body.UpdateLiquid(physWorld{&m.v}, m.ridingBoat())
 	}
-	m.SetFlag(FlagBreathing, true)
 	m.dropInvalidTarget()
 	if own := m.class.tick; own != nil {
 		own(m)
@@ -79,7 +78,6 @@ func (m *Mob) move() (remove bool) {
 	if own := m.class.lateTick; own != nil {
 		own(m)
 	}
-	m.sensorTick()
 	m.wallTick()
 	m.freezeTick()
 	m.dwellerTick()

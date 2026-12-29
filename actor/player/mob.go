@@ -412,7 +412,9 @@ func (m *Mob) think(e *world.Entity) {
 	if r == nil || m.gone {
 		return
 	}
-	m.m.Tick()
+	if m.m.Tick() {
+		m.ended = true
+	}
 	m.thinkHazards(r)
 }
 

@@ -43,11 +43,6 @@ func (m *Mob) readSensors(c component.Context, comps definition.Group) {
 	m.sensorComps = maps.Clone(comps)
 }
 
-// sensorTick runs the sensors once. Runs: think.
-func (m *Mob) sensorTick() {
-	m.sensors.Tick(&m.sensorEnv)
-}
-
 // fire runs an event component's trigger with other as the other subject.
 func (m *Mob) fire(name string, other behavior.Actor) {
 	m.sensors.Fire(&m.sensorEnv, name, other)

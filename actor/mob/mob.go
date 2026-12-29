@@ -667,30 +667,23 @@ func (m *Mob) Goals() {
 }
 
 // Tick runs the rest of the thinking half after every mob's Goals: navigation, the move
-// control, the jump and look controls and the body control. It may run at the same time as
-// other mobs' Tick (see think.go); call Apply after it.
-func (m *Mob) Tick() {
+// control, the jump and look controls and the body control, then the state components and the
+// sensors. It may run at the same time as other mobs' Tick (see think.go); call Apply after it.
+// It reports whether the mob despawned and should be removed after that Apply.
+func (m *Mob) Tick() (remove bool) {
 	if !m.tickAI {
-		return
+		return false
 	}
 	m.tickAI = false
 	m.thinking = true
-	m.angryTick()
-	m.think()
-	m.thinking = false
-}
-
-// angryTick runs minecraft:angry after the goals, where BDS 1.26.60's angry system runs: a
-// target a goal just picked (on_target_acquired adding the angry group) that angry's filters
-// reject is dropped in the same tick, so the clients never see it. The group a goal's event
-// added is built first.
-func (m *Mob) angryTick() {
 	if m.inst.Changed() {
+		// What a goal's event added is built first.
 		m.refresh()
 	}
-	if m.states != nil {
-		m.states.TickAngry(&m.stateEnv)
-	}
+	m.think()
+	remove = m.systemTick()
+	m.thinking = false
+	return remove
 }
 
 // think is Tick's work: the AI systems after the goals, which read only the mob itself and

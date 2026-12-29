@@ -65,7 +65,8 @@ func (m *Mob) readStates(c component.Context, comps definition.Group) {
 	m.applyPendingHome()
 }
 
-// stateTick runs the state components and burning, and reports whether the mob despawned.
+// stateTick runs what a mob does once as it arrives (its sound, the events of its genes) before
+// its own tick, and reports whether it despawned.
 // Runs: think.
 func (m *Mob) stateTick() bool {
 	if m.despawned {
@@ -93,10 +94,21 @@ func (m *Mob) stateTick() bool {
 			m.states.Genetics.FireEvents(&m.stateEnv)
 		}
 	}
-	if m.states != nil {
-		if m.states.Tick(&m.stateEnv, state.TickInput{Chunks: despawnChunks{m}, LeashChunks: despawnChunks{m}, Actions: stateActions{m}, CelebrationSound: true, AngryAfterGoals: true}) {
-			m.transformNow()
-		}
+	return m.despawned
+}
+
+// systemTick runs the state components and the sensors, in the order the entity library keeps
+// for both, and reports whether the mob despawned. Runs: think, after the controls, where BDS
+// runs their systems.
+func (m *Mob) systemTick() bool {
+	m.SetFlag(FlagBreathing, true)
+	if m.states == nil {
+		m.sensors.Tick(&m.sensorEnv)
+	} else if m.states.Tick(&m.stateEnv, state.TickInput{
+		Chunks: despawnChunks{m}, LeashChunks: despawnChunks{m}, Actions: stateActions{m}, CelebrationSound: true,
+		Sensors: m.sensors, SensorEnv: &m.sensorEnv,
+	}) {
+		m.transformNow()
 	}
 	return m.despawned
 }
