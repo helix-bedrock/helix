@@ -6,6 +6,7 @@ import (
 
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/entity/definition"
+	"github.com/helix-bedrock/helix-data/commandword"
 	"github.com/helix-bedrock/helix/command"
 	"github.com/helix-bedrock/helix/world"
 )
@@ -142,6 +143,11 @@ func TestHorseItems(t *testing.T) {
 		t.Fatal("no horse")
 	}
 	const saddle, armour, stick = "minecraft:saddle", "minecraft:iron_horse_armor", "minecraft:stick"
+	for _, location := range []string{commandword.SlotSaddle, commandword.SlotArmor} {
+		if _, _, ok := containerPart(location, 2, 2, 0, false); ok {
+			t.Errorf("a nautilus has a %s", location)
+		}
+	}
 	waitRegion(t, d, func(*world.Region) bool { return len(o.m.Inventory()) > 1 })
 	runIn(t, d, func(*world.Region) {
 		o.m.SetInventorySlot(0, mobItem(ItemStack{Name: saddle, Count: 1}))

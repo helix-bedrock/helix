@@ -258,7 +258,7 @@ const (
 func (m *Mob) countContainer(f *command.ItemFilter, n *int32) {
 	slots := m.m.Inventory()
 	equip := min(len(m.m.EquipSlots()), len(slots))
-	first, last, ok := containerPart(f.Location, len(slots), equip, m.m.ChestSlots())
+	first, last, ok := containerPart(f.Location, len(slots), equip, m.m.ChestSlots(), m.m.NamesTack())
 	if !ok {
 		return
 	}
@@ -269,15 +269,16 @@ func (m *Mob) countContainer(f *command.ItemFilter, n *int32) {
 
 // containerPart is which of a mob's own slots a kind of slot names, from first to before last:
 // size is how many it has, equip how many of them it wears, and chest how many of a chest follow
-// those. ok is false for a kind it has none of.
-func containerPart(location string, size, equip, chest int) (first, last int, ok bool) {
+// those. tack is set when its saddle and armour go by those names too (mob.NamesTack). ok is false for a kind it
+// has none of.
+func containerPart(location string, size, equip, chest int, tack bool) (first, last int, ok bool) {
 	switch location {
 	case "", commandword.SlotInventory:
 		return 0, size, true
 	case commandword.SlotSaddle:
-		return 0, min(saddling+1, equip), true
+		return 0, min(saddling+1, equip), tack
 	case commandword.SlotArmor:
-		return barding, min(barding+1, equip), true
+		return barding, min(barding+1, equip), tack
 	case commandword.SlotEquippable:
 		return 0, equip, true
 	case commandword.SlotChest:

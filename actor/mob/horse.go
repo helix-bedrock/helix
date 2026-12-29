@@ -134,6 +134,10 @@ func (m *Mob) NamedSlots(word string) (s NamedSlots, ok bool) {
 	return s, false
 }
 
+// NamesTack reports that commands know the mob's saddle and armour by slot names of their own. A nautilus wears
+// both, but there only its inventory slots name them, as on BDS.
+func (m *Mob) NamesTack() bool { return m.class.tack }
+
 // wornSlot is the equip slot with a number.
 func (m *Mob) wornSlot(number byte) (NamedSlots, bool) {
 	k, ok := horse.Slot(m.EquipSlots(), protocol.ContainerHorseEquip, number)

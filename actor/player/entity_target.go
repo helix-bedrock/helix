@@ -144,6 +144,8 @@ type entityItems struct {
 	slots     []seenItem
 	equipped  int
 	chestSize int
+	// tack is set when its saddle and armour have slot names of their own (containerPart).
+	tack bool
 	// chest is the chest of a cart or boat.
 	chest []seenItem
 }
@@ -182,6 +184,7 @@ func (t EntityTarget) items() entityItems {
 			}
 		}
 		slots := m.m.Inventory()
+		v.tack = m.m.NamesTack()
 		v.equipped, v.chestSize = min(len(m.m.EquipSlots()), len(slots)), m.m.ChestSlots()
 		for i := range slots {
 			v.slots = append(v.slots, seenMobItem(&slots[i]))
@@ -251,7 +254,7 @@ func (v *entityItems) count(f *command.ItemFilter) int32 {
 			v.equip[slot].add(f, 0, &n)
 		}
 	}
-	if first, last, ok := containerPart(f.Location, len(v.slots), v.equipped, v.chestSize); ok {
+	if first, last, ok := containerPart(f.Location, len(v.slots), v.equipped, v.chestSize, v.tack); ok {
 		for i := first; i < last; i++ {
 			v.slots[i].add(f, i-first, &n)
 		}
