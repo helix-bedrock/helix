@@ -17,6 +17,7 @@ import (
 	"github.com/helix-bedrock/helix/actor/mob/dragon"
 	"github.com/helix-bedrock/helix/block/liquid"
 	"github.com/helix-bedrock/helix/block/shape"
+	"github.com/helix-bedrock/helix/game/effect"
 	"github.com/helix-bedrock/helix/game/gameevent"
 )
 
@@ -208,6 +209,7 @@ func (m *Mob) physicsTick() {
 	if h, ok := m.hooks.(DepthStriderHooks); ok && m.body.WasInWater {
 		m.body.DepthStrider = h.DepthStrider(m)
 	}
+	m.effectsToBody()
 	air, steered := m.steerMove()
 	m.body.Attrs.Underwater, m.body.Attrs.Lava = &m.underwaterSpeed, &m.lavaSpeed
 	m.body.Jumping = m.jump.Jumping
@@ -419,4 +421,20 @@ func (m *Mob) trackMovement() {
 	case cfg.EmitMove:
 		m.postGameEvent(gameEventMove, pos)
 	}
+}
+
+// noEffect is the level of an effect physics.Body does not have.
+const noEffect = -1
+
+// effectsToBody gives the body the effects that change how it moves: Levitation, Slow Falling and
+// Jump Boost. Runs: think.
+func (m *Mob) effectsToBody() {
+	level := func(id int32) int32 {
+		if amplifier, ok := m.effects.Amplifier(id); ok {
+			return amplifier
+		}
+		return noEffect
+	}
+	m.body.Levitation, m.body.JumpBoost = level(effect.Levitation), level(effect.JumpBoost)
+	_, m.body.SlowFalling = m.effects.Get(effect.SlowFalling)
 }

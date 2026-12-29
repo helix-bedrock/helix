@@ -26,6 +26,8 @@ type Living interface {
 	TakeDamage(damage float32, src DamageSource) bool
 	// Dead reports no health left.
 	Dead() bool
+	// Effect is the amplifier of its effect with the ID, false when it does not have it.
+	Effect(id int32) (int32, bool)
 	// FireImmune means fire and lava do not hurt it and its fire burns out four times as fast.
 	FireImmune() bool
 	// OnFire is how many ticks it still burns; SetFireTicks sets that and shows the flag.
@@ -372,13 +374,13 @@ func (m *Mob) landingDust(r *world.Region, feet mgl32.Vec3, distance float32) {
 
 // landed is BDS's landing for a mob at feet, coming from from in its last step (the player's goes
 // through Systems.Fall and FallDamage, which share these rules): slime, honey, a bed or hay changes
-// the distance, then damage ceil(distance - 3), and when that is any a big or small fall sound and
+// the distance, then damage ceil(distance - 3 - Jump Boost's level), and when that is any a big or small fall sound and
 // the fall sound of the block below, both where the step began; a harmless landing is silent, only
 // a player's is heard. A mob whose damage sensor takes no fall (cats, iron golems) has none of
-// this. Jump Boost and the other blocks that change the fall are not counted.
+// this. The other blocks that change the fall are not counted.
 func (s *Host) landed(r *world.Region, l Living, feet, from mgl32.Vec3, distance float32, typ string) {
 	distance = s.fallOnDistance(r, feet, distance)
-	damage := float32(math.Ceil(float64(distance-s.Tuning(TuneFallFree)))) * s.Tuning(TuneFallDamageScale)
+	damage := float32(math.Ceil(float64(distance-s.Tuning(TuneFallFree)-fallBoost(l)))) * s.Tuning(TuneFallDamageScale)
 	if !s.fallHurts() {
 		damage = 0
 	}

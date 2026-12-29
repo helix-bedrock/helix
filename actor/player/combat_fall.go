@@ -125,6 +125,14 @@ func (p *Player) fallCleared(m *MoveInfo, dy float32) bool {
 	return m.Climbing || p.Moving(MoveGliding) || slow && dy < 0 || p.abilities.Flag(AbilityFlying)
 }
 
+// fallBoost is how many blocks farther l falls unhurt with Jump Boost: one a level.
+func fallBoost(l Living) float32 {
+	if amplifier, ok := l.Effect(EffectJumpBoost); ok {
+		return float32(amplifier + 1)
+	}
+	return 0
+}
+
 // vanillaFallDamage is BDS's landing (the block's fall-on, then the
 // player's causeFallDamage): damage ceil(distance - 3 - jump boost level),
 // a big or small fall sound when it hurts, then the fall or land sound of
@@ -135,10 +143,6 @@ func vanillaFallDamage(p *Player, distance float32) {
 	if r == nil {
 		return
 	}
-	var boost float32
-	if amp, ok := p.Effect(EffectJumpBoost); ok {
-		boost = float32(amp + 1)
-	}
 	feet := p.feet()
 	pos := world.BlockAt(feet)
 	distance = p.s.fallOnDistance(r, feet, distance)
@@ -147,7 +151,7 @@ func vanillaFallDamage(p *Player, distance float32) {
 		distance += stalagmiteExtraFall
 		scale, cause = stalagmiteScale, causeStalagmite
 	}
-	damage := float32(math.Ceil(float64(scale*(distance-p.Tuning(TuneFallFree)-boost)))) * p.Tuning(TuneFallDamageScale)
+	damage := float32(math.Ceil(float64(scale*(distance-p.Tuning(TuneFallFree)-fallBoost(p))))) * p.Tuning(TuneFallDamageScale)
 	if !p.s.fallHurts() {
 		damage = 0
 	}

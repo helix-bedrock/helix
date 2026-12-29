@@ -30,6 +30,9 @@ func (o *Mob) effectDef(id int32) (*Effect, bool) {
 	return def, ok
 }
 
+// Effect implements Living.
+func (o *Mob) Effect(id int32) (int32, bool) { return o.m.Effects().Amplifier(id) }
+
 // EffectID implements mob.EffectHooks.
 func (o *Mob) EffectID(name string) (int32, bool) {
 	e, ok := o.s.EffectNamed(name)
