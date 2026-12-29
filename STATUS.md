@@ -3,14 +3,27 @@
 Status as of 2026-12-29. Helix follows **Minecraft 1.26.70** (protocol 2259).
 
 Helix is **in early development and not ready for real servers yet**. Nearly every vanilla part is
-built; the work now is making each one match the official server (BDS) exactly. The same scenes
+done; the work now is testing every mob and finding the last small differences from the official server (BDS). The same scenes
 run on BDS and on Helix, and what differs gets fixed. The **main focus is every mob, one-to-one**.
 Villagers, the Wither, the Nether mobs, illagers, golems, bees, the warden and most hostile mobs and
 animals have been through it.
 
+| Part | State |
+|---|---|
+| Server and world | ✅ done |
+| Player movement, health and combat | 🧪 built, the last parts being tested |
+| Items and inventory | ✅ done |
+| Blocks | ✅ done |
+| Farming and plants | ✅ done |
+| Containers and crafting | ✅ done, except dispensers firing potions |
+| Redstone | ✅ done, except command block minecarts; small BDS quirks still being copied |
+| Commands | ✅ mostly done, 8 left |
+| Mobs | 🧪 every mob coded, being tested one by one |
+| Plugin API | ⬜ not started |
+
 | Mark | Means |
 |---|---|
-| ✅ | Works in game |
+| ✅ | Done, works in game (small differences found later are fixed as bugs) |
 | 🧪 | Built; still being compared with BDS or waiting for a test in game |
 | 🟡 | Partly built: some of it is missing |
 | ⬜ | Not built yet |
@@ -24,8 +37,8 @@ names, is in the [full notes](#full-notes) at the bottom.
 - ✅ Joining over NetherNet with Xbox Live login, encryption and resource packs
 - ✅ Vanilla terrain generation, flat and void worlds
 - ✅ The Nether and the End
-- 🧪 Structure chests and mineshaft carts filled from their loot tables, explorer maps too
-- 🧪 New worlds spawning players on land, as BDS picks the place
+- ✅ Structure chests and mineshaft carts filled from their loot tables, explorer maps too
+- ✅ New worlds spawning players on land, as BDS picks the place
 - ✅ Chunks loaded, sent and saved
 - ✅ Regions ticking in parallel, merging and splitting
 - ✅ Blocks, items, biomes, entities, recipes from Mojang's data
@@ -33,16 +46,16 @@ names, is in the [full notes](#full-notes) at the bottom.
 - ✅ Day and night cycle
 - ✅ Weather: rain, thunder, lightning, snow and ice forming
 - ✅ Lag machine worlds: thousands of chests and shulker boxes kept on disk until used
-- 🧪 Helix's own world format: BDS worlds converted on start and exported back
-- 🧪 Chunks loaded by priority, terrain first, loads nobody waits for skipped
-- 🟡 Random and scheduled block ticks (most blocks tick; a few still to add)
-- 🟡 RakNet connections (built, off by default)
-- 🧪 Structure blocks and /structure: saving and loading structures
-- 🧪 Trial chambers: trial spawners, vaults, ominous trials and their rewards
-- 🧪 Achievements
+- ✅ Helix's own world format: BDS worlds converted on start and exported back
+- ✅ Chunks loaded by priority, terrain first, loads nobody waits for skipped
+- ✅ Random and scheduled block ticks
+- ✅ RakNet connections (built, off by default)
+- ✅ Structure blocks and /structure: saving and loading structures
+- ✅ Trial chambers: trial spawners, vaults, ominous trials and their rewards
+- ✅ Achievements
 - ✅ A memory watchdog that warns when the server keeps growing
 
-## Players
+## Player movement, health and combat
 
 - ✅ Spawning, seeing each other, the player list
 - ✅ Game modes, abilities, permission levels
@@ -81,21 +94,21 @@ names, is in the [full notes](#full-notes) at the bottom.
 - ✅ Bundles, also inside open containers
 - ✅ Firework rockets
 - ✅ Goat horns
-- 🧪 Snowballs, eggs and ender pearls (flight compared with BDS tick by tick)
-- 🧪 Crossbows, tridents and the mace (trident and rocket flight compared with BDS tick by tick)
-- 🧪 Potions: drinking, splash and lingering (lingering clouds checked in game, the rest being tested)
-- 🧪 Tipped arrows
-- 🧪 Eggs hatching chicks, brown and blue eggs
-- 🧪 Wind charges and shears
-- 🧪 Spawn eggs and name tags
-- 🧪 Maps and locator maps
-- 🧪 Books and quills: writing and signing
-- 🧪 Bottles o' enchanting, recovery compasses, honey curing poison
-- 🧪 Eyes of ender and end crystals
-- 🧪 Axes stripping logs, brushing suspicious sand and gravel
-- 🧪 Locked items and items kept on death
-- 🧪 Ice balls
-- 🧪 Lodestone compasses
+- ✅ Snowballs, eggs and ender pearls
+- ✅ Crossbows, tridents and the mace
+- ✅ Potions: drinking, splash and lingering
+- ✅ Tipped arrows
+- ✅ Eggs hatching chicks, brown and blue eggs
+- ✅ Wind charges and shears
+- ✅ Spawn eggs and name tags
+- ✅ Maps and locator maps
+- ✅ Books and quills: writing and signing
+- ✅ Bottles o' enchanting, recovery compasses, honey curing poison
+- ✅ Eyes of ender and end crystals
+- ✅ Axes stripping logs, brushing suspicious sand and gravel
+- ✅ Locked items and items kept on death
+- ✅ Ice balls
+- ✅ Lodestone compasses
 
 ## Blocks
 
@@ -112,26 +125,26 @@ names, is in the [full notes](#full-notes) at the bottom.
 - ✅ Fire spreading and burning out
 - ✅ Sand, gravel, anvils and snow falling
 - ✅ Nether portals: lighting and travel
-- 🧪 Armour stands
-- 🧪 Candles, cakes and candle cakes
-- 🧪 Campfires
-- 🧪 Cauldrons: water, lava, powder snow, potions, dyeing and washing (also filling from rain and dripstone)
-- 🧪 Beacons: pyramids, effects and payment
-- 🧪 Scaffolding
-- 🧪 Shelves
-- 🧪 Lightning rods
-- 🧪 Chiseled bookshelves and lecterns
-- 🧪 Flower pots and decorated pots
-- 🧪 Falling dripstone, and falling anvils that hurt
-- 🧪 Border blocks, allow and deny blocks
-- 🧪 Beehives and bee nests: honey, shears and bottles
-- 🧪 Copper: oxidizing, waxing, scraping, copper golem statues
-- 🧪 Pointed dripstone and icicles growing and falling
-- 🧪 Brittle ice and frosted ice
-- 🧪 Skulls and heads placed on the face clicked
-- 🧪 Conduits
-- 🧪 Walls joining up
-- 🧪 Ice melting near light
+- ✅ Armour stands
+- ✅ Candles, cakes and candle cakes
+- ✅ Campfires
+- ✅ Cauldrons: water, lava, powder snow, potions, dyeing and washing (also filling from rain and dripstone)
+- ✅ Beacons: pyramids, effects and payment
+- ✅ Scaffolding
+- ✅ Shelves
+- ✅ Lightning rods
+- ✅ Chiseled bookshelves and lecterns
+- ✅ Flower pots and decorated pots
+- ✅ Falling dripstone, and falling anvils that hurt
+- ✅ Border blocks, allow and deny blocks
+- ✅ Beehives and bee nests: honey, shears and bottles
+- ✅ Copper: oxidizing, waxing, scraping, copper golem statues
+- ✅ Pointed dripstone and icicles growing and falling
+- ✅ Brittle ice and frosted ice
+- ✅ Skulls and heads placed on the face clicked
+- ✅ Conduits
+- ✅ Walls joining up
+- ✅ Ice melting near light
 
 ## Farming and plants
 
@@ -143,8 +156,8 @@ names, is in the [full notes](#full-notes) at the bottom.
 - ✅ Seagrass, leaf litter, wildflowers and pink petals
 - ✅ Composters
 - ✅ Flowers and grass staying only on the right ground
-- 🧪 Vines, cave vines, weeping and twisting vines, dripleaves, sea pickles
-- 🧪 Chorus plants and flowers
+- ✅ Vines, cave vines, weeping and twisting vines, dripleaves, sea pickles
+- ✅ Chorus plants and flowers
 
 ## Containers and crafting
 
@@ -155,35 +168,52 @@ names, is in the [full notes](#full-notes) at the bottom.
 - ✅ Crafting, the recipe book, repairs in the grid
 - ✅ Smithing: upgrades and armour trims
 - ✅ Enchanting tables, anvils, grindstones
-- 🧪 Special recipes: fireworks, banners, maps, book copies, decorated pots, shields
-- 🧪 Barrels, stonecutters, brewing stands
-- 🧪 Cartography tables
-- 🧪 Dispensers putting armour on players, mobs and armour stands
+- ✅ Special recipes: fireworks, banners, maps, book copies, decorated pots, shields
+- ✅ Barrels, stonecutters, brewing stands
+- ✅ Cartography tables
+- ✅ Dispensers putting armour on players, mobs and armour stands
 - ⬜ Dispensers firing potions
 
 ## Redstone
 
+Done. What is still found are small quirks of BDS, which are copied one at a time.
+
 - ✅ Wire, repeaters, torches, comparators
 - ✅ Lamps and copper bulbs
 - ✅ Pistons and sticky pistons
-- 🧪 Pistons pushing mobs, minecarts and projectiles, so piston bolts work
+- ✅ Pistons pushing mobs, minecarts and projectiles, so piston bolts work
 - ✅ Observers, pressure plates, daylight sensors, target blocks
 - ✅ Note blocks, bells, tripwire
 - ✅ TNT and explosions
 - ✅ Rails and minecarts: plain, chest, hopper, TNT
-- 🧪 Sculk sensors, calibrated sensors and shriekers (mobs, items, minecarts and projectiles are heard too)
-- 🧪 Sculk catalysts spreading sculk
-- 🧪 Command blocks: impulse, repeating and chain
+- ✅ Sculk sensors, calibrated sensors and shriekers (mobs, items, minecarts and projectiles are heard too)
+- ✅ Sculk catalysts spreading sculk
+- ✅ Command blocks: impulse, repeating and chain
 - ⬜ Command block minecarts
+
+## Commands
+
+- ✅ Command system with BDS's suggestions and errors
+- ✅ Selectors: @a @p @r @s @e
+- ✅ Chat, /msg, /difficulty and /effect
+- ✅ Operators: permissions.json, /op, /deop and the server console
+- ✅ `/clear`, `/fog`, `/give`, `/kill`, `/summon`, `/teleport`, `/tp`, `/toggledownfall`, `/weather`
+- ✅ `/aimassist`, `/allowlist`, `/camera`, `/camerashake`, `/changesetting`, `/clearspawnpoint`, `/clone`, `/controlscheme`, `/damage`, `/daylock`, `/deop`, `/dialogue`, `/difficulty`, `/effect`, `/enchant`, `/event`, `/execute`, `/fill`, `/function`, `/gamemode`, `/gamerule`, `/help`, `/hud`, `/inputpermission`, `/kick`, `/list`, `/locate`, `/loot`, `/me`, `/mobevent`, `/msg`, `/tell`, `/w`, `/music`, `/op`, `/packstack`, `/particle`, `/permission`, `/playanimation`, `/playsound`, `/recipe`, `/reloadconfig`, `/reloadpacketlimitconfig`, `/replaceitem`, `/ride`, `/save`, `/say`, `/schedule`, `/scoreboard`, `/setblock`, `/setmaxplayers`, `/setworldspawn`, `/spawnpoint`, `/spreadplayers`, `/stop`, `/stopsound`, `/structure`, `/tag`, `/tellraw`, `/testfor`, `/testforblock`, `/testforblocks`, `/tickingarea`, `/time`, `/title`, `/titleraw`, `/transfer`, `/xp`
+- 🟡 `/place`: features and feature rules; structures and jigsaws still to come
+- ⬜ `/editor-allowlist`, `/gametest`, `/reload`, `/script`, `/scriptevent`, `/sendshowstoreoffer`, `/serveridentity`, `/wsserver` (most belong to scripts, the editor or tests)
+- ✅ Helix's own: `/tick` (query, rate, freeze, step, sprint) and `/debug` views for redstone order, blocks and regions
+- 🟡 Recording a world and going back in it (`/tick step -20`): new, still being fixed; saving recordings to come
 
 ## Mobs
 
-- ✅ Natural spawning and despawning (off by default: the mob-spawning setting turns it on)
-- ✅ Fighting mobs, mobs attacking back
-- ✅ Mob equipment and death drops
+Every mob in the game is coded. They are being tested one by one now, so none is marked as finished here.
+
+- 🧪 Natural spawning and despawning (off by default: the mob-spawning setting turns it on)
+- 🧪 Fighting mobs, mobs attacking back
+- 🧪 Mob equipment and death drops
 - 🧪 Mobs from their definitions: AI goals, movement, pathfinding (most mobs now run in the same scenes on BDS and Helix, and what differs is fixed)
-- ✅ Zombies breaking doors on hard
-- ✅ Piglins: bartering, fighting in groups, celebrating a hunt
+- 🧪 Zombies breaking doors on hard
+- 🧪 Piglins: bartering, fighting in groups, celebrating a hunt
 - 🧪 Parrots: shoulders, imitation and dancing
 - 🧪 Bees: nectar, hives and growing crops
 - 🧪 Camels: steering, sprinting and dashing
@@ -213,21 +243,11 @@ names, is in the [full notes](#full-notes) at the bottom.
 - 🧪 Wandering traders and their llamas (compared with BDS)
 - 🧪 NPCs with their dialogue and editor
 
-## Commands and API
+## Plugin API
 
-- ✅ Command system with BDS's suggestions and errors
-- ✅ Selectors: @a @p @r @s @e
-- ✅ Events and replaceable systems for plugins
-- 🧪 Chat, /msg, /difficulty and /effect
-- 🧪 Operators: permissions.json, /op, /deop and the server console
-- 🧪 Plugin events: players, blocks, mobs, items, weather, world and more
-- 🧪 Forms, titles, sounds, boss bars and sidebars for plugins
-- ✅ `/clear`, `/fog`, `/give`, `/kill`, `/summon`, `/teleport`, `/tp`, `/toggledownfall`, `/weather`
-- 🧪 `/aimassist`, `/allowlist`, `/camera`, `/camerashake`, `/changesetting`, `/clearspawnpoint`, `/clone`, `/controlscheme`, `/damage`, `/daylock`, `/deop`, `/dialogue`, `/difficulty`, `/effect`, `/enchant`, `/event`, `/execute`, `/fill`, `/function`, `/gamemode`, `/gamerule`, `/help`, `/hud`, `/inputpermission`, `/kick`, `/list`, `/locate`, `/loot`, `/me`, `/mobevent`, `/msg`, `/tell`, `/w`, `/music`, `/op`, `/packstack`, `/particle`, `/permission`, `/playanimation`, `/playsound`, `/recipe`, `/reloadconfig`, `/reloadpacketlimitconfig`, `/replaceitem`, `/ride`, `/save`, `/say`, `/schedule`, `/scoreboard`, `/setblock`, `/setmaxplayers`, `/setworldspawn`, `/spawnpoint`, `/spreadplayers`, `/stop`, `/stopsound`, `/structure`, `/tag`, `/tellraw`, `/testfor`, `/testforblock`, `/testforblocks`, `/tickingarea`, `/time`, `/title`, `/titleraw`, `/transfer`, `/xp`
-- 🟡 `/place`: features and feature rules; structures and jigsaws still to come
-- ⬜ `/editor-allowlist`, `/gametest`, `/reload`, `/script`, `/scriptevent`, `/sendshowstoreoffer`, `/serveridentity`, `/wsserver` (most belong to scripts, the editor or tests)
-- 🧪 Helix's own: `/tick` (query, rate, freeze, step, sprint) and `/debug` views for redstone order, blocks and regions
-- 🟡 Recording a world and going back in it (`/tick step -20`): new, still being fixed; saving recordings to come
+- ⬜ The plugin API itself: WASM plugins, sandbox, permissions, custom content
+- ⬜ Events, forms, titles, boss bars and sidebars as a stable API (the engine has the groundwork)
+- ⬜ Script API (`@minecraft/server` and the rest) for BDS add-ons
 
 ## Still to build
 
@@ -235,9 +255,7 @@ The big pieces we know about. There are surely mechanics nobody has found yet.
 
 - 🟡 Load testing: 400 players in one region, heavy redstone, mass entities (harness and scenarios built, 9,000 cows in one region hold 20 TPS; bot players next)
 - 🟡 Movement anti-cheat and anti X-ray (on the `anti-cheat` branch, not stable; reach, aim, line of sight and break speed checks are on main)
-- ⬜ Plugin API: WASM plugins, sandbox, permissions, custom content
 - ⬜ Months of testing on real servers before a stable release
-- ⬜ Script API (`@minecraft/server` and the rest) for BDS add-ons
 - ⬜ Dispensers firing potions, command block minecarts
 
 [API_DESIGN.md](https://github.com/helix-bedrock/.github/blob/main/API_DESIGN.md) lists which
