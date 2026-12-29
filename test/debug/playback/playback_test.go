@@ -10,7 +10,9 @@ import (
 	"github.com/helix-bedrock/helix/debug/playback"
 	"github.com/helix-bedrock/helix/debug/sim"
 	"github.com/helix-bedrock/helix/internal/testwait"
+	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
+	"github.com/helix-bedrock/world/cube"
 	"github.com/helix-bedrock/world/mcdb"
 )
 
@@ -173,16 +175,7 @@ func TestRewindIsSaved(t *testing.T) {
 		}
 	}
 	do(playback.Record)
-	// What a command changes before the first tick belongs to the start.
-	for until := time.Now().Add(testwait.Limit); ; time.Sleep(time.Millisecond) {
-		st, err := rec.Status()
-		if err != nil || time.Now().After(until) {
-			t.Fatalf("no tick recorded: %+v, %v", st, err)
-		}
-		if st.Ticks > 0 {
-			break
-		}
-	}
+	// The first command may come before the first tick: it is undone all the same.
 	run("scoreboard objectives remove " + before)
 	run("scoreboard objectives add " + after + " dummy")
 	run("tickingarea remove " + before)
@@ -192,7 +185,7 @@ func TestRewindIsSaved(t *testing.T) {
 	w.Host.FunctionSchedule().AddTimed(after, far, false)
 	saved()
 	do(playback.Rewind)
-	if st, err := rec.Status(); err != nil || st.At != 0 || st.Ticks == 0 {
+	if st, err := rec.Status(); err != nil || st.At != 0 {
 		t.Fatalf("after the rewind: %+v, %v", st, err)
 	}
 	do(playback.Stop)
@@ -221,4 +214,84 @@ func TestRewindIsSaved(t *testing.T) {
 	if w.Host.MobEvents().Enabled() {
 		t.Error("the mob events are on")
 	}
+}
+
+// TestRewindUndoesConsole sets a block from the console as soon as a recording starts, before its first tick: the block
+// is gone after a rewind, and there again after going forward.
+func TestRewindUndoesConsole(t *testing.T) {
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Minute)
+	defer cancel()
+	w, err := sim.Start(ctx, sim.Config{}, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		if err := w.Close(); err != nil {
+			t.Error(err)
+		}
+	}()
+	run := func(line string) {
+		t.Helper()
+		if out := w.Server.RunCommandAndWait(line).Messages(); len(out) == 0 || !out[0].Success {
+			t.Fatalf("%s: %+v", line, out)
+		}
+	}
+	at := cube.Pos{5, -55, 5}
+	block := func() uint32 {
+		t.Helper()
+		h, ok := w.Dim.Hold()
+		if !ok {
+			t.Fatal("the dimension is closed")
+		}
+		defer h.Release()
+		r, ok := h.RegionAt(world.ChunkPos(int32(at[0]), int32(at[2])))
+		if !ok {
+			t.Fatal("nothing ticks there")
+		}
+		b, ok := r.Block(at, 0)
+		if !ok {
+			t.Fatal("the chunk is not loaded")
+		}
+		return b
+	}
+	run("tickingarea add 0 0 0 15 0 15 always")
+	for until := time.Now().Add(testwait.Limit); ; time.Sleep(time.Millisecond) {
+		if out := w.Server.RunCommandAndWait("testforblock 5 -55 5 air").Messages(); len(out) > 0 && out[0].Success {
+			break
+		}
+		if time.Now().After(until) {
+			t.Fatal("the area does not load")
+		}
+	}
+	before := block()
+	// Ticks so long that the command comes before the first one.
+	w.Dim.Scheduler().SetTickLength(time.Second)
+	rec := playback.New(w.Host, playback.DefaultConfig(), func(*player.Player, packet.Packet) bool { return false }, w.Host.Dimensions()...)
+	do := func(o playback.Order) {
+		t.Helper()
+		if _, err := rec.Do(o); err != nil {
+			t.Fatal(err)
+		}
+	}
+	do(playback.Record)
+	run("setblock 5 -55 5 stone")
+	set := block()
+	if set == before {
+		t.Fatal("no block set")
+	}
+	do(playback.Rewind)
+	if b := block(); b != before {
+		t.Errorf("after the rewind the block is %d, not %d", b, before)
+	}
+	st, err := rec.Status()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := rec.Step(st.Ticks); err != nil {
+		t.Fatal(err)
+	}
+	if b := block(); b != set {
+		t.Errorf("forward again the block is %d, not %d", b, set)
+	}
+	do(playback.Stop)
 }

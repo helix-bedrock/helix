@@ -75,6 +75,9 @@ type Status struct {
 type step struct {
 	input []input
 	sum   uint64
+	// outside is set for a step that is no tick: something that is not recorded, such as a console command, changed the
+	// world between two ticks. The copy at its end has what it did; only putting that back repeats it.
+	outside bool
 }
 
 // input is a packet a player sent.
@@ -87,9 +90,6 @@ type input struct {
 type still struct {
 	tick int
 	img  *image.Image
-	// outside is set when something that is not recorded, such as a console command, changed the world before the copy:
-	// running up to its tick does not give it, only putting it back.
-	outside bool
 }
 
 // request is an order on its way to the recorder's goroutine. ticks, when not 0, moves the recording by so many ticks
@@ -423,7 +423,8 @@ func (s *session) obey(q request) (said string, over bool) {
 	case Rewind:
 		s.watch()
 		s.back, s.paused = false, true
-		if s.seek(0); s.at != 0 {
+		// Also when no tick was recorded yet: something may have changed the world since the first copy.
+		if !s.restore(0) {
 			return s.where("It cannot go back: somebody is busy with the world, or its players or loaded parts are others now. Standing still"), false
 		}
 		return fmt.Sprintf("Back at the start; the recording has %d ticks. /playback forward runs it, /playback record goes on from here.", len(s.steps)), false
@@ -497,7 +498,7 @@ func (s *session) advance() error {
 		defer func() { s.slowest = max(s.slowest, time.Since(begin)) }()
 		in := s.r.take(true)
 		s.tick(in)
-		s.steps = append(s.steps, step{in, s.sum()})
+		s.steps = append(s.steps, step{input: in, sum: s.sum()})
 		if s.at%s.every == 0 {
 			return s.copy(false)
 		}
@@ -538,18 +539,19 @@ func (s *session) tick(in []input) {
 	s.at++
 }
 
-// again runs the next tick of the recording once more and compares it with the first time.
-func (s *session) again() {
+// again runs the next tick of the recording once more and compares it with the first time, false if the world could not
+// be brought to it.
+func (s *session) again() bool {
 	st := s.steps[s.at]
-	s.tick(st.input)
-	if i := s.before(s.at); s.copies[i].tick == s.at && s.copies[i].outside {
-		s.restore(i)
-		return
+	if st.outside {
+		return s.restore(s.before(s.at + 1))
 	}
+	s.tick(st.input)
 	if s.differs == 0 && s.sum() != st.sum {
 		s.differs = s.at
 		s.r.tell(fmt.Sprintf("§eTick %d came out differently than the first time: something in it is not repeated exactly yet.", s.at))
 	}
+	return true
 }
 
 // seek brings the world to a tick of the recording, the nearest there is.
@@ -558,8 +560,7 @@ func (s *session) seek(to int) {
 	if i := s.before(to); (to < s.at || s.copies[i].tick > s.at) && !s.restore(i) {
 		return
 	}
-	for s.at < to {
-		s.again()
+	for s.at < to && s.again() {
 	}
 }
 
@@ -607,19 +608,22 @@ func (s *session) show() {
 	}
 }
 
-// interrupted deals with something not recorded having changed the world: the copy taken now holds it. While the
-// recording is shown it is dropped, as whatever is played next puts another copy back.
+// interrupted deals with something not recorded having changed the world: it becomes a step of its own, which ends with
+// a copy of the world, so going back before it undoes it. While the recording is shown it is dropped, as whatever is
+// played next puts another copy back.
 func (s *session) interrupted() error {
 	if !s.live {
 		s.r.tell("A console command ran while the recording is shown; the recording does not have what it did.")
 		return nil
 	}
 	s.quiet()
+	s.steps = append(s.steps, step{sum: s.sum(), outside: true})
+	s.at++
 	return s.copy(true)
 }
 
-// copy adds a copy of the world as it is.
-func (s *session) copy(outside bool) error {
+// copy adds a copy of the world as it is. Unless it must, it goes without one while something is busy with the world.
+func (s *session) copy(must bool) error {
 	var prev *image.Image
 	if n := len(s.copies); n > 0 {
 		prev = s.copies[n-1].img
@@ -635,7 +639,7 @@ func (s *session) copy(outside bool) error {
 	s.r.host.Still(func() {
 		img, err = image.Take(image.WorldRules(left), prev, roots...)
 	})
-	if errors.Is(err, image.ErrBusy) && prev != nil && !outside {
+	if errors.Is(err, image.ErrBusy) && prev != nil && !must {
 		return nil // the next copy is not far, and running on from the last one gives the same
 	}
 	if err != nil {
@@ -644,7 +648,7 @@ func (s *session) copy(outside bool) error {
 	if s.size += img.Own(); s.size > left {
 		return image.ErrTooLarge
 	}
-	s.copies = append(s.copies, still{s.at, img, outside})
+	s.copies = append(s.copies, still{s.at, img})
 	return nil
 }
 
