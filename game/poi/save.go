@@ -145,3 +145,14 @@ func (x *Index) Save(store Store, dim mcdb.Dimension) error {
 	}
 	return errors.Join(bad...)
 }
+
+// Unsaved marks every region as changed again, for a caller that put the points back to what they were earlier: the store
+// has them as they were later.
+func (x *Index) Unsaved() {
+	x.mu.Lock()
+	defer x.mu.Unlock()
+	x.listDirty = true
+	for _, r := range x.regions {
+		r.dirty = true
+	}
+}

@@ -92,6 +92,18 @@ func (st *Store) NewID(rnd *rand.Rand) int64 {
 	}
 }
 
+// Unsaved marks every map as changed again, for a caller that put them back to what they were earlier: the store has them
+// as they were later.
+func (st *Store) Unsaved() {
+	st.mu.Lock()
+	defer st.mu.Unlock()
+	for _, d := range st.maps {
+		d.mu.Lock()
+		d.dirty = true
+		d.mu.Unlock()
+	}
+}
+
 // Save saves every map changed since it was last saved. Runs: anywhere.
 func (st *Store) Save() {
 	if st == nil || st.store == nil {

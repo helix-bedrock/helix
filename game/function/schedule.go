@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"errors"
 	"fmt"
+	"maps"
 	"math"
 	"slices"
 	"strings"
@@ -268,6 +269,38 @@ func LoadSchedule(read func(prefix string, fn func(key string, value []byte) boo
 	}
 	slices.SortStableFunc(s.waiting, func(a, b Waiting) int { return strings.Compare(a.key, b.key) })
 	return s, errors.Join(errs...)
+}
+
+// ownKeys are the level keys of the functions that wait. Runs: under mu.
+func (s *Schedule) ownKeys() []string {
+	keys := make([]string, 0, len(s.timed)+len(s.waiting))
+	for _, t := range s.timed {
+		keys = append(keys, t.key)
+	}
+	for _, w := range s.waiting {
+		keys = append(keys, w.key)
+	}
+	return keys
+}
+
+// Rewinding notes which functions the world's store may have, before the schedule is put back to what it was earlier.
+// Call done after that: the next Save then writes every function that waits and deletes the noted ones that do not.
+func (s *Schedule) Rewinding() (done func()) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	stored := slices.AppendSeq(s.ownKeys(), maps.Keys(s.changed))
+	return func() {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		for _, key := range stored {
+			if !s.taken[key] {
+				s.mark(key, false)
+			}
+		}
+		for _, key := range s.ownKeys() {
+			s.mark(key, true)
+		}
+	}
 }
 
 // Save writes what was added and deletes what is gone since the last Save, with the world's level

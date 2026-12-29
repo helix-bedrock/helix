@@ -104,14 +104,26 @@ func (p *Player) Resync(control bool) {
 	p.flush()
 }
 
-// Unsaved has the scoreboard and the mob events saved again, after the world was put back: the store has them as they
-// were later. Ticking areas and /schedule are not saved again yet.
-func (h *Host) Unsaved() {
-	if h.board != nil {
+// Rewinding notes what the store may have of the world's lists, before the world is put back. Call done after that: all
+// that is saved apart from the chunks is then saved again, as the store has it as it was later.
+func (h *Host) Rewinding() (done func()) {
+	areas, functions := h.ticking.areas.Rewinding(), h.functions.schedule.Rewinding()
+	return func() {
+		areas()
+		functions()
 		h.board.Unsaved()
-	}
-	if h.mobEvents != nil {
 		h.mobEvents.Unsaved()
+		if h.maps != nil {
+			h.maps.Unsaved()
+		}
+		for _, d := range h.pois {
+			d.index.Unsaved()
+		}
+		for _, t := range h.traders {
+			t.mu.Lock()
+			t.unsaved = true
+			t.mu.Unlock()
+		}
 	}
 }
 

@@ -423,7 +423,9 @@ func (s *session) obey(q request) (said string, over bool) {
 	case Rewind:
 		s.watch()
 		s.back, s.paused = false, true
-		s.seek(0)
+		if s.seek(0); s.at != 0 {
+			return s.where("It cannot go back: somebody is busy with the world, or its players or loaded parts are others now. Standing still"), false
+		}
 		return fmt.Sprintf("Back at the start; the recording has %d ticks. /playback forward runs it, /playback record goes on from here.", len(s.steps)), false
 	case Forward, Backward:
 		s.watch()
@@ -574,6 +576,7 @@ func (s *session) restore(i int) bool {
 	s.quiet()
 	back := false
 	var err error
+	saveAgain := s.r.host.Rewinding()
 	s.r.host.Still(func() {
 		back = s.same() && world.Rewind(func() bool { err = c.img.Restore(); return err == nil }, s.crowd, s.held...)
 	})
@@ -585,7 +588,7 @@ func (s *session) restore(i int) bool {
 	if !back {
 		return false // the next round of loop finds out and ends the recording
 	}
-	s.r.host.Unsaved()
+	saveAgain()
 	s.at = c.tick
 	for _, p := range s.r.host.Online() {
 		p.Resync(false)

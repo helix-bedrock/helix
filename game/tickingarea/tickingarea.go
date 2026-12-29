@@ -7,6 +7,7 @@ package tickingarea
 
 import (
 	"fmt"
+	"maps"
 	"slices"
 	"strconv"
 	"strings"
@@ -277,6 +278,27 @@ func (s *Areas) mark(id uuid.UUID, save bool) {
 		s.changed = map[uuid.UUID]bool{}
 	}
 	s.changed[id] = save
+}
+
+// Rewinding notes which areas the world's store may have, before the list is put back to what it was earlier. Call done
+// after that: the next Save then writes every area there is and deletes the noted ones that are gone.
+func (s *Areas) Rewinding() (done func()) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	stored := slices.Collect(maps.Keys(s.changed))
+	for _, a := range s.list {
+		stored = append(stored, a.ID)
+	}
+	return func() {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		for _, id := range stored {
+			s.mark(id, false)
+		}
+		for _, a := range s.list {
+			s.mark(a.ID, true)
+		}
+	}
 }
 
 // Dirty reports whether an area changed since the last Save.

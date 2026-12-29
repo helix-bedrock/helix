@@ -11,6 +11,7 @@ import (
 	"github.com/helix-bedrock/helix/debug/sim"
 	"github.com/helix-bedrock/helix/internal/testwait"
 	"github.com/helix-bedrock/protocol/packet"
+	"github.com/helix-bedrock/world/mcdb"
 )
 
 // recorded is how many ticks the test records.
@@ -115,5 +116,98 @@ func TestRewindWithPlayer(t *testing.T) {
 		if time.Now().After(until) {
 			t.Fatal("the world does not go on")
 		}
+	}
+}
+
+// TestRewindIsSaved changes what the world saves apart from its chunks while recording, has it saved, goes back to the
+// start and stops the server: the next one has the world as it was at the start.
+func TestRewindIsSaved(t *testing.T) {
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Minute)
+	defer cancel()
+	conf := sim.Config{Dir: t.TempDir(), LevelSaveInterval: 50 * time.Millisecond}
+	w, err := sim.Start(ctx, conf, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// always keeps the chunk loaded while the other areas come and go: a part of the world that stops ticking ends a
+	// recording.
+	const always, before, after = "always", "before", "after"
+	far := w.Dim.Scheduler().CurrentTick() + 1_000_000
+	run := func(line string) {
+		t.Helper()
+		if out := w.Server.RunCommandAndWait(line).Messages(); len(out) == 0 || !out[0].Success {
+			t.Fatalf("%s: %+v", line, out)
+		}
+	}
+	saved := func() {
+		t.Helper()
+		for until := time.Now().Add(testwait.Limit); w.Host.Scoreboard().Dirty() || w.Host.MobEvents().Dirty() || w.Host.TickingAreas().Dirty() || w.Host.FunctionSchedule().Dirty(); time.Sleep(time.Millisecond) {
+			if time.Now().After(until) {
+				t.Fatal("not saved")
+			}
+		}
+	}
+	run("scoreboard objectives add " + before + " dummy")
+	run("tickingarea add 0 0 0 15 0 15 " + always)
+	run("tickingarea add 0 0 0 15 0 15 " + before)
+	run("mobevent events_enabled false")
+	w.Host.FunctionSchedule().AddTimed(before, far, false)
+	saved()
+	never := func(*player.Player, packet.Packet) bool { return false }
+	rec := playback.New(w.Host, playback.DefaultConfig(), never, w.Host.Dimensions()...)
+	do := func(o playback.Order) {
+		t.Helper()
+		if _, err := rec.Do(o); err != nil {
+			t.Fatal(err)
+		}
+	}
+	do(playback.Record)
+	// What a command changes before the first tick belongs to the start.
+	for until := time.Now().Add(testwait.Limit); ; time.Sleep(time.Millisecond) {
+		st, err := rec.Status()
+		if err != nil || time.Now().After(until) {
+			t.Fatalf("no tick recorded: %+v, %v", st, err)
+		}
+		if st.Ticks > 0 {
+			break
+		}
+	}
+	run("scoreboard objectives remove " + before)
+	run("scoreboard objectives add " + after + " dummy")
+	run("tickingarea remove " + before)
+	run("tickingarea add 0 0 0 15 0 15 " + after)
+	run("mobevent events_enabled true")
+	w.Host.FunctionSchedule().Clear(before)
+	w.Host.FunctionSchedule().AddTimed(after, far, false)
+	saved()
+	do(playback.Rewind)
+	if st, err := rec.Status(); err != nil || st.At != 0 || st.Ticks == 0 {
+		t.Fatalf("after the rewind: %+v, %v", st, err)
+	}
+	do(playback.Stop)
+	if err := w.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if w, err = sim.Start(ctx, conf, 0); err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		if err := w.Close(); err != nil {
+			t.Error(err)
+		}
+	}()
+	for name, want := range map[string]bool{before: true, after: false} {
+		if _, has := w.Host.Scoreboard().Objective(name); has != want {
+			t.Errorf("objective %s: %v", name, has)
+		}
+		if has := w.Host.TickingAreas().Named(mcdb.Overworld, name); has != want {
+			t.Errorf("ticking area %s: %v", name, has)
+		}
+		if has := w.Host.FunctionSchedule().Clear(name) == 1; has != want {
+			t.Errorf("scheduled function %s: %v", name, has)
+		}
+	}
+	if w.Host.MobEvents().Enabled() {
+		t.Error("the mob events are on")
 	}
 }
