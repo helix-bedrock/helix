@@ -106,7 +106,7 @@ func (m *Mob) systemTick() bool {
 		m.sensors.Tick(&m.sensorEnv)
 	} else if m.states.Tick(&m.stateEnv, state.TickInput{
 		Chunks: despawnChunks{m}, LeashChunks: despawnChunks{m}, Actions: stateActions{m}, CelebrationSound: true,
-		Sensors: m.sensors, SensorEnv: &m.sensorEnv,
+		Sensors: m.sensors, SensorEnv: &m.sensorEnv, Splashed: m.splash.on,
 	}) {
 		m.transformNow()
 	}
@@ -147,6 +147,23 @@ func (m *Mob) FireImmune() bool { return m.flags.Has(behavior.FlagFireImmune) }
 
 // Wet is in water, or in the rain under the open sky: what puts a mob's fire out.
 func (m *Mob) Wet() bool { return stateMob{m}.InWaterOrRain() }
+
+// splashState is the water of a thrown water bottle on a mob, which counts as touching water for
+// one tick of the mob.
+type splashState struct {
+	// on is set from the bottle until the mob has had a whole tick with it.
+	on bool
+	// seen is set once the mob's own tick has run with the water on it.
+	seen bool
+}
+
+// Splash puts a water bottle's water on the mob: its next tick touches water. Runs: the mob's
+// region, outside the thinking.
+func (m *Mob) Splash() { m.splash = splashState{on: true} }
+
+// TouchesWater is Wet, or a water bottle's water on the mob: what hurts a blaze or an enderman
+// and puts a fire out.
+func (m *Mob) TouchesWater() bool { return m.splash.on || m.Wet() }
 
 // Despawned reports whether the mob despawned, to be removed without dying.
 func (m *Mob) Despawned() bool { return m.despawned }

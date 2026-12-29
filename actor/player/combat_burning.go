@@ -148,6 +148,8 @@ type burnState struct {
 	shown bool
 	// inLava is set while the player touches lava, where water puts no fire out.
 	inLava bool
+	// splashed is set by a water bottle until the fire has had its next step (burnDown).
+	splashed bool
 }
 
 // OnFire returns how many ticks the player has left on fire. Runs: the player's region.
@@ -242,6 +244,7 @@ func (p *Player) tickBurning() {
 
 // burnDown is the player's burnStep. A player nothing hurts is out at once. Runs: Late.
 func (p *Player) burnDown(e *world.Entity) {
+	defer func() { p.burn.splashed = false }()
 	r := e.Region()
 	if p.burn.ticks <= 0 || r == nil || p.dead() {
 		return

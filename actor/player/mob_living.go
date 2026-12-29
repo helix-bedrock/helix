@@ -37,6 +37,8 @@ type Living interface {
 	SetOnFire(seconds int32)
 	// Wet reports water, or rain on it, which put its fire out.
 	Wet() bool
+	// TouchesWater is Wet, or the water of a water bottle on it, which puts its fire out too.
+	TouchesWater() bool
 	// LavaDamage is what lava deals it each tick besides lava's fire: the player's own
 	// hurt_on_condition. A mob's lava damage is in its definition, so it answers 0.
 	LavaDamage() float32
@@ -96,7 +98,7 @@ func (s *Host) burnStep(r *world.Region, l Living, lo, hi mgl32.Vec3, inLava boo
 	case l.FireImmune():
 		l.SetFireTicks(ticks - immuneBurnOut)
 		return
-	case l.Wet() && !inLava:
+	case l.TouchesWater() && !inLava:
 		l.SetFireTicks(0)
 		fizzOut(r, lo, hi)
 		return
@@ -169,6 +171,9 @@ func (p *Player) Wet() bool {
 	return p.inRain(r)
 }
 
+// TouchesWater is Wet, or a water bottle's water on the player.
+func (p *Player) TouchesWater() bool { return p.burn.splashed || p.Wet() }
+
 // LavaDamage is the player's minecraft:hurt_on_condition in lava.
 func (p *Player) LavaDamage() float32 { return lavaDamage }
 
@@ -235,6 +240,9 @@ func (m *Mob) fireProtection() int32 {
 
 // Wet reports the mob in water or the rain.
 func (m *Mob) Wet() bool { return m.m.Wet() }
+
+// TouchesWater reports the mob in water or the rain, or with a water bottle's water on it.
+func (m *Mob) TouchesWater() bool { return m.m.TouchesWater() }
 
 // LavaDamage is 0: a mob's lava damage is its definition's hurt_on_condition.
 func (m *Mob) LavaDamage() float32 { return 0 }

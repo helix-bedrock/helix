@@ -678,6 +678,8 @@ type effectTaker interface {
 	takeEffect(e ActiveEffect)
 	// takeInstant does an instant effect's work at scale; by is who is behind it.
 	takeInstant(id, amplifier int32, scale float32, by DamageSource)
+	// takeWater puts a water bottle's water on it: it touches water for one tick.
+	takeWater()
 	BlastBox() (lo, hi mgl32.Vec3, ok bool)
 }
 
@@ -688,9 +690,11 @@ func (p *Player) takeInstant(id, amplifier int32, scale float32, by DamageSource
 	p.ApplyInstantEffect(id, amplifier, scale)
 	p.effectBy = DamageSource{}
 }
+func (p *Player) takeWater() { p.burn.splashed = true }
 
 func (o *Mob) canTakeEffects() bool      { return !o.m.Dead() && o.stand == nil && !o.gone }
 func (o *Mob) takeEffect(e ActiveEffect) { o.giveEffect(e) }
+func (o *Mob) takeWater()                { o.m.Splash() }
 func (o *Mob) takeInstant(id, amplifier int32, scale float32, by DamageSource) {
 	if def, ok := o.effectDef(id); ok && def.Instant && def.MobApply != nil && o.canBeAffected(id) {
 		o.effectBy = by

@@ -345,6 +345,8 @@ type Mob struct {
 	// fireTicks is how long the mob still burns (the engine counts it down and burns it, as
 	// it does a player); air and maxAir its air supply.
 	fireTicks int32
+	// splash is the water of a thrown water bottle on the mob (Splash).
+	splash splashState
 	// freeze is the freeze strength, 0 to 1 (freeze.go).
 	freeze      float32
 	air, maxAir int16
@@ -676,12 +678,14 @@ func (m *Mob) Tick() (remove bool) {
 	}
 	m.tickAI = false
 	m.thinking = true
+	m.splash.on = m.splash.on && !m.splash.seen
 	if m.inst.Changed() {
 		// What a goal's event added is built first.
 		m.refresh()
 	}
 	m.think()
 	remove = m.systemTick()
+	m.splash.seen = true
 	m.thinking = false
 	return remove
 }

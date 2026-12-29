@@ -240,11 +240,11 @@ func (t *Projectile) splashShow(r *world.Region, at mgl32.Vec3, colour uint32, c
 // splash is BDS's thrown_potion_effect: the potion's effects on every player within its
 // splash range of where it hit, measured to the player's box, at full strength on the one it
 // hit and less the further off. Harmful effects from a player's potion pass other players by
-// while pvp is off. Mobs take them too.
+// while pvp is off. Mobs take them too. A water bottle only puts its water on them.
 func (t *Projectile) splash(r *world.Region, e *world.Entity, hit projectileHit) {
 	pot, _ := t.s.Potion(int32(t.potion))
 	t.splashShow(r, hit.pos, t.s.potionColour(pot.Effects), true)
-	if len(pot.Effects) == 0 {
+	if len(pot.Effects) == 0 && t.potion != potionWater {
 		return
 	}
 	reach, rng := t.splashReach(), t.spec.SplashRange
@@ -266,6 +266,10 @@ func (t *Projectile) splash(r *world.Region, e *world.Entity, hit projectileHit)
 		near := shape.Clamp(hit.pos, boxLo.Sub(grow), boxHi.Add(grow))
 		dist := near.Sub(hit.pos).LenSqr()
 		if dist >= rng*rng {
+			continue
+		}
+		if t.potion == potionWater {
+			target.takeWater()
 			continue
 		}
 		scale := float32(1)

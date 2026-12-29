@@ -227,8 +227,8 @@ func (t tester) more(test *definition.Test, a behavior.Actor, m *Mob, s *Snapsho
 		return definition.CompareBool(op, missing, test.Bool()), true
 	case filtername.InContactWithWater:
 		// As BDS: in water or rain, or a water bottle's
-		// splash (not tracked yet). Another mob's snapshot knows only water.
-		wet := m != nil && m.Wet() || s != nil && s.inWater
+		// splash. Another mob's snapshot knows only water.
+		wet := m != nil && m.TouchesWater() || s != nil && s.inWater
 		return definition.CompareBool(op, wet, test.Bool()), true
 	case filtername.InNether:
 		return definition.CompareBool(op, a.Dimension() == dimensionNether, test.Bool()), true

@@ -231,7 +231,7 @@ func (c *AreaEffectCloud) tick(e *world.Entity) {
 			delete(c.victims, id)
 		}
 	}
-	if len(c.effects) == 0 {
+	if len(c.effects) == 0 && c.potion != potionWater {
 		clear(c.victims)
 		return
 	}
@@ -296,8 +296,12 @@ func (c *AreaEffectCloud) source() DamageSource {
 }
 
 // affect gives target the cloud's effects: instant ones at the cloud's scale, the others
-// for a share of their time.
+// for a share of their time. A water bottle's cloud puts its water on it.
 func (c *AreaEffectCloud) affect(target effectTaker) {
+	if c.potion == potionWater {
+		target.takeWater()
+		return
+	}
 	g := c.s.game
 	for _, eff := range c.effects {
 		def, known := g.effects.Get()[eff.ID]
