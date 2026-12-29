@@ -135,7 +135,7 @@ func (p *Player) startGame(spawn mgl32.Vec3, worldSpawn protocol.BlockPos, rot w
 		WorldName: lv.Name, PlayerMovementSettings: protocol.PlayerMovementSettings{RewindHistorySize: 40, ServerAuthoritativeBlockBreaking: true},
 		MultiPlayerCorrelationID: uuid.NewString(), ServerAuthoritativeInventory: true, GameVersion: protocol.CurrentVersion,
 		UseBlockNetworkIDHashes: true, ChatRestrictionLevel: 0, Blocks: s.reg.Blocks.Definitions(),
-		RainLevel: s.Rain(nil), LightningLevel: s.Thunder(nil),
+		RainLevel: s.Rain(nil), LightningLevel: s.Thunder(nil), ServerChunkTickRadius: p.dim.SimulationDistance(),
 	}
 }
 

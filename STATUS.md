@@ -288,7 +288,7 @@ date. Where they and the lists above disagree, the lists are right.
   Flat and void worlds generate.
 - **World types and settings:** `server.properties` (BDS's format; `-config` names another file,
   written with the defaults if missing) holds `server-name`, `max-players`, `online-mode`,
-  `view-distance`, `tick-distance`, `level-name`, `level-seed` and Helix's own `level-type` and
+  `view-distance` (at least 5), `tick-distance` (held between 4 and 12, and sent to the client), `level-name`, `level-seed` and Helix's own `level-type` and
   `level-type-options`. `level-type` is `vanilla` (BDS 1.26.60's overworld from the worldgen library,
   built over Helix's own block and biome registry), `flat`, `void`, or a type a plugin adds to
   `Config.Generators` (`generator.Type`). Empty means what level.dat says; a new world is vanilla.
@@ -736,7 +736,7 @@ date. Where they and the lists above disagree, the lists are right.
   placed or flows), tries ten blocks around it and sets fire next to the first lava-flammable one (BDS's own flag per block, now in helix-data's `block_properties.json`
   as `lava_flammable`; it is not the flame odds). Flint and steel sets fire on the clicked face and
   wears; a fire charge does the same with the ghast's shot as its sound, lights TNT, campfires,
-  candles and candle cakes, and is used up only when it lit something; starting to break a block puts out fire on the clicked face. Not done: rain putting fire out
+  candles and candle cakes, and is used up only when it lit something; starting to break a block puts out fire on the clicked face, for a player who may break the block. Not done: rain putting fire out
   (no weather yet), mobs burning (there are no mobs yet), bees in a
   burning hive.
 - **Burning (not yet tested in game):** from BDS 1.26.60 (`actor/player/combat_burning.go`). Fire and lava hurt a

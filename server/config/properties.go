@@ -21,6 +21,17 @@ import (
 	"github.com/helix-bedrock/helix/server/ops"
 )
 
+// The limits of the distances around a player, in chunks, as BDS has them: a value outside is moved
+// to the nearest one inside.
+const (
+	// MinViewDistance is the smallest KeyViewDistance.
+	MinViewDistance int32 = 5
+	// MinTickDistance is the smallest KeyTickDistance.
+	MinTickDistance int32 = 4
+	// MaxTickDistance is the largest KeyTickDistance.
+	MaxTickDistance int32 = 12
+)
+
 // Properties are the settings the file can change, each a pointer to where the server keeps it.
 // Every field is required.
 type Properties struct {

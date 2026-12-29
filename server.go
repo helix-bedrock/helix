@@ -14,6 +14,7 @@ import (
 	"fmt"
 	"io/fs"
 	"log/slog"
+	"math"
 	"os"
 	"runtime/debug"
 	"strings"
@@ -33,6 +34,7 @@ import (
 	"github.com/helix-bedrock/helix/game/scoreboard"
 	"github.com/helix-bedrock/helix/game/weather"
 	"github.com/helix-bedrock/helix/server/allowlist"
+	"github.com/helix-bedrock/helix/server/config"
 	"github.com/helix-bedrock/helix/server/network"
 	"github.com/helix-bedrock/helix/server/ops"
 	"github.com/helix-bedrock/helix/server/plugin"
@@ -90,9 +92,8 @@ func New(conf Config) (*Server, error) {
 	if conf.MaxPlayers < 1 {
 		return nil, errors.New("helix: MaxPlayers must be at least 1")
 	}
-	if conf.ViewDistance < 1 || conf.TickDistance < 1 {
-		return nil, errors.New("helix: ViewDistance and TickDistance must be at least 1")
-	}
+	conf.ViewDistance = distance(conf.Log, config.KeyViewDistance, conf.ViewDistance, config.MinViewDistance, math.MaxInt32)
+	conf.TickDistance = distance(conf.Log, config.KeyTickDistance, conf.TickDistance, config.MinTickDistance, config.MaxTickDistance)
 	if conf.TickCores < 0 {
 		return nil, errors.New("helix: TickCores must not be negative")
 	}
@@ -150,6 +151,16 @@ func New(conf Config) (*Server, error) {
 		s.log.Error("Cannot read the packet limits; the built-in ones hold", "file", conf.PacketLimitsFile, "err", err)
 	}
 	return s, nil
+}
+
+// distance is a distance setting held between lo and hi, as BDS starts with the nearest value it
+// allows. The log says when it changed one.
+func distance(log *slog.Logger, key config.Key, chunks, lo, hi int32) int32 {
+	held := min(max(chunks, lo), hi)
+	if held != chunks {
+		log.Warn("Setting out of its limits", "setting", key, "value", chunks, "used", held)
+	}
+	return held
 }
 
 // Operators is the operator list (permissions.json): who joins as an operator. Adding,

@@ -117,8 +117,10 @@ machine needs its own.`,
 		text: func(p Properties) string { return strconv.Itoa(p.ServerPort()) },
 		set:  Properties.setServerPort,
 	},
-	number(KeyViewDistance, "The largest view distance in chunks a player gets.", func(p Properties) *int32 { return p.ViewDistance }),
-	number(KeyTickDistance, "Chunks this far from a player, in chunks, are loaded and ticked.", func(p Properties) *int32 { return p.TickDistance }),
+	number(KeyViewDistance, fmt.Sprintf(`The largest view distance in chunks a player gets.
+At least %d; less is raised to it.`, MinViewDistance), func(p Properties) *int32 { return p.ViewDistance }),
+	number(KeyTickDistance, fmt.Sprintf(`Chunks this far from a player, in chunks, are loaded and ticked.
+From %d to %d; what is outside is moved to the nearer one.`, MinTickDistance, MaxTickDistance), func(p Properties) *int32 { return p.TickDistance }),
 	toggle(KeyMobSpawning, `Mobs spawn on their own where the world's domobspawning game rule allows it. false keeps
 every world's spawning off; monster spawners and spawn eggs still work.`, func(p Properties) *bool { return p.MobSpawning }),
 	unwritten(toggle(KeyAchievements, `Players can earn achievements, as in a world without cheats: cheats then start off whatever

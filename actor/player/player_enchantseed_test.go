@@ -14,6 +14,7 @@ import (
 func TestEnchantSeedAtJoin(t *testing.T) {
 	t.Parallel()
 	p, d, _ := cartWorld(t, "minecraft:stone", nil)
+	p.dim = d
 	onRegion(d, func(*world.Region) {
 		told := p.startGame(mgl32.Vec3{}, protocol.BlockPos{}, world.Rotation{}).EnchantmentSeed
 		if !p.enchant.seeded || told != p.EnchantSeed() {

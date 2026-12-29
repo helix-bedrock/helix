@@ -43,6 +43,7 @@ func TestAchievementSetting(t *testing.T) {
 		onRegion(d, func(*world.Region) {
 			p.s.level.Achievements, p.s.level.GameMode = c.on, c.mode
 			p.s.noCheats.Store(c.on && c.mode != GameModeCreative)
+			p.dim = d
 			pk := p.startGame(mgl32.Vec3{}, protocol.BlockPos{}, world.Rotation{})
 			if pk.AchievementsDisabled == c.want || pk.CommandsEnabled == c.want {
 				t.Errorf("setting %v, mode %d: disabled %v, commands %v", c.on, c.mode, pk.AchievementsDisabled, pk.CommandsEnabled)

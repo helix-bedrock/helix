@@ -67,10 +67,11 @@ type Config struct {
 	// (package liquid).
 	BlockTicker world.BlockTicker
 	// ViewDistance is the largest view radius in chunks a player gets,
-	// BDS's view-distance.
+	// BDS's view-distance: at least [config.MinViewDistance], less is raised to it.
 	ViewDistance int32
 	// TickDistance is the radius in chunks kept loaded and ticked around
-	// each player, BDS's tick-distance.
+	// each player, BDS's tick-distance: held between [config.MinTickDistance] and
+	// [config.MaxTickDistance].
 	TickDistance int32
 	// EntityViewRadius2 is the square of the radius in chunks within which
 	// players see other players and entities, whatever the view and tick
