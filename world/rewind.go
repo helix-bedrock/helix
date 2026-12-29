@@ -94,12 +94,12 @@ func CrowdOf(held ...*Held) Crowd {
 }
 
 // Show sends the clients what they are to be shown of a world that stands still after a Rewind, a part of the chunks at
-// a time, so it is called at the pace of the ticks. Nothing in the world moves on.
+// a time, so it is called at the pace of the ticks. Nothing in the world moves on: a player who came to another chunk
+// gets its new zones in the next tick, as it would have without this.
 func (h *Held) Show() {
 	for _, r := range h.regions {
-		r.planViewers()
 		for _, v := range r.viewers {
-			r.updateViewer(v)
+			r.sendQueued(v)
 		}
 		r.sendChunkPackets()
 		r.startEncodes()
@@ -183,7 +183,11 @@ func (v *Viewer) reshow(has func(pos mcdb.ChunkPos) bool) {
 			v.known[pos] = true
 		}
 	}
-	v.queue = nil
+	if v.lastRadius >= 0 {
+		// Not nil: that asks for new zones, whose order is drawn anew, and the chunks would tick in another order than
+		// the first time.
+		v.queue = v.view()
+	}
 }
 
 // view lists the chunks of the view as it was last planned.

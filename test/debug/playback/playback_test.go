@@ -17,6 +17,10 @@ import (
 // recorded is how many ticks the test records.
 const recorded = 60
 
+// fastGrass has the grass under the TNT die at once in most of the recorded ticks: which of it does when depends on the
+// order the chunks round the player tick in, so one that differs after a rewind is seen.
+const fastGrass = "gamerule randomtickspeed 200"
+
 // TestRewindWithPlayer records a player walking beside lit TNT, goes back to the start and runs the recording again: the
 // player is where it was at both ends, no tick differs, and the world goes on after it.
 func TestRewindWithPlayer(t *testing.T) {
@@ -37,7 +41,7 @@ func TestRewindWithPlayer(t *testing.T) {
 	}
 	defer bots.Close()
 	bot, p := bots.List[0], w.Host.Online()[0]
-	for _, line := range []string{"gamerule domobspawning false", "fill 20 -60 20 24 -58 24 tnt", "summon tnt 22 -50 22", "summon cow 10 -60 10"} {
+	for _, line := range []string{"gamerule domobspawning false", fastGrass, "fill 20 -60 20 24 -58 24 tnt", "summon tnt 22 -50 22", "summon cow 10 -60 10"} {
 		if out := w.Server.RunCommandAndWait(line).Messages(); len(out) == 0 || !out[0].Success {
 			t.Fatalf("%s: %+v", line, out)
 		}
