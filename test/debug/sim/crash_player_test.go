@@ -249,7 +249,7 @@ func (h *handler) carries(t *testing.T) bool {
 func savedItems(t *testing.T, dir string) (counts map[string]int, where map[string][]string) {
 	t.Helper()
 	counts = map[string]int{}
-	saved := savedState(t, dir)
+	saved := savedApart(t, dir)
 	where = map[string][]string{}
 	for way, v := range saved {
 		of, ok := strings.CutSuffix(way, "/"+nbtkey.Count)

@@ -189,8 +189,22 @@ func savedAfter(t *testing.T, rounds [][]step, restarts bool) map[string]string 
 // randomKey is the end of a key of the save that is new for each world.
 var randomKey = regexp.MustCompile("[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$")
 
-// savedState reads all a stopped server's world holds, but its terrain.
+// savedState reads all a stopped server's world holds, but its terrain. A record under a key new for each world is
+// named by its Name tag instead, so that the saves of two worlds compare.
 func savedState(t *testing.T, dir string) map[string]string {
+	t.Helper()
+	return readSave(t, dir, false)
+}
+
+// savedApart is savedState where a record under a key new for each world that has no Name tag, a player's, keeps
+// its key: the records of two players never fold into one.
+func savedApart(t *testing.T, dir string) map[string]string {
+	t.Helper()
+	return readSave(t, dir, true)
+}
+
+// readSave is savedState, with apart as savedApart.
+func readSave(t *testing.T, dir string, apart bool) map[string]string {
 	t.Helper()
 	bds := filepath.Join(t.TempDir(), "bds")
 	if err := convert.Export(dir, bds, convert.Options{}); err != nil {
@@ -223,7 +237,9 @@ func savedState(t *testing.T, dir string) map[string]string {
 			}
 			name := string(k)
 			if at := randomKey.FindStringIndex(name); at != nil {
-				name = fmt.Sprint(name[:at[0]], m[nbtkey.Name])
+				if n, ok := m[nbtkey.Name]; ok || !apart {
+					name = fmt.Sprint(name[:at[0]], n)
+				}
 			}
 			switch {
 			case actor:
