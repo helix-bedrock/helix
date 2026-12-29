@@ -10,6 +10,7 @@
 package skin
 
 import (
+	"crypto/sha512"
 	"encoding/base64"
 	"errors"
 	"fmt"
@@ -19,6 +20,7 @@ import (
 	"unicode/utf8"
 
 	bedrockskin "github.com/THEBOSS9345/bedrock-skin-go"
+	"github.com/helix-bedrock/helix-data/data"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/login"
 )
@@ -48,6 +50,9 @@ type Policy struct {
 	Pace Pace
 	// BuiltIn are the models every client has, which a skin may name without sending them.
 	BuiltIn []string
+	// Sold reports whether sum is the sum of a model the game sells, taken over its GameText. A bought
+	// skin with such a model is trusted; nil trusts none that brings its own.
+	Sold func(sum [sha512.Size]byte) bool
 	// TrustedOnly refuses every skin that is not the game's own (ErrCustom), also with Allow. Off by
 	// default.
 	TrustedOnly bool
@@ -129,6 +134,7 @@ func DefaultPolicy() Policy {
 		},
 		Pace:    Pace{Interval: DefaultInterval, KilobytesPerSecond: DefaultKilobytesPerSecond},
 		BuiltIn: BuiltInModels(),
+		Sold:    data.SoldSkinModel,
 	}
 }
 
@@ -197,12 +203,19 @@ func Size(s *protocol.Skin) int {
 // one that is refused.
 func Cost(s *protocol.Skin) int { return max(Size(s), plainSide*plainSide*4) }
 
-// trusted reports whether a skin is the game's own, which is all that clients set to show only
-// trusted skins draw. What the client says is not asked, as in BDS: a persona is, and a bought
-// skin on a model every client has. BDS also knows the models of the skins sold by their hash;
-// here one that brings its own model is not trusted.
-func trusted(s *protocol.Skin) bool {
-	return s.PersonaSkin || s.PremiumSkin && bedrockskin.IsEmpty(s.SkinGeometry)
+// trust sets whether a skin is the game's own, which is all that clients set to show only trusted
+// skins draw. The client's own word on that is not asked, as in BDS: a persona is, and a bought skin
+// on a model every client has or one the game sells (Sold). That it is a persona or bought is the
+// client's word, in BDS too. A sold model is passed on in the text its sum was taken over, so that
+// nobody is sent anything else in its name.
+func (p *Policy) trust(s *protocol.Skin) {
+	s.Trusted = s.PersonaSkin || s.PremiumSkin && bedrockskin.IsEmpty(s.SkinGeometry)
+	if s.Trusted || !s.PremiumSkin {
+		return
+	}
+	if text, ok := p.known(s.SkinGeometry); ok {
+		s.SkinGeometry, s.Trusted = text, true
+	}
 }
 
 // ErrCustom is why a skin that is not the game's own is refused with Policy.TrustedOnly.
@@ -211,7 +224,7 @@ var ErrCustom = errors.New("skin: custom skins are off")
 // Apply checks s. It returns the skin to show and why s was not used as it is, if it was not.
 // With Kick, refuse is set. Whether the skin is trusted is decided here.
 func (p *Policy) Apply(s protocol.Skin) (out protocol.Skin, refuse bool, err error) {
-	s.Trusted = trusted(&s)
+	p.trust(&s)
 	fillModel(&s)
 	if p.TrustedOnly && !s.Trusted {
 		err = ErrCustom
