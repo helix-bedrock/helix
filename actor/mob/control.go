@@ -46,9 +46,11 @@ func (m *Mob) lookControl() {
 		m.look.Has, m.look.HasYaw = false, false
 		return
 	}
+	has, hasYaw := m.look.Has, m.look.HasYaw
+	// Both go, whichever is followed: a hopping mob would steer by a rotation left over from an earlier goal.
+	m.look.Has, m.look.HasYaw = false, false
 	switch {
-	case m.look.Has:
-		m.look.Has = false
+	case has:
 		// BDS aims from the mob's breathing point, not its eyes.
 		bx, by, bz := m.breathingPos()
 		dx := m.look.Pos.X - bx
@@ -59,8 +61,7 @@ func (m *Mob) lookControl() {
 		pitch := float32(math.Atan2(float64(dy), float64(h))) * -direction.RadToDeg
 		m.pitch = turnToward(m.pitch, pitch, m.look.PitchSpeed)
 		m.headYaw = turnToward(m.headYaw, yaw, m.look.YawSpeed)
-	case m.look.HasYaw:
-		m.look.HasYaw = false
+	case hasYaw:
 		m.pitch = turnToward(m.pitch, m.look.Pitch, m.look.PitchSpeed)
 		m.headYaw = turnToward(m.headYaw, m.look.Yaw, m.look.YawSpeed)
 	default:
