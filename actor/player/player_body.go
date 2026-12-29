@@ -4,6 +4,7 @@ import (
 	"math"
 
 	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
 )
@@ -16,7 +17,7 @@ const (
 	// sends and is sent this point, and BDS keeps it there when the player sneaks, swims or
 	// sleeps. It is the standing eye height (StandEyeHeight); where the player looks from in
 	// its current pose is EyeHeight.
-	posHeight = 1.62
+	posHeight = behavior.PlayerHeldHeight
 	// playerWidth is the width of the player's box in every pose but asleep or dead.
 	playerWidth = 0.6
 	// playerHeight is the height of the player's box standing.
