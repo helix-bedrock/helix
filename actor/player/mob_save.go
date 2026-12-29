@@ -59,9 +59,7 @@ func (o *Mob) saveEntity(e *world.Entity) (chunk.Entity, bool) {
 	prevAttrs := o.saved[nbtkey.Attributes]
 	data := make(map[string]any, max(len(o.saved), o.saveKeys))
 	maps.Copy(data, o.saved)
-	for k, v := range o.bucketData() {
-		data[k] = v
-	}
+	maps.Copy(data, o.coreData())
 	if o.wither != nil {
 		o.wither.Save(data)
 	}
@@ -245,7 +243,7 @@ func (s *Host) restoreMob(saved chunk.Entity, typ string) (*Mob, mgl32.Vec3, wor
 		return nil, mgl32.Vec3{}, world.Rotation{}, false
 	}
 	o.saved = maps.Clone(saved.Data)
-	o.m.Restore(restoreBucketData(saved.Data))
+	o.m.Restore(restoreCoreData(saved.Data))
 	o.loadProperties(saved.Data)
 	o.loadPortalArrival(saved.Data)
 	o.m.SetRotation(yaw, pitch)
@@ -285,6 +283,49 @@ func (s *Host) restoreMob(saved chunk.Entity, typ string) (*Mob, mgl32.Vec3, wor
 		o.witherLoad()
 	}
 	return o, feet, rot, true
+}
+
+// coreData is what the mob runtime keeps of a mob in BDS's keys: its type, its definition
+// group stack and its health.
+func (o *Mob) coreData() map[string]any {
+	return map[string]any{
+		nbtkey.Identifier: o.Type(),
+		KeyDefinitions:    stackData(o.Type(), o.m.Stack()),
+		nbtkey.Attributes: []any{map[string]any{
+			nbtkey.Name: attrHealthName, nbtkey.Current: o.m.HealthValue(), nbtkey.Max: o.m.MaxHealth(),
+		}},
+	}
+}
+
+// restoreCoreData reads what coreData wrote: the group stack after the base and the health,
+// 0 for none.
+func restoreCoreData(tag map[string]any) ([]definition.StackEntry, float32, float32) {
+	var health, maxHealth float32
+	if attrs, ok := tag[nbtkey.Attributes].([]any); ok {
+		for _, a := range attrs {
+			if m, ok := a.(map[string]any); ok && m[nbtkey.Name] == attrHealthName {
+				health, maxHealth = nbtnum.Float(m[nbtkey.Current]), nbtnum.Float(m[nbtkey.Max])
+			}
+		}
+	}
+	return savedStack(tag[KeyDefinitions]), health, maxHealth
+}
+
+// restoreMobAt is a saved mob back as a new one, not yet in the world: a copy of its save at
+// feet, standing still, facing rot (yaw, pitch) or as saved when rot is nil, and with a new
+// unique ID, since a hive, a bucket, a clone or a structure may bring one save back more than
+// once and two entities with one ID would be saved as one.
+func (s *Host) restoreMobAt(saved map[string]any, typ string, feet mgl32.Vec3, rot []float32) (*Mob, bool) {
+	data := maps.Clone(saved)
+	data[nbtkey.Pos] = []float32{feet[0], feet[1], feet[2]}
+	if rot != nil {
+		data[nbtkey.Rotation] = rot
+	}
+	data[nbtkey.Motion] = []float32{0, 0, 0}
+	uid := s.newUniqueID()
+	data[nbtkey.UniqueID] = uid
+	o, _, _, ok := s.restoreMob(chunk.Entity{ID: uid, Data: data}, typ)
+	return o, ok
 }
 
 // loadEquipment puts back the saved hands and armour.

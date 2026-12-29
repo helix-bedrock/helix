@@ -5,8 +5,8 @@ import (
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/entity/definition"
 	"github.com/helix-bedrock/entity/eventname"
+	"github.com/helix-bedrock/helix/game/effect"
 	"github.com/helix-bedrock/helix/game/item"
-	"github.com/helix-bedrock/helix/internal/nbtnum"
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
@@ -32,13 +32,13 @@ import (
 // fill sound plays at it, and the held bucket becomes the full one; in creative the full one
 // is added to the inventory if it is not there, and the held bucket stays.
 //
-// Emptying (_emptyBucket) spawns the mob from that data at the middle of the
-// block's floor, then pours water for a water animal. Powder snow goes where its block may
-// be placed. Mobs are not saved by Helix yet, so the data is what Helix has of one: its
-// definition group stack and health, in BDS's keys. Not done: the display strings BDS adds
-// for the item's name (axolotl ColorID and BodyID, tropical fish GroupName), names (mobs
-// have none yet), the bucket a fish achievement, and the empty sounds of mob buckets, which
-// are taken as bucket.empty.fish and bucket.empty.land_animal (not read where BDS plays them).
+// Emptying (_emptyBucket) loads the mob from that data as a saved one, with a new unique
+// ID, makes it persistent and puts it at the middle of the block's floor, then pours water
+// for a water animal; so its name, age, variant and groups come back. Powder snow goes where
+// its block may be placed. Not done: the display strings BDS adds for the item's name
+// (axolotl ColorID and BodyID, tropical fish GroupName), the bucket a fish achievement, and
+// the empty sounds of mob buckets, which are taken as bucket.empty.fish and
+// bucket.empty.land_animal (not read where BDS plays them).
 //
 // Milk (useTimeDepleted) is drunk in 32 ticks like every bucket's use time; it
 // clears every effect and, outside creative, leaves an empty bucket. While it is drunk the
@@ -112,7 +112,11 @@ func (p *Player) bucketMob(r *world.Region, o *Mob) bool {
 		p.sendHeld()
 		return true
 	}
-	full := ItemStack{Name: b.item, Count: 1, Tag: o.bucketData(), NetID: p.s.stackIDs.Add(1)}
+	data, saved := o.bucketData()
+	if !saved {
+		return false
+	}
+	full := ItemStack{Name: b.item, Count: 1, Tag: data, NetID: p.s.stackIDs.Add(1)}
 	at := o.entity.Position()
 	o.m.InteractVibration("")
 	o.s.entityRemoved(o.entity, RemoveCaptured)
@@ -160,29 +164,26 @@ func (p *Player) replaceHeld(full ItemStack) {
 	p.flush()
 }
 
-// bucketData is the mob's data as its bucket keeps it.
-func (o *Mob) bucketData() map[string]any {
-	return map[string]any{
-		nbtkey.Identifier: o.Type(),
-		KeyDefinitions:    stackData(o.Type(), o.m.Stack()),
-		nbtkey.Attributes: []any{map[string]any{
-			nbtkey.Name: attrHealthName, nbtkey.Current: o.m.HealthValue(), nbtkey.Max: o.m.MaxHealth(),
-		}},
-	}
+// mobKeyHurtTime is where BDS saves the ticks left of a mob's last hurt.
+const mobKeyHurtTime = "HurtTime"
+
+// bucketDropped are the keys of a mob's save its bucket leaves out, as BDS's BucketItem: how
+// it moves, falls and breathes, its hurt and portal timers, its effects and its target.
+var bucketDropped = [...]string{
+	nbtkey.Motion, nbtkey.FallDistance, nbtkey.OnGround, airTag, mobKeyHurtTime, keyPortalCooldown, effect.Tag, mobKeyTarget,
 }
 
-// restoreBucketData reads what bucketData wrote: the group stack after the base and the
-// health, 0 for none.
-func restoreBucketData(tag map[string]any) ([]definition.StackEntry, float32, float32) {
-	var health, maxHealth float32
-	if attrs, ok := tag[nbtkey.Attributes].([]any); ok {
-		for _, a := range attrs {
-			if m, ok := a.(map[string]any); ok && m[nbtkey.Name] == attrHealthName {
-				health, maxHealth = nbtnum.Float(m[nbtkey.Current]), nbtnum.Float(m[nbtkey.Max])
-			}
-		}
+// bucketData is the mob's data as its bucket keeps it: its whole save but bucketDropped.
+// False for a mob that is not saved.
+func (o *Mob) bucketData() (map[string]any, bool) {
+	saved, ok := o.saveEntity(o.entity)
+	if !ok {
+		return nil, false
 	}
-	return savedStack(tag[KeyDefinitions]), health, maxHealth
+	for _, k := range bucketDropped {
+		delete(saved.Data, k)
+	}
+	return saved.Data, true
 }
 
 // pourMobBucket empties a mob bucket: the mob comes out at the middle of the block's floor,
@@ -229,11 +230,11 @@ func (p *Player) landTarget(r *world.Region, clicked cube.Pos, face int32) (cube
 func (s *Host) spawnBucketMob(r *world.Region, b mobBucket, held ItemStack, pos cube.Pos) {
 	at := blockVec(pos).Add(mgl32.Vec3{0.5, 0, 0.5})
 	if _, ok := held.Tag[KeyDefinitions]; ok {
-		o, ok := s.newMob(b.mob, at, 0, definition.InitLoaded, "")
+		o, ok := s.restoreMobAt(held.Tag, b.mob, at, nil)
 		if !ok {
 			return
 		}
-		o.m.Restore(restoreBucketData(held.Tag))
+		o.m.SetPersistent()
 		o.spawn(r, SpawnBucket)
 		return
 	}

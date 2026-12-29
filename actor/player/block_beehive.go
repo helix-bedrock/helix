@@ -17,7 +17,6 @@ import (
 	"github.com/helix-bedrock/helix/internal/nbtnum"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
-	"github.com/helix-bedrock/world/chunk"
 	"github.com/helix-bedrock/world/cube"
 	"github.com/helix-bedrock/world/nbtkey"
 )
@@ -290,15 +289,7 @@ func (h *Beehive) revive(r *world.Region, pos cube.Pos, b *hiveOccupant, face in
 		o = n
 		o.m.SetRotation(yaw, pitch)
 	} else {
-		data := maps.Clone(b.data)
-		data[nbtkey.Pos] = []float32{feet[0], feet[1], feet[2]}
-		data[nbtkey.Rotation] = []float32{yaw, pitch}
-		data[nbtkey.Motion] = []float32{0, 0, 0}
-		// A new ID: a hive item placed twice in creative, a clone and a structure all copy the bees, and two
-		// entities with one ID would be saved as one.
-		uid := h.s.newUniqueID()
-		data[nbtkey.UniqueID] = uid
-		n, _, _, ok := h.s.restoreMob(chunk.Entity{ID: uid, Data: data}, typ)
+		n, ok := h.s.restoreMobAt(b.data, typ, feet, []float32{yaw, pitch})
 		if !ok {
 			return nil
 		}
