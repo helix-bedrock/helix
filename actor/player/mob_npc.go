@@ -6,7 +6,6 @@ import (
 	"sync"
 	"sync/atomic"
 
-	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix/actor/mob/npc"
 	"github.com/helix-bedrock/helix/command"
 	"github.com/helix-bedrock/helix/game/dialogue"
@@ -238,39 +237,10 @@ func (p *Player) runNPCAction(t EntityTarget, a dialogue.Action) {
 		if t.e.Removed() {
 			return
 		}
-		c := NewContextSource(&npcSource{h: p.s, t: t})
-		c.executor, c.posEntity, c.initiator, c.runOn, c.dim = t, t, p, t.e.Region(), t.Dimension()
+		c := NewContextSource(&actorSource{h: p.s, t: t, name: t.Name(), level: npcPermission})
+		c.initiator = p
 		p.s.commands.Execute(c, line.Line)
 	}
-}
-
-// npcSource is an NPC running the commands of its dialogue.
-type npcSource struct {
-	h *Host
-	// t is the NPC.
-	t EntityTarget
-}
-
-// Name is the NPC's name tag.
-func (s *npcSource) Name() string { return s.t.Name() }
-
-// Permission is the level of every NPC.
-func (s *npcSource) Permission() command.Permission { return npcPermission }
-
-// Position is where the NPC stands.
-func (s *npcSource) Position() mgl32.Vec3 { return s.t.feet() }
-
-// Rotation is where the NPC looks.
-func (s *npcSource) Rotation() (yaw, pitch float32) {
-	rot := s.t.Rotation()
-	return rot.Yaw, rot.Pitch
-}
-
-// Targets resolves a selector around the NPC.
-func (s *npcSource) Targets(sel command.Selector) []command.Target {
-	c := NewContextSource(s)
-	c.executor = s.t
-	return c.Targets(sel)
 }
 
 // InDialogueRange reports whether /dialogue may show the player the dialogue of an NPC: as far as the

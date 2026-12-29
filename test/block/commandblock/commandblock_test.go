@@ -23,7 +23,7 @@ import (
 
 // What BDS writes as Version: version now, versionJSON for a block of the CommandJSON days.
 const (
-	version     = int32(39)
+	version     = int32(57)
 	versionJSON = int32(2)
 )
 
@@ -242,7 +242,7 @@ func TestCommandRuns(t *testing.T) {
 			*private(cb).ConditionMet = true
 			w.table.Tick(r, pos, b, w)
 		}
-		if len(w.ran) != 2 || w.ran[0] != "!: say hi" || w.ran[1] != "Box§r: say hi" {
+		if len(w.ran) != 2 || w.ran[0] != "!§r: say hi" || w.ran[1] != "Box§r: say hi" {
 			t.Errorf("ran %q", w.ran)
 		}
 		if cb.SuccessCount != 2 || cb.ComparatorSignal(r, pos) != 2 || cb.LastOutput != "commands.a" || len(cb.LastOutputParams) != 1 {

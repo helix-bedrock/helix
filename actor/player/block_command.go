@@ -2,6 +2,7 @@ package player
 
 import (
 	"math"
+	"strings"
 
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix/block/commandblock"
@@ -39,12 +40,17 @@ func CommandBlockAt(r *world.Region, pos cube.Pos) (*CommandBlock, bool) {
 // ContainerOpen of the command block type is as Helix opens the structure editor; BDS's own
 // packet for it is not checked against BDS.
 func (p *Player) useCommandBlock(r *world.Region, u *BlockUse) bool {
-	if _, ok := CommandBlockAt(r, u.Pos); !ok || !p.mayEditStructures() {
-		return true
+	if _, ok := CommandBlockAt(r, u.Pos); ok && p.mayEditStructures() {
+		p.openCommandEditor(r, &windowOpening{window: byte(protocol.ContainerTypeCommandBlock), pos: u.Pos, entity: -1})
 	}
-	o := windowOpening{kind: ContainerCommandBlockEditor, window: byte(protocol.ContainerTypeCommandBlock), pos: u.Pos, entity: -1}
-	if !p.mayOpen(r, &o) {
-		return true
+	return true
+}
+
+// openCommandEditor opens the command editor o describes, of a block or of a cart.
+func (p *Player) openCommandEditor(r *world.Region, o *windowOpening) {
+	o.kind = ContainerCommandBlockEditor
+	if !p.mayOpen(r, o) {
+		return
 	}
 	if p.window.open {
 		p.leaveWindow(r, false)
@@ -52,29 +58,38 @@ func (p *Player) useCommandBlock(r *world.Region, u *BlockUse) bool {
 	p.window.nextID()
 	p.send(&packet.ContainerOpen{
 		WindowID: p.window.id, ContainerType: o.window,
-		ContainerPosition: blockPos(u.Pos), ContainerEntityUniqueID: o.entity,
+		ContainerPosition: blockPos(o.pos), ContainerEntityUniqueID: o.entity,
 	})
 	p.flush()
-	return true
 }
 
 // handleCommandBlockUpdate is the editor's update (see commandblock.Table.Edit): only from a player who
 // passes the operator block check, for a command block entity at the position (no distance check, as
-// BDS); anything else is ignored without a reply. The reply is the block change and the block entity. A
-// command block in a minecart is not built.
+// BDS), or for the command block minecart it names; anything else is ignored without a reply. The reply is
+// the block change and the block entity, or the cart's new data.
 func handleCommandBlockUpdate(p *Player, pk *packet.CommandBlockUpdate) {
-	if !pk.Block || p.entity == nil || !p.mayEditStructures() || pk.Mode > uint32(CommandModeChain) {
+	if p.entity == nil || !p.mayEditStructures() || pk.Mode > uint32(CommandModeChain) {
 		return
 	}
 	r := p.entity.Region()
 	if r == nil {
 		return
 	}
-	p.s.commandBlocks.Edit(r, toCube(pk.Position), commandblock.Edit{
+	e := commandblock.Edit{
 		Mode: int32(pk.Mode), Conditional: pk.Conditional, NeedsRedstone: pk.NeedsRedstone, //nolint:gosec // checked above
 		Command: pk.Command, Name: pk.Name, TrackOutput: pk.ShouldTrackOutput,
 		TickDelay: int32(min(pk.TickDelay, math.MaxInt32)), ExecuteOnFirstTick: pk.ExecuteOnFirstTick, //nolint:gosec // held to int32
-	})
+	}
+	if p.s.commands != nil && strings.TrimSpace(pk.Command) != "" {
+		if wrong := p.s.commands.Check(&CommandSource{p: p}, pk.Command).Messages(); len(wrong) > 0 {
+			e.Problem = &wrong[0]
+		}
+	}
+	if !pk.Block {
+		p.editCommandCart(r, pk.MinecartEntityRuntimeID, e)
+		return
+	}
+	p.s.commandBlocks.Edit(r, toCube(pk.Position), e)
 }
 
 // PowerCommandBlock is redstone reaching (on) or leaving a command block; see commandblock.Table.Power.
@@ -98,49 +113,42 @@ func (c commandRunner) Rules() *gamerule.Rules { return c.s.rules() }
 // RunCommand runs text as the block at pos and, with commandblockoutput on, shows operators its
 // successes. Nothing runs on a host without commands.
 func (c commandRunner) RunCommand(r *world.Region, pos cube.Pos, name, text string) (successes uint32, first command.Message) {
-	if c.s.commands == nil {
+	return c.s.runBlockCommand(&CommandBlockSource{h: c.s, r: r, d: r.Dimension(), pos: pos, name: name}, name, text)
+}
+
+// runBlockCommand runs the text of a command block or command block minecart as src, called name: see
+// commandRunner.RunCommand.
+func (s *Host) runBlockCommand(src command.Source, name, text string) (successes uint32, first command.Message) {
+	if s.commands == nil {
 		return 0, first
 	}
-	out := c.s.commands.Execute(&CommandBlockSource{h: c.s, r: r, d: r.Dimension(), pos: pos, name: name}, text)
+	out := s.commands.Execute(src, text)
 	msgs := out.Messages()
 	if len(msgs) > 0 {
 		first = msgs[0]
 	}
-	if c.s.rules().CommandBlockOutput {
-		c.s.tellOperators(name, msgs)
+	if s.rules().CommandBlockOutput {
+		s.tellOperators(name, msgs)
 	}
 	return out.Successes(), first
 }
 
-// tellOperators shows operators online each success line of a command block's output, as BDS
-// does with commandblockoutput on: in italics, "[name: message]". Failures are not shown.
-// Who counts as an operator here is BDS's operator permission level (not checked against BDS
-// beyond the note that it is admin level).
+// tellOperators shows operators online each success line of a command block's output, as BDS 1.26.70
+// does with commandblockoutput on: "[name: message]", grey and in italics, in each one's own language.
+// Failures are not shown.
 func (s *Host) tellOperators(name string, msgs []command.Message) {
-	var lines []*packet.Text
 	for _, m := range msgs {
 		if !m.Success {
 			continue
 		}
+		line := rawPart{Text: m.Text}
 		if m.Translate {
-			lines = append(lines, &packet.Text{TextType: packet.TextTypeTranslation, NeedsTranslation: true, Message: "§o[" + name + ": %" + m.Text + "]", Parameters: m.Params})
-		} else {
-			lines = append(lines, &packet.Text{TextType: packet.TextTypeRaw, Message: "§o[" + name + ": " + m.Text + "]"})
+			line = rawPart{Translate: m.Text, With: &rawMessage{}}
+			for _, v := range m.Params {
+				line.With.Parts = append(line.With.Parts, rawPart{Text: v})
+			}
 		}
-	}
-	if len(lines) == 0 || s.global == nil {
-		return
-	}
-	for _, pl := range s.global.online() {
-		pl.Run(func(p *Player) {
-			if p.abilities.Permission != PermissionOperator {
-				return
-			}
-			for _, pk := range lines {
-				p.send(pk)
-			}
-			p.flush()
-		})
+		s.sendOperators(nil, rawText(rawPart{Text: "§7§o["}, rawPart{Translate: name}, rawPart{Text: ": "}, line, rawPart{Text: "]"}))
 	}
 }
 

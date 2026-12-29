@@ -104,7 +104,7 @@ func TestCommandBlockOutput(t *testing.T) {
 		cb.Command, *InsideCommandBlock(inside.Open(), cb).ConditionMet = "searge", true
 		b, _ := r.Block(pos, 0)
 		p.s.TickCommandBlock(r, pos, b)
-		if cb.LastOutput != "#itzlipofutz" || cb.SaveData(pos)["LastOutput"] != "#itzlipofutz" {
+		if cb.LastOutput != "#itzlipofutzli" || cb.SaveData(pos)["LastOutput"] != "#itzlipofutzli" {
 			t.Fatalf("output not kept: %q", cb.LastOutput)
 		}
 		pk := &packet.CommandBlockUpdate{Block: true, Position: blockPos(pos), Command: "searge", NeedsRedstone: true}

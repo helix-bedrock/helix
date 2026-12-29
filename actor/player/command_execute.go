@@ -51,6 +51,9 @@ func NewContextSource(src command.Source) *ContextSource {
 	if p, ok := SourcePlayer(src); ok {
 		c.executor, c.posEntity = p, p
 	}
+	if a, ok := src.(*actorSource); ok {
+		c.executor, c.posEntity = a.t, a.t
+	}
 	return c
 }
 
@@ -160,6 +163,8 @@ func SourceDimension(src command.Source) *world.Dimension {
 		return s.dim
 	case *CommandBlockSource:
 		return s.d
+	case *actorSource:
+		return s.t.Dimension()
 	case *CommandSource:
 		if s.p != nil {
 			if r := s.p.State().Region; r != nil {
@@ -185,6 +190,8 @@ func SourceRegion(src command.Source) *world.Region {
 		}
 	case *CommandBlockSource:
 		return s.r
+	case *actorSource:
+		return s.t.e.Region()
 	case *ContextSource:
 		if s.runOn != nil {
 			return s.runOn
@@ -344,4 +351,36 @@ func (h *Host) DimensionNamed(name string) *world.Dimension {
 		return h.dimension(mcdb.End)
 	}
 	return nil
+}
+
+// actorSource is an entity running commands of its own: an NPC those of its dialogue, a command block
+// minecart its command.
+type actorSource struct {
+	h *Host
+	// t is the entity.
+	t EntityTarget
+	// name is the name it runs as.
+	name string
+	// level is the level it runs commands at.
+	level command.Permission
+}
+
+// Name is the name the entity runs as.
+func (s *actorSource) Name() string { return s.name }
+
+// Permission is the level the entity runs commands at.
+func (s *actorSource) Permission() command.Permission { return s.level }
+
+// Position is the entity's own position: a minecart's is above its wheels, as measured on BDS 1.26.70.
+func (s *actorSource) Position() mgl32.Vec3 { return s.t.position() }
+
+// Rotation is where the entity looks.
+func (s *actorSource) Rotation() (yaw, pitch float32) {
+	rot := s.t.Rotation()
+	return rot.Yaw, rot.Pitch
+}
+
+// Targets resolves a selector around the entity: @s is the entity.
+func (s *actorSource) Targets(sel command.Selector) []command.Target {
+	return NewContextSource(s).Targets(sel)
 }

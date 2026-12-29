@@ -91,6 +91,10 @@ func (t EntityTarget) Name() string {
 		}
 	case *ItemActor:
 		return ItemShownName(o.stack)
+	case *Minecart:
+		if o.command != nil && o.command.CustomName != "" {
+			return o.command.CustomName
+		}
 	}
 	if typ := t.entityType(); typ != "" {
 		return registry.ShownEntityName(typ)

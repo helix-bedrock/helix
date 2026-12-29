@@ -8,8 +8,10 @@ import (
 	"github.com/helix-bedrock/entity/physics"
 
 	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix-data/entityname"
 	"github.com/helix-bedrock/helix/actor/mob"
 	"github.com/helix-bedrock/helix/actor/vehicle"
+	"github.com/helix-bedrock/helix/block/commandblock"
 	"github.com/helix-bedrock/helix/block/shape"
 	"github.com/helix-bedrock/helix/game/container"
 	"github.com/helix-bedrock/helix/game/item"
@@ -63,6 +65,8 @@ type cartSpec struct {
 	rides   bool
 	hopper  bool
 	tnt     bool
+	// command is a cart with a command block in it.
+	command bool
 }
 
 var cartSpecs = map[string]*cartSpec{
@@ -70,10 +74,11 @@ var cartSpecs = map[string]*cartSpec{
 	nameChestMinecart: {id: nameChestMinecart, opens: byte(protocol.ContainerTypeContainer), machine: &machineSpec{id: "Chest", size: chestSize, window: byte(protocol.ContainerTypeCartChest)}},
 	nameHopperMinecart: {id: nameHopperMinecart, hopper: true, opens: byte(protocol.ContainerTypeHopper),
 		machine: &machineSpec{id: "Hopper", size: 5, window: byte(protocol.ContainerTypeCartHopper)}},
-	nameTNTMinecart: {id: nameTNTMinecart, tnt: true},
+	nameTNTMinecart:                 {id: nameTNTMinecart, tnt: true},
+	entityname.CommandBlockMinecart: {id: entityname.CommandBlockMinecart, command: true},
 }
 
-// Minecart is any of the four minecarts. Its numbers are its own, so a plugin can change
+// Minecart is any of the five minecarts. Its numbers are its own, so a plugin can change
 // them: see [Minecart.SetMaxSpeed]. Runs: owner of its entity.
 type Minecart struct {
 	// awayIDs are the mobs that rode the cart when it was saved, for awayTicks more ticks:
@@ -107,6 +112,10 @@ type Minecart struct {
 	// lit and fuse are a TNT cart's.
 	lit  bool
 	fuse int32
+	// command is a command block minecart's command block, nil for the others.
+	command *commandblock.Cart
+	// shown is what clients were last told of its command block.
+	shown protocol.EntityMetadata
 	// start is where this tick's move began: a TNT cart goes off there.
 	start mgl32.Vec3
 
@@ -185,6 +194,10 @@ func (s *Host) newCart(id string) *Minecart {
 	if spec.rides {
 		m.seats = ride.New(cartRideRules())
 	}
+	if spec.command {
+		m.command = commandblock.NewCart()
+		m.showCommand()
+	}
 	if spec.machine != nil {
 		m.chest = &Chest{s: s, lead: true, machine: spec.machine, cart: m}
 	}
@@ -209,6 +222,7 @@ func (m *Minecart) spawnPackets(e *world.Entity) []packet.Packet {
 		meta[protocol.EntityDataKeyContainerType] = spec.window
 		meta[protocol.EntityDataKeyContainerSize] = int32(spec.size) //nolint:gosec // small
 	}
+	m.commandData(meta)
 	if m.lit {
 		meta[protocol.EntityDataKeyFuseTime] = m.fuse
 	}
@@ -303,6 +317,9 @@ func (m *Minecart) tick(e *world.Entity) {
 	if m.spec.hopper {
 		m.tickHopper(r, pos)
 	}
+	if m.command != nil {
+		m.tickCommand(r, pos)
+	}
 }
 
 // preTick is BDS's preNormalTick: the hurt counters, gravity, and slowing down on a rail.
@@ -331,6 +348,8 @@ func (m *Minecart) slowDown(r *world.Region) float32 {
 	switch {
 	case m.chest != nil:
 		return vehicle.SlowFilled(m.chest.ComparatorSignal(r, cube.Pos{}))
+	case m.command != nil:
+		return vehicle.SlowFilled(0)
 	case m.ridden():
 		return vehicle.SlowRidden
 	}
@@ -449,6 +468,9 @@ func (m *Minecart) saveEntity(e *world.Entity) (chunk.Entity, bool) {
 		data[fuseKey] = uint8(min(max(m.fuse, 0), math.MaxUint8)) //nolint:gosec // clamped
 		data[fuseLitKey] = nbtnum.Bool(m.lit)
 	}
+	if m.command != nil {
+		m.saveCommand(data)
+	}
 	// The mobs on board, as BDS's LinksTag. A player's seat is not kept in a cart.
 	links := []any{}
 	if m.seats != nil {
@@ -503,6 +525,10 @@ func (s *Host) loadCart(r *world.Region, at mcdb.ChunkPos, saved chunk.Entity, i
 		lit, _ := saved.Data[fuseLitKey].(uint8)
 		m.fuse, m.lit = int32(fuse), lit != 0
 	}
+	if m.command != nil {
+		m.command = commandblock.LoadCart(saved.Data)
+		m.showCommand()
+	}
 	m.entity = r.AddLoadedEntity(at, m.config(saved.ID, s.runtimeIDs.Add(1), mgl32.Vec3{pos[0], pos[1], pos[2]}, rot))
 	return true
 }
@@ -537,19 +563,28 @@ func (m *Minecart) pushes(r *world.Region, e *world.Entity, pos mgl32.Vec3) {
 	}
 }
 
-// railSensor is RailActivatorSystem: every tick on an activator rail, with no edge. Power
-// throws out a rider, stops a hopper and lights TNT; a rail with no power starts a hopper
-// again. Other blocks do nothing: no vanilla cart sets check_block_types.
-func (m *Minecart) railSensor(r *world.Region, pos mgl32.Vec3) {
+// activator reports whether the activator rail the cart at pos is on has power, false for ok when it is
+// on none: the rail in the block below counts before the cart's own.
+func (m *Minecart) activator(r *world.Region, pos mgl32.Vec3) (on, ok bool) {
 	at := world.BlockAt(pos)
 	if m.s.vehicles().IsRail(r, at.Side(cube.FaceDown)) {
 		at = at.Side(cube.FaceDown)
 	}
-	b, ok := r.Block(at, 0)
-	if !ok || m.s.reg.Blocks.Name(b) != blockname.ActivatorRail {
+	b, here := r.Block(at, 0)
+	if !here || m.s.reg.Blocks.Name(b) != blockname.ActivatorRail {
+		return false, false
+	}
+	return vehicle.RailOn(m.s.reg.Blocks.States(b)), true
+}
+
+// railSensor is RailActivatorSystem: every tick on an activator rail, with no edge. Power
+// throws out a rider, stops a hopper and lights TNT; a rail with no power starts a hopper
+// again. Other blocks do nothing: no vanilla cart sets check_block_types.
+func (m *Minecart) railSensor(r *world.Region, pos mgl32.Vec3) {
+	on, ok := m.activator(r, pos)
+	if !ok {
 		return
 	}
-	on := vehicle.RailOn(m.s.reg.Blocks.States(b))
 	switch {
 	case m.spec.rides:
 		if on {

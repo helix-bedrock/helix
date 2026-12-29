@@ -16,7 +16,7 @@ animals have been through it.
 | Blocks | ✅ done |
 | Farming and plants | ✅ done |
 | Containers and crafting | ✅ done |
-| Redstone | ✅ done, except command block minecarts; small BDS quirks still being copied |
+| Redstone | ✅ done; small BDS quirks still being copied |
 | Commands | ✅ mostly done, 8 left |
 | Mobs | 🧪 every mob coded, being tested one by one |
 | Plugin API | ⬜ not started |
@@ -189,7 +189,7 @@ Done. What is still found are small quirks of BDS, which are copied one at a tim
 - ✅ Sculk sensors, calibrated sensors and shriekers (mobs, items, minecarts and projectiles are heard too)
 - ✅ Sculk catalysts spreading sculk
 - ✅ Command blocks: impulse, repeating and chain
-- ⬜ Command block minecarts
+- ✅ Command block minecarts (the cart's window shows the last output as the game's message key, not as a sentence)
 
 ## Commands
 
@@ -256,7 +256,6 @@ The big pieces we know about. There are surely mechanics nobody has found yet.
 - 🟡 Load testing: 400 players in one region, heavy redstone, mass entities (harness and scenarios built, 9,000 cows in one region hold 20 TPS; bot players next)
 - 🟡 Movement anti-cheat and anti X-ray (on the `anti-cheat` branch, not stable; reach, aim, line of sight and break speed checks are on main)
 - ⬜ Months of testing on real servers before a stable release
-- ⬜ Command block minecarts
 
 [API_DESIGN.md](https://github.com/helix-bedrock/.github/blob/main/API_DESIGN.md) lists which
 topics are designed. **The API is not stable yet:** names and behaviour may still change between

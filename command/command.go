@@ -489,7 +489,7 @@ func (m *Manager) DynamicEnums() []string {
 func (m *Manager) Execute(src Source, line string) *Output {
 	out := &Output{}
 	line = strings.TrimPrefix(strings.TrimSpace(line), "/")
-	name, rest, _ := strings.Cut(line, " ")
+	name, _, _ := strings.Cut(line, " ")
 	t := m.state.Load()
 	c, ok := t.byName[strings.ToLower(name)]
 	// As BDS, before anything else about the line is looked at, an unknown command too.
@@ -497,18 +497,11 @@ func (m *Manager) Execute(src Source, line string) *Output {
 		out.Fail(keyDisabled)
 		return out
 	}
-	if !ok || c.permission == Internal && src.Permission() != Internal {
-		// BDS reads an unknown command as a line that is wrong from its start.
-		tail := line[len(name):]
-		out.Fail(KeySyntax, "", name, tail[:min(len(tail), syntaxContext)])
-		return out
-	}
 	// As BDS, a line that reads wrong says so before the permission is looked at, but who it means is
 	// looked for only after.
-	refused := src.Permission() < c.permission
-	run, err := c.match(&matcher{m: m, t: t, src: src, lazy: refused}, name, rest)
-	if err != nil {
-		err.Report(out)
+	refused := ok && src.Permission() < c.permission
+	run, reads := m.read(t, src, line, refused, out)
+	if !reads {
 		return out
 	}
 	if refused {
@@ -522,6 +515,33 @@ func (m *Manager) Execute(src Source, line string) *Output {
 		next = func() { m.safeRun(c, mw.owner, func() { mw.fn(call, inner) }, out) }
 	}
 	next()
+	return out
+}
+
+// read finds how to run a line without its slash, or tells out what is wrong with it and gives false. With
+// lazy, what the line names, such as a player, is not looked for.
+func (m *Manager) read(t *table, src Source, line string, lazy bool, out *Output) (run func(Source, *Output), ok bool) {
+	name, rest, _ := strings.Cut(line, " ")
+	c, ok := t.byName[strings.ToLower(name)]
+	if !ok || c.permission == Internal && src.Permission() != Internal {
+		// BDS reads an unknown command as a line that is wrong from its start.
+		tail := line[len(name):]
+		out.Fail(KeySyntax, "", name, tail[:min(len(tail), syntaxContext)])
+		return nil, false
+	}
+	run, err := c.match(&matcher{m: m, t: t, src: src, lazy: lazy}, name, rest)
+	if err != nil {
+		err.Report(out)
+		return nil, false
+	}
+	return run, true
+}
+
+// Check is what Execute would say of a line that does not read, without running it: nothing for one that
+// reads. What the line names is not looked for, nor is whether src may run it.
+func (m *Manager) Check(src Source, line string) *Output {
+	out := &Output{}
+	m.read(m.state.Load(), src, strings.TrimPrefix(strings.TrimSpace(line), "/"), true, out)
 	return out
 }
 

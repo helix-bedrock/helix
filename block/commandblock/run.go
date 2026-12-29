@@ -1,27 +1,10 @@
 package commandblock
 
 import (
-	"math"
-	"strconv"
-	"strings"
-
 	"github.com/helix-bedrock/helix/command"
 	"github.com/helix-bedrock/helix/game/gamerule"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
-)
-
-// seargeLines is how many seargeSays.searge lines the "help" easter egg picks from.
-const seargeLines = 12
-
-// The easter eggs of a command block, by the command written in it.
-const (
-	// seargeWord gives seargeAnswer.
-	seargeWord   = "searge"
-	seargeAnswer = "#itzlipofutz"
-	// seargeHelp gives one of the lines clients have by the key seargeLine and a number from 1.
-	seargeHelp = "help"
-	seargeLine = "seargeSays.searge"
 )
 
 // Runner carries out what command blocks run.
@@ -43,6 +26,9 @@ type Edit struct {
 	NeedsRedstone bool
 	// Command is the command text, Name the name it runs as, "" for none.
 	Command, Name string
+	// Problem is what is wrong with the command when it does not read, nil when it does: it becomes the last
+	// output at once.
+	Problem *command.Message
 	// TrackOutput keeps the last output.
 	TrackOutput bool
 	// TickDelay and ExecuteOnFirstTick are the fields of Block of the same name.
@@ -66,17 +52,7 @@ func (t *Table) Edit(r *world.Region, pos cube.Pos, e Edit) {
 		return
 	}
 	oldMode, _ := t.Mode(block)
-	cb.dirty = true
-	if text := strings.TrimSpace(e.Command); text != cb.Command {
-		cb.Command, cb.Version = text, version
-	}
-	cb.SuccessCount = 0
-	cb.TrackOutput = e.TrackOutput
-	if !cb.TrackOutput {
-		cb.clearOutput()
-	}
-	cb.TickDelay = e.TickDelay
-	cb.ExecuteOnFirstTick = e.ExecuteOnFirstTick
+	cb.edit(e)
 	if next, ok := t.State(block, e.Mode, e.Conditional); ok && next != block {
 		r.SetBlock(pos, 0, next)
 		block = next
@@ -86,7 +62,6 @@ func (t *Table) Edit(r *world.Region, pos cube.Pos, e Edit) {
 	if (needed || (e.Mode != oldMode && e.Mode == Repeating)) && cb.auto {
 		t.activate(r, pos, block, cb)
 	}
-	cb.CustomName = e.Name
 	cb.Changed(r, pos)
 }
 
@@ -230,40 +205,15 @@ func (t *Table) step(r *world.Region, pos cube.Pos, block uint32, cb *Block, own
 	return goOn
 }
 
-// run runs the block's command as BDS: refused (false, the chain stops) when the
-// commandblocksenabled rule is off (success count 0) or the block already ran this tick. An
-// empty command counts as a run with success count 0. "searge" and "help" are BDS's easter
-// eggs. Otherwise the command runs as the block's source, its success count is kept, its first
-// output line becomes LastOutput while TrackOutput is on.
+// run runs the block's command (see Base.perform) and keeps the snapshot of a tracked run. False stops
+// the chain.
 func (t *Table) run(r *world.Region, pos cube.Pos, block uint32, cb *Block, by Runner) bool {
-	if !by.Rules().CommandBlocksEnabled {
-		cb.setSuccess(0)
-		return false
+	ran, output := cb.perform(r, by.Rules(), func(name, text string) (uint32, command.Message) {
+		return by.RunCommand(r, pos, name, text)
+	})
+	if output && cb.TrackOutput {
+		cb.lpMode, _ = t.Mode(block)
+		cb.lpConditional, cb.lpRedstone = t.Conditional(block), !cb.auto
 	}
-	now := r.CurrentTick()
-	if cb.LastExecution == now {
-		return false
-	}
-	cb.LastExecution = now
-	mode, _ := t.Mode(block)
-	conditional := t.Conditional(block)
-	text := strings.TrimSpace(cb.Command)
-	if text == "" {
-		cb.setSuccess(0)
-		return true
-	}
-	switch strings.ToLower(text) {
-	case seargeWord:
-		cb.setSuccess(1)
-		cb.setOutput(seargeAnswer, nil, mode, conditional)
-		return true
-	case seargeHelp:
-		cb.setSuccess(1)
-		cb.setOutput(seargeLine+strconv.Itoa(1+r.Rand().IntN(seargeLines)), nil, mode, conditional)
-		return true
-	}
-	successes, first := by.RunCommand(r, pos, cb.runName(), text)
-	cb.setSuccess(int32(min(successes, math.MaxInt32))) //nolint:gosec // held to int32
-	cb.setOutput(first.Text, first.Params, mode, conditional)
-	return true
+	return ran
 }

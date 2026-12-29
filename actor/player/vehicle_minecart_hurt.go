@@ -110,7 +110,7 @@ func (m *Minecart) Hurt(r *world.Region, damage float32, by *Player) bool {
 }
 
 // Break is BDS's destroy: what is inside spills, and with drops the cart leaves
-// its own item, a chest minecart one chest minecart. A TNT cart in a fire is another matter: see [Minecart.Burn].
+// its own item, a chest minecart one chest minecart, a command block minecart a plain one. A TNT cart in a fire is another matter: see [Minecart.Burn].
 func (m *Minecart) Break(r *world.Region, drops bool) {
 	if m.gone {
 		return
@@ -124,12 +124,25 @@ func (m *Minecart) Break(r *world.Region, drops bool) {
 		clear(m.chest.items[:size])
 	}
 	if drops {
-		m.s.spawnItemFor(r, ItemStack{Name: m.spec.id, Count: 1}, pos, mgl32.Vec3{}, cartDropDelay, 0)
+		m.s.spawnItemFor(r, m.dropped(), pos, mgl32.Vec3{}, cartDropDelay, 0)
 	}
 	if m.spec.id == nameChestMinecart {
 		m.s.importantBlockDestroyed(r, pos)
 	}
 	m.remove(r)
+}
+
+// dropped is the item a broken cart leaves: its own, but a command block minecart loses its command block
+// and names the item as it was named.
+func (m *Minecart) dropped() ItemStack {
+	if m.command == nil {
+		return ItemStack{Name: m.spec.id, Count: 1}
+	}
+	it := ItemStack{Name: nameMinecart, Count: 1}
+	if name := m.command.CustomName; name != "" {
+		it = it.WithName(name)
+	}
+	return it
 }
 
 // Burn is a TNT cart taken by fire or lava: BDS lights it instead of breaking it.

@@ -172,7 +172,7 @@ func SourceHost(src command.Source) (*Host, bool) {
 		if s.h != nil {
 			return s.h, true
 		}
-	case *npcSource:
+	case *actorSource:
 		return s.h, true
 	case *ContextSource:
 		return SourceHost(s.origin)

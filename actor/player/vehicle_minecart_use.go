@@ -21,6 +21,8 @@ func (m *Minecart) use(p *Player) {
 		mount(m, p)
 	case m.chest != nil:
 		p.openCart(m)
+	case m.command != nil:
+		p.openCommandCart(m)
 	case m.spec.tnt:
 		// BDS 1.26.70 neither wears the flint and steel nor uses the fire charge up.
 		if r := m.entity.Region(); r != nil && lightsCart(p.inventory.Held()) && m.light(CartTNTFuse) {
@@ -213,6 +215,10 @@ func (s *Host) CartBox(e *world.Entity) (int32, bool) {
 	m, ok := e.Owner().(*Minecart)
 	if !ok || m.gone {
 		return 0, false
+	}
+	if m.command != nil {
+		// It counts as an empty container: its success count is not read.
+		return 0, true
 	}
 	if m.chest == nil {
 		return -1, true
