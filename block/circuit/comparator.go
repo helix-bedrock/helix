@@ -428,7 +428,7 @@ func (e comparatorEntities) New(block uint32) world.BlockEntity {
 	case kindComparator:
 		return &comparatorEntity{t: e.t}
 	case kindPiston:
-		return &pistonEntity{t: e.t, sticky: e.t.blocks.Name(block) == blockname.StickyPiston}
+		return &pistonEntity{t: e.t, sticky: e.t.blocks.Name(block) == blockname.StickyPiston, movable: true}
 	case kindNote:
 		return &noteEntity{}
 	case kindBell:
