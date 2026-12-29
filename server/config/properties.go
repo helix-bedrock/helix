@@ -65,6 +65,9 @@ type Properties struct {
 	CommandEvery *time.Duration
 }
 
+// utf8BOM is the byte order mark an editor may write at the start of a UTF-8 file.
+const utf8BOM = "\xef\xbb\xbf"
+
 // Load reads the server settings file at path (server.properties) into the settings. A missing
 // file is written with the values they have first, as BDS ships its own. Keys the file leaves
 // out keep their values.
@@ -78,6 +81,8 @@ func (p Properties) Load(path string) error {
 	} else if err != nil {
 		return fmt.Errorf("helix: read %s: %w", path, err)
 	}
+	// A file saved as UTF-8 with a byte order mark is read as the text it holds.
+	data = bytes.TrimPrefix(data, []byte(utf8BOM))
 	sc := bufio.NewScanner(bytes.NewReader(data))
 	for n := 1; sc.Scan(); n++ {
 		line := strings.TrimSpace(sc.Text())

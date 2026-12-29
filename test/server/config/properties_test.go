@@ -75,3 +75,26 @@ func TestNewFileKeepsSettings(t *testing.T) {
 		t.Errorf("read back seed %v, permission %v, type %q, %d players", c.Seed, *c.DefaultPermission, c.WorldType, c.MaxPlayers)
 	}
 }
+
+// TestPropertiesWithByteOrderMark: a file saved as UTF-8 with a byte order mark loads, its first
+// line included.
+func TestPropertiesWithByteOrderMark(t *testing.T) {
+	t.Parallel()
+	path := filepath.Join(t.TempDir(), "server.properties")
+	if err := os.WriteFile(path, []byte("\uFEFFmax-players=3\n# a comment\nview-distance=12\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	c := helix.DefaultConfig()
+	if err := c.LoadProperties(path); err != nil {
+		t.Fatal(err)
+	}
+	if c.MaxPlayers != 3 || c.ViewDistance != 12 {
+		t.Errorf("max-players %d, view-distance %d, want 3 and 12", c.MaxPlayers, c.ViewDistance)
+	}
+	if err := os.WriteFile(path, []byte("\uFEFF# a comment first\nmax-players=4\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.LoadProperties(path); err != nil || c.MaxPlayers != 4 {
+		t.Errorf("comment after the mark: max-players %d, %v", c.MaxPlayers, err)
+	}
+}
