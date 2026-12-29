@@ -498,6 +498,9 @@ type CommandBlockSource = moved.CommandBlockSource
 // CommandBlockType is player.CommandBlockType.
 type CommandBlockType = moved.CommandBlockType
 
+// CommandBudget is player.CommandBudget.
+type CommandBudget = moved.CommandBudget
+
 // CommandEvent is player.CommandEvent.
 type CommandEvent = moved.CommandEvent
 
@@ -804,6 +807,12 @@ func DefaultAimAssist() moved.AimAssist { return moved.DefaultAimAssist() }
 
 // DefaultAttributes is player.DefaultAttributes.
 func DefaultAttributes() moved.Attributes { return moved.DefaultAttributes() }
+
+// DefaultCommandBurst is player.DefaultCommandBurst.
+const DefaultCommandBurst = moved.DefaultCommandBurst
+
+// DefaultCommandEvery is player.DefaultCommandEvery.
+const DefaultCommandEvery = moved.DefaultCommandEvery
 
 // DieFunc is player.DieFunc.
 type DieFunc = moved.DieFunc
