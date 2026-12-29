@@ -400,6 +400,11 @@ date. Where they and the lists above disagree, the lists are right.
   `skin-change-kilobytes-per-second` in server.properties set the limits. Stricter than BDS: the size
   of capes, personas and animations, and models a skin names. A skin sold with its own model is not
   marked trusted (`test/debug/sim/skinchange_test.go`, `test/server/skin/skin_test.go`).
+- **Joining a server full of large skins (tested with bots, not in game):** the player list is sent in
+  several packets, each with no more bytes of skins than one player may have, and before any player is
+  shown. The largest skin is 2 MiB unless `skin-max-kilobytes` says otherwise, so 100 players with the
+  largest cost a joining player 200 MiB, with classic skins 2 MiB, before compression
+  (`test/debug/sim/skinjoin_test.go`).
 - **Food, portals, skins, respawn points and books (tested with bots, not in game):** `OnFood` may
   refuse or change hunger changing from food, exhaustion or the peaceful difficulty (`SetFood`
   fires none), and `Exhaust` costs a player exhaustion; `OnPortal` may keep a player from going

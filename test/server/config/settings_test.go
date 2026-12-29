@@ -19,7 +19,7 @@ var limitedSettings = map[config.Key]struct{ standard, lowest, highest, below, a
 	config.KeyConnectTimeout:         {"45s", "30s", "5m", "29s", "301s"},
 	config.KeySignInTimeout:          {"1m", "5s", "10m", "4s", "11m"},
 	config.KeySubChunkRate:           {"16384", "1024", "1048576", "1023", "1048577"},
-	config.KeySkinKilobytes:          {"5120", "128", "10240", "127", "10241"},
+	config.KeySkinKilobytes:          {"2048", "128", "10240", "127", "10241"},
 	config.KeySkinInterval:           {"1s", "100ms", "1h", "99ms", "61m"},
 	config.KeySkinRate:               {"512", "32", "1048576", "31", "1048577"},
 	config.KeyPluginStopWait:         {"5s", "0s", "5m", "-1s", "6m"},

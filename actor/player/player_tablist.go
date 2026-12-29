@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/helix-bedrock/helix/server/skin"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
@@ -207,18 +208,27 @@ func (g *global) leave(p *Player) {
 	}
 }
 
-// listPacket is the whole player list as one PlayerList, for a player joining. It leaves out
-// a player that is still loading its save, which has no unique ID yet: join sends that one's
-// entry to everybody once it has. Runs: anywhere.
-func (g *global) listPacket() *packet.PlayerList {
-	online := g.online()
-	pk := &packet.PlayerList{Entries: make([]protocol.PlayerListEntry, 0, len(online))}
-	for _, o := range online {
-		if o.announced.Load() {
-			pk.Entries = append(pk.Entries, o.listEntry())
+// listPackets are the whole player list, for a player joining. The skins of a full server are too
+// much for one packet, so each has as many players as fit in most bytes of skins, and one at least.
+// They leave out a player that is still loading its save, which has no unique ID yet: join sends
+// that one's entry to everybody once it has. Runs: anywhere.
+func (g *global) listPackets(most int) []*packet.PlayerList {
+	var out []*packet.PlayerList
+	size := 0
+	for _, o := range g.online() {
+		if !o.announced.Load() {
+			continue
 		}
+		e := o.listEntry()
+		n := skin.Size(&e.Skin)
+		if len(out) == 0 || size+n > most {
+			out, size = append(out, &packet.PlayerList{}), 0
+		}
+		size += n
+		pk := out[len(out)-1]
+		pk.Entries = append(pk.Entries, e)
 	}
-	return pk
+	return out
 }
 
 func (g *global) publish() {

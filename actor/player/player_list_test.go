@@ -7,7 +7,7 @@ import "testing"
 func TestListPacketSkipsLoading(t *testing.T) {
 	g := &global{order: []*Player{{}}}
 	g.publish()
-	if n := len(g.listPacket().Entries); n != 0 {
-		t.Fatalf("%d entries for a player still loading, want 0", n)
+	if n := len(g.listPackets(1)); n != 0 {
+		t.Fatalf("%d packets for a player still loading, want 0", n)
 	}
 }

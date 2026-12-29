@@ -141,14 +141,14 @@ func TestSizes(t *testing.T) {
 	}
 	for name, s := range map[string]protocol.Skin{
 		"old": picture(skin.Plain(), 64, 32), "classic": picture(skin.Plain(), 64, 64), "high resolution": picture(skin.Plain(), 128, 128),
-		"persona": persona(64, 64, face(32, 64, 2)), "large persona": persona(512, 512, body(32)), "largest persona": persona(1024, 1024, body(128)),
+		"persona": persona(64, 64, face(32, 64, 2)), "large persona": persona(512, 512, body(32)), "largest persona": persona(1024, 480, body(128)),
 		"cape": cape(64, 32),
 	} {
 		if err := p.Check(&s); err != nil {
 			t.Errorf("%s: %v", name, err)
 		}
 	}
-	heavy := persona(1024, 1024, face(32, 64, 2))
+	heavy := persona(512, 512, face(32, 64, 2))
 	big := protocol.SkinAnimation{AnimationType: protocol.SkinAnimationBody128x128, ImageWidth: 1024, ImageHeight: 1024, FrameCount: 1, ImageData: make([]byte, 4<<20)}
 	heavy.Animations = append(heavy.Animations, big)
 	tints := persona(64, 64, face(32, 32, 1))

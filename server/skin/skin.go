@@ -79,6 +79,9 @@ type Limits struct {
 	Pieces int
 }
 
+// Bytes is Kilobytes in bytes: the most that skins sent together may have too.
+func (l Limits) Bytes() int { return l.Kilobytes * kilobyte }
+
 // Pace bounds what skins changed while playing cost the players who are sent them.
 type Pace struct {
 	// Interval is the least time between two changes of one player. Faster ones are not lost: the
@@ -102,8 +105,10 @@ const kilobyte = 1 << 10
 
 // Defaults a server owner may change in the settings file.
 const (
-	// DefaultKilobytes leaves room for a persona picture of 1024x1024 and a megabyte for the rest.
-	DefaultKilobytes = 5 << 10
+	// DefaultKilobytes leaves room for a persona picture of 512x512 and a megabyte for the rest. A
+	// skin whose pictures cannot be compressed still arrives in one piece: over RakNet a client puts
+	// together no more than 2048 parts, about 2300 KiB.
+	DefaultKilobytes = 2 << 10
 	// DefaultInterval is a change a second.
 	DefaultInterval = time.Second
 	// DefaultKilobytesPerSecond is up to 20 classic skins a second, or a large persona every two.
@@ -149,7 +154,7 @@ func (p *Policy) FromLogin(d *login.ClientData) (protocol.Skin, error) {
 	for i := range d.AnimatedImageData {
 		size += len(d.AnimatedImageData[i].Image)
 	}
-	if size = base64.StdEncoding.DecodedLen(size); p.Action != Allow && size > p.Limits.Kilobytes*kilobyte {
+	if size = base64.StdEncoding.DecodedLen(size); p.Action != Allow && size > p.Limits.Bytes() {
 		return protocol.Skin{}, fmt.Errorf("skin: about %d bytes", size)
 	}
 	s, err := d.Skin()
@@ -262,7 +267,7 @@ func (p *Policy) Check(s *protocol.Skin) error {
 
 // checkSize checks the whole skin's size, before anything of it is read.
 func (p *Policy) checkSize(s *protocol.Skin) error {
-	if n := Size(s); n > p.Limits.Kilobytes*kilobyte {
+	if n := Size(s); n > p.Limits.Bytes() {
 		return fmt.Errorf("%d bytes", n)
 	}
 	return nil

@@ -160,7 +160,8 @@ answered. A whole view of 32 chunks is about 100000. Lower protects against floo
 large views faster.`,
 		1<<10, 1<<20, func(p Properties) *int { return p.SubChunkRate }),
 	between(KeySkinKilobytes, `The largest skin in KiB a player may have, with its cape, model and animations. Everyone is sent
-the skin of everyone, so large ones slow down joining. A player with a larger one gets a plain skin.`,
+the skin of everyone, so large ones slow down joining. A player with a larger one gets a plain skin. One of more than
+about 2300 may not reach players who connect over RakNet.`,
 		128, 10<<10, func(p Properties) *int { return p.SkinKilobytes }),
 	span(KeySkinInterval, `The least time between two skin changes of one player while playing. Of faster ones the last is
 shown when the time is up.`,

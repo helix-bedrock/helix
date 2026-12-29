@@ -164,11 +164,25 @@ func (p *Player) sendSessionData() {
 	adventure := &packet.UpdateAdventureSettings{AutoJump: true, ShowNameTags: true}
 	abilities := &packet.UpdateAbilities{AbilityData: p.abilities.Data(p.uniqueID)}
 	p.broadcast(adventure, abilities)
-	p.send(adventure, abilities, &packet.GameRulesChanged{GameRules: s.rules().Packet()}, s.global.listPacket(), abilities)
+	p.send(adventure, abilities, &packet.GameRulesChanged{GameRules: s.rules().Packet()})
+	p.sendList()
+	p.send(abilities)
 	p.sendShared(s.reg.Biomes.DefinitionPacket(), s.reg.EntityTypes.IdentifiersPacket())
 	p.sendShared(s.reg.CameraPresets, s.reg.CameraAimAssist, s.reg.CameraSplines)
 	p.send(&packet.UpdateAttributes{EntityRuntimeID: p.runtimeID, Attributes: p.attributes.list()})
 	p.sendShared(s.reg.Creative.Packet(), s.reg.Trims.Packet())
+}
+
+// sendList sends the joining player the player list. What is sent together arrives as one piece, and
+// a client takes only so much in one, so each packet of the list goes by itself.
+func (p *Player) sendList() {
+	if p.conn == nil {
+		return
+	}
+	p.sendNow()
+	for _, pk := range p.s.global.listPackets(p.conn.Skins().Limits.Bytes()) {
+		p.sendNow(pk)
+	}
 }
 
 // sendJoinActorData sends the player its own synched data, as BDS does on its first
