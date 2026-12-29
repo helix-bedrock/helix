@@ -10,7 +10,7 @@ require (
 	github.com/helix-bedrock/helix-data v0.0.0-20261229231452-f1fc069f1f77
 	github.com/helix-bedrock/helix-data/namecheck v0.0.0-20261223132705-e816604485bc
 	github.com/helix-bedrock/nethernet v0.0.0-20261205175001-b6f1fcd9e047
-	github.com/helix-bedrock/protocol v0.0.0-20261229222257-3f57f16e1b8f
+	github.com/helix-bedrock/protocol v0.0.0-20261229232544-3b299f0b88f1
 	github.com/helix-bedrock/raknet v0.0.0-20261203184535-bc6f52a13018
 	github.com/helix-bedrock/redstone v0.0.0-20261226193521-236d3544029a
 	github.com/helix-bedrock/world v0.0.0-20261231224951-54a18a5ea4b6
