@@ -63,15 +63,16 @@ const SourceEndPillar = "end_spike"
 // MobGenerator is a Generator whose chunks hold mobs. TakeMobs returns the
 // mobs of the chunk at pos that GenerateColumn made, and forgets them, so each
 // is handed out once. ok is false when it does not know them: it never made the
-// chunk, or gave its mobs away already. It may be called from any goroutine.
+// chunk, or gave its mobs away already. It is called on the chunk's first tick, which one made only to
+// be shown may never have, so a generator should keep the mobs of so many chunks only
+// (MobRestorer). It may be called from any goroutine.
 type MobGenerator interface {
 	TakeMobs(pos mcdb.ChunkPos) (mobs []GeneratedMob, ok bool)
 }
 
 // MobRestorer is a MobGenerator that can work out a chunk's mobs again. RestoreMobs returns
 // the mobs of a chunk that TakeMobs no longer knows before its first tick: it was saved and the
-// server stopped, or it was made twice at once, for its region and for a player's view, and the
-// view dropped them. It is called on worker goroutines, many at once.
+// server stopped, or the generator made many others since. It is called on worker goroutines, many at once.
 type MobRestorer interface {
 	RestoreMobs(pos mcdb.ChunkPos) []GeneratedMob
 }
@@ -152,14 +153,6 @@ func (r *Region) GeneratedMobs(pos mcdb.ChunkPos) []GeneratedMob {
 	mobs := c.generated
 	c.generated = nil
 	return mobs
-}
-
-// dropMobs has the generator forget the mobs of a chunk that will not tick for now: its first
-// tick has them made again, so the generator keeps nothing meanwhile.
-func (d *Dimension) dropMobs(pos mcdb.ChunkPos) {
-	if g, ok := d.conf.Generator.(MobGenerator); ok {
-		g.TakeMobs(pos)
-	}
 }
 
 // PlayerCounter is a Generator that keeps what it worked out for the land around players, so that

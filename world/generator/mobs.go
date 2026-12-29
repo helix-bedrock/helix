@@ -8,24 +8,52 @@ import (
 	"github.com/helix-bedrock/worldgen/structure"
 )
 
+// mobsKept is how many chunks with mobs a mobStash knows the mobs of at most.
+const mobsKept = 1024
+
 // mobStash holds the mobs worldgen placed in generated chunks until the server
-// takes them on the chunk's first tick (world.MobGenerator). The world takes
-// and drops the entry of a chunk generated only to be shown, or unloaded before
-// its first tick; when that chunk had mobs, its first tick generates it again for them
-// (world.MobRestorer), as one saved before its first tick and loaded after a
-// restart is, or one a region and a view generated at once. It is safe for use by many goroutines at once.
+// takes them on the chunk's first tick (world.MobGenerator), which for a chunk generated only to be
+// shown comes when a player gets close to it, if ever: so it keeps those of the last mobsKept chunks
+// that had any. The first tick of an older one generates the chunk again for them
+// (world.MobRestorer), with all the terrain around it, as that of one saved before its first tick and
+// loaded after a restart does. It is safe for use by many goroutines at once.
 type mobStash struct {
-	m sync.Map
+	mu sync.Mutex
+	// kept are the mobs by chunk; nil until the first.
+	kept map[mcdb.ChunkPos]stashedMobs
+	// order are the chunks put last, put number n at n modulo mobsKept, and puts how many there were.
+	order [mobsKept]mcdb.ChunkPos
+	puts  int
 	// none are the chunks generated without a mob.
 	none chunkSet
+}
+
+// stashedMobs are the mobs of one chunk in a mobStash.
+type stashedMobs struct {
+	mobs []world.GeneratedMob
+	// put is the number of the put that brought them (mobStash.puts).
+	put int
 }
 
 // put keeps the mobs of the chunk at pos, replacing what it had: a chunk
 // generated again places the same mobs.
 func (s *mobStash) put(pos mcdb.ChunkPos, spawns []structure.EntitySpawn) {
-	if mobs := s.made(pos, spawns); mobs != nil {
-		s.m.Store(pos, mobs)
+	mobs := s.made(pos, spawns)
+	if mobs == nil {
+		return
 	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.kept == nil {
+		s.kept = map[mcdb.ChunkPos]stashedMobs{}
+	}
+	place := &s.order[s.puts%mobsKept]
+	if old, ok := s.kept[*place]; ok && old.put == s.puts-mobsKept {
+		delete(s.kept, *place)
+	}
+	*place = pos
+	s.kept[pos] = stashedMobs{mobs: mobs, put: s.puts}
+	s.puts++
 }
 
 // made returns the mobs worldgen placed in the chunk at pos, and remembers a chunk without any.
@@ -49,12 +77,14 @@ func (s *mobStash) made(pos mcdb.ChunkPos, spawns []structure.EntitySpawn) []wor
 // take returns and forgets the mobs of the chunk at pos. ok is false when they are not known: not
 // kept, and the chunk may have some.
 func (s *mobStash) take(pos mcdb.ChunkPos) (mobs []world.GeneratedMob, ok bool) {
-	v, ok := s.m.LoadAndDelete(pos)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	k, ok := s.kept[pos]
 	if !ok {
 		return nil, s.none.has(pos)
 	}
-	mobs, ok = v.([]world.GeneratedMob)
-	return mobs, ok
+	delete(s.kept, pos)
+	return k.mobs, true
 }
 
 const (

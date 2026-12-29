@@ -561,11 +561,6 @@ func (r *Region) release(pos mcdb.ChunkPos) {
 		c.ticks.release(reuse)
 		c.randomTicks.release(reuse)
 		r.chunkDrops++
-		if c.col.Finalisation == chunk.FinalisationNeedsPopulation {
-			// Never ticked: its first tick works its structure mobs out again, so the
-			// generator does not keep them meanwhile.
-			r.d.dropMobs(pos)
-		}
 	}
 	s := r.d.sectionOf(pos)
 	if r.sectionHolds[s] > 1 {

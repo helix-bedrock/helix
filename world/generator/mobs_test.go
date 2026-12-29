@@ -62,6 +62,26 @@ func TestMobStashKnown(t *testing.T) {
 	}
 }
 
+// TestMobStashKeepsLast checks that the mobs of mobsKept chunks are kept, and no more: the oldest go
+// first, and a chunk made again counts as new.
+func TestMobStashKeepsLast(t *testing.T) {
+	var s mobStash
+	at := func(i int) mcdb.ChunkPos { return mcdb.ChunkPos{int32(i), 0} } //nolint:gosec // few chunks
+	for i := range mobsKept {
+		s.put(at(i), make([]structure.EntitySpawn, 1))
+	}
+	s.put(at(0), make([]structure.EntitySpawn, 2)) // again: the place of its first put goes, not it
+	s.put(at(mobsKept), make([]structure.EntitySpawn, 1))
+	for _, w := range []struct{ chunk, mobs int }{{0, 2}, {1, 0}, {2, 1}, {mobsKept, 1}} {
+		if mobs, ok := s.take(at(w.chunk)); len(mobs) != w.mobs || ok != (w.mobs > 0) {
+			t.Errorf("chunk %d: %d mobs, known %v, want %d", w.chunk, len(mobs), ok, w.mobs)
+		}
+	}
+	if n := len(s.kept); n > mobsKept {
+		t.Errorf("%d chunks are kept, want at most %d", n, mobsKept)
+	}
+}
+
 // TestCacheExpectsPlayers checks that a cache makes room once for each player who comes, and again
 // after it was made anew, but not for one who leaves.
 func TestCacheExpectsPlayers(t *testing.T) {
