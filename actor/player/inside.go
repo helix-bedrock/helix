@@ -133,6 +133,7 @@ func InsidePlayer(k inside.Key, st Start) (*Player, error) {
 			return nil, err
 		}
 	}
+	s.structures = newStructureStore(nil)
 	if s.place, err = place.New(st.Registry.Blocks, s.attach); err != nil {
 		return nil, err
 	}

@@ -7,6 +7,7 @@ import (
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/helix-data/entityname"
 	"github.com/helix-bedrock/helix/actor/vehicle"
+	"github.com/helix-bedrock/helix/game/structure"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
 	"github.com/helix-bedrock/world/mcdb"
@@ -35,7 +36,7 @@ func TestStructureRiders(t *testing.T) {
 		if p.vehicle != seatOwner(b) {
 			t.Fatal("not in the boat")
 		}
-		p.s.captureStructure(r, cube.Pos{9, y - 2, 9}, [3]int32{4, 5, 6}, captureOptions{entities: true}, func(t *mcdb.StructureTemplate) { saved = t })
+		p.s.captureStructure(r, cube.Pos{9, y - 2, 9}, [3]int32{4, 5, 6}, structure.Save{Entities: true}, func(t *mcdb.StructureTemplate) { saved = t })
 		if saved == nil {
 			t.Fatal("capture did not finish at once")
 		}
@@ -92,7 +93,7 @@ func TestStructureTakesOverhangingEntities(t *testing.T) {
 	p.s.SpawnMinecart(d, entityname.Minecart, mgl32.Vec3{4.3, air, 10.5})
 	var saved *mcdb.StructureTemplate
 	runIn(t, d, func(r *world.Region) {
-		p.s.captureStructure(r, cube.Pos{0, y + 18, 8}, [3]int32{4, 5, 6}, captureOptions{entities: true}, func(t *mcdb.StructureTemplate) { saved = t })
+		p.s.captureStructure(r, cube.Pos{0, y + 18, 8}, [3]int32{4, 5, 6}, structure.Save{Entities: true}, func(t *mcdb.StructureTemplate) { saved = t })
 	})
 	if saved == nil {
 		t.Fatal("capture did not finish at once")

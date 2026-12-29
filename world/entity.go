@@ -752,3 +752,8 @@ func LookVector(yaw, pitch float32) mgl32.Vec3 {
 func BlockAt(v mgl32.Vec3) cube.Pos {
 	return cube.Pos{int(math.Floor(float64(v[0]))), int(math.Floor(float64(v[1]))), int(math.Floor(float64(v[2])))}
 }
+
+// BlockCorner is the lowest corner of a block, as a position.
+func BlockCorner(pos cube.Pos) mgl32.Vec3 {
+	return mgl32.Vec3{float32(pos[0]), float32(pos[1]), float32(pos[2])}
+}

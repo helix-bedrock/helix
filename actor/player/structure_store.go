@@ -7,6 +7,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/helix-bedrock/helix/game/structure"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/chunk"
 	"github.com/helix-bedrock/world/mcdb"
@@ -225,11 +226,11 @@ func handleStructureTemplateRequest(p *Player, pk *packet.StructureTemplateDataR
 		st := pk.Settings
 		at := toCube(pk.Position).Add(toCube(st.Offset))
 		size := [3]int32{st.Size[0], st.Size[1], st.Size[2]}
-		if !p.s.structureBoxValid(r, at, size) {
+		if p.s.checkStructureBox(r, at, size) != nil {
 			p.Send(resp)
 			return
 		}
-		p.s.captureStructure(r, at, size, captureOptions{entities: !st.IgnoreEntities, blocks: !st.IgnoreBlocks}, func(t *mcdb.StructureTemplate) {
+		p.s.captureStructure(r, at, size, structure.Save{Entities: !st.IgnoreEntities, Blocks: !st.IgnoreBlocks}, func(t *mcdb.StructureTemplate) {
 			if resp = templateResponse(resp, t); resp.Success {
 				resp.ResponseType = templateResponseExport
 			}

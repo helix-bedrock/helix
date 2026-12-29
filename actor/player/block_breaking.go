@@ -171,7 +171,7 @@ func levelEvent(r *world.Region, at cube.Pos, pos mgl32.Vec3, event, data int32)
 // blockVec is pos as a LevelEvent position: the block's lowest corner, as BDS
 // sends the crack events.
 func blockVec(pos cube.Pos) mgl32.Vec3 {
-	return mgl32.Vec3{float32(pos[0]), float32(pos[1]), float32(pos[2])}
+	return world.BlockCorner(pos)
 }
 
 // toCube is a packet's block position as a cube position.

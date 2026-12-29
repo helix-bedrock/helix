@@ -82,6 +82,25 @@ func Floats(v any) []float32 {
 	return nil
 }
 
+// OnlyFloats reads an NBT list of floats, false for anything else.
+func OnlyFloats(v any) ([]float32, bool) {
+	switch l := v.(type) {
+	case []float32:
+		return l, true
+	case []any:
+		out := make([]float32, 0, len(l))
+		for _, x := range l {
+			f, ok := x.(float32)
+			if !ok {
+				return nil, false
+			}
+			out = append(out, f)
+		}
+		return out, true
+	}
+	return nil, false
+}
+
 // Bytes is b as the array NBT writes as a byte array.
 func Bytes(b []byte) any {
 	a := reflect.New(reflect.ArrayOf(len(b), reflect.TypeFor[byte]())).Elem()

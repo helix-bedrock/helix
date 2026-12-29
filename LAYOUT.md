@@ -10,7 +10,7 @@ Folders:
   ghast), `fall`, `farm`, `fire`, `liquid` (frosted ice too), `place` (the state a block is placed in), `sculk`, `shape` (collision boxes, rays).
 - `game/`: game-wide systems: `crafting`, `daytime`, `direction`, `effect` (mob effects), `enchant` (enchanting rules), `endfight`
   (dragon fight), `function` (packs' functions, scheduled runs), `gamerule` (mob event rules too), `item` (item stacks), `loot`, `particle`, `poi` (points of interest), `portal`,
-  `ride` (seats and riders), `scoreboard`, `structure` (turning, waiting loads), `tickingarea`,
+  `ride` (seats and riders), `scoreboard`, `structure` (saving, turning and placing, waiting loads), `tickingarea`,
   `village`, `weather`.
 - `server/`: server plumbing: `chat`, `config` (server.properties), `form`, `network`, `ops`, `plugin`
   (`plugin/manager` runs them), `pack` (behaviour packs of a world), `registry`, `skin` (checks skins before other clients get them), `task`.
@@ -863,7 +863,7 @@ Folders:
   drops the door). A door's lower half needs BDS's full-face hold on top of the block under it
   (`attach.Table.HoldsDoor` through `SetDoorHold` and `DoorFits`) or a grass path: fences, walls,
   panes, chains and rods hold a torch but not a door.
-- `game/structure/turn.go`: how a structure turns as it is placed (`Turn`: mirror, then rotation, then the corner), cells, entities and block states; a state turns by the direction `game/direction` reads from it.
+- `game/structure/`: `capture.go` (what a save takes, `EachChunk` runs a part per chunk on its owner), `place.go` (`Placement` sets the cells through a `Site`, which `actor/player/structure.go` is), `animation.go` (loads placed over time), `request.go` (loads that wait). `game/structure/turn.go`: how a structure turns as it is placed (`Turn`: mirror, then rotation, then the corner), cells, entities and block states; a state turns by the direction `game/direction` reads from it.
 - `game/loot/tablewords.go`, `command/vanilla/words.go`, `cmd/helix/words.go`: the words of loot tables, of the commands' answers and of the test commands, each named once; the first also makes a loot table's path (`TablePath` from its short name, `Path` from any name data gives it) and names the folders of the tables and the ones the engine asks for itself.
 - `test/block/attach/holds_test.go`: which tops hold a torch, a door, wire or snow. `block/attach/holds.go`: which faces of a block hold what (`Kind`, `Table.Supports`), the narrow undersides that hold no lever, and what blocks that hang or lean need (`leans`; `test/block/attach/leans_test.go`). `test/block/attach/floating_test.go`: blocks that float go at any change beside them. `test/block/attach/torchface_test.go`: which side a torch turns to when the block clicked holds none. `test/block/attach/settle_test.go`: blocks set in the air by a command and by a structure, which go and which stay. `actor/player/item_adventure_test.go`: items with can_place_on or can_destroy keep to stacks of their own.
 - `game/direction`: every direction beyond `cube`'s faces and positions: `Cardinal` and the numberings block states use for it, the orders BDS walks a block's sides in (`Updates`, `Spread`, `Clockwise`, `Sides`), yaw to direction, axes, how a rail lies (`Rail`: `Ends`, `Ascends`, `RailBetween`), the bits of vines and of blocks that cling to faces (`Cardinal.VineBit`, `MultiFaceBit`), the face a state value names (`ParseFace`) and BDS's table sine. Systems name what they mean here instead of keeping tables of numbers; a test pins each numbering and order to BDS's.

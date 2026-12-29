@@ -4,6 +4,7 @@ import (
 	"maps"
 
 	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/helix/internal/nbtnum"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/mcdb"
 	"github.com/helix-bedrock/world/nbtkey"
@@ -71,24 +72,8 @@ func (p *Player) load() (pos mgl32.Vec3, rot world.Rotation, ok bool, err error)
 	return pos, rot, false, nil
 }
 
-// floats reads an NBT list of floats.
-func floats(v any) ([]float32, bool) {
-	switch l := v.(type) {
-	case []float32:
-		return l, true
-	case []any:
-		out := make([]float32, 0, len(l))
-		for _, x := range l {
-			f, ok := x.(float32)
-			if !ok {
-				return nil, false
-			}
-			out = append(out, f)
-		}
-		return out, true
-	}
-	return nil, false
-}
+// floats reads an NBT list of floats; see nbtnum.OnlyFloats.
+func floats(v any) ([]float32, bool) { return nbtnum.OnlyFloats(v) }
 
 // autoSave saves an online player every world.DefaultAutoSaveTicks, at its own point in
 // the interval, so a crash or a kill loses at most that much of it. Helix's own: BDS saves

@@ -10,7 +10,6 @@ import (
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/world/cube"
 	"github.com/helix-bedrock/world/mcdb"
-	"github.com/helix-bedrock/world/nbtkey"
 )
 
 // TestStructureSaveLoad saves a box from a real region (a void cell, a chest with an item
@@ -62,7 +61,7 @@ func TestStructureSaveLoad(t *testing.T) {
 		r.SetBlock(at.Add(cube.Pos{0, 0, 1}), 0, chest)
 		var saved *mcdb.StructureTemplate
 		s := p.s
-		s.captureStructure(r, at, [3]int32{2, 1, 2}, captureOptions{blocks: true, entities: true}, func(t *mcdb.StructureTemplate) { saved = t })
+		s.captureStructure(r, at, [3]int32{2, 1, 2}, structure.Save{Blocks: true, Entities: true}, func(t *mcdb.StructureTemplate) { saved = t })
 		if saved == nil {
 			t.Fatal("capture did not finish at once")
 		}
@@ -101,21 +100,6 @@ func TestStructureSaveLoad(t *testing.T) {
 			t.Error("chest block entity not placed")
 		}
 	})
-}
-
-// TestStructureTurnPair checks that a double chest's halves still point at each other when
-// it is placed elsewhere and turned.
-func TestStructureTurnPair(t *testing.T) {
-	pl := &structurePlacement{
-		t:    &mcdb.StructureTemplate{Size: [3]int32{2, 1, 3}, Origin: [3]int32{100, 60, -20}},
-		at:   cube.Pos{8, 12, 8},
-		turn: structure.Turn{Rotation: 1},
-	}
-	saved := map[string]any{nbtkey.PairX: int32(101), nbtkey.PairZ: int32(-20)}
-	pl.turnPair(saved)
-	if x, z := saved[nbtkey.PairX], saved[nbtkey.PairZ]; x != int32(10) || z != int32(9) {
-		t.Errorf("partner at %v, %v, want 10, 9", x, z)
-	}
 }
 
 // TestStructureTurnStructureBlock checks a structure block placed by another structure: its

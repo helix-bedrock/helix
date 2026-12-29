@@ -38,12 +38,9 @@ type queuedStructure struct {
 	claimed bool
 	// owner is StructureLoad.Owner. BDS does not save it: after a restart it is nobody.
 	owner int64
-	// pl is the running placement, made on its first tick, with its steps; next is the first
-	// step not placed and tick how many ticks it has run.
-	pl    *structurePlacement
-	steps []animationStep
-	next  int
-	tick  int64
+	// pl is the running placement, made on its first tick, and run how far it is.
+	pl  *structurePlacement
+	run *structure.Animation
 }
 
 // AreaTicking reports whether r holds every chunk of the box lo..hi and each ticked in this
@@ -229,7 +226,7 @@ func (s *Host) tickQueued(r *world.Region, l *queuedStructure) {
 			return
 		}
 	}
-	if l.pl != nil && l.pl.t != t {
+	if l.pl != nil && l.pl.Template() != t {
 		s.log.Warn("structure load given up: the structure was saved again", "name", l.req.Name)
 		s.dropQueued(l)
 		return
@@ -250,17 +247,13 @@ func (s *Host) tickQueued(r *world.Region, l *queuedStructure) {
 	if l.pl == nil {
 		l.start(s.newPlacement(t, l.at(), l.load()))
 	}
-	l.tick++
-	for l.next < len(l.steps) && l.steps[l.next].tick <= l.tick {
-		l.pl.placeStep(r, l.steps[l.next])
-		l.next++
-	}
-	if l.next >= len(l.steps) {
+	l.run.Tick(r, l.pl, func(placed []cube.Pos) { l.pl.settleAll(r, placed) })
+	if l.run.Done() {
 		l.pl.placeEntities(r)
 		s.dropQueued(l)
 		return
 	}
-	if placed := l.pl.cellsAt(l.tick); placed != l.req.Placed {
+	if placed := l.run.Placed(); placed != l.req.Placed {
 		l.req.Placed = placed
 		s.saveQueued(l)
 	}
@@ -268,13 +261,7 @@ func (s *Host) tickQueued(r *world.Region, l *queuedStructure) {
 
 // start readies a running load, after the cells it already placed before a restart.
 func (l *queuedStructure) start(pl *structurePlacement) {
-	l.pl, l.steps = pl, pl.animationSteps()
-	if l.req.Placed > 0 && len(pl.cells) > 0 {
-		l.tick = ceilDiv(int64(l.req.Placed)*int64(pl.o.AnimationTicks), int64(len(pl.cells)))
-	}
-	for l.next < len(l.steps) && l.steps[l.next].tick <= l.tick {
-		l.next++
-	}
+	l.pl, l.run = pl, pl.Animate(l.req.Placed)
 }
 
 // at is the placed box's lowest corner.
@@ -297,7 +284,7 @@ func (o *StructureLoad) request(dim mcdb.Dimension, t *mcdb.StructureTemplate, a
 	q := structure.Request{
 		Dimension: dim, Size: t.Size,
 		At:              [3]int32{int32(at[0]), int32(at[1]), int32(at[2])}, //nolint:gosec // block coordinates fit int32
-		Turn:            structure.Turn{Rotation: o.Rotation % 4, Mirror: o.Mirror % 4},
+		Turn:            o.turn(),
 		IncludeEntities: o.IncludeEntities, IncludeBlocks: o.IncludeBlocks, Waterlogged: o.Waterlogged,
 		Integrity: o.Integrity, Seed: o.Seed,
 	}

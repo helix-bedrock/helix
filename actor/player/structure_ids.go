@@ -5,7 +5,6 @@ import (
 
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/helix/game/item"
-	"github.com/helix-bedrock/world/chunk"
 	"github.com/helix-bedrock/world/nbtkey"
 )
 
@@ -86,15 +85,4 @@ func (m *structureIDs) entity(saved map[string]any) (data map[string]any, id int
 		delete(data, linksTag)
 	}
 	return data, id
-}
-
-// withUniqueID is a saved entity's data with its unique ID in it, which a chunk keeps beside the
-// data for some types.
-func withUniqueID(saved chunk.Entity) map[string]any {
-	if _, ok := saved.Data[nbtkey.UniqueID].(int64); ok {
-		return saved.Data
-	}
-	data := maps.Clone(saved.Data)
-	data[nbtkey.UniqueID] = saved.ID
-	return data
 }
