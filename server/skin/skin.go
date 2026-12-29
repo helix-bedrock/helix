@@ -48,6 +48,9 @@ type Policy struct {
 	Pace Pace
 	// BuiltIn are the models every client has, which a skin may name without sending them.
 	BuiltIn []string
+	// TrustedOnly refuses every skin that is not the game's own (ErrCustom), also with Allow. Off by
+	// default.
+	TrustedOnly bool
 	// RejectInvisible refuses skins other players cannot see. Off by default: it is a server's
 	// choice, not a danger.
 	RejectInvisible bool
@@ -202,15 +205,20 @@ func trusted(s *protocol.Skin) bool {
 	return s.PersonaSkin || s.PremiumSkin && bedrockskin.IsEmpty(s.SkinGeometry)
 }
 
+// ErrCustom is why a skin that is not the game's own is refused with Policy.TrustedOnly.
+var ErrCustom = errors.New("skin: custom skins are off")
+
 // Apply checks s. It returns the skin to show and why s was not used as it is, if it was not.
 // With Kick, refuse is set. Whether the skin is trusted is decided here.
 func (p *Policy) Apply(s protocol.Skin) (out protocol.Skin, refuse bool, err error) {
 	s.Trusted = trusted(&s)
 	fillModel(&s)
-	if p.Action == Allow {
-		return s, false, nil
+	if p.TrustedOnly && !s.Trusted {
+		err = ErrCustom
+	} else if p.Action != Allow {
+		err = p.check(&s)
 	}
-	if err = p.check(&s); err == nil {
+	if err == nil {
 		return s, false, nil
 	}
 	if p.Action == Kick {

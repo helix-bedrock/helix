@@ -49,6 +49,8 @@ type Properties struct {
 	ConnectTimeout, SignInTimeout *time.Duration
 	// SubChunkRate is sub-chunk-requests-per-second.
 	SubChunkRate *int
+	// DisableCustomSkins is disable-custom-skins.
+	DisableCustomSkins *bool
 	// SkinKilobytes is skin-max-kilobytes, SkinRate skin-change-kilobytes-per-second and
 	// SkinInterval skin-change-interval.
 	SkinKilobytes, SkinRate *int

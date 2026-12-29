@@ -400,6 +400,9 @@ date. Where they and the lists above disagree, the lists are right.
   `skin-change-kilobytes-per-second` in server.properties set the limits. Stricter than BDS: the size
   of capes, personas and animations, and models a skin names. A skin sold with its own model is not
   marked trusted (`test/debug/sim/skinchange_test.go`, `test/server/skin/skin_test.go`).
+- **`disable-custom-skins` (compared with BDS 1.26.70, not in game):** only skins of the character creator
+  and sold ones on the game's own model are shown; any other is swapped for the plain skin, at joining
+  and when changed (`test/server/skin/skin_test.go`).
 - **Joining a server full of large skins (tested with bots, not in game):** the player list is sent in
   several packets, each with no more bytes of skins than one player may have, and before any player is
   shown. The largest skin is 2 MiB unless `skin-max-kilobytes` says otherwise, so 100 players with the

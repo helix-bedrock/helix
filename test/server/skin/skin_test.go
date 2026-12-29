@@ -2,6 +2,7 @@ package skin_test
 
 import (
 	"encoding/base64"
+	"errors"
 	"fmt"
 	"math"
 	"os"
@@ -190,6 +191,35 @@ func TestTrusted(t *testing.T) {
 }
 
 // TestFromLogin checks that a login's skin is refused for its size before it is decoded.
+// With custom skins off only the game's own are shown, whatever the client says and also when nothing
+// else is checked.
+func TestTrustedOnly(t *testing.T) {
+	model := bones(`{"name":"x"}`)
+	claims := skin.Plain()
+	claims.Trusted = true
+	sold := skin.Plain()
+	sold.PremiumSkin = true
+	soldOwn := with("geometry.a", model)
+	soldOwn.PremiumSkin = true
+	for name, c := range map[string]struct {
+		s   protocol.Skin
+		let bool
+	}{
+		"persona": {persona(64, 64, face(32, 32, 1)), true}, "sold": {sold, true},
+		"classic": {skin.Plain(), false}, "says trusted": {claims, false}, "own model": {with("geometry.a", model), false}, "sold with an unknown model": {soldOwn, false},
+	} {
+		c.s.SkinID = name
+		for _, action := range []skin.Action{skin.Replace, skin.Allow} {
+			p := skin.DefaultPolicy()
+			p.Action, p.TrustedOnly = action, true
+			out, refuse, err := p.Apply(c.s)
+			if refuse || errors.Is(err, skin.ErrCustom) == c.let || (out.SkinID == name) != c.let {
+				t.Errorf("%s, action %d: shown %q, refuse %v, %v", name, action, out.SkinID, refuse, err)
+			}
+		}
+	}
+}
+
 func TestFromLogin(t *testing.T) {
 	p := skin.DefaultPolicy()
 	// Not base64 at all, so decoding it would give another error.

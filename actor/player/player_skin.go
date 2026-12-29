@@ -1,6 +1,7 @@
 package player
 
 import (
+	"errors"
 	"sync"
 	"time"
 
@@ -125,7 +126,8 @@ func (p *Player) applySkin(next *protocol.Skin) {
 	}
 	e := SkinChangeEvent{Player: p, Skin: out, Refused: err != nil}
 	switch {
-	case e.Refused:
+	// BDS tells the others of a custom skin that is not let as of any change.
+	case e.Refused && !errors.Is(err, skin.ErrCustom):
 	case out.PersonaSkin:
 		e.Message = PersonaMessage
 	default:
@@ -212,7 +214,8 @@ type SkinChangeEvent struct {
 	// the one it gets instead.
 	Refused bool
 	// Message is the translation key shown to every other player, SkinMessage or PersonaMessage
-	// unless changed. Empty, as for a refused skin, shows nothing.
+	// unless changed. Empty, as for a refused skin (but not for one refused with
+	// skin.ErrCustom), shows nothing.
 	Message string
 	// Params are the message's parameters: the player's name unless changed.
 	Params []string

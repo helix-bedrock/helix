@@ -61,6 +61,8 @@ const (
 	KeySignInTimeout Key = "sign-in-timeout"
 	// KeySubChunkRate is how many sub chunks a second a client may ask for.
 	KeySubChunkRate Key = "sub-chunk-requests-per-second"
+	// KeyDisableCustomSkins is a setting of BDS: only the game's own skins are let (skin.Policy.TrustedOnly).
+	KeyDisableCustomSkins Key = "disable-custom-skins"
 	// KeySkinKilobytes, KeySkinInterval and KeySkinRate limit players' skins (skin.Limits, skin.Pace).
 	KeySkinKilobytes Key = "skin-max-kilobytes"
 	KeySkinInterval  Key = "skin-change-interval"
@@ -159,6 +161,8 @@ that does.`,
 answered. A whole view of 32 chunks is about 100000. Lower protects against floods, higher fills
 large views faster.`,
 		1<<10, 1<<20, func(p Properties) *int { return p.SubChunkRate }),
+	toggle(KeyDisableCustomSkins, `Only skins made in the game's character creator or sold in its store are shown. A player with any
+other gets a plain skin.`, func(p Properties) *bool { return p.DisableCustomSkins }),
 	between(KeySkinKilobytes, `The largest skin in KiB a player may have, with its cape, model and animations. Everyone is sent
 the skin of everyone, so large ones slow down joining. A player with a larger one gets a plain skin. One of more than
 about 2300 may not reach players who connect over RakNet.`,
