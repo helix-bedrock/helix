@@ -238,6 +238,25 @@ func Contains(p, lo, hi mgl32.Vec3) bool {
 	return true
 }
 
+// NearestSide is the outward direction of the face of the box lo to hi that is nearest to pos inside
+// it. On a tie, up to rounding, the higher axis of z, y and x wins, as in NextAxis.
+func NearestSide(pos, lo, hi mgl32.Vec3) mgl32.Vec3 {
+	const tie = 1e-4
+	var n mgl32.Vec3
+	best := float32(math.Inf(1))
+	for a := 2; a >= 0; a-- {
+		if d := pos[a] - lo[a]; d < best-tie {
+			best, n = d, mgl32.Vec3{}
+			n[a] = -1
+		}
+		if d := hi[a] - pos[a]; d < best-tie {
+			best, n = d, mgl32.Vec3{}
+			n[a] = 1
+		}
+	}
+	return n
+}
+
 // Side is the outward direction of the face of the box lo to hi that a flight along vel hit
 // at pos: the face it entered by, or for one that started inside (see RayHits) the face it
 // left by.

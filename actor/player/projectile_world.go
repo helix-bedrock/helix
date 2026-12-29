@@ -110,7 +110,7 @@ func (t *Projectile) hitFire(r *world.Region, hit projectileHit, kind projectile
 	if !t.spec.CatchFire || (t.shooter != nil && t.spec.FireGriefing && !t.s.rules().MobGriefing) {
 		return
 	}
-	n := hit.normal
+	n := hit.fireSide
 	pos := hit.block.Add(cube.Pos{int(n[0]), int(n[1]), int(n[2])})
 	blocks := t.s.reg.Blocks
 	if b, ok := r.Block(pos, 0); !ok || b != blocks.Air() || pos == hit.block {

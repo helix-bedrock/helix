@@ -66,6 +66,9 @@ type projectileHit struct {
 	entity *world.Entity
 	// normal is the hit block face's outward direction, zero if not worked out.
 	normal mgl32.Vec3
+	// fireSide is the side of the hit block a fireball lights: normal, but for one that started
+	// inside the block the side nearest to where it started.
+	fireSide mgl32.Vec3
 }
 
 // planFlight finds the block nearest along from to to, and in found the entities by its
@@ -80,6 +83,10 @@ func (t *Projectile) planFlight(r *world.Region, from, to mgl32.Vec3) {
 	if at, block, lo, hi, ok := shape.Ray(r, from, to, projectileClipLimit, shapes, t.s.shapes()); ok {
 		pos := shape.Clamp(from.Add(to.Sub(from).Mul(float32(at))), lo, hi)
 		t.plan.hit = projectileHit{pos: pos, block: block, normal: shape.Side(pos, lo, hi, to.Sub(from))}
+		t.plan.hit.fireSide = t.plan.hit.normal
+		if shape.Contains(from, lo, hi) {
+			t.plan.hit.fireSide = shape.NearestSide(from, lo, hi)
+		}
 		t.plan.kind, t.plan.at = projectileHitBlock, at
 	}
 	lo, hi := minVec(from, to), maxVec(from, to)
