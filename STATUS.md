@@ -242,6 +242,10 @@ Every mob in the game is coded. They are being tested one by one now, so none is
 - 🧪 The warden, shriekers and sculk sensors calling it (compared with BDS)
 - 🧪 Wandering traders and their llamas (compared with BDS)
 - 🧪 NPCs with their dialogue and editor
+- 🧪 Zoglins, parched, mooshrooms, glow squids, zombie nautiluses, bats and llama spit (compared with BDS)
+- 🧪 Polar bears and breezes (compared with BDS; a scared cub calms down for too short a time, the breeze lands without its sound)
+- 🟡 Camel husks: the riders stop charging and shooting after the first hit
+- 🧪 Water bottles thrown at mobs and players (compared with BDS)
 
 ## Plugin API
 
