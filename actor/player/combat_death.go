@@ -263,29 +263,36 @@ func (m *Mob) displayName() string {
 	return actorLocName(m.m.Type())
 }
 
+// noSlot is no slot of a container.
+const noSlot = -1
+
 // dropAllOnDeath empties the player's containers in BDS's order and sends
-// the client the result.
+// the client the result. The held item falls from the hand, the rest is thrown any way.
 func (p *Player) dropAllOnDeath() {
 	inv := &p.inventory
-	p.dropSlots(inv.armor[:])
-	p.dropSlots(inv.offhand[:])
-	p.dropSlots(inv.ui[cursorSlot : cursorSlot+1])
-	p.dropSlots(inv.main[:])
+	p.dropSlots(inv.armor[:], noSlot)
+	p.dropSlots(inv.offhand[:], noSlot)
+	p.dropSlots(inv.ui[cursorSlot:cursorSlot+1], noSlot)
+	p.dropSlots(inv.main[:], p.HeldSlot())
 	p.sendOwnItems()
 	p.sendEquipment()
 }
 
-// dropSlots throws out the stacks in slots. Those kept on death stay, whatever else they are, and
-// those with the curse of vanishing are gone, worn or held in the off hand too: measured on
-// BDS 1.26.70.
-func (p *Player) dropSlots(slots []ItemStack) {
+// dropSlots throws out the stacks in slots, the one at held from the hand. Those kept on death
+// stay, whatever else they are, and those with the curse of vanishing are gone, worn or held in
+// the off hand too: measured on BDS 1.26.70.
+func (p *Player) dropSlots(slots []ItemStack, held int) {
 	for i := range slots {
 		s := slots[i]
 		if s.Empty() || s.KeptOnDeath() {
 			continue
 		}
+		way := DropAnyWay
+		if i == held {
+			way = DropFromHand
+		}
 		// A drop that was refused stays in its slot, so no item is lost.
-		if p.s.game.itemHas(s, func(e *Enchantment) bool { return e.VanishesOnDeath }) || p.s.game.sys.DropItem(p, s, true) {
+		if p.s.game.itemHas(s, func(e *Enchantment) bool { return e.VanishesOnDeath }) || p.s.game.sys.DropItem(p, s, way) {
 			slots[i] = ItemStack{}
 		}
 	}

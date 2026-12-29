@@ -134,7 +134,7 @@ func TestBlockUsesConserve(t *testing.T) {
 	for seed := range conserveSeeds {
 		runIn(t, d, func(r *world.Region) {
 			s = &usesScene{players: []*Player{p, q}, rng: rand.New(rand.NewPCG(uint64(seed), 17)), dropped: map[string]int{}, bees: map[int64]bool{}} //nolint:gosec // a test's dice
-			p.s.game.sys.DropItem = func(_ *Player, it ItemStack, _ bool) bool {
+			p.s.game.sys.DropItem = func(_ *Player, it ItemStack, _ DropWay) bool {
 				if k := s.kindOf(it); k != "" {
 					s.dropped[k] += int(it.Count)
 				}

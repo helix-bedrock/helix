@@ -247,7 +247,7 @@ func TestStationsConserve(t *testing.T) {
 			two:      &conserveScene{p: q, rng: dice, at: at, dropped: dropped, conts: conts, slots: slots},
 			stations: conserveStations, villager: o,
 		}
-		p.s.game.sys.DropItem = func(_ *Player, it ItemStack, _ bool) bool {
+		p.s.game.sys.DropItem = func(_ *Player, it ItemStack, _ DropWay) bool {
 			if dice.IntN(4) == 0 {
 				return false
 			}

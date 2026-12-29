@@ -13,16 +13,16 @@ import (
 )
 
 // TestDeathDrops checks what a death takes from every place a player keeps items, as on BDS 1.26.70:
-// vanishing items go without a drop, items kept on death stay, vanishing or not, the rest is thrown.
+// vanishing items go without a drop, items kept on death stay, vanishing or not, the held item
+// falls from the hand and the rest is thrown any way.
 func TestDeathDrops(t *testing.T) {
 	t.Parallel()
 	var thrown []string
+	ways := map[string]player.DropWay{}
 	w := playertest.Open(t, player.Start{Register: func(s *player.Setup) {
-		s.Systems().DropItem = func(_ *player.Player, s player.ItemStack, randomly bool) bool {
-			if !randomly {
-				t.Error("a death throws at random")
-			}
+		s.Systems().DropItem = func(_ *player.Player, s player.ItemStack, way player.DropWay) bool {
 			thrown = append(thrown, s.Name)
+			ways[s.Name] = way
 			return true
 		}
 	}})
@@ -40,13 +40,26 @@ func TestDeathDrops(t *testing.T) {
 		}
 		offhand.SetItem(0, gone(itemname.Shield))
 		cursor.SetItem(0, gone(itemname.Bow))
-		main.SetItem(0, gone(itemname.IronSword))
+		main.SetItem(0, item(itemname.Apple))
 		main.SetItem(1, item(itemname.Diamond))
+		main.SetItem(2, gone(itemname.IronSword))
 		main.SetItem(20, gone(itemname.IronHoe).WithKeepOnDeath(true))
 		w.In.DropAll()
 	})
-	if want := []string{itemname.IronChestplate, itemname.Diamond}; !slices.Equal(thrown, want) {
+	if want := []string{itemname.IronChestplate, itemname.Apple, itemname.Diamond}; !slices.Equal(thrown, want) {
 		t.Errorf("thrown %v, want %v", thrown, want)
+	}
+	if p.HeldSlot() != 0 {
+		t.Fatalf("held slot %d, want 0", p.HeldSlot())
+	}
+	for name, way := range ways {
+		want := player.DropAnyWay
+		if name == itemname.Apple {
+			want = player.DropFromHand
+		}
+		if way != want {
+			t.Errorf("%s dropped the way %d, want %d", name, way, want)
+		}
 	}
 	var left []string
 	w.Run(func(*world.Region) {

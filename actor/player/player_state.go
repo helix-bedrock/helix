@@ -309,7 +309,7 @@ func (s *Host) MaxStack(name string) int { return int(ItemStack{Name: name}.MaxS
 
 // Drop throws a stack out of the player as dropping it would, or gives it back if it
 // cannot be dropped, so nothing is lost. Runs: the player's region.
-func (p *Player) Drop(s ItemStack) { p.dropOrGiveBack(s, false) }
+func (p *Player) Drop(s ItemStack) { p.dropOrGiveBack(s, DropLooking) }
 
 // Message shows the player a line of chat text. Runs: the player's region.
 func (p *Player) Message(text string) {

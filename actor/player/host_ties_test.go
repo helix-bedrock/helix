@@ -41,7 +41,7 @@ func TestMovedItemsAreSavedTogether(t *testing.T) {
 			be, _ := r.BlockEntity(at)
 			be.(*jukeboxEntity).insert(r, at, disc)
 		}, true},
-		{"throw", func(r *world.Region) { p.throw(r, p.thrownItem(disc, false)) }, true},
+		{"throw", func(r *world.Region) { p.throw(r, p.thrownItem(disc, DropLooking), DropLooking) }, true},
 		{"pick up", func(*world.Region) { vanillaPickUp(p, dropped) }, true},
 		{"chest cart", func(r *world.Region) { cart.chest.Inventory(r).SetItem(0, disc) }, true},
 		{"nothing again", func(*world.Region) {}, false},

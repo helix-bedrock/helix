@@ -131,7 +131,7 @@ func TestViewersSeeTheSame(t *testing.T) {
 		for i, v := range players {
 			scenes[i] = &conserveScene{p: v, rng: rng, at: at, dropped: dropped}
 		}
-		p.s.game.sys.DropItem = func(_ *Player, s ItemStack, _ bool) bool {
+		p.s.game.sys.DropItem = func(_ *Player, s ItemStack, _ DropWay) bool {
 			scenes[0].count(dropped, s, 1)
 			return true
 		}

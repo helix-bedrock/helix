@@ -193,7 +193,7 @@ func TestCraftsConserve(t *testing.T) {
 			n[s.Name] += int(s.Count)
 		}
 	}
-	p.s.game.sys.DropItem = func(_ *Player, it ItemStack, _ bool) bool { count(dropped, it); return true }
+	p.s.game.sys.DropItem = func(_ *Player, it ItemStack, _ DropWay) bool { count(dropped, it); return true }
 	total := func() map[string]int {
 		n := maps.Clone(dropped)
 		for _, l := range [][]ItemStack{p.inventory.main[:], p.inventory.ui[:], p.inventory.offhand[:], p.inventory.armor[:]} {

@@ -120,7 +120,7 @@ func (p *Player) tickUILeftovers() {
 	p.uiLeftovers = false
 	for i := range p.inventory.ui {
 		s := p.inventory.ui[i]
-		if !s.Empty() && p.s.game.sys.DropItem(p, s, true) {
+		if !s.Empty() && p.s.game.sys.DropItem(p, s, DropAnyWay) {
 			p.inventory.ui[i] = ItemStack{}
 		}
 	}

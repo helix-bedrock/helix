@@ -826,8 +826,20 @@ type DimensionChangeEvent = moved.DimensionChangeEvent
 // DismountEvent is player.DismountEvent.
 type DismountEvent = moved.DismountEvent
 
+// DropAnyWay is player.DropAnyWay.
+const DropAnyWay = moved.DropAnyWay
+
+// DropFromHand is player.DropFromHand.
+const DropFromHand = moved.DropFromHand
+
 // DropItemFunc is player.DropItemFunc.
 type DropItemFunc = moved.DropItemFunc
+
+// DropLooking is player.DropLooking.
+const DropLooking = moved.DropLooking
+
+// DropWay is player.DropWay.
+type DropWay = moved.DropWay
 
 // DropsFunc is player.DropsFunc.
 type DropsFunc = moved.DropsFunc

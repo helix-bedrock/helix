@@ -149,7 +149,7 @@ func TestDropRequest(t *testing.T) {
 	p.abilities = DefaultAbilities()
 	var dropped []ItemStack
 	p.s.game = &gameplay{gameTables: &gameTables{}}
-	p.s.game.sys.DropItem = func(_ *Player, s ItemStack, _ bool) bool {
+	p.s.game.sys.DropItem = func(_ *Player, s ItemStack, _ DropWay) bool {
 		dropped = append(dropped, s)
 		return true
 	}

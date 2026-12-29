@@ -321,7 +321,7 @@ func TestHoldersConserve(t *testing.T) {
 	took := map[string]int{}
 	for seed := range conserveSeeds {
 		s := &holdersScene{players: players, rng: rand.New(rand.NewPCG(uint64(seed), 13)), dropped: map[string]int{}, took: took} //nolint:gosec // a test's dice
-		p.s.game.sys.DropItem = func(_ *Player, it ItemStack, _ bool) bool { s.add(s.dropped, it); return true }
+		p.s.game.sys.DropItem = func(_ *Player, it ItemStack, _ DropWay) bool { s.add(s.dropped, it); return true }
 		runIn(t, d, func(r *world.Region) {
 			scene = nil
 			for _, b := range holderBlocks {

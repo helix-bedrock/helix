@@ -7,6 +7,7 @@ import (
 
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix/game/direction"
+	"github.com/helix-bedrock/helix/game/item"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
@@ -26,17 +27,39 @@ const (
 // worldSlotDrop is the slot of a world action that throws an item out.
 const worldSlotDrop = 0
 
+// DropWay is how a player's item goes into the world.
+type DropWay uint8
+
+// The ways a player's item goes into the world, as BDS.
+const (
+	// DropLooking throws it where the player looks, as a drop from the hand or a screen.
+	DropLooking DropWay = iota
+	// DropAnyWay throws it in any direction, as a player's death does with the inventory.
+	DropAnyWay
+	// DropFromHand lets it fall from the eyes with a mob's small push, as a player's death
+	// does with the held item.
+	DropFromHand
+)
+
 // DropItemFunc puts a stack the player gave up in the world; false if it
 // could not, and the stack goes back to the player. The stack is the
-// server's. randomly throws it in any direction, as a player's death does.
-type DropItemFunc func(p *Player, s ItemStack, randomly bool) bool
+// server's. way is how it goes.
+type DropItemFunc func(p *Player, s ItemStack, way DropWay) bool
+
+// dropWay is DropAnyWay when randomly is set, else DropLooking.
+func dropWay(randomly bool) DropWay {
+	if randomly {
+		return DropAnyWay
+	}
+	return DropLooking
+}
 
 // PickUpFunc gives the player an item it touches, once its delays ended.
 type PickUpFunc func(p *Player, i *ItemActor)
 
 // vanillaDropItem is BDS's player drop: the swing, then the item from below
-// the eyes, thrown where the player looks or at random.
-func vanillaDropItem(p *Player, s ItemStack, randomly bool) bool {
+// the eyes, thrown as way says.
+func vanillaDropItem(p *Player, s ItemStack, way DropWay) bool {
 	if s.Empty() || p.entity == nil {
 		return false
 	}
@@ -44,7 +67,7 @@ func vanillaDropItem(p *Player, s ItemStack, randomly bool) bool {
 	if r == nil {
 		return false
 	}
-	i := p.thrownItem(s, randomly)
+	i := p.thrownItem(s, way)
 	if g := p.s.game; g.itemDropEv.Has() {
 		e := ItemDropEvent{Player: p, Item: i}
 		g.itemDropEv.fire(&e)
@@ -58,29 +81,36 @@ func vanillaDropItem(p *Player, s ItemStack, randomly bool) bool {
 	r.Broadcast(p.eyeBlock(), &packet.Animate{
 		ActionType: packet.AnimateActionSwingArm, EntityRuntimeID: p.runtimeID, SwingSource: packet.AnimateSwingSourceDropItem,
 	}, p.viewer)
-	p.throw(r, i)
+	p.throw(r, i, way)
 	return true
 }
 
 // thrownItem is s as an item the player throws, not in the world yet.
-func (p *Player) thrownItem(s ItemStack, randomly bool) *ItemActor {
-	i := p.s.newItem(s, p.dropVelocity(p.entity.Rotation(), randomly), dropPickupDelay, dropThrowTime)
+func (p *Player) thrownItem(s ItemStack, way DropWay) *ItemActor {
+	i := p.s.newItem(s, p.dropVelocity(p.entity.Rotation(), way), dropPickupDelay, dropThrowTime)
 	i.thrower = behavior.ID(p.uniqueID)
 	return i
 }
 
 // throw puts a thrown item in the world where the player drops items: BDS starts its bottom
-// dropHeightBelowEyes below the eyes, and an item's position is ItemHalfSize above its bottom.
-func (p *Player) throw(r *world.Region, i *ItemActor) {
+// dropHeightBelowEyes below the eyes, at the eyes when it falls from the hand, and an item's
+// position is ItemHalfSize above its bottom.
+func (p *Player) throw(r *world.Region, i *ItemActor, way DropWay) {
 	pos, rot := p.entity.Position(), p.entity.Rotation()
-	pos[1] += ItemHalfSize - dropHeightBelowEyes
+	pos[1] += ItemHalfSize
+	if way != DropFromHand {
+		pos[1] -= dropHeightBelowEyes
+	}
 	r.Add(i.enter(r, pos, rot))
 	p.entity.ItemsMoved()
 }
 
 // dropVelocity is the velocity BDS gives a dropped item.
-func (p *Player) dropVelocity(rot world.Rotation, randomly bool) mgl32.Vec3 {
-	if randomly {
+func (p *Player) dropVelocity(rot world.Rotation, way DropWay) mgl32.Vec3 {
+	switch way {
+	case DropFromHand:
+		return item.ScatterSpeed(p.rng)
+	case DropAnyWay:
 		speed := p.rng.Float32() * dropRandomSpeed
 		angle := p.rng.Float32() * 2 * math.Pi * direction.UnitsPerRadian
 		return mgl32.Vec3{-direction.Sin(angle) * speed, dropRandomUp, direction.Cos(angle) * speed}
@@ -134,7 +164,7 @@ func (p *Player) spawnDrops() {
 	for i := range st.drops {
 		d := st.drops[i]
 		st.drops[i] = pendingDrop{}
-		if !p.s.game.sys.DropItem(p, d.stack, d.randomly) {
+		if !p.s.game.sys.DropItem(p, d.stack, dropWay(d.randomly)) {
 			// The client threw it out on its screen, so it is sent its items again.
 			st.refresh = true
 			if inv, slot := p.inventoryOf(d.from); d.from.container == containerCreatedOutput || !p.returnToSlot(inv, slot, d.stack) {
@@ -147,8 +177,8 @@ func (p *Player) spawnDrops() {
 
 // dropOrGiveBack drops a stack already out of the inventory. One that cannot
 // be dropped goes to the inventory, so no item is lost.
-func (p *Player) dropOrGiveBack(s ItemStack, randomly bool) {
-	if !p.s.game.sys.DropItem(p, s, randomly) {
+func (p *Player) dropOrGiveBack(s ItemStack, way DropWay) {
+	if !p.s.game.sys.DropItem(p, s, way) {
 		p.keepItem(s)
 	}
 }
@@ -171,7 +201,7 @@ func (p *Player) returnToSlot(inv *Inventory, slot int, s ItemStack) bool {
 
 // giveOrDrop gives the player a stack and drops what does not fit.
 func (p *Player) giveOrDrop(s ItemStack) {
-	if rest := p.Give(s); !rest.Empty() && !p.s.game.sys.DropItem(p, rest, false) {
+	if rest := p.Give(s); !rest.Empty() && !p.s.game.sys.DropItem(p, rest, DropLooking) {
 		p.leaveItem(rest)
 	}
 }
@@ -191,7 +221,7 @@ func (p *Player) leaveItem(s ItemStack) {
 		return
 	}
 	if r := p.entity.Region(); r != nil {
-		p.throw(r, p.thrownItem(s, false))
+		p.throw(r, p.thrownItem(s, DropLooking), DropLooking)
 	}
 }
 
@@ -216,7 +246,7 @@ func (p *Player) handleNormalTransaction(actions []protocol.InventoryAction) {
 			if s.Count == 0 {
 				*s = ItemStack{}
 			}
-			if !p.s.game.sys.DropItem(p, dropped, legacyDropRandom(actions)) && !p.returnToSlot(p.Inventory(), slot, dropped) {
+			if !p.s.game.sys.DropItem(p, dropped, dropWay(legacyDropRandom(actions))) && !p.returnToSlot(p.Inventory(), slot, dropped) {
 				p.keepItem(dropped)
 			}
 		}

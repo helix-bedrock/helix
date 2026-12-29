@@ -273,7 +273,7 @@ func (p *Player) dropStored(held ItemStack) bool {
 		return false
 	}
 	out := s.Holds[last]
-	if !p.s.game.sys.DropItem(p, out, false) {
+	if !p.s.game.sys.DropItem(p, out, DropLooking) {
 		return false
 	}
 	// A drop listener may have changed the slot; what is left of it is emptied, never more.

@@ -249,7 +249,7 @@ func TestItemsConserved(t *testing.T) {
 	accepted := 0
 	for seed := range seeds {
 		scene := &conserveScene{p: p, rng: rand.New(rand.NewPCG(uint64(seed), 7)), at: at, dropped: map[string]int{}} //nolint:gosec // a test's dice
-		p.s.game.sys.DropItem = func(_ *Player, s ItemStack, _ bool) bool {
+		p.s.game.sys.DropItem = func(_ *Player, s ItemStack, _ DropWay) bool {
 			if scene.rng.IntN(4) == 0 {
 				return false
 			}
