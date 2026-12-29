@@ -1,6 +1,7 @@
 package daytime_test
 
 import (
+	"math"
 	"testing"
 
 	"github.com/helix-bedrock/helix/game/daytime"
@@ -122,5 +123,29 @@ func TestOtherOccurrences(t *testing.T) {
 	}
 	if got := daytime.Added(1024, -5); got != 1019 {
 		t.Errorf("1024 moved back by 5 is %d", got)
+	}
+}
+
+// TestClockPastItsEnd checks that a clock at its largest number goes on at the same time of the first
+// day, tick by tick and in one step, and does so again the next time round. The numbers are BDS's.
+func TestClockPastItsEnd(t *testing.T) {
+	var tick int64
+	c := daytime.NewClock(func() int64 { return tick }, 2147483600, true)
+	for _, s := range []struct {
+		at   int64
+		want int32
+	}{{47, math.MaxInt32}, {48, 11648}, {49, 11649}, {24000, 35600}, {47 + math.MaxInt32 - 11647, math.MaxInt32}, {48 + math.MaxInt32 - 11647, 11648}} {
+		if tick = s.at; c.Time() != s.want {
+			t.Errorf("after %d ticks the clock shows %d, want %d", s.at, c.Time(), s.want)
+		}
+	}
+	if got := daytime.Added(2147483007, 2000); got != 13007 {
+		t.Errorf("added past the end: %d, want 13007", got)
+	}
+	if got := daytime.NextOccurrence(math.MaxInt32, 6000); got != 6000 {
+		t.Errorf("next noon past the end: %d, want 6000", got)
+	}
+	if got, ok := daytime.PreviousOccurrence(math.MaxInt32, 23000); !ok || got != 2147471000 {
+		t.Errorf("last sunrise before the end: %d %v, want 2147471000", got, ok)
 	}
 }

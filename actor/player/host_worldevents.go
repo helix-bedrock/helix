@@ -3,6 +3,7 @@ package player
 import (
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix/block/fire"
+	"github.com/helix-bedrock/helix/game/daytime"
 	"github.com/helix-bedrock/helix/game/weather"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
@@ -73,14 +74,14 @@ func OnTimeSkip(s *Setup, fn func(e *TimeSkipEvent), p Priority, opts ...ListenO
 // TimeSkipEvent listener refuses it. Global owner only.
 func (s *Host) skipNight() {
 	t := s.clock.Time()
-	e := TimeSkipEvent{From: t, Skip: dayTicks*((t+dayTicks)/dayTicks) - t}
+	e := TimeSkipEvent{From: t, Skip: dayTicks - t%dayTicks}
 	if s.game != nil && s.game.timeSkipEv.Has() {
 		s.game.timeSkipEv.fire(&e)
 		if e.Cancelled() || e.Skip == 0 {
 			return
 		}
 	}
-	s.clock.Set(t + e.Skip)
+	s.clock.Set(daytime.Added(t, e.Skip))
 	s.SyncClocks()
 }
 

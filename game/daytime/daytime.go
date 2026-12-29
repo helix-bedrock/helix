@@ -96,15 +96,29 @@ func NewClock(ticks func() int64, time int32, cycle bool) *Clock {
 	return c
 }
 
-// Time returns the clock's time. It stops at the largest int32 rather than wrapping.
+// clockEnd is the first time a clock cannot show.
+const clockEnd = math.MaxInt32 + 1
+
+// held is t as a clock shows it: past the largest number it goes on at the same time of the first day,
+// as BDS's does.
+func held(t int64) int32 {
+	if t >= clockEnd {
+		t %= DayLength
+	}
+	return int32(t) //nolint:gosec // range checked above
+}
+
+// Time returns the clock's time. After the largest number it goes on at the same time of the first day,
+// so the sun never jumps or stands still.
 func (c *Clock) Time() int32 {
 	s := c.state.Load()
 	if !s.cycle || s.paused {
 		return s.time
 	}
 	t := int64(s.time) + c.ticks() - s.at
-	if t > math.MaxInt32 {
-		return math.MaxInt32
+	if t >= clockEnd {
+		again := int64(held(clockEnd))
+		t = again + (t-clockEnd)%(clockEnd-again)
 	}
 	return int32(t) //nolint:gosec // range checked above
 }
@@ -264,12 +278,9 @@ func NextOccurrence(now, timeOfDay int32) int32 {
 	today := now % DayLength
 	switch {
 	case timeOfDay > today:
-		return now - today + timeOfDay
+		return held(int64(now-today) + int64(timeOfDay))
 	case timeOfDay < today:
-		if now-today > math.MaxInt32-DayLength-timeOfDay {
-			return math.MaxInt32
-		}
-		return now - today + timeOfDay + DayLength
+		return held(int64(now-today) + int64(timeOfDay) + DayLength)
 	}
 	return now
 }
@@ -277,20 +288,18 @@ func NextOccurrence(now, timeOfDay int32) int32 {
 // PreviousOccurrence is the last time the time of day came round, now included. False says
 // it never has: it is still to come on the first day.
 func PreviousOccurrence(now, timeOfDay int32) (int32, bool) {
-	at := SameDay(now, timeOfDay)
-	if at > now {
+	at := int64(now-now%DayLength) + int64(timeOfDay)
+	if at > int64(now) {
 		at -= DayLength
 	}
-	return at, at >= 0
+	return int32(at), at >= 0 //nolint:gosec // at most now
 }
 
 // SameDay is the time of day on the day the clock shows, before or after now.
 func SameDay(now, timeOfDay int32) int32 {
-	at := int64(now-now%DayLength) + int64(timeOfDay)
-	return int32(min(at, math.MaxInt32)) //nolint:gosec // capped
+	return held(int64(now-now%DayLength) + int64(timeOfDay))
 }
 
-// Added is now moved on by n, or back with n below 0, stopping at the largest int32.
-func Added(now, n int32) int32 {
-	return int32(min(int64(now)+int64(n), math.MaxInt32)) //nolint:gosec // capped
-}
+// Added is now moved on by n, or back with n below 0. Past the largest number it is the same time of
+// the first day.
+func Added(now, n int32) int32 { return held(int64(now) + int64(n)) }
