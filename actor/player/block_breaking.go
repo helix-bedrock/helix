@@ -268,7 +268,9 @@ func (p *Player) creativeDestroy(r *world.Region, pos cube.Pos) bool {
 // it. True if the block broke at once (creative, or a block with no break
 // time).
 func (p *Player) startBreak(r *world.Region, pos cube.Pos, face int32) bool {
-	if p.inReach(pos) && (p.putOutFire(r, pos, face) || p.s.game.sys.BlockPermission(p, pos, face, true) && p.punchFrame(r, pos)) {
+	// What the punch does to the block or beside it asks the same as breaking it does: adventure
+	// mode, deny blocks and a player without the right to mine stop all of it.
+	if p.inReach(pos) && p.s.game.sys.BlockPermission(p, pos, face, true) && (p.putOutFire(r, pos, face) || p.punchFrame(r, pos)) {
 		p.stopBreak()
 		return false
 	}
