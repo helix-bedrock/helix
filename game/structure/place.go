@@ -89,15 +89,19 @@ func (pl *Placement) Template() *mcdb.StructureTemplate { return pl.t }
 // Box is the placed box's lowest and highest blocks.
 func (pl *Placement) Box() (lo, hi cube.Pos) { return box(pl.at, pl.size) }
 
+// PaletteBlock is the block of a palette entry (PaletteEntry); false for one the registry does not know, even after
+// upgrading an older save.
+func PaletteBlock(blocks *registry.Blocks, upgrader *chunk.Upgrader, e map[string]any) (uint32, bool) {
+	id, err := chunk.BlockPaletteEncoding{Blocks: blocks, Upgrader: upgrader}.DecodeBlockState(e)
+	return id, err == nil
+}
+
 // turnedBlock is a palette entry's block after the turn; false for one the registry does not
 // know, even after upgrading an older save.
 func turnedBlock(blocks *registry.Blocks, upgrader *chunk.Upgrader, e map[string]any, turn Turn) (uint32, bool) {
-	id, err := chunk.BlockPaletteEncoding{Blocks: blocks, Upgrader: upgrader}.DecodeBlockState(e)
-	if err != nil {
-		return 0, false
-	}
-	if turn == (Turn{}) {
-		return id, true
+	id, ok := PaletteBlock(blocks, upgrader, e)
+	if !ok || turn == (Turn{}) {
+		return id, ok
 	}
 	name := blocks.Name(id)
 	states := maps.Clone(blocks.States(id))

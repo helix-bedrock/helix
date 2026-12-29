@@ -213,7 +213,7 @@ func (c *capture) finish() *mcdb.StructureTemplate {
 			if !ok {
 				p = int32(len(t.Palette)) //nolint:gosec // a palette is far below 2^31
 				index[id] = p
-				t.Palette = append(t.Palette, paletteEntry(c.blocks, uint32(id)))
+				t.Palette = append(t.Palette, PaletteEntry(c.blocks, uint32(id)))
 			}
 			t.Layers[l][i] = p
 		}
@@ -228,9 +228,9 @@ func (c *capture) finish() *mcdb.StructureTemplate {
 	return t
 }
 
-// paletteEntry is a block as a structure's palette lists it: name, states and the block
+// PaletteEntry is a block as a structure's palette lists it: name, states and the block
 // version.
-func paletteEntry(blocks *registry.Blocks, id uint32) map[string]any {
+func PaletteEntry(blocks *registry.Blocks, id uint32) map[string]any {
 	return map[string]any{nbtkey.BlockName: blocks.Name(id), nbtkey.States: maps.Clone(blocks.States(id)), nbtkey.Version: blocks.Version(id)}
 }
 

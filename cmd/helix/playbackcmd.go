@@ -17,9 +17,18 @@ import (
 // has no such command. Only with -testcmds.
 const playbackCommand = "playback"
 
+// playbackFolder is the folder of a world its saved recordings are in.
+const playbackFolder = "playback"
+
+// playbackSaved and playbackName are the arguments of the orders about a saved recording: which, and its name.
+const (
+	playbackSaved = "saved"
+	playbackName  = "name"
+)
+
 // playbackLimits is what /playback does not do yet, told when a recording starts.
 const playbackLimits = "§7Not exact yet: parts of the world that join or split, and chunks changed and unloaded meanwhile. " +
-	"A player joining or leaving ends the recording. Backwards jumps from copy to copy (playback-copy-distance). save, replay, load and delete do not exist yet."
+	"A player joining or leaving ends the recording. Backwards jumps from copy to copy (playback-copy-distance)."
 
 // playbackOrders are the orders by the word typed for each.
 var playbackOrders = map[string]playback.Order{
@@ -31,6 +40,21 @@ func playbackWords() []string {
 	return []string{wordRecord, wordRewind, wordBackwards, wordForward, commandword.Stop}
 }
 
+// playbackNamed are the orders about a saved recording by the word typed for each, before its name.
+var playbackNamed = map[string]func(rec *playback.Recorder, p *player.Player, name string) (string, error){
+	wordSave: func(rec *playback.Recorder, p *player.Player, name string) (string, error) { return rec.Save(p, name) },
+	wordReplay: func(rec *playback.Recorder, p *player.Player, name string) (string, error) {
+		return rec.Replay(p, name, false)
+	},
+	wordLoad: func(rec *playback.Recorder, p *player.Player, name string) (string, error) {
+		return rec.Replay(p, name, true)
+	},
+	wordDelete: func(rec *playback.Recorder, _ *player.Player, name string) (string, error) { return rec.Delete(name) },
+}
+
+// playbackNamedWords are the words of playbackNamed in the order they are offered.
+func playbackNamedWords() []string { return []string{wordSave, wordReplay, wordLoad, wordDelete} }
+
 // playbackControl is /playback, and /tick while a recording exists.
 type playbackControl struct {
 	conf playback.Config
@@ -40,8 +64,11 @@ type playbackControl struct {
 // registerPlayback puts /playback on the server, for operators.
 func registerPlayback(setup *player.Setup, limits playback.Config) error {
 	c := &playbackControl{conf: limits}
-	cmd, err := testCommand(playbackCommand, "Records the whole world and plays the recording (test command): record, rewind, backwards, forward, stop.",
-		command.GameDirectors, []testForm{form(command.Choice("action", playbackWords()...))}, c.run)
+	cmd, err := testCommand(playbackCommand, "Records the whole world and plays the recording (test command): record, rewind, backwards, forward, stop; save, replay, load and delete with a name.",
+		command.GameDirectors, []testForm{
+			form(command.Choice("action", playbackWords()...)),
+			form(command.Choice(playbackSaved, playbackNamedWords()...), word(playbackName)),
+		}, c.run)
 	if err != nil {
 		return err
 	}
@@ -61,9 +88,17 @@ func (c *playbackControl) recorder(p *player.Player) *playback.Recorder {
 // run is /playback. The answer comes later: the recording is started and moved on a goroutine that may wait for the
 // world, which the caller's region may not.
 func (c *playbackControl) run(p *player.Player, args []string) string {
+	if named, ok := playbackNamed[args[0]]; ok && len(args) == 2 {
+		rec := c.recorder(p)
+		go func() {
+			said, err := named(rec, p, args[1])
+			playbackAnswer(p, said, err)
+		}()
+		return ""
+	}
 	order, ok := playbackOrders[args[0]]
 	if !ok {
-		return "Use: /playback record, rewind, backwards, forward or stop. While there is a recording, /tick freeze, unfreeze and step [time] stand it still, let it go on and move it; step -20 goes back."
+		return "Use: /playback record, rewind, backwards, forward or stop; /playback save, replay, load or delete <name>. While there is a recording, /tick freeze, unfreeze and step [time] stand it still, let it go on and move it; step -20 goes back."
 	}
 	rec := c.recorder(p)
 	go func() {

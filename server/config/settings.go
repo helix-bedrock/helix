@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/helix-bedrock/helix/debug/playback/film"
 	"github.com/helix-bedrock/helix/server/ops"
 )
 
@@ -68,10 +69,13 @@ const (
 	KeyOverrunLogInterval Key = "log-overrun-interval"
 	// KeyPacketLimitLogInterval is how often packets over the limits are logged.
 	KeyPacketLimitLogInterval Key = "log-packet-limit-interval"
-	// KeyPlaybackLength, KeyPlaybackDistance and KeyPlaybackMemory limit what /playback records.
+	// KeyPlaybackLength, KeyPlaybackDistance and KeyPlaybackMemory limit what /playback records, KeyPlaybackArea and
+	// KeyPlaybackSaveSize what it saves.
 	KeyPlaybackLength   Key = "playback-length"
 	KeyPlaybackDistance Key = "playback-copy-distance"
 	KeyPlaybackMemory   Key = "playback-memory"
+	KeyPlaybackArea     Key = "playback-area"
+	KeyPlaybackSaveSize Key = "playback-save-size"
 )
 
 // setting is one key of the settings file: how it is read, written and explained.
@@ -161,7 +165,12 @@ long.`,
 	span(KeyPlaybackDistance, `The world time between two copies of the world in a recording. Closer copies go back faster and
 take more memory, and each makes the world stand still for a moment.`,
 		100*time.Millisecond, time.Minute, func(p Properties) *time.Duration { return p.PlaybackDistance }),
-	number(KeyPlaybackMemory, "The most memory in MB a recording may take before it stops.", func(p Properties) *int { return p.PlaybackMemoryMB }),
+	number(KeyPlaybackMemory, "The most memory in MB a recording may take before it stops, and a saved one when it is played.", func(p Properties) *int { return p.PlaybackMemoryMB }),
+	between(KeyPlaybackArea, `How many chunks wide the area is that /playback save keeps, round the player who saves. All of it
+must be loaded, so a wider one needs a longer view distance.`,
+		1, film.MaxSide, func(p Properties) *int { return p.PlaybackSide }),
+	between(KeyPlaybackSaveSize, "How much room in MB the saved recordings of a world may take together, in its folder playback.",
+		1, 1<<20, func(p Properties) *int { return p.PlaybackSavedMB }),
 }
 
 // file is a new settings file with the values the settings have now.

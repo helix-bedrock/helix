@@ -202,7 +202,7 @@ Done. What is still found are small quirks of BDS, which are copied one at a tim
 - 🟡 `/place`: features and feature rules; structures and jigsaws still to come
 - ⬜ `/editor-allowlist`, `/gametest`, `/reload`, `/script`, `/scriptevent`, `/sendshowstoreoffer`, `/serveridentity`, `/wsserver` (most belong to scripts, the editor or tests)
 - ✅ Helix's own: `/tick` (query, rate, freeze, step, sprint) and `/debug` views for redstone order, blocks and regions
-- 🟡 Recording a world and going back in it (`/tick step -20`): new, still being fixed; saving recordings to come
+- 🟡 Recording a world and going back in it (`/tick step -20`): new, still being fixed; saved recordings (`/playback save`, `replay`, `load`, `delete`) are new too: 10x10 chunks, without players, sounds and particles
 
 ## Mobs
 

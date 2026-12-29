@@ -52,9 +52,10 @@ type Properties struct {
 	// OverrunLogInterval is log-overrun-interval, PacketLimitLogInterval log-packet-limit-interval.
 	OverrunLogInterval, PacketLimitLogInterval *time.Duration
 	// PlaybackLength, PlaybackDistance and PlaybackMemoryMB are playback-length, playback-copy-distance and
-	// playback-memory.
+	// playback-memory; PlaybackSide and PlaybackSavedMB are playback-area and playback-save-size.
 	PlaybackLength, PlaybackDistance *time.Duration
 	PlaybackMemoryMB                 *int
+	PlaybackSide, PlaybackSavedMB    *int
 }
 
 // Load reads the server settings file at path (server.properties) into the settings. A missing

@@ -1,11 +1,17 @@
 package player
 
 import (
+	"maps"
+	"math"
 	"math/rand/v2"
 	"slices"
 
+	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/helix/game/structure"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
+	"github.com/helix-bedrock/world/chunk"
+	"github.com/helix-bedrock/world/nbtkey"
 )
 
 // What /playback (debug/playback) needs of players: their input in its hands, and their clients told of a world that
@@ -141,4 +147,50 @@ func (h *Host) Still(fn func()) {
 	h.apart.Lock()
 	defer h.apart.Unlock()
 	fn()
+}
+
+// BlockState is block as a save writes it: its name, states and version. Runs: anywhere.
+func (h *Host) BlockState(block uint32) map[string]any {
+	return structure.PaletteEntry(h.reg.Blocks, block)
+}
+
+// SavedBlock is the block a save writes as state, brought up to date if an older version wrote it; false for one that
+// is not known. Runs: anywhere.
+func (h *Host) SavedBlock(state map[string]any) (uint32, bool) {
+	return structure.PaletteBlock(h.reg.Blocks, h.structures.upgrader(), state)
+}
+
+// Appearance are the packets that show an entity saved as data to a client, for one that is only shown and is not in
+// the world: it is made, asked, and taken out again at once. It rides, leads and hunts nobody. Nil if its kind does not
+// come back from a save. Runs: owner of r, which has the chunk it was saved in loaded, between two ticks.
+func (h *Host) Appearance(r *world.Region, data map[string]any) []packet.Packet {
+	at, ok := floats(data[nbtkey.Pos])
+	if !ok || len(at) != len(mgl32.Vec3{}) {
+		return nil
+	}
+	data = maps.Clone(data)
+	id := h.newUniqueID()
+	data[nbtkey.UniqueID] = id
+	for _, other := range [...]string{linksTag, mobKeyLeasher, mobKeyTarget, mobKeyCaptain} {
+		delete(data, other)
+	}
+	var made *world.Entity
+	find := func() {
+		for _, e := range r.AppendEntities(nil) {
+			if e.UniqueID() == id {
+				made = e
+			}
+		}
+	}
+	defer func() { // also when its save made something panic
+		if find(); made != nil {
+			made.Remove()
+			r.DropRemoved()
+		}
+	}()
+	h.loadEntity(r, world.ChunkPos(int32(math.Floor(float64(at[0]))), int32(math.Floor(float64(at[2])))), chunk.Entity{ID: id, Data: data})
+	if find(); made == nil {
+		return nil
+	}
+	return slices.Clone(r.SpawnPackets(made))
 }

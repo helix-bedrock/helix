@@ -4,6 +4,7 @@ import (
 	"math"
 
 	"github.com/helix-bedrock/protocol/packet"
+	"github.com/helix-bedrock/world/cube"
 	"github.com/helix-bedrock/world/mcdb"
 )
 
@@ -193,4 +194,88 @@ func (v *Viewer) reshow(has func(pos mcdb.ChunkPos) bool) {
 // view lists the chunks of the view as it was last planned.
 func (v *Viewer) view() []mcdb.ChunkPos {
 	return chunksInRadius(nil, v.lastCentre, max(v.lastRadius, 0))
+}
+
+// What a held dimension needs to be filmed and to have a film shown over it (/playback save, replay). A film is only
+// shown to the clients: the world itself keeps every block and entity it has.
+
+// ChunkVersion is a number that is another one after every change of the chunk at pos a client sees, false if it is not
+// loaded in this region. Runs: owner.
+func (r *Region) ChunkVersion(pos mcdb.ChunkPos) (uint64, bool) {
+	c, ok := r.chunks[pos]
+	if !ok {
+		return 0, false
+	}
+	return c.version, true
+}
+
+// PaintBlock sends block as the one at pos on layer to every player whose client has the chunk, changing nothing in the
+// world. Runs: owner.
+func (r *Region) PaintBlock(pos cube.Pos, layer uint8, block uint32) {
+	r.updateBlock(pos, layer, block)
+}
+
+// SpawnPackets are the packets that show e to a player who sees it for the first time, for all alike; nil if it has none.
+// Do not change them. Runs: owner.
+func (r *Region) SpawnPackets(e *Entity) []packet.Packet { return r.spawnPackets(e) }
+
+// DropRemoved takes the entities of the region that were removed (Entity.Remove) out of it now, not on its next tick.
+// Runs: owner.
+func (r *Region) DropRemoved() { r.sweepRemoved() }
+
+// Deliver sends the clients what was queued for them (Region.Broadcast) while the world stands still.
+func (h *Held) Deliver() {
+	for _, r := range h.regions {
+		r.sendChunkPackets()
+	}
+	h.Settle() // what goes to players of other regions
+	for _, r := range h.regions {
+		for _, v := range r.viewers {
+			v.unflushed = false
+			v.flush()
+		}
+	}
+}
+
+// Veil has the clients that are shown e remove it, though it stays in the world: Unveil shows it to them again. Only
+// while the dimension is held.
+func (h *Held) Veil(e *Entity) {
+	h.eachSeer(e, func(p *Entity, shown int64) {
+		p.conf.Viewer.sendEntity(&packet.RemoveActor{EntityUniqueID: shown})
+	})
+}
+
+// Unveil shows e again to the clients Veil took it from; nothing for one that left the world since.
+func (h *Held) Unveil(e *Entity) {
+	r := e.Region()
+	if r == nil {
+		return
+	}
+	h.eachSeer(e, func(p *Entity, _ int64) {
+		for _, pk := range r.spawnPacketsFor(e, p) {
+			p.conf.Viewer.sendEntity(pk)
+		}
+	})
+}
+
+// eachSeer calls fn for every player whose client is shown e, with the unique ID it is shown under.
+func (h *Held) eachSeer(e *Entity, fn func(p *Entity, shown int64)) {
+	for _, r := range h.regions {
+		for _, p := range r.players {
+			if k, ok := p.known[e]; ok {
+				fn(p, k.id)
+			}
+		}
+	}
+}
+
+// Repaint has the chunks in reports true for sent to the clients again as they are in the world, over what PaintBlock
+// and PaintBlockEntity showed there. They go out with the next ticks.
+func (h *Held) Repaint(in func(pos mcdb.ChunkPos) bool) {
+	for _, r := range h.regions {
+		for _, v := range r.viewers {
+			sent := v.sent(r)
+			v.reshow(func(pos mcdb.ChunkPos) bool { return sent[pos] != nil && !in(pos) })
+		}
+	}
 }

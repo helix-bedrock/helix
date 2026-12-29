@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/helix-bedrock/helix/actor/player"
+	"github.com/helix-bedrock/helix/debug/playback/film"
 	"github.com/helix-bedrock/helix/debug/playback/image"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
@@ -26,18 +27,25 @@ import (
 type Config struct {
 	// Length is how much world time one may hold, Distance the world time between two copies of the world in it.
 	Length, Distance time.Duration
-	// MemoryMB is the most memory its copies may take.
+	// MemoryMB is the most memory its copies may take, and one saved recording unpacked.
 	MemoryMB int
+	// Side is how many chunks wide the area is that is saved round a player.
+	Side int
+	// Dir is the folder of the saved recordings, and SavedMB how much room they may take in it together.
+	Dir     string
+	SavedMB int
 }
 
-// DefaultConfig is a minute of recording with a copy every second.
+// DefaultConfig is a minute of recording with a copy every second, of which 10 by 10 chunks are saved.
 func DefaultConfig() Config {
-	return Config{Length: time.Minute, Distance: time.Second, MemoryMB: 1024}
+	return Config{Length: time.Minute, Distance: time.Second, MemoryMB: 1024, Side: 10, SavedMB: 512}
 }
 
-// ErrNoRecording is returned when an order needs a recording and there is none, ErrStopping when the server stops.
+// ErrNoRecording is returned when an order needs a recording and there is none, ErrBusy when there must be none,
+// ErrStopping when the server stops.
 var (
 	ErrNoRecording = errors.New("playback: nothing is recorded")
+	ErrBusy        = errors.New("playback: there is a recording now; /playback stop ends it")
 	ErrStopping    = errors.New("playback: the server is stopping")
 )
 
@@ -57,6 +65,8 @@ const (
 	Stop
 	// look only asks where the recording is (Status).
 	look
+	// save makes a film of the recording (Save).
+	save
 )
 
 // Status is where a recording is.
@@ -97,6 +107,8 @@ type still struct {
 type request struct {
 	order Order
 	ticks int
+	// by is who wants it saved, round where they are.
+	by    *player.Player
 	reply chan answer
 }
 
@@ -104,15 +116,19 @@ type request struct {
 type answer struct {
 	said string
 	now  Status
+	// film is the recording to save, nil if there is none.
+	film *film.Film
 }
 
-// Recorder records one world and plays the recording. There is at most one recording.
+// Recorder records one world, plays the recording, and saves and shows recordings. It does one of these at a time.
 type Recorder struct {
 	host *player.Host
 	dims []*world.Dimension
 	conf Config
 	// keeps says which packets of players never belong to the world, such as the orders to the recorder themselves.
 	keeps func(p *player.Player, pk packet.Packet) bool
+	// reels are the saved recordings.
+	reels reels
 
 	mu sync.Mutex
 	// asks brings orders to the running recording, nil while there is none, and done is closed when it ended.
@@ -126,10 +142,10 @@ type Recorder struct {
 // New makes a recorder of the dimensions of host. keeps is asked of every packet while a recording exists: one it
 // reports true for never reaches the world.
 func New(host *player.Host, conf Config, keeps func(p *player.Player, pk packet.Packet) bool, dims ...*world.Dimension) *Recorder {
-	return &Recorder{host: host, conf: conf, keeps: keeps, dims: dims}
+	return &Recorder{host: host, conf: conf, keeps: keeps, dims: dims, reels: reels{dir: conf.Dir, most: int64(conf.SavedMB) << 20}}
 }
 
-// Active reports whether there is a recording.
+// Active reports whether there is a recording, or a saved one is shown.
 func (r *Recorder) Active() bool {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -156,26 +172,67 @@ func (r *Recorder) Step(n int) (string, error) {
 	return a.said, err
 }
 
+// Save saves the recording as name: the area round by, from its start to its end. The world stands still meanwhile and is
+// then where it was. It is never called on a region.
+func (r *Recorder) Save(by *player.Player, name string) (string, error) {
+	if err := r.reels.free(name); err != nil {
+		return "", err
+	}
+	a, err := r.ask(request{order: save, by: by})
+	if err != nil || a.film == nil {
+		return a.said, err
+	}
+	if err := r.reels.write(name, a.film); err != nil {
+		return "", err
+	}
+	return a.said + " as " + name + ". Players are not in it. /playback replay shows it.", nil
+}
+
+// Delete deletes the recording saved as name. Runs: anywhere.
+func (r *Recorder) Delete(name string) (string, error) {
+	if err := r.reels.remove(name); err != nil {
+		return "", err
+	}
+	return name + " is deleted.", nil
+}
+
+// begin has run hold the world on a goroutine of its own, taking orders until it returns, and waits until it began.
+func (r *Recorder) begin(run func(started chan<- error)) error {
+	r.mu.Lock()
+	if r.asks != nil {
+		r.mu.Unlock()
+		return ErrBusy
+	}
+	r.asks, r.done = make(chan request), make(chan struct{})
+	r.mu.Unlock()
+	started := make(chan error, 1)
+	go run(started)
+	return <-started
+}
+
+// over ends what begin began.
+func (r *Recorder) over() {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.asks, r.arrived = nil, nil
+	close(r.done)
+}
+
 // ask hands q to the recording, starting one for Record.
 func (r *Recorder) ask(q request) (answer, error) {
 	q.reply = make(chan answer, 1)
 	r.mu.Lock()
-	if r.asks == nil {
+	asks, done := r.asks, r.done
+	r.mu.Unlock()
+	if asks == nil {
 		if q.ticks != 0 || q.order != Record {
-			r.mu.Unlock()
 			return answer{}, ErrNoRecording
 		}
-		r.asks, r.done = make(chan request), make(chan struct{})
-		started := make(chan error, 1)
-		go r.run(started)
-		r.mu.Unlock()
-		if err := <-started; err != nil {
+		if err := r.begin(r.run); err != nil {
 			return answer{}, err
 		}
 		return answer{said: fmt.Sprintf("Recording, for at most %v.", r.conf.Length)}, nil
 	}
-	asks, done := r.asks, r.done
-	r.mu.Unlock()
 	select {
 	case asks <- q:
 		a := <-q.reply
@@ -210,31 +267,35 @@ func (r *Recorder) take(live bool) []input {
 	return in
 }
 
-// run holds the world and records and plays until the recording ends.
-func (r *Recorder) run(started chan<- error) {
-	defer func() {
-		r.mu.Lock()
-		r.asks, r.arrived = nil, nil
-		close(r.done)
-		r.mu.Unlock()
-	}()
-	s := &session{r: r, live: true}
+// hold holds the world: every dimension and what the Host does beside them. release lets it go.
+func (r *Recorder) hold() (*session, error) {
+	s := &session{r: r}
 	for _, d := range r.dims {
 		h, ok := d.Hold()
 		if !ok {
-			started <- ErrStopping
 			s.release()
-			return
+			return nil, ErrStopping
 		}
 		s.held = append(s.held, h)
 	}
 	tick, letGo, ok := r.host.HoldClock()
 	if !ok {
-		started <- ErrStopping
 		s.release()
-		return
+		return nil, ErrStopping
 	}
 	s.hostTick, s.letGo = tick, letGo
+	return s, nil
+}
+
+// run holds the world and records and plays until the recording ends.
+func (r *Recorder) run(started chan<- error) {
+	defer r.over()
+	s, err := r.hold()
+	if err != nil {
+		started <- err
+		return
+	}
+	s.live = true
 	sched := r.dims[0].Scheduler()
 	frozen := sched.Frozen()
 	length := sched.TickLength()
@@ -358,8 +419,14 @@ func (s *session) loop(length time.Duration) string {
 	for {
 		select {
 		case q := <-s.r.asks:
-			said, over := s.obey(q)
-			q.reply <- answer{said, Status{At: s.at, Ticks: len(s.steps), Live: s.live, Differs: s.differs, Slowest: s.slowest}}
+			var made *film.Film
+			said, over := "", false
+			if q.order == save && q.ticks == 0 {
+				said, made = s.save(q.by)
+			} else {
+				said, over = s.obey(q)
+			}
+			q.reply <- answer{said, Status{At: s.at, Ticks: len(s.steps), Live: s.live, Differs: s.differs, Slowest: s.slowest}, made}
 			if over {
 				return ""
 			}

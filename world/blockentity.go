@@ -486,6 +486,12 @@ func (r *Region) SendBlockEntity(pos cube.Pos) {
 	r.touch(c)
 	c.netChanged()
 	r.d.cache.drop(c.pos)
+	r.PaintBlockEntity(pos, be)
+}
+
+// PaintBlockEntity sends be as the block entity at pos to every player whose client has the chunk, changing nothing in
+// the world. Runs: owner.
+func (r *Region) PaintBlockEntity(pos cube.Pos, be BlockEntity) {
 	r.Broadcast(pos, &packet.BlockActorData{
 		Position: protocol.BlockPos{int32(pos[0]), int32(pos[1]), int32(pos[2])}, //nolint:gosec // block coordinates fit int32
 		NBTData:  clientData(be.NetworkData(pos)),

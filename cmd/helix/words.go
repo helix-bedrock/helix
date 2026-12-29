@@ -64,6 +64,11 @@ const (
 	wordRewind    = "rewind"
 	wordBackwards = "backwards"
 	wordForward   = "forward"
+	// wordSave, wordReplay, wordLoad and wordDelete keep a recording, show it, leave its end in the world and delete it.
+	wordSave   = "save"
+	wordReplay = "replay"
+	wordLoad   = "load"
+	wordDelete = "delete"
 	// wordRefuse refuses what the player does.
 	wordRefuse = "refuse"
 	// wordRewrite changes what the player does.

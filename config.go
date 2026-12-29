@@ -241,7 +241,8 @@ func (c *Config) LoadProperties(path string) error {
 		RakNetAddress: &c.RakNet.Address, NetherNetAddress: &c.NetherNet.Address,
 		LevelSaveInterval: &c.LevelSaveInterval, SaveAllTimeout: &c.SaveAllTimeout, SprintTimeout: &c.SprintTimeout, PluginStopWait: &c.PluginStopWait,
 		ConnectTimeout: &c.NetherNet.ConnectTimeout, SignInTimeout: &c.NetherNet.SignInTimeout, SubChunkRate: &c.SubChunkRate,
-		PlaybackLength: &c.Playback.Length, PlaybackDistance: &c.Playback.Distance, PlaybackMemoryMB: &c.Playback.MemoryMB, OverrunLogInterval: &c.OverrunLogInterval, PacketLimitLogInterval: &c.Network.PacketLimits.LogInterval,
+		PlaybackLength: &c.Playback.Length, PlaybackDistance: &c.Playback.Distance, PlaybackMemoryMB: &c.Playback.MemoryMB,
+		PlaybackSide: &c.Playback.Side, PlaybackSavedMB: &c.Playback.SavedMB, OverrunLogInterval: &c.OverrunLogInterval, PacketLimitLogInterval: &c.Network.PacketLimits.LogInterval,
 	}.Load(path)
 }
 

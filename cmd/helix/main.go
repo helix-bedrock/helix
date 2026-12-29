@@ -114,6 +114,7 @@ func main() {
 			return err
 		}
 		if *testcmds {
+			conf.Playback.Dir = filepath.Join(conf.WorldsDir, conf.LevelName, playbackFolder)
 			return setUpTestCommands(s, &testServer, conf.Playback)
 		}
 		return nil
