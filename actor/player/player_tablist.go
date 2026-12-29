@@ -73,6 +73,21 @@ func (g *global) close() {
 	<-g.done
 }
 
+// RunQueued runs what was queued for the Host while its clock is held (HoldClock), without a tick of it, and reports
+// whether there was anything: a player who joins or leaves waits for that, and so does a server that stops. Only for who
+// holds the clock.
+func (s *Host) RunQueued() bool { return s.global.runQueued() }
+
+// Closing reports whether the server stops and waits for the Host's clock: who holds it lets it go then. Runs: anywhere.
+func (s *Host) Closing() bool {
+	select {
+	case <-s.global.stop:
+		return true
+	default:
+		return false
+	}
+}
+
 // HoldClock stops what the Host does beside the regions' ticks (sleeping, weather, the players' list) until release is
 // called, once; tick runs one tick of it meanwhile, with what was queued for it, after the regions' (world.Tick), as /playback does. Hold the
 // dimensions first, as a console command does. False once the server stops. Never from a region.
@@ -124,8 +139,8 @@ func (g *global) loop() {
 	}
 }
 
-// runQueued runs what was queued for the global owner. Global owner only.
-func (g *global) runQueued() {
+// runQueued runs what was queued for the global owner and reports whether there was anything. Global owner only.
+func (g *global) runQueued() bool {
 	g.mu.Lock()
 	in := g.in
 	g.in, g.spare = g.spare[:0], nil
@@ -135,6 +150,7 @@ func (g *global) runQueued() {
 		in[i] = nil
 	}
 	g.spare = in
+	return len(in) > 0
 }
 
 // add puts p on the player list. Global owner only.

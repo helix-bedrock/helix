@@ -8,6 +8,7 @@ import (
 
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix/game/structure"
+	"github.com/helix-bedrock/helix/game/village"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/chunk"
@@ -113,10 +114,19 @@ func (p *Player) Resync(control bool) {
 // Rewinding notes what the store may have of the world's lists, before the world is put back. Call done after that: all
 // that is saved apart from the chunks is then saved again, as the store has it as it was later.
 func (h *Host) Rewinding() (done func()) {
-	areas, functions := h.ticking.areas.Rewinding(), h.functions.schedule.Rewinding()
+	parts := []func(){h.ticking.areas.Rewinding(), h.functions.schedule.Rewinding()}
+	if h.villages != nil {
+		h.villages.managers.Range(func(_, m any) bool {
+			if mgr, ok := m.(*village.Manager); ok {
+				parts = append(parts, mgr.Rewinding())
+			}
+			return true
+		})
+	}
 	return func() {
-		areas()
-		functions()
+		for _, part := range parts {
+			part()
+		}
 		h.board.Unsaved()
 		h.mobEvents.Unsaved()
 		if h.maps != nil {

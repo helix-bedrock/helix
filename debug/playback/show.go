@@ -233,11 +233,12 @@ func (w *show) loop(length time.Duration) (string, error) {
 		}
 		for _, h := range w.s.held {
 			// Console commands may change the world: the clients see it at the end.
-			if _, ok := h.Yield(); !ok {
-				return "The recording ended: the server stops.", nil
+			if _, ok := h.Yield(); !ok || w.s.r.host.Closing() {
+				return stops, nil
 			}
 			h.Settle()
 		}
+		w.s.r.host.RunQueued() // who joins or leaves, and a server that stops, wait for it
 		if w.paused {
 			continue
 		}

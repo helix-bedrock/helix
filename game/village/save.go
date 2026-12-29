@@ -78,6 +78,24 @@ func villageKey(dim mcdb.Dimension, id uuid.UUID, suffix string) string {
 	return mcdb.LevelPrefixVillageIn(dim) + id.String() + "_" + suffix
 }
 
+// Rewinding notes which villages the store may have, before the manager is put back to what it was earlier. Call done after
+// that: the next Save then deletes the noted ones that are gone. Runs: anywhere.
+func (m *Manager) Rewinding() (done func()) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	stored := slices.Clone(m.removed)
+	for _, v := range m.villages {
+		stored = append(stored, v.ID)
+	}
+	return func() {
+		m.mu.Lock()
+		defer m.mu.Unlock()
+		m.removed = slices.DeleteFunc(append(m.removed, stored...), func(id uuid.UUID) bool {
+			return slices.ContainsFunc(m.villages, func(v *Village) bool { return v.ID == id })
+		})
+	}
+}
+
 // Save writes every village of the manager to the store and deletes the keys of villages
 // removed since the last save. Runs: anywhere; it takes the lock while it encodes.
 func (m *Manager) Save(store Store, dim mcdb.Dimension) error {

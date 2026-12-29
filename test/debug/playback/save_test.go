@@ -416,3 +416,28 @@ func (s *scene) made(area film.Area, fr *film.Frame) []byte {
 	}
 	return data
 }
+
+// TestStopWhilePaused stops the server while a recording stands still, and while a saved one does: both end, the player
+// leaves, and nothing waits for the other.
+func TestStopWhilePaused(t *testing.T) {
+	for _, saved := range []bool{false, true} {
+		s := newScene(t)
+		s.record(3)
+		if saved {
+			s.must(s.rec.Save(s.p, "stop"))
+			s.must(s.rec.Do(playback.Stop))
+			s.must(s.rec.Replay(s.p, "stop", false))
+			s.must(s.rec.Do(playback.Pause))
+		}
+		closed := make(chan error, 1)
+		go func() { closed <- s.w.Close() }()
+		select {
+		case err := <-closed:
+			if err != nil {
+				t.Error(err)
+			}
+		case <-time.After(testwait.Limit):
+			t.Fatal("the server does not stop; saved: ", saved)
+		}
+	}
+}

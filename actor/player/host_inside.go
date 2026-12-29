@@ -15,6 +15,7 @@ import (
 	"github.com/helix-bedrock/helix/game/item"
 	"github.com/helix-bedrock/helix/game/loot"
 	"github.com/helix-bedrock/helix/game/village"
+	"github.com/helix-bedrock/helix/game/worldmap"
 	"github.com/helix-bedrock/helix/internal/inside"
 	"github.com/helix-bedrock/helix/server/ops"
 	"github.com/helix-bedrock/helix/world"
@@ -141,6 +142,10 @@ type HostInside struct {
 	// DueTrader has a wandering trader due in the first of the dimensions, as a roll that hit does,
 	// and TickTraders is a tick of every schedule. Global owner only.
 	DueTrader, TickTraders func()
+	// Maps are the world's maps, and SaveLists writes everything the host itself saves beside the chunks that changed: maps,
+	// villages, traders and points of interest.
+	Maps      *worldmap.Store
+	SaveLists func()
 	// PlayerInVillage is what a spawn rule asks of r: whether a player within dist blocks of from is
 	// in a village or within border blocks of one.
 	PlayerInVillage func(r *world.Region, from path.Pos, dist, border int32) bool
@@ -216,6 +221,7 @@ func InsideHost(k inside.Key, s *Host) *HostInside {
 		GlobalSimulates: s.globalSimulates, ClockPaused: s.clockPaused, RayBlocked: s.rayBlocked, Exposure: s.exposure,
 		NewBoat: s.newBoat, LoadBoat: s.loadBoatForTest, Shapes: s.shapes,
 		ProjectileSpec: s.projectileSpec, PlayerArrow: func() (ProjectileSpec, bool) { return s.projectileSpec(nameArrow, arrowGroupPlayer) }, NewProjectile: s.newProjectile,
+		Maps: s.maps, SaveLists: s.saveLists,
 		TickVillages: func(r *world.Region, pos mcdb.ChunkPos) { s.villages.chunkTick(r, pos) },
 		Villages:     func(r *world.Region) *village.Manager { return s.villages.Manager(r) },
 		VillageEnv:   func() village.Env { return villageEnv{s.villages} },
@@ -230,6 +236,7 @@ func InsideHost(k inside.Key, s *Host) *HostInside {
 			for now := int64(0); !t.schedule.Due(); now += daytime.DayLength {
 				t.schedule.Tick(now, rolls{s.Rand()})
 			}
+			t.unsaved = true
 		},
 		TickTraders: s.traderTick,
 		PlayerInVillage: func(r *world.Region, from path.Pos, dist, border int32) bool {

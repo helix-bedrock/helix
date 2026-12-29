@@ -597,11 +597,16 @@ func (h *Host) Close(reason int32) {
 	}
 	h.functions.close()
 	h.global.close()
+	h.saveLists()
+	h.held.Stop()
+}
+
+// saveLists saves the maps, villages, traders' schedules and points of interest that changed. Runs: anywhere.
+func (h *Host) saveLists() {
 	h.maps.Save()
 	h.saveVillages()
 	h.saveTraders()
 	h.savePOIs()
-	h.held.Stop()
 }
 
 // isClosed reports whether err only says the connection was closed.

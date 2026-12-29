@@ -247,6 +247,9 @@ func Projectile(t *player.Projectile) *player.ProjectileInside {
 	return player.InsideProjectile(inside.Open(), t)
 }
 
+// Host is the private state of h.
+func Host(h *player.Host) *player.HostInside { return player.InsideHost(inside.Open(), h) }
+
 // Mob is the private state of m.
 func Mob(m *player.Mob) *player.MobInside { return player.InsideMob(inside.Open(), m) }
 

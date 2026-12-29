@@ -412,6 +412,9 @@ func (s *session) sum() uint64 {
 	return sum
 }
 
+// stops is why a recording ends when the server stops.
+const stops = "The recording ended: the server stops."
+
 // loop runs the world at its pace until the recording ends, and returns why if nobody asked for it.
 func (s *session) loop(length time.Duration) string {
 	t := time.NewTicker(length)
@@ -436,10 +439,14 @@ func (s *session) loop(length time.Duration) string {
 		outside := false
 		for _, h := range s.held {
 			came, ok := h.Yield()
-			if !ok {
-				return "The recording ended: the server stops."
+			if !ok || s.r.host.Closing() {
+				return stops
 			}
 			outside = outside || came
+		}
+		// The ticks do this too; while there are none, who leaves and a server that stops would wait for good.
+		if s.paused && s.r.host.RunQueued() {
+			outside = true
 		}
 		if !s.same() {
 			return "The recording ended: somebody joined or left, or a new part of the world began to tick. That cannot be recorded yet."
