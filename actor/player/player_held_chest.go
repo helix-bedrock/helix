@@ -73,7 +73,7 @@ func (c *Chest) heldSaveData(pos cube.Pos) map[string]any {
 func (c *Chest) dropsHeld(items []ItemStack) []ItemStack {
 	name, _ := c.saved[nbtkey.CustomName].(string)
 	for i := range items {
-		if !isShulkerBox(items[i].Name) {
+		if !item.ShulkerBox(items[i].Name) {
 			continue
 		}
 		items[i] = items[i].WithTag(nbtkey.Items, c.boxHeld)

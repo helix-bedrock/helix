@@ -6,6 +6,7 @@ import (
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/statename"
+	"github.com/helix-bedrock/helix/game/item"
 	"github.com/helix-bedrock/helix/game/worldmap"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
@@ -169,7 +170,7 @@ const chestEnding = "_chest"
 // chestBlock reports whether the block is a chest of any kind but an ender chest, a barrel or a
 // shulker box.
 func chestBlock(name string) bool {
-	return name == blockname.Chest || name == blockname.Barrel || name != blockname.EnderChest && strings.HasSuffix(name, chestEnding) || isShulkerBox(name)
+	return name == blockname.Chest || name == blockname.Barrel || name != blockname.EnderChest && strings.HasSuffix(name, chestEnding) || item.ShulkerBox(name)
 }
 
 // wallMap is where a wall's map lies in the world.

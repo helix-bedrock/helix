@@ -71,7 +71,7 @@ func chestKindOf(name string) int8 {
 		return chestEnder
 	case machineSpecs[name] != nil:
 		return chestMachine
-	case isShulkerBox(name):
+	case item.ShulkerBox(name):
 		return chestShulker
 	}
 	return chestNone

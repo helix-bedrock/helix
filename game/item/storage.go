@@ -4,6 +4,8 @@ import (
 	"maps"
 	"slices"
 
+	"github.com/helix-bedrock/helix-data/blockfamily"
+	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/world/nbtkey"
 )
@@ -93,13 +95,19 @@ func StoredWeight(reg *registry.Registry, items []Stack) int {
 	return w
 }
 
+// ShulkerBox reports whether a block or item is a shulker box of any colour. As BDS, these
+// are kept out of a shulker box and out of every storage item.
+func ShulkerBox(name string) bool {
+	return name == blockname.UndyedShulkerBox || blockfamily.ShulkerBox.Has(name)
+}
+
 // StoreLimit is how many of s may go in a storage slot holding inSlot when the storage
 // item already holds current weight, as BDS's DynamicContainerValidation: none of an
-// empty, banned or not allowed item, nor of a storage item unless nesting is allowed and
+// empty, banned or not allowed item or a shulker box, nor of a storage item unless nesting is allowed and
 // it has a weight, nor more than the weight left (the weight of one each); at most the
 // slot's room.
 func StoreLimit(reg *registry.Registry, rules *registry.ItemStorage, inSlot, s Stack, current int) int {
-	if rules == nil || s.Empty() || slices.Contains(rules.Banned, s.Name) {
+	if rules == nil || s.Empty() || ShulkerBox(s.Name) || slices.Contains(rules.Banned, s.Name) {
 		return 0
 	}
 	if len(rules.Allowed) > 0 && !slices.Contains(rules.Allowed, s.Name) {

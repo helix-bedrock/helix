@@ -2,8 +2,6 @@ package player
 
 import (
 	"github.com/go-gl/mathgl/mgl32"
-	"github.com/helix-bedrock/helix-data/blockfamily"
-	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix/block/circuit"
 	"github.com/helix-bedrock/helix/block/shape"
 	"github.com/helix-bedrock/helix/game/item"
@@ -28,12 +26,6 @@ const (
 	// entities in it.
 	shulkerPushShrink = 1e-6
 )
-
-// isShulkerBox reports whether a block or item is a shulker box of any colour. These are what
-// BDS keeps out of a box (its list, read by).
-func isShulkerBox(name string) bool {
-	return name == blockname.UndyedShulkerBox || blockfamily.ShulkerBox.Has(name)
-}
 
 // lidSpeed is how far the lid moves per tick.
 func (c *Chest) lidSpeed() float32 {
@@ -181,7 +173,7 @@ func (s *Host) shulkerDrops(r *world.Region, pos cube.Pos, items []ItemStack) []
 	}
 	name, _ := c.saved[nbtkey.CustomName].(string)
 	for i := range items {
-		if !isShulkerBox(items[i].Name) {
+		if !item.ShulkerBox(items[i].Name) {
 			continue
 		}
 		if len(held) > 0 {
@@ -210,7 +202,7 @@ func (p *Player) shulkerInShulker() bool {
 		return false
 	}
 	for i := range min(len(work), chestSize) {
-		if isShulkerBox(work[i].Name) && work[i].NetID != c.items[i].NetID {
+		if item.ShulkerBox(work[i].Name) && work[i].NetID != c.items[i].NetID {
 			return true
 		}
 	}

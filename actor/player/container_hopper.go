@@ -9,6 +9,7 @@ import (
 	"github.com/helix-bedrock/helix-data/statename"
 	"github.com/helix-bedrock/helix/block/circuit"
 	"github.com/helix-bedrock/helix/game/container"
+	"github.com/helix-bedrock/helix/game/item"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/world/cube"
@@ -223,7 +224,7 @@ func (c *Chest) putOne(r *world.Region, to *Chest, s ItemStack) bool {
 
 // takeOne puts one of s, which comes from from, in the first slot that has room for it.
 func (c *Chest) takeOne(r *world.Region, from itemHolder, s ItemStack) bool {
-	if c.shulker && isShulkerBox(s.Name) || !c.shulkerRoomFor(s) {
+	if c.shulker && item.ShulkerBox(s.Name) || !c.shulkerRoomFor(s) {
 		return false
 	}
 	limit := s.MaxStack(c.s.reg)

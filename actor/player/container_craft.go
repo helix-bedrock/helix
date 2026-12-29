@@ -468,7 +468,7 @@ func (p *Player) finishCraft() uint8 {
 
 // handsOnData reports whether a recipe that keeps an item's data takes it from this item.
 func (s *Host) handsOnData(it ItemStack) bool {
-	return !it.Empty() && (isShulkerBox(it.Name) || s.storageItem(it))
+	return !it.Empty() && (item.ShulkerBox(it.Name) || s.storageItem(it))
 }
 
 // keepData puts the data of the inputs' box or bundle on a recipe's results. False means the

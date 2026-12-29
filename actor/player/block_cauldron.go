@@ -463,7 +463,7 @@ func (cu *cauldronUse) dip() {
 	switch {
 	case cu.p.s.cauldronDyeable(held.Name):
 		cu.dyeArmour()
-	case isShulkerBox(held.Name) && held.Name != blockname.UndyedShulkerBox && !cu.c.dyed:
+	case item.ShulkerBox(held.Name) && held.Name != blockname.UndyedShulkerBox && !cu.c.dyed:
 		cu.washShulker()
 	default:
 		if dye, ok := cu.p.s.banners().Dyes[held.Name]; ok {

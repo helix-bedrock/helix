@@ -4,6 +4,7 @@ import (
 	"slices"
 
 	"github.com/helix-bedrock/entity/behavior"
+	"github.com/helix-bedrock/helix/game/item"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
 )
@@ -127,7 +128,7 @@ func (s *Host) transport(r *world.Region, p behavior.Pos, hand behavior.Item, ru
 		return hand, false
 	}
 	held := realStack(hand)
-	if held.Empty() || c.shulker && isShulkerBox(held.Name) {
+	if held.Empty() || c.shulker && item.ShulkerBox(held.Name) {
 		// A shulker box never goes into a shulker box.
 		return hand, false
 	}
