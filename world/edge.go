@@ -62,7 +62,7 @@ func (r *Region) holdEdge(v *Viewer) {
 	for _, pos := range v.edge {
 		if _, ok := v.held[pos]; !ok {
 			v.held[pos] = false
-			r.holdAs(pos, v.zonePriority(pos))
+			r.holdAs(pos, v.nextZoned(pos))
 		}
 	}
 	for pos, sim := range v.held {
@@ -113,7 +113,7 @@ func (r *Region) holdTouched() {
 			}
 			v.held[pos] = false
 			v.touched = append(v.touched, pos)
-			r.hold(pos)
+			r.holdAs(pos, v.nextZoned(pos))
 			viewed = true
 			break
 		}

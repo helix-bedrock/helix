@@ -41,9 +41,9 @@ type priority int64
 const (
 	// prioView is a chunk players are shown but that does not tick, one player's
 	// after another's and nearer first (see viewPriority).
-	prioView priority = (iota + 1) << 40
-	// prioZone is a chunk players' simulation zones hold loaded, nearer to its player first,
-	// and before those what players who join wait for (see Viewer.zonePriority).
+	prioView priority = (iota + 1) << classShift
+	// prioZone is a chunk players' simulation zones hold loaded, one player's after another's and
+	// nearer first, and before those what players who join wait for (see Viewer.zonePriority).
 	prioZone
 	// prioSend is making the network form of a chunk that is there already and that a player waits
 	// for: a small part of the work of making a chunk. Behind the loads, the chunks of a player
@@ -62,14 +62,16 @@ const (
 )
 
 const (
+	// classShift is where the bits of a priority's kind begin (prioView and on), above its turn.
+	classShift = 56
 	// distBits is how many bits of a view priority hold the distance.
 	distBits = 20
 	// maxTurn is the last turn a view priority can tell apart: later ones share it.
-	maxTurn = 1<<(39-distBits) - 1
+	maxTurn = 1<<(classShift-1-distBits) - 1
 )
 
 // viewPriority is prioView for a chunk dist2 (squared chunks) from a player whose view has
-// turn turn (see Viewer.nextTurn): earlier turns first, and in a turn the nearer chunk.
+// turn turn (see viewTurn): earlier turns first, and in a turn the nearer chunk.
 func viewPriority(turn, dist2 int64) priority { return prioView - behind(turn, dist2) }
 
 // zonePriority is viewPriority for a chunk a simulation zone holds (see Viewer.zonePriority).

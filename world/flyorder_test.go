@@ -157,6 +157,69 @@ func TestZonesOfJoinersInTurn(t *testing.T) {
 	gen.until(t, "the dimension to close", func() bool { return len(closed) > 0 })
 }
 
+// TestZonesOfMovedInTurn has players who were let in long ago taken to far places at once: their
+// zones must be made one after another too, not all by turns by how near each chunk is to its
+// player, for which a generator would need the terrain of every place at the same time.
+func TestZonesOfMovedInTurn(t *testing.T) {
+	const players, radius, apart = 6, 8, 100
+	gen := &stepGenerator{step: make(chan struct{}), done: make(chan struct{}), made: map[mcdb.ChunkPos]int{}}
+	d, db := openDimWith(t, vanillaRegistry(t), t.TempDir(), func(c *Config) { c.Generator, c.Workers = gen, 1 })
+	defer func() { _ = db.Close() }()
+	var views [players]*Viewer
+	still := func() bool { return d.pool.still() }
+	for i := range views {
+		views[i] = d.AddViewer(func(packet.Packet) {}, func() {})
+		views[i].Move(mcdb.ChunkPos{}, radius)
+	}
+	gen.until(t, "the players to be spawned", func() bool {
+		return still() && !slices.ContainsFunc(views[:], func(v *Viewer) bool {
+			select {
+			case <-v.Ready():
+				return false
+			default:
+				return true
+			}
+		})
+	})
+	centre := func(i int) mcdb.ChunkPos { return mcdb.ChunkPos{int32((i + 1) * apart), 0} }
+	for i, v := range views {
+		v.Move(centre(i), radius)
+	}
+	for i, v := range views {
+		waitFor(t, "the zones to be asked for", func() bool {
+			asked := make(chan bool, 1)
+			d.postViewer(v, func(*Region) { asked <- v.lastRadius == radius && v.lastCentre == centre(i) })
+			return <-asked
+		})
+	}
+	before := len(gen.made)
+	gen.until(t, "the views to be made", still)
+	// The turns are drawn as the regions tick, so the players come in any order.
+	var last [players]int
+	var zone int
+	for i := range views {
+		around := chunksSimulated(nil, centre(i), d.conf.SimulationDistance)
+		zone = len(around)
+		for _, pos := range around {
+			last[i] = max(last[i], gen.made[pos]-before)
+		}
+	}
+	slices.Sort(last[:])
+	t.Logf("zones of %d chunks were there after %v chunks", zone, last)
+	// With the ring beside each zone, some as large again, and the turns of the oldest load.
+	for i, n := range last {
+		if most := (i + 1) * 5 * zone / 2; n > most {
+			t.Errorf("zone %d was there after %d chunks, want at most %d", i, n, most)
+		}
+	}
+	for _, v := range views {
+		v.Close()
+	}
+	closed := make(chan error, 1)
+	go func() { closed <- d.Close() }()
+	gen.until(t, "the dimension to close", func() bool { return len(closed) > 0 })
+}
+
 // TestStandingBesideFlyer has a player join while another flies, long since, faster than the chunks
 // around it are made: the chunks the flyer left behind before they were made must not take the turns
 // of the oldest load, which are all the standing player gets.

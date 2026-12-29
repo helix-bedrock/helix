@@ -43,7 +43,7 @@ const (
 	// maxWaiting is how many chunk loads a player may have outstanding.
 	maxWaiting = 64
 	// longestTurn is how many chunks a player's view may ask for before the others have their
-	// turn (Viewer.nextTurn): some two views of 8 chunks. A view of 32 chunks takes several
+	// turn (viewTurn): some two views of 8 chunks. A view of 32 chunks takes several
 	// turns, or it would hold up everyone who joins for as long as 3,200 new chunks take to make.
 	longestTurn = 512
 	// maxSectionShift keeps sections within a sane size.
@@ -103,8 +103,8 @@ type Dimension struct {
 	loadMu  sync.Mutex
 	pending map[mcdb.ChunkPos]bool
 	waiters map[mcdb.ChunkPos][]*Viewer
-	// viewTurns counts the turns given to views (Viewer.nextTurn).
-	viewTurns atomic.Int64
+	// viewTurns and zoneTurns count the turns given to views and to simulation zones (viewTurn).
+	viewTurns, zoneTurns atomic.Int64
 
 	// entityView is the live EntityViewRadius2.
 	entityView atomic.Int32
@@ -460,7 +460,7 @@ func (d *Dimension) postViewer(v *Viewer, fn func(*Region)) {
 // want registers v as waiting for the encoded chunk at pos and starts
 // making it if nobody has.
 func (d *Dimension) want(pos mcdb.ChunkPos, v *Viewer) {
-	prio := viewPriority(v.nextTurn(), v.loadDist(pos))
+	prio := viewPriority(v.shown.next(&d.viewTurns, v.lastRadius), v.loadDist(pos))
 	d.loadMu.Lock()
 	d.waiters[pos] = append(d.waiters[pos], v)
 	start := !d.pending[pos]
