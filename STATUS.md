@@ -408,6 +408,9 @@ date. Where they and the lists above disagree, the lists are right.
   of capes, personas and animations, and models a skin names. A skin sold with its own model is
   trusted if the game sells that model, known by its sum; that a skin was bought is the client's word, as
   on BDS (`test/debug/sim/skinchange_test.go`, `test/server/skin/skin_test.go`).
+- **Kinds of skins (tested with bots, not in game):** classic (wide, slim, the old picture, high resolution,
+  with a cape or an own model), sold, and character creator ones with a cape and moving parts come
+  through whole at joining and when changed (`test/server/network/skinkinds_test.go`).
 - **`disable-custom-skins` (compared with BDS 1.26.70, not in game):** only skins of the character creator
   and sold ones, on the game's own model or one it sells, are shown; any other is swapped for the plain skin, at joining
   and when changed (`test/server/skin/skin_test.go`).

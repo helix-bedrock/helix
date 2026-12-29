@@ -91,10 +91,15 @@ func (cl *client) requestSettings(p int32) {
 
 func (cl *client) login() {
 	cl.t.Helper()
+	cl.loginWith(login.ClientData{DeviceOS: 7, GameVersion: protocol.CurrentVersion, LanguageCode: "en_US", ServerAddress: "127.0.0.1:19132", SkinID: "steve",
+		SkinResourcePatch: base64.StdEncoding.EncodeToString([]byte(`{"geometry":{"default":"geometry.humanoid.custom"}}`))})
+}
+
+// loginWith logs in as login does, with cd as what the client says of itself.
+func (cl *client) loginWith(cd login.ClientData) {
+	cl.t.Helper()
 	ns := read[*packet.NetworkSettings](cl)
 	cl.c.EnableCompression(packet.FlateCompression, int(ns.CompressionThreshold))
-	cd := login.ClientData{DeviceOS: 7, GameVersion: protocol.CurrentVersion, LanguageCode: "en_US", ServerAddress: "127.0.0.1:19132", SkinID: "steve",
-		SkinResourcePatch: base64.StdEncoding.EncodeToString([]byte(`{"geometry":{"default":"geometry.humanoid.custom"}}`))}
 	cl.send(&packet.Login{ClientProtocol: protocol.CurrentProtocol, ConnectionRequest: login.EncodeOffline(cl.id, cd, cl.key, false)})
 }
 
