@@ -5,6 +5,7 @@ import (
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/entity/definition"
 	"github.com/helix-bedrock/helix/actor/mob"
+	"github.com/helix-bedrock/helix/block/commandblock"
 	"github.com/helix-bedrock/helix/internal/inside"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
@@ -123,18 +124,12 @@ func InsideItem(k inside.Key, i *ItemActor) *ItemInside {
 	}
 }
 
-// CommandBlockInside is the private state of a command block, for tests in test/. Runs: its region.
-type CommandBlockInside struct {
-	// Auto lets it run without power, and ConditionMet is what a conditional one last found of the block behind it.
-	Auto, ConditionMet *bool
-}
+// CommandBlockInside is the private state of a command block; see commandblock.Private.
+type CommandBlockInside = commandblock.Private
 
 // InsideCommandBlock returns the private state of cb, or nil for a key that opens nothing.
 func InsideCommandBlock(k inside.Key, cb *CommandBlock) *CommandBlockInside {
-	if !k.Valid() {
-		return nil
-	}
-	return &CommandBlockInside{Auto: &cb.auto, ConditionMet: &cb.conditionMet}
+	return commandblock.Inside(k, cb)
 }
 
 // LooseInside is the private state and steps of a thing that is no mob and falls or hangs: lit TNT, a falling block, a

@@ -10,6 +10,7 @@ import (
 	"github.com/helix-bedrock/helix-data/itemname"
 	"github.com/helix-bedrock/helix/block/attach"
 	"github.com/helix-bedrock/helix/block/circuit"
+	"github.com/helix-bedrock/helix/block/commandblock"
 	"github.com/helix-bedrock/helix/block/copper"
 	"github.com/helix-bedrock/helix/block/fire"
 	"github.com/helix-bedrock/helix/block/place"
@@ -134,6 +135,7 @@ func InsidePlayer(k inside.Key, st Start) (*Player, error) {
 		}
 	}
 	s.structures = newStructureStore(nil)
+	s.commandBlocks = commandblock.NewTable(st.Registry.Blocks)
 	if s.place, err = place.New(st.Registry.Blocks, s.attach); err != nil {
 		return nil, err
 	}

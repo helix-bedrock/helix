@@ -73,6 +73,9 @@ type FallFunc = moved.FallFunc
 // FarInside is circuit.FarInside.
 type FarInside = moved.FarInside
 
+// FullPower is circuit.FullPower.
+const FullPower = moved.FullPower
+
 // GroundFunc is circuit.GroundFunc.
 type GroundFunc = moved.GroundFunc
 

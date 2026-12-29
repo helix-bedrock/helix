@@ -8,6 +8,7 @@ import (
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/data"
 	"github.com/helix-bedrock/helix/block/blockuse"
+	"github.com/helix-bedrock/helix/block/commandblock"
 	"github.com/helix-bedrock/helix/block/sign"
 	"github.com/helix-bedrock/helix/game/direction"
 	"github.com/helix-bedrock/helix/game/item"
@@ -139,7 +140,7 @@ func (e chestEntities) New(block uint32) world.BlockEntity {
 	case blockname.StructureBlock:
 		return e.s.newStructureBlock()
 	case blockname.CommandBlock, blockname.RepeatingCommandBlock, blockname.ChainCommandBlock:
-		return e.s.newCommandBlock()
+		return e.s.commandBlocks.New()
 	case blockname.DecoratedPot:
 		return e.s.newDecoratedPot()
 	case blockname.SculkSensor, blockname.CalibratedSculkSensor:
@@ -234,8 +235,8 @@ func (e chestEntities) Load(pos cube.Pos, saved map[string]any) (world.BlockEnti
 		return e.s.loadFlowerPot(saved), true
 	case nbtkey.BlockEntityStructureBlock:
 		return e.s.loadStructureBlock(saved), true
-	case blockEntityCommandBlock:
-		return e.s.loadCommandBlock(saved), true
+	case commandblock.EntityID:
+		return e.s.commandBlocks.Load(saved), true
 	case nbtkey.BlockEntityCopperGolemStatue:
 		return e.s.loadGolemStatue(saved), true
 	case nbtkey.BlockEntityDecoratedPot:

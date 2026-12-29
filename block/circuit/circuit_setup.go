@@ -38,7 +38,7 @@ func (t *Ticker) setup(c *regionCircuit, pos cube.Pos, block uint32, load bool) 
 		}
 	case kindBlock:
 		if comp := c.sys.Create(p, redstone.KindProducer, redstone.NoFace); comp != nil {
-			comp.SetStrength(fullPower)
+			comp.SetStrength(FullPower)
 		}
 	case kindLamp:
 		if comp := c.sys.Create(p, redstone.KindConsumer, redstone.Down); comp != nil {
@@ -50,7 +50,7 @@ func (t *Ticker) setup(c *regionCircuit, pos cube.Pos, block uint32, load bool) 
 			comp.SetAttach(true)
 			comp.SetDelay(intState(states, statename.RepeaterDelay))
 			if name == blockname.PoweredRepeater {
-				comp.SetStrength(fullPower)
+				comp.SetStrength(FullPower)
 			}
 		}
 	case kindComparator:
@@ -140,7 +140,7 @@ func (t *Ticker) setup(c *regionCircuit, pos cube.Pos, block uint32, load bool) 
 			powered := bitState(states, statename.PoweredBit)
 			switch {
 			case powered && load:
-				comp.SetStrength(fullPower)
+				comp.SetStrength(FullPower)
 			case powered:
 				// A new observer starts off, however it came to be set.
 				t.setByCircuit(c, pos, t.With(block, statename.PoweredBit, flag(false)))

@@ -10,6 +10,7 @@ import (
 	"sync"
 	"sync/atomic"
 
+	"github.com/helix-bedrock/helix/block/commandblock"
 	"github.com/helix-bedrock/helix/block/sculk"
 	"github.com/helix-bedrock/helix/game/aimassist"
 	"github.com/helix-bedrock/helix/game/container"
@@ -223,6 +224,8 @@ type Host struct {
 	attach *attach.Table
 	// place is the state each block is placed in.
 	place *place.Table
+	// commandBlocks is what command blocks do.
+	commandBlocks *commandblock.Table
 	// sculk is the block states sculk catalysts' charge spreads with.
 	sculk *sculk.Blocks
 	// circuits is what redstone answers for. Set before any player joins.
@@ -381,6 +384,7 @@ func NewHost(conf HostConfig, setup *Setup) (*Host, error) {
 		connections:        t.connections,
 		attach:             t.attach,
 		place:              t.place,
+		commandBlocks:      t.commandBlocks,
 		sculk:              t.sculk,
 		chests:             t.chests,
 		doubleSlabs:        t.doubleSlabs,

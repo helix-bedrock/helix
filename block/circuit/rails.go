@@ -356,7 +356,7 @@ func (t *Ticker) railComponent(c *regionCircuit, pos cube.Pos, block uint32, loa
 		}
 		comp.SetRailGroup(group)
 		if bitState(states, statename.RailDataBit) {
-			comp.SetStrength(fullPower)
+			comp.SetStrength(FullPower)
 		}
 		// A rail set anew by a rail joining beside it tells no paths: only a block of another
 		// kind taking a place does, and Placed does that.
@@ -378,7 +378,7 @@ func (t *Ticker) railComponent(c *regionCircuit, pos cube.Pos, block uint32, loa
 		// on strongly.
 		if comp := c.sys.Create(p, redstone.KindProducer, redstone.Down); comp != nil {
 			if bitState(states, statename.RailDataBit) {
-				comp.SetStrength(fullPower)
+				comp.SetStrength(FullPower)
 			}
 			comp.SetAttach(true)
 		}

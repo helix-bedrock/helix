@@ -147,7 +147,7 @@ func bitState(states map[string]any, key string) bool {
 // onOff is the strength of something on or off.
 func onOff(on bool) int32 {
 	if on {
-		return fullPower
+		return FullPower
 	}
 	return 0
 }

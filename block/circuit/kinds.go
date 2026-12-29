@@ -8,8 +8,8 @@ import (
 	"github.com/helix-bedrock/redstone"
 )
 
-// fullPower is the strength of something simply on.
-const fullPower = 15
+// FullPower is the strength of something simply on.
+const FullPower = 15
 
 // kind is the vanilla block class a block belongs to.
 type kind uint8

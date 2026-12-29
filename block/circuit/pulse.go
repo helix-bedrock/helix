@@ -45,7 +45,7 @@ func targetOffCentre(pos cube.Pos, hit mgl32.Vec3) float32 {
 // TargetSignal is the power a hit gives: 15 near the centre of a face, always at least 1.
 func TargetSignal(pos cube.Pos, hit mgl32.Vec3) int32 {
 	power := int32((targetSpan - targetOffCentre(pos, hit)) * targetSteps / targetSpan)
-	return min(max(power, 1), fullPower)
+	return min(max(power, 1), FullPower)
 }
 
 // HitTarget is a projectile landing at hit on the target block at pos, as in BDS:
@@ -166,7 +166,7 @@ func (t *Ticker) StrikeRod(r *world.Region, pos cube.Pos) bool {
 	on := t.With(block, statename.PoweredBit, flag(true))
 	t.setByCircuit(c, pos, on)
 	if comp := c.sys.Component(toPos(pos), redstone.KindProducer); comp != nil {
-		comp.SetStrength(fullPower)
+		comp.SetStrength(FullPower)
 	}
 	r.ScheduleTick(pos, on, rodPowerTicks, 0)
 	return true

@@ -130,7 +130,7 @@ func (t *Ticker) turnObserver(c *regionCircuit, pos cube.Pos, block uint32, on b
 	if !on {
 		return
 	}
-	comp.SetStrength(fullPower)
+	comp.SetStrength(FullPower)
 	if !c.r.HasScheduledTick(pos, next) {
 		delay := t.settings.Get().Observer.Delay
 		if c.sys.SignalTick() {
@@ -220,7 +220,7 @@ func (t *Ticker) plateSignal(c *regionCircuit, pos cube.Pos, rule plateRule) int
 		return onOff(count > 0)
 	}
 	count = min(count, rule.weight)
-	return int32(math.Ceil(float64(count) / float64(rule.weight) * fullPower))
+	return int32(math.Ceil(float64(count) / float64(rule.weight) * FullPower))
 }
 
 // updatePlate sets a plate's state, clicks if it went on or off, and while it gives
@@ -326,7 +326,7 @@ func (t *Ticker) SetJukeboxPower(r *world.Region, pos cube.Pos, power int32) {
 // region.
 func (t *Ticker) SetChestViewers(r *world.Region, pos cube.Pos, n int32) {
 	if comp := t.circuitOf(r).sys.Component(toPos(pos), redstone.KindProducer); comp != nil {
-		comp.SetStrength(min(n, fullPower))
+		comp.SetStrength(min(n, FullPower))
 	}
 }
 
