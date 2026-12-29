@@ -2,6 +2,7 @@ package circuit_test
 
 import (
 	"fmt"
+	"slices"
 	"testing"
 
 	"github.com/helix-bedrock/helix/world"
@@ -97,6 +98,79 @@ func TestPickedPistonPullsItself(t *testing.T) {
 								if got := w.name(r, p); got != n {
 									t.Errorf("(%d,%d)%v: %s, want %s", a, b, dy, got, n)
 								}
+							}
+						}
+					}
+				})
+				noDrops(t, w)
+			})
+		}
+	}
+}
+
+// TestPickedPistonPullsItselfStanding is the same layout standing with the cell behind the
+// piston free, as BDS 1.26.70 gives it (helix-bedrock/helix#75): the piston and the slime
+// beside it go one back, and every block after the piston in the move goes one block up.
+// Facing down, up is back, so all go one back. Facing up, up is into the group: a slime
+// whose cell still held a moving block of the same move when its turn came carries that
+// moving block and ends as air, so only the slime in front with free space above lands one up.
+func TestPickedPistonPullsItselfStanding(t *testing.T) {
+	t.Parallel()
+	layout := [][2]int{{-1, 0}, {-1, 1}, {-1, 2}, {0, 2}}
+	cases := []struct {
+		face cube.Face
+		// after is where the slimes end, across and along the arm.
+		after [][2]int
+	}{
+		{cube.FaceDown, [][2]int{{-1, -1}, {-1, 0}, {-1, 1}, {0, 1}}},
+		{cube.FaceUp, [][2]int{{-1, -1}, {0, 3}}},
+	}
+	for _, c := range cases {
+		facing := slices.Index(armWays[:], c.face)
+		for _, mirrored := range []bool{false, true} {
+			t.Run(fmt.Sprint(c.face, mirrored), func(t *testing.T) {
+				t.Parallel()
+				w := openWorld(t)
+				f := cube.Pos{}.Side(c.face)
+				s := cube.Pos{1, 0, 0}
+				if mirrored {
+					s = cube.Pos{-1, 0, 0}
+				}
+				at := cube.Pos{8, surfaceY + 8, 8}
+				cell := func(a, b int) cube.Pos {
+					return at.Add(cube.Pos{s[0]*a + f[0]*b, s[1]*a + f[1]*b, s[2]*a + f[2]*b})
+				}
+				slime := w.state(t, "minecraft:slime", nil)
+				w.run(func(r *world.Region) {
+					for _, l := range layout {
+						place(r, cell(l[0], l[1]), slime)
+					}
+					place(r, at, w.state(t, "minecraft:sticky_piston", map[string]any{"facing_direction": int32(facing)}))
+					be, ok := r.Dimension().BlockEntityMaker().Load(at, pickedStickyPiston())
+					if !ok || !r.SetBlockEntity(at, be) {
+						t.Error("the piston's data did not load")
+					}
+				})
+				home := cell(0, -1)
+				w.wait(t, func(r *world.Region) bool {
+					be, ok := r.BlockEntity(home)
+					return ok && w.name(r, home) == "minecraft:sticky_piston" && be.SaveData(home)["State"] == pistonIn
+				})
+				w.pass(4)
+				want := map[cube.Pos]string{home: "minecraft:sticky_piston"}
+				for _, a := range c.after {
+					want[cell(a[0], a[1])] = "minecraft:slime"
+				}
+				w.run(func(r *world.Region) {
+					for a := -2; a <= 1; a++ {
+						for b := -2; b <= 4; b++ {
+							p := cell(a, b)
+							n, ok := want[p]
+							if !ok {
+								n = "minecraft:air"
+							}
+							if got := w.name(r, p); got != n {
+								t.Errorf("(%d,%d): %s, want %s", a, b, got, n)
 							}
 						}
 					}

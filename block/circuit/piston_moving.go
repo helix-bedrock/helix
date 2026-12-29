@@ -114,9 +114,11 @@ func (e *pistonEntity) carries(to cube.Pos, dir pistonFacing) bool {
 	return slices.Contains(e.attached, to.Side(pistonFaces[dir]))
 }
 
-// TickBlockEntity sets the block down if its piston is gone, or if it was saved after its
+// TickBlockEntity first empties a moving block that carries an immovable block, then
+// sets the block down if its piston is gone, or if it was saved after its
 // piston had forgotten it, which worlds stopped in the middle of a push once were.
 func (m *movingEntity) TickBlockEntity(r *world.Region, pos cube.Pos) {
+	m.dropImmovable()
 	b, ok := r.Block(m.piston, 0)
 	if !ok {
 		return
@@ -134,6 +136,17 @@ func (m *movingEntity) TickBlockEntity(r *world.Region, pos cube.Pos) {
 			m.settleAlone(r, pos)
 		}
 	}
+}
+
+// dropImmovable empties a moving block that carries a block no piston moves, in either
+// layer: as BDS, both layers become air and it sets down nothing. That is what a cell
+// carried while it was still a moving block of the same move ends as.
+func (m *movingEntity) dropImmovable() {
+	immovable := m.t.pistons.immovable
+	if !immovable[m.t.blocks.Name(m.block)] && !immovable[m.t.blocks.Name(m.liquid)] {
+		return
+	}
+	m.block, m.liquid, m.carried = m.t.blocks.Air(), m.t.blocks.Air(), carriedEntity{}
 }
 
 // arrive sets the block down where its piston's move ends: the liquid layer first, then
