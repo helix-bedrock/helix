@@ -2,10 +2,8 @@ package image
 
 import (
 	"errors"
-	"reflect"
 	"runtime"
 	"sync"
-	"sync/atomic"
 	"time"
 	"unsafe"
 )
@@ -22,14 +20,6 @@ const (
 	// busyWait is how long an image tries to get every mutex at once, and tryWait how long for one before it gives the
 	// others back, as their owners may be waiting for each other.
 	busyWait, tryWait = time.Second, 2 * time.Millisecond
-	// wordSize and longSize are the bytes of the atomic numbers.
-	wordSize, longSize = unsafe.Sizeof(uint32(0)), unsafe.Sizeof(uint64(0))
-)
-
-var (
-	// mutexType and rwMutexType are the locks an image takes.
-	mutexType   = reflect.TypeFor[sync.Mutex]()
-	rwMutexType = reflect.TypeFor[sync.RWMutex]()
 )
 
 // locker is a mutex that can be tried.
@@ -85,23 +75,11 @@ func retry(fn func() bool) error {
 	return nil
 }
 
-// lockIn takes the mutexes held by value in v, false if one is not free.
-func (w *walker) lockIn(v reflect.Value) bool {
-	t := v.Type()
-	l := w.layout(t)
-	switch {
-	case t == mutexType || t == rwMutexType:
-		return w.lock(v.Addr().UnsafePointer(), t)
-	case !l.locks:
-	case t.Kind() == reflect.Array:
-		for i := range v.Len() {
-			if !w.lockIn(v.Index(i)) {
-				return false
-			}
-		}
-	case t.Kind() == reflect.Struct:
-		for i := range t.NumField() {
-			if t.Field(i).Tag.Get(fieldTag) != tagSkip && !w.lockIn(v.Field(i)) {
+// lockIn takes the mutexes in n values at ptr, false if one is not free.
+func (w *walker) lockIn(ptr unsafe.Pointer, p *plan, n int) bool {
+	for i := range n {
+		for _, l := range p.locks {
+			if !w.lock(unsafe.Add(ptr, uintptr(i)*p.size+l.off), l.plan) { //nolint:gosec // an index
 				return false
 			}
 		}
@@ -109,44 +87,24 @@ func (w *walker) lockIn(v reflect.Value) bool {
 	return true
 }
 
-// lock takes the mutex of type t at ptr, unless the image has it: a mutex is come by again through a pointer into what
-// holds it.
-func (w *walker) lock(ptr unsafe.Pointer, t reflect.Type) bool {
-	if _, ok := w.locked[ptr]; ok {
+// lock takes the mutex at ptr, unless the image has it: a mutex is come by again through a pointer into what holds it.
+func (w *walker) lock(ptr unsafe.Pointer, p *plan) bool {
+	at := w.blocks.find(ptr, p, 1)
+	b := *at
+	if b != nil && b.seen == w.round {
 		return true
 	}
 	var l locker = (*sync.Mutex)(ptr)
-	if t == rwMutexType {
+	if p.typ == rwMutexType {
 		l = (*sync.RWMutex)(ptr)
 	}
 	if !w.locks.take(l) {
 		return false
 	}
-	w.locked[ptr] = struct{}{}
-	return true
-}
-
-// isAtomic reports a type of package sync/atomic.
-func isAtomic(t reflect.Type) bool { return t.PkgPath() == atomicPackage && t.Kind() == reflect.Struct }
-
-// writeAtomic copies the atomic from to to when they differ. One of a kind it does not know is copied as it is.
-func writeAtomic(to, from reflect.Value) {
-	t := to.Type()
-	a, b := to.Addr().UnsafePointer(), from.Addr().UnsafePointer()
-	switch {
-	case isAtomicPointer(t):
-		if v := atomic.LoadPointer((*unsafe.Pointer)(b)); atomic.LoadPointer((*unsafe.Pointer)(a)) != v {
-			atomic.StorePointer((*unsafe.Pointer)(a), v)
-		}
-	case t.Size() == wordSize:
-		if v := atomic.LoadUint32((*uint32)(b)); atomic.LoadUint32((*uint32)(a)) != v {
-			atomic.StoreUint32((*uint32)(a), v)
-		}
-	case t.Size() == longSize:
-		if v := atomic.LoadUint64((*uint64)(b)); atomic.LoadUint64((*uint64)(a)) != v {
-			atomic.StoreUint64((*uint64)(a), v)
-		}
-	default:
-		to.Set(from)
+	if b == nil {
+		b = &block{ptr: ptr, plan: p, n: 1}
+		w.blocks.put(at, b)
 	}
+	b.seen = w.round
+	return true
 }

@@ -102,9 +102,9 @@ type Ticker struct {
 	water uint32
 	// wireStates holds, for each block state, the state wireState gives for each of
 	// its 81 sets of connections, filled the first time the state is asked about.
-	wireStates []atomic.Pointer[[WireCombos]uint32]
+	wireStates []atomic.Pointer[[WireCombos]uint32] `image:"-"`
 	// withs holds, for each block state, the answers with gave for it so far.
-	withs []atomic.Pointer[[]withEntry]
+	withs []atomic.Pointer[[]withEntry] `image:"-"`
 	// dispense fires dispensers and droppers. Set before any player joins.
 	dispense DispenseFunc
 	// sculk is what the player package does for sculk blocks.

@@ -199,7 +199,7 @@ type Ticker struct {
 	// weather and rain are the world's weather and what says where it rains; nil for none.
 	weather atomic.Pointer[weather.Weather]
 	rain    atomic.Pointer[weather.Ticker]
-	info    []stateInfo
+	info    []stateInfo `image:"-"`
 	crops   []cropKind
 	defs    atomic.Pointer[[]Crop]
 	stems   []stemKind
@@ -242,7 +242,7 @@ type Ticker struct {
 	// amethystKit holds the amethyst buds.
 	amethystKit *amethystKit
 	// leafParts is each state's part in leaves decaying.
-	leafParts []leafPart
+	leafParts []leafPart `image:"-"`
 	// support says which block faces hold things; nil for none.
 	support atomic.Pointer[SupportFunc]
 	// power says whether redstone powers a block; nil for never.

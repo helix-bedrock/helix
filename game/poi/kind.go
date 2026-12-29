@@ -22,6 +22,8 @@ const None Kind = 0xffff
 
 // Types are the types of points of interest. Read-only once the server runs; add to it at boot.
 type Types struct {
+	_ struct{} `image:"-"` // the same for good: never part of a world's image (debug/playback)
+
 	// rows are the types by Kind.
 	rows []data.POIBlock
 	// byBlock is the type of each block that has one, by its full name.

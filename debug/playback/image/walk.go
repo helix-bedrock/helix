@@ -1,286 +1,213 @@
 package image
 
 import (
-	"bytes"
-	"context"
-	"log/slog"
-	"net"
-	"os"
 	"reflect"
-	"strings"
 	"sync"
 	"sync/atomic"
-	"time"
 	"unsafe"
 )
 
-const (
-	// fieldTag is the struct tag that says how a field is treated, tagSkip its value for a field that is neither
-	// read nor written back. On a field named _ it leaves out every value of the struct (blankField).
-	fieldTag = "image"
-	tagSkip  = "-"
-	// blankField is the name of a field that is only there for its tag.
-	blankField = "_"
-	// atomicPointer is how the name of every atomic.Pointer type starts.
-	atomicPointer = "Pointer["
-)
+// mapEntries stands in block.n for the entries of a map, which is no run of values.
+const mapEntries = -1
 
-var (
-	// syncMapType is sync.Map, which is copied through its methods: its nodes hide their type.
-	syncMapType = reflect.TypeFor[sync.Map]()
-	// atomicPackage and syncPackage are the import paths of the packages whose types are treated apart.
-	atomicPackage = reflect.TypeFor[atomic.Bool]().PkgPath()
-	syncPackage   = syncMapType.PkgPath()
-	// runtimeTypes belong to the runtime, a goroutine or an open file or connection, not to any world.
-	runtimeTypes = []reflect.Type{
-		reflect.TypeFor[time.Location](), reflect.TypeFor[time.Timer](), reflect.TypeFor[time.Ticker](),
-		reflect.TypeFor[reflect.Type](), reflect.TypeFor[context.Context](), reflect.TypeFor[slog.Logger](),
-		reflect.TypeFor[slog.Handler](), reflect.TypeFor[os.File](), reflect.TypeFor[net.Conn](), reflect.TypeFor[net.Listener](),
-	}
-)
-
-// layout is what a type needs, worked out once.
-type layout struct {
-	// pointers is set when a value of the type can lead to more memory.
-	pointers bool
-	// skip is set when the type is never entered.
-	skip bool
-	// whole is set when the type can be written back in one go: no part of it is left out.
-	whole bool
-	// locks is set when a value of the type holds a mutex itself.
-	locks bool
+// block is a piece of memory and what it held. Images share it for as long as the memory stays the same.
+type block struct {
+	// ptr is where the memory starts, plan the type of one element of it and n how many there are, 1 for what a pointer
+	// points at. Together they name it: the same address holds a struct and its first field. With mapEntries ptr is the map.
+	ptr  unsafe.Pointer
+	plan *plan
+	n    int
+	// saved is a copy of the memory, entries that of a map. A mutex has neither: it is only taken.
+	saved   unsafe.Pointer
+	entries *entries
+	// seen is the last walk that came by, born the image that keeps it (walker.count).
+	seen, born uint64
 }
 
-// walker follows the pointers of one image.
+// size is how many bytes the copy takes.
+func (b *block) size() int64 {
+	if b.entries != nil {
+		return int64(b.plan.key.size+b.plan.value.size) * int64(b.entries.n) //nolint:gosec // the size of memory that exists
+	}
+	return int64(b.plan.size) * int64(b.n) //nolint:gosec // the size of memory that exists
+}
+
+// walker follows the pointers of the images of one world, one image after the other, and remembers what the last one
+// found: what did not change since is neither copied nor kept twice.
 type walker struct {
-	rules   Rules
-	layouts map[reflect.Type]layout
-	// img is the image being taken, prev the one before and prevIndex where its blocks are.
-	img, prev *Image
-	prevIndex map[key]int
-	// seen and seenMaps are what the image already has.
-	seen     map[key]struct{}
-	seenMaps map[unsafe.Pointer]struct{}
-	// todo are the blocks whose pointers were not followed yet.
-	todo []key
+	plans plans
+	// blocks are what was found so far, the last copy of each.
+	blocks table
+	// img is the image being taken, before the number of the one before it and last that of the newest.
+	img          *Image
+	before, last uint64
+	// round numbers the walks: block.seen.
+	round uint64
+	// todo are the pieces of memory whose pointers were not followed yet.
+	todo []piece
 	// locks are the mutexes come by, held while the image is taken, and busy is set when one was not free.
 	locks lockSet
-	// locked are where those are.
-	locked map[unsafe.Pointer]struct{}
-	busy   bool
+	busy  bool
+	// mapAt is the map being read, where package reflect finds it.
+	mapAt unsafe.Pointer
 }
 
-// locked reports a type of package sync that must never be written: what holds or waits on it is a goroutine.
-func locked(t reflect.Type) bool { return t.PkgPath() == syncPackage && t != syncMapType }
-
-// leftOut reports a struct whose owner keeps it out of every image: what never changes, or belongs to goroutines that
-// run while the world is held.
-func leftOut(t reflect.Type) bool {
-	if t.Kind() != reflect.Struct {
-		return false
-	}
-	for i := range t.NumField() {
-		if f := t.Field(i); f.Name == blankField && f.Tag.Get(fieldTag) == tagSkip {
-			return true
-		}
-	}
-	return false
+// piece is memory to be followed: n values, or the map at ptr for mapEntries.
+type piece struct {
+	ptr  unsafe.Pointer
+	plan *plan
+	n    int
 }
 
-// skipped reports a type that is never entered.
-func (w *walker) skipped(t reflect.Type) bool { return w.layout(t).skip }
-
-// skips works out skipped by the rules.
-func (w *walker) skips(t reflect.Type) bool {
-	if locked(t) || leftOut(t) {
-		return true
+// walk copies everything reachable from roots, up to Rules.MaxBytes. It reports false, with no mutex taken, when one was
+// not free.
+func (w *walker) walk(roots []any) bool {
+	most := w.plans.rules.MaxBytes
+	w.img, w.busy, w.todo = &Image{walker: w, number: w.last}, false, w.todo[:0]
+	w.round++
+	for _, root := range roots {
+		w.scanAny(root)
 	}
-	for _, list := range [...][]reflect.Type{runtimeTypes, w.rules.Skip} {
-		for _, s := range list {
-			if t == s || s.Kind() == reflect.Interface && t.Kind() != reflect.Interface && (t.Implements(s) || reflect.PointerTo(t).Implements(s)) {
-				return true
-			}
+	for len(w.todo) > 0 && !w.busy && (most <= 0 || w.img.size <= most) {
+		last := len(w.todo) - 1
+		p := w.todo[last]
+		w.todo = w.todo[:last]
+		if p.n == mapEntries {
+			w.addMap(p.ptr, p.plan)
+			continue
 		}
+		w.scanAll(p.ptr, p.plan, p.n)
 	}
-	return false
+	if w.busy {
+		w.locks.release()
+	}
+	return !w.busy
 }
 
-// layout returns what t needs.
-func (w *walker) layout(t reflect.Type) layout {
-	if l, ok := w.layouts[t]; ok {
-		return l
-	}
-	l := layout{whole: true}
-	switch t.Kind() {
-	case reflect.Pointer, reflect.Interface, reflect.Map, reflect.Slice:
-		l.pointers = true
-	case reflect.Array:
-		l = w.layout(t.Elem())
-	case reflect.Struct:
-		switch {
-		case t == syncMapType:
-			l = layout{pointers: true}
-		case locked(t):
-			l = layout{locks: t == mutexType || t == rwMutexType}
-		case isAtomic(t):
-			l = layout{pointers: isAtomicPointer(t)}
-		default:
-			for i := range t.NumField() {
-				f := t.Field(i)
-				if f.Tag.Get(fieldTag) == tagSkip {
-					l.whole = false
-					continue
-				}
-				fl := w.layout(f.Type)
-				l.pointers = l.pointers || fl.pointers
-				l.whole = l.whole && fl.whole
-				l.locks = l.locks || fl.locks
-			}
-		}
-	}
-	if l.skip = w.skips(t); l.skip {
-		l.whole = l.whole && t.Kind() != reflect.Struct
-		l.locks = l.locks && locked(t)
-	}
-	w.layouts[t] = l
-	return l
-}
-
-// isAtomicPointer reports an atomic.Pointer, whose pointer has no type of its own.
-func isAtomicPointer(t reflect.Type) bool {
-	return t.PkgPath() == atomicPackage && strings.HasPrefix(t.Name(), atomicPointer)
-}
-
-// atomicTarget returns what the atomic.Pointer v points at and its type, which its first field names.
-func atomicTarget(v reflect.Value) (unsafe.Pointer, reflect.Type) {
-	elem := v.Type().Field(0).Type.Elem().Elem()
-	for i := range v.NumField() {
-		if f := v.Field(i); f.Kind() == reflect.UnsafePointer {
-			return atomic.LoadPointer((*unsafe.Pointer)(f.Addr().UnsafePointer())), elem
-		}
-	}
-	return nil, elem
-}
-
-// add copies the n elements of typ at ptr, unless the image has them, and has their pointers followed.
-func (w *walker) add(ptr unsafe.Pointer, typ reflect.Type, n int) {
-	if ptr == nil || n == 0 || typ.Size() == 0 || w.skipped(typ) {
-		return
-	}
-	k := key{ptr: ptr, typ: typ, n: n}
-	if _, ok := w.seen[k]; ok {
-		return
-	}
-	w.seen[k] = struct{}{}
-	if live := reflect.SliceAt(typ, ptr, n); w.layout(typ).locks {
-		for i := range n {
-			if !w.lockIn(live.Index(i)) {
-				w.busy = true
-				return
-			}
-		}
-	}
-	size := int64(typ.Size()) * int64(n) //nolint:gosec // the size of memory that exists
-	b := block{key: k}
-	whole := w.layout(typ).whole
-	if i, ok := w.prevIndex[k]; ok && whole && bytes.Equal(raw(ptr, typ, n), raw(w.prev.blocks[i].saved.UnsafePointer(), typ, n)) {
-		b.saved = w.prev.blocks[i].saved
-	} else {
-		b.saved = reflect.MakeSlice(reflect.SliceOf(typ), n, n)
-		if live := reflect.SliceAt(typ, ptr, n); whole {
-			reflect.Copy(b.saved, live)
-		} else {
-			for i := range n {
-				w.write(b.saved.Index(i), live.Index(i))
-			}
-		}
+// count has the image hold b.
+func (w *walker) count(b *block) {
+	b.seen = w.round
+	size := b.size()
+	w.img.size += size
+	if b.born == 0 || b.born > w.before { // not kept by the image before this one
+		b.born = w.img.number
 		w.img.own += size
 	}
-	w.img.size += size
-	w.img.index[k] = len(w.img.blocks)
 	w.img.blocks = append(w.img.blocks, b)
-	if w.layout(typ).pointers {
-		w.todo = append(w.todo, k)
-	}
 }
 
-// scanAll follows the pointers of a block.
-func (w *walker) scanAll(k key) {
-	s := reflect.SliceAt(k.typ, k.ptr, k.n)
-	for i := range k.n {
-		w.scan(s.Index(i))
-	}
-}
-
-// scan follows the pointers of one value.
-func (w *walker) scan(v reflect.Value) {
-	t := v.Type()
-	if !w.layout(t).pointers || w.skipped(t) {
+// add copies the n elements at ptr, unless the image has them, and has their pointers followed.
+func (w *walker) add(ptr unsafe.Pointer, p *plan, n int) {
+	if ptr == nil || n == 0 || p.size == 0 {
 		return
 	}
-	switch t.Kind() {
-	case reflect.Pointer:
-		w.add(v.UnsafePointer(), t.Elem(), 1)
-	case reflect.Slice:
-		w.add(v.UnsafePointer(), t.Elem(), v.Len())
-	case reflect.Interface:
-		if !v.IsNil() {
-			w.scan(v.Elem())
+	w.plans.fill(p)
+	if p.skip {
+		return
+	}
+	at := w.blocks.find(ptr, p, n)
+	b := *at
+	if b != nil && b.seen == w.round {
+		return
+	}
+	if len(p.locks) > 0 {
+		if !w.lockIn(ptr, p, n) {
+			w.busy = true
+			return
 		}
-	case reflect.Map:
-		w.addMap(v)
-	case reflect.Array:
-		for i := range v.Len() {
-			w.scan(v.Index(i))
-		}
-	case reflect.Struct:
-		w.scanStruct(v, t)
+		at = w.blocks.find(ptr, p, n) // the mutexes are in the table too
+	}
+	if b == nil || !p.same(ptr, b.saved, n) {
+		b = &block{ptr: ptr, plan: p, n: n, saved: p.copy(ptr, n)}
+		w.blocks.put(at, b)
+	}
+	w.count(b)
+	if len(p.refs) > 0 {
+		w.todo = append(w.todo, piece{ptr, p, n})
 	}
 }
 
-// scanStruct follows the pointers of a struct's fields.
-func (w *walker) scanStruct(v reflect.Value, t reflect.Type) {
+// scanAll follows the pointers of n values.
+func (w *walker) scanAll(ptr unsafe.Pointer, p *plan, n int) {
+	if len(p.refs) == 0 {
+		return
+	}
+	for i := range n {
+		w.scan(unsafe.Add(ptr, uintptr(i)*p.size), p) //nolint:gosec // an index
+	}
+}
+
+// scan follows the pointers of the value at ptr.
+func (w *walker) scan(ptr unsafe.Pointer, p *plan) {
+	for i := range p.refs {
+		r := &p.refs[i]
+		at := unsafe.Add(ptr, r.off)
+		switch r.kind {
+		case refPointer:
+			w.add(*(*unsafe.Pointer)(at), r.elem, 1)
+		case refAtomic:
+			w.add(atomic.LoadPointer((*unsafe.Pointer)(at)), r.elem, 1)
+		case refSlice:
+			s := *(*[]byte)(at)                                        // only its pointer and length are used, which every slice has in the same place
+			w.add(unsafe.Pointer(unsafe.SliceData(s)), r.elem, len(s)) //nolint:gosec // the slice's memory
+		case refAny:
+			w.scanAny(*(*any)(at))
+		case refMethods:
+			w.scanAny(any(*(*interface{ methods() })(at))) // no method is called: this only takes the type out of the method table
+		case refMap:
+			w.scanMap(*(*unsafe.Pointer)(at), r.elem)
+		case refSyncMap:
+			w.addSyncMap((*sync.Map)(at))
+		case refArray:
+			w.scanAll(at, r.elem, r.n)
+		}
+	}
+}
+
+// scanAny follows the pointers of the value in e.
+func (w *walker) scanAny(e any) {
+	if e == nil {
+		return
+	}
+	p := w.plans.inside(e)
+	at := words(&e)[1]
 	switch {
-	case t == syncMapType:
-		if v.CanAddr() {
-			w.addSyncMap((*sync.Map)(v.Addr().UnsafePointer()))
-		}
-	case isAtomicPointer(t):
-		ptr, elem := atomicTarget(v)
-		w.add(ptr, elem, 1)
-	default:
-		for i := range t.NumField() {
-			if t.Field(i).Tag.Get(fieldTag) != tagSkip {
-				w.scan(v.Field(i))
-			}
-		}
+	case p.skip || len(p.refs) == 0:
+	case !p.direct:
+		w.scan(at, p)
+	case p.refs[0].kind == refMap:
+		w.scanMap(at, p.refs[0].elem)
+	case p.refs[0].kind == refArray: // of one pointer
+		w.add(at, p.refs[0].elem.refs[0].elem, 1)
+	default: // a pointer, or a struct of nothing else
+		w.add(at, p.refs[0].elem, 1)
 	}
 }
 
-// addMap copies a map and follows the pointers of its entries.
-func (w *walker) addMap(v reflect.Value) {
-	ptr := v.UnsafePointer()
-	if ptr == nil {
+// scanMap has the map at ptr copied.
+func (w *walker) scanMap(ptr unsafe.Pointer, p *plan) {
+	if ptr != nil {
+		w.todo = append(w.todo, piece{ptr, p, mapEntries})
+	}
+}
+
+// addMap copies a map, unless the image has it, and follows the pointers of its entries.
+func (w *walker) addMap(ptr unsafe.Pointer, p *plan) {
+	at := w.blocks.find(ptr, p, mapEntries)
+	b := *at
+	if b != nil && b.seen == w.round {
 		return
 	}
-	if _, ok := w.seenMaps[ptr]; ok {
-		return
+	w.mapAt = ptr
+	m := reflect.NewAt(p.typ, unsafe.Pointer(&w.mapAt)).Elem() //nolint:gosec // a map value is one pointer
+	if b == nil || !b.entries.same(m, p) {
+		b = &block{ptr: ptr, plan: p, n: mapEntries, entries: copyEntries(m, p)}
+		w.blocks.put(at, b)
 	}
-	w.seenMaps[ptr] = struct{}{}
-	// The same map, free of the mark that it came from an unexported field.
-	m := reflect.NewAt(v.Type(), unsafe.Pointer(&ptr)).Elem() //nolint:gosec // a map value is one pointer
-	n := m.Len()
-	c := mapCopy{m: m, keys: reflect.MakeSlice(reflect.SliceOf(m.Type().Key()), n, n), values: reflect.MakeSlice(reflect.SliceOf(m.Type().Elem()), n, n)}
-	i := 0
-	for it := m.MapRange(); it.Next(); i++ {
-		c.keys.Index(i).Set(it.Key())
-		c.values.Index(i).Set(it.Value())
-		w.scan(c.keys.Index(i))
-		w.scan(c.values.Index(i))
-	}
-	size := int64(n) * int64(m.Type().Key().Size()+m.Type().Elem().Size()) //nolint:gosec // the size of memory that exists
-	w.img.size, w.img.own = w.img.size+size, w.img.own+size
-	w.img.maps = append(w.img.maps, c)
+	w.mapAt = nil
+	w.count(b)
+	w.scanAll(b.entries.keys, p.key, b.entries.n)
+	w.scanAll(b.entries.values, p.value, b.entries.n)
 }
 
 // addSyncMap copies a sync.Map and follows the pointers of its entries.
@@ -288,48 +215,71 @@ func (w *walker) addSyncMap(m *sync.Map) {
 	c := syncMapCopy{m: m}
 	m.Range(func(k, v any) bool {
 		c.entries = append(c.entries, k, v)
-		for _, e := range [...]any{k, v} {
-			if e != nil {
-				w.scan(reflect.ValueOf(e))
-			}
-		}
+		w.scanAny(k)
+		w.scanAny(v)
 		return true
 	})
 	w.img.syncMaps = append(w.img.syncMaps, c)
 }
 
-// write writes from to to without reading or touching the parts that are left out, which other goroutines may be using.
-// What is equal is not written: they may read it.
-func (w *walker) write(to, from reflect.Value) {
-	t := to.Type()
-	switch l := w.layout(t); {
-	case l.skip || t == syncMapType:
-	case isAtomic(t):
-		writeAtomic(to, from)
-	case l.whole && bytes.Equal(raw(to.Addr().UnsafePointer(), t, 1), raw(from.Addr().UnsafePointer(), t, 1)):
-	case l.whole && inOne(t):
-		to.Set(from)
-	case t.Kind() == reflect.Array:
-		for i := range to.Len() {
-			w.write(to.Index(i), from.Index(i))
-		}
-	case t.Kind() == reflect.Struct:
-		for i := range t.NumField() {
-			if t.Field(i).Tag.Get(fieldTag) != tagSkip {
-				w.write(field(to, i), field(from, i))
-			}
+// table finds blocks by what they are a copy of: open addressing, at most half full.
+type table struct {
+	// slots hold the blocks, nil where there is none; how many there are is always a power of two.
+	slots []*block
+	// used is how many of them hold one.
+	used int
+}
+
+const (
+	// tableStart is how many slots a table starts with.
+	tableStart = 1 << 10
+	// spread is 2^64 divided by the golden ratio, an odd number: multiplying by it spreads addresses that lie side by side.
+	spread = 0x9E3779B97F4A7C15
+)
+
+// find returns the slot of the block of n elements of p at ptr, an empty one if there is none. It is good until the
+// next find.
+func (t *table) find(ptr unsafe.Pointer, p *plan, n int) **block {
+	if t.used*2 >= len(t.slots) {
+		t.move(max(tableStart, len(t.slots)*2), func(*block) bool { return true })
+	}
+	mask := uint64(len(t.slots) - 1)
+	for i := hash(ptr, p, n); ; i++ {
+		at := &t.slots[i&mask]
+		if b := *at; b == nil || b.ptr == ptr && b.plan == p && b.n == n {
+			return at
 		}
 	}
 }
 
-// inOne reports a type that is written in one go when it changed: a plain value, or an array of those. Of a struct only
-// the fields that changed are written.
-func inOne(t reflect.Type) bool {
-	return t.Kind() != reflect.Struct && (t.Kind() != reflect.Array || inOne(t.Elem()))
+// put sets the slot at, which find returned.
+func (t *table) put(at **block, b *block) {
+	if *at == nil {
+		t.used++
+	}
+	*at = b
 }
 
-// field returns a struct's field, free of the mark that it is unexported.
-func field(v reflect.Value, i int) reflect.Value {
-	f := v.Field(i)
-	return reflect.NewAt(f.Type(), f.Addr().UnsafePointer()).Elem()
+// move makes the table one of size slots with the blocks keep reports true for.
+func (t *table) move(size int, keep func(*block) bool) {
+	old := t.slots
+	t.slots, t.used = make([]*block, size), 0
+	mask := uint64(size - 1) //nolint:gosec // a size
+	for _, b := range old {
+		if b == nil || !keep(b) {
+			continue
+		}
+		i := hash(b.ptr, b.plan, b.n)
+		for t.slots[i&mask] != nil {
+			i++
+		}
+		t.slots[i&mask] = b
+		t.used++
+	}
+}
+
+// hash is where in a table a block is looked for first.
+func hash(ptr unsafe.Pointer, p *plan, n int) uint64 {
+	h := (uint64(uintptr(ptr)) ^ uint64(uintptr(unsafe.Pointer(p)))<<20 ^ uint64(n)<<48) * spread //nolint:gosec // only the bits count
+	return h ^ h>>32
 }

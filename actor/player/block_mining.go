@@ -78,6 +78,8 @@ func fatigueSpeed(_ *BreakInfo, amplifier int32, speed float32) float32 {
 // mining is BDS's mining table (helix-data's mining table of items.json) in the form
 // the tool rule reads.
 type mining struct {
+	_ struct{} `image:"-"` // the same for good: never part of a world's image (debug/playback)
+
 	tierTags []string
 	items    map[string]data.MiningItem
 	blocks   map[string]data.MiningBlock

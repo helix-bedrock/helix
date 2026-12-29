@@ -74,6 +74,9 @@ func TestRewindWithPlayer(t *testing.T) {
 		time.Sleep(20 * time.Millisecond)
 	}
 	do(playback.Pause)
+	if st, err := rec.Status(); err != nil || st.Slowest <= 0 {
+		t.Errorf("slowest tick: %+v, %v", st, err)
+	}
 	end := p.State().Position
 	if end == from {
 		t.Fatal("the player did not move")

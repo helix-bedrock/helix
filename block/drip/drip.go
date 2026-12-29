@@ -89,11 +89,11 @@ type Cauldrons interface {
 type Ticker struct {
 	world.BlockTicker
 	air   uint32
-	kinds []Kind
+	kinds []Kind `image:"-"`
 	// attached marks icicle states with attached_bit set.
 	attached []bool
 	// heat is what magma melting reads of each state.
-	heat      []heat
+	heat      []heat `image:"-"`
 	blocks    *registry.Blocks
 	cauldrons Cauldrons
 	falls     Falls

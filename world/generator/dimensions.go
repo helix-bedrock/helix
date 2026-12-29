@@ -24,7 +24,7 @@ type Nether struct {
 	// mobs are the structure mobs of generated chunks, until their first tick.
 	mobs mobStash
 	// gen is worldgen's Nether, for its fortresses' spawn areas.
-	gen *nether.Nether
+	gen *nether.Nether `image:"-"` // the same for good
 }
 
 var (
@@ -113,7 +113,7 @@ func (n *Nether) fill(pos mcdb.ChunkPos, c *chunk.Chunk, col *chunk.Column) {
 // The End crystals worldgen asks to spawn on the pillars are not spawned yet:
 // Helix has no End crystal entity.
 type End struct {
-	gen   *end.End
+	gen   *end.End `image:"-"` // the same for good
 	cache idleCache[end.Cache]
 	pool  sync.Pool
 	// mobs are the structure mobs of generated chunks (an End city's shulkers), until

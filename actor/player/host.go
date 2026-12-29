@@ -301,9 +301,9 @@ type Host struct {
 	// traders are when the wandering trader comes, by dimension (mob_trader.go). Set at boot.
 	traders []*traders
 	// raidGroups are the mobs of each wave of a raid.
-	raidGroups raid.Groups
+	raidGroups raid.Groups `image:"-"`
 	// tradeTables are the trade tables by path.
-	tradeTables map[string]*trade.Table
+	tradeTables map[string]*trade.Table `image:"-"`
 	// spawning is the natural mob spawner; nil when its data did not load.
 	spawning *spawning
 	// mobScratch holds the mob runtime's entity scan buffers (mobScratch).

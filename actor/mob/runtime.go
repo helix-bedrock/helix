@@ -37,7 +37,7 @@ type Runtime struct {
 	Log *slog.Logger
 	// parser reads definitions; parsed definitions are cached by type.
 	parser *definition.Parser
-	defs   map[string]*definition.Definition
+	defs   map[string]*definition.Definition `image:"-"`
 	// sounds are the level sound events' numbers by name.
 	sounds map[string]int
 }

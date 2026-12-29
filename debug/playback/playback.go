@@ -67,6 +67,8 @@ type Status struct {
 	Live bool
 	// Differs is the first tick that came out differently when it was run again, 0 for none.
 	Differs int
+	// Slowest is the longest a recorded tick took, a copy of the world that came with it included.
+	Slowest time.Duration
 }
 
 // step is one tick of a recording: what the players sent before it, and the world after it as one number.
@@ -241,6 +243,7 @@ func (r *Recorder) run(started chan<- error) {
 	r.take(true)
 	r.host.TapInput(r.tap)
 	r.keep(r.unhandled())
+	begin := time.Now()
 	s.quiet()
 	s.crowd, s.online = world.CrowdOf(s.held...), slices.Clone(r.host.Online())
 	if err := s.copy(false); err != nil {
@@ -249,6 +252,7 @@ func (r *Recorder) run(started chan<- error) {
 		s.release()
 		return
 	}
+	s.slowest = time.Since(begin)
 	started <- nil
 	why := s.loop(length)
 	r.letGo()
@@ -317,6 +321,8 @@ type session struct {
 	rest int
 	// differs is the first tick that was run again and came out differently, 0 for none.
 	differs int
+	// slowest is the longest a recorded tick took (Status.Slowest).
+	slowest time.Duration
 }
 
 // release lets the world go.
@@ -353,7 +359,7 @@ func (s *session) loop(length time.Duration) string {
 		select {
 		case q := <-s.r.asks:
 			said, over := s.obey(q)
-			q.reply <- answer{said, Status{At: s.at, Ticks: len(s.steps), Live: s.live, Differs: s.differs}}
+			q.reply <- answer{said, Status{At: s.at, Ticks: len(s.steps), Live: s.live, Differs: s.differs, Slowest: s.slowest}}
 			if over {
 				return ""
 			}
@@ -435,7 +441,7 @@ func (s *session) obey(q request) (said string, over bool) {
 	case look:
 		return "", false
 	}
-	return fmt.Sprintf("The recording is over. The world goes on from tick %d of %d.", s.at, len(s.steps)), true
+	return fmt.Sprintf("The recording is over. The world goes on from tick %d of %d. The slowest recorded tick took %v.", s.at, len(s.steps), s.slowest.Round(time.Millisecond)), true
 }
 
 // where says at which tick the recording is.
@@ -482,6 +488,8 @@ func (s *session) advance() error {
 		s.r.tell(fmt.Sprintf("The recording is full (%d ticks, playback-length) and the world stands still. /playback rewind, backwards, or stop.", len(s.steps)))
 		return nil
 	case s.live:
+		begin := time.Now()
+		defer func() { s.slowest = max(s.slowest, time.Since(begin)) }()
 		in := s.r.take(true)
 		s.tick(in)
 		s.steps = append(s.steps, step{in, s.sum()})

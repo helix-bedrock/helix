@@ -29,7 +29,7 @@ type villages struct {
 	s     *Host
 	table *village.Table
 	// byState is the POI of each block state, nil for none: beds count by their head.
-	byState []*village.Def
+	byState []*village.Def `image:"-"`
 	// managers are the managers by dimension, made on first use.
 	managers sync.Map
 }

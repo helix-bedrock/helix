@@ -95,7 +95,7 @@ type Ticker struct {
 	// snow are the snow layers by height, covered[h] the snowlogged ones.
 	snow, covered [maxSnowHeight + 1]uint32
 	// info is per state: what the weather reads of it.
-	info []blockInfo
+	info []blockInfo `image:"-"`
 	// odds replaces lightningOdds when above 0 (SetLightningOdds).
 	odds atomic.Int32
 	// rods marks the lightning rod states (rod.go).

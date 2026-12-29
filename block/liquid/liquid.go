@@ -72,7 +72,7 @@ type blockInfo struct {
 // ticks.
 type Liquids struct {
 	blocks                                                         *registry.Blocks
-	info                                                           []blockInfo
+	info                                                           []blockInfo `image:"-"`
 	liq                                                            [kindCount]liquid
 	stone, cobble, obsidian, basalt, blueIce, soulSoil, brittleIce uint32
 	// drops throws out the drops of a block a liquid pops; nil for none.

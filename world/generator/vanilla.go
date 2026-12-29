@@ -35,7 +35,7 @@ const cacheChunks = 3072
 // from the seed. Structures bring their block entities (chests keep their loot
 // table and seed), and springs their pending tick, so they flow. It is safe for use by many goroutines at once.
 type Vanilla struct {
-	gen   *overworld.Overworld
+	gen   *overworld.Overworld `image:"-"` // the same for good
 	cache idleCache[overworld.TerrainCache]
 	// water is the source water state, kept in the second layer of blocks
 	// worldgen marks waterlogged.
@@ -337,6 +337,8 @@ const cacheIdle = time.Minute
 // cache only saves repeated work, so a chunk comes out the same either way. Generations
 // already running keep the cache they got. It is safe for use by many goroutines at once.
 type idleCache[T any] struct {
+	_ struct{} `image:"-"` // a chunk comes out the same without it: never part of a world's image (debug/playback)
+
 	make func() *T
 	// shrink drops what players do not need whose views are across chunks wide together.
 	shrink func(c *T, across int)
