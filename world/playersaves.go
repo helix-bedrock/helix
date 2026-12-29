@@ -26,8 +26,10 @@ import (
 // that is tied to, each as it was last saved, in one commit where the store can
 // (mcdb.LinkedStore). Safe from any goroutine.
 type PlayerSaves struct {
-	store mcdb.PlayerStore
-	log   *slog.Logger
+	store mcdb.PlayerStore `image:"-"`
+	log   *slog.Logger     `image:"-"`
+	// paused is set while the store gets nothing (Pause).
+	paused atomic.Bool `image:"-"`
 
 	// commitMu is held while a group is stored, so none is stored twice at once or after a
 	// newer one. It is taken before mu and before any storeOrder.mu.
@@ -109,14 +111,15 @@ var saveSeq atomic.Uint64
 // finish lists the tick queues, which takes milliseconds for long ones. Runs: who stores s,
 // once.
 func (s *chunkSave) finish() {
+	reuse := !s.c.d.saves.paused.Load()
 	if s.ticks.size() > 0 {
 		s.col.ScheduledBlocks = s.ticks.save()
 	}
 	if s.randomTicks.size() > 0 {
 		s.col.RandomTicks = s.randomTicks.save()
 	}
-	s.ticks.releaseCopy()
-	s.randomTicks.releaseCopy()
+	s.ticks.releaseCopy(reuse)
+	s.randomTicks.releaseCopy(reuse)
 }
 
 // at is where the save's chunk is.
@@ -209,6 +212,12 @@ func (s *PlayerSaves) StorePlayer(ids mcdb.PlayerIDs, data map[string]any) error
 		return nil
 	}
 	if s.replace(ids, data) {
+		return nil
+	}
+	if s.paused.Load() {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		s.keep(ids, maps.Clone(data))
 		return nil
 	}
 	err := s.store.StorePlayer(ids, data)
@@ -421,13 +430,13 @@ type saveGroup struct {
 	players []mcdb.LinkedPlayer
 	// versions are the players' (keptPlayer.version).
 	versions []uint64
-	// waits is set while one of them has passages of which only one side is saved.
+	// waits is set while one of them has passages of which only one side is saved, or the store gets nothing (Pause).
 	waits bool
 }
 
 // group collects n and what is tied to it. mu must be held.
 func (s *PlayerSaves) group(n tiedNode) saveGroup {
-	var g saveGroup
+	g := saveGroup{waits: s.paused.Load()}
 	nodes, met := []tiedNode{n}, map[tiedNode]struct{}{n: {}}
 	add := func(n tiedNode) {
 		if _, had := met[n]; !had {
@@ -668,7 +677,7 @@ func (s *PlayerSaves) storeKept(ids mcdb.PlayerIDs) {
 	for {
 		s.mu.Lock()
 		p := s.players[ids]
-		if p == nil || len(p.chunks) > 0 || s.waiting(p.waits) || s.closed {
+		if p == nil || len(p.chunks) > 0 || s.waiting(p.waits) || s.closed || s.paused.Load() {
 			s.mu.Unlock()
 			return
 		}
@@ -697,7 +706,7 @@ func (s *PlayerSaves) storeKept(ids mcdb.PlayerIDs) {
 
 // retryLater has everything kept tried again after a while. mu must be held.
 func (s *PlayerSaves) retryLater() {
-	if s.retries || s.closed {
+	if s.retries || s.closed || s.paused.Load() {
 		return
 	}
 	s.retries, s.retryWait = true, unsavedRetry
@@ -709,7 +718,7 @@ func (s *PlayerSaves) retry() {
 	s.storeAll()
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.closed || len(s.players) == 0 && len(s.chunks) == 0 {
+	if s.closed || s.paused.Load() || len(s.players) == 0 && len(s.chunks) == 0 {
 		s.retries = false
 		return
 	}

@@ -221,9 +221,10 @@ func (q *tickQueue) reuse() {
 }
 
 // release gives the queue's memory to tickPool if it is worth keeping, and leaves the queue
-// empty. The queue must not be used after: its chunk is unloading.
-func (q *tickQueue) release() {
-	if n := cap(q.ticks); n < pooledTicks || n > maxPooledTicks || q.index == nil {
+// empty. The queue must not be used after: its chunk is unloading. Without reuse the memory stays its own: a world that is
+// recorded may be put back to when the chunk had it.
+func (q *tickQueue) release(reuse bool) {
+	if n := cap(q.ticks); n < pooledTicks || n > maxPooledTicks || q.index == nil || !reuse {
 		*q = tickQueue{}
 		return
 	}
@@ -317,10 +318,10 @@ func returnTickList(lent, got []chunk.ScheduledBlockUpdate) {
 // tickCopies holds the memory of snapshots whose ticks were listed, as *tickQueue with no ticks.
 var tickCopies sync.Pool
 
-// releaseCopy gives the memory of a queue from snapshot to the next one. The queue must not be used
-// after.
-func (q *tickQueue) releaseCopy() {
-	if n := cap(q.ticks); n >= pooledTicks && n <= maxPooledTicks {
+// releaseCopy gives the memory of a queue from snapshot to the next one, unless reuse is false (release). The queue must
+// not be used after.
+func (q *tickQueue) releaseCopy(reuse bool) {
+	if n := cap(q.ticks); reuse && n >= pooledTicks && n <= maxPooledTicks {
 		tickCopies.Put(&tickQueue{ticks: q.ticks[:0], data: q.data[:0]})
 	}
 	*q = tickQueue{}

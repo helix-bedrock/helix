@@ -1,7 +1,9 @@
 package world
 
 import (
+	"cmp"
 	"math"
+	"slices"
 
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
@@ -16,10 +18,34 @@ import (
 func (h *Held) Quiet() {
 	for {
 		h.d.pool.quiet()
+		h.renew()
+		for _, r := range h.regions {
+			r.sortArrivals()
+		}
 		h.Settle()
 		if h.d.pool.still() && !h.joining() {
 			return
 		}
+	}
+}
+
+// sortArrivals puts the loaded chunks waiting to join the region in the order of their places, so they join, and their
+// entities get their IDs, in the same order whichever worker was done first.
+func (r *Region) sortArrivals() {
+	r.inMu.Lock()
+	defer r.inMu.Unlock()
+	var at []int
+	var arrivals []entry
+	for i, e := range r.in {
+		if e.arrival {
+			at, arrivals = append(at, i), append(arrivals, e)
+		}
+	}
+	slices.SortStableFunc(arrivals, func(a, b entry) int {
+		return cmp.Or(cmp.Compare(a.pos[0], b.pos[0]), cmp.Compare(a.pos[1], b.pos[1]))
+	})
+	for i, e := range arrivals {
+		r.in[at[i]] = e
 	}
 }
 
@@ -34,8 +60,9 @@ func (h *Held) joining() bool {
 }
 
 // Rewind lets restore write the memory of the dimensions back to what it was at an earlier tick, and brings what is
-// not memory of the world in line: the players' clients are shown the entities and the changed chunks anew, and every
-// chunk is saved again, as the store has a later state. Quiet comes before it. The players must be the ones of the
+// not memory of the world in line: the players' clients are shown the entities and the changed chunks anew, and the
+// regions that were not there yet are gone. The store must have got nothing since that tick (KeepUnsaved), and Quiet
+// comes before it. The players must be the ones of the
 // earlier tick: crowd is what CrowdOf said then. It reports false when
 // restore does, and does nothing when somebody came or left since.
 func Rewind(restore func() bool, crowd Crowd, held ...*Held) bool {
@@ -44,9 +71,11 @@ func Rewind(restore func() bool, crowd Crowd, held ...*Held) bool {
 	}
 	was := map[*Chunk]uint64{}
 	shown := map[*Viewer]map[mcdb.ChunkPos]*Chunk{}
+	later := map[*Region]struct{}{}
 	for _, h := range held {
 		h.hideEntities()
 		for _, r := range h.regions {
+			later[r] = struct{}{}
 			for _, c := range r.chunks {
 				was[c] = c.version
 			}
@@ -58,10 +87,9 @@ func Rewind(restore func() bool, crowd Crowd, held ...*Held) bool {
 	done := restore()
 	for _, h := range held {
 		h.d.cache.clear()
+		h.renew()
 		for _, r := range h.regions {
-			for _, c := range r.chunks {
-				c.dirty, c.ticksDirty = true, true
-			}
+			delete(later, r)
 			for _, p := range r.entities {
 				clear(p.known)
 			}
@@ -73,14 +101,63 @@ func Rewind(restore func() bool, crowd Crowd, held ...*Held) bool {
 			}
 		}
 	}
+	for r := range later {
+		// The workers may still have it: they must not tick it once the world is let go.
+		r.d.mu.Lock()
+		r.state = stateDead
+		r.d.mu.Unlock()
+	}
 	return done
 }
 
-// Crowd tells whether players or regions came or went in held dimensions: it is another one after that.
+// Pause keeps chunks and players from the store until Resume: it stays as it is, whatever happens in the dimensions these
+// saves are of. What would leave the memory, chunks that unload and players who go, is kept here and in the
+// dimensions and comes back from there. So a world put back to an earlier tick (Rewind) never finds in the store what
+// happened after it. What was on its way is stored first: call it, and then Held.Quiet, while the dimensions are held.
+// Runs: anywhere.
+func (s *PlayerSaves) Pause() { s.paused.Store(true) }
+
+// Resume ends Pause: what was kept is stored now, and what changed in loaded chunks with the next saves.
+// Runs: anywhere.
+func (s *PlayerSaves) Resume() {
+	s.paused.Store(false)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.closed || len(s.players) == 0 && len(s.chunks) == 0 {
+		s.retries = false
+		return
+	}
+	s.retries, s.retryWait = true, unsavedRetry
+	go s.retry()
+}
+
+// KeepUnsaved keeps all that happens in the held dimensions from their stores until SaveAgain (PlayerSaves.Pause), once
+// what was on its way is stored: the memory of the world is then all there is of it, chunks that unloaded and players
+// who left included, and Rewind puts back all of it.
+func KeepUnsaved(held ...*Held) {
+	for _, h := range held {
+		h.Quiet()
+	}
+	for _, h := range held {
+		h.d.saves.Pause()
+	}
+}
+
+// SaveAgain ends KeepUnsaved: the stores get all of the world again.
+func SaveAgain(held ...*Held) {
+	for _, h := range held {
+		h.d.saves.Resume()
+	}
+	for _, h := range held {
+		h.d.storeKept()
+	}
+}
+
+// Crowd tells whether players came or went in held dimensions: it is another one after that.
 type Crowd struct {
-	// viewers and regions are how many there are, seen how many players there ever were.
-	viewers, regions int
-	seen             uint64
+	// viewers is how many there are, seen how many players there ever were.
+	viewers int
+	seen    uint64
 }
 
 // CrowdOf returns the crowd of the held dimensions now.
@@ -88,7 +165,7 @@ func CrowdOf(held ...*Held) Crowd {
 	var c Crowd
 	for _, h := range held {
 		h.d.mu.Lock()
-		c.viewers, c.regions, c.seen = c.viewers+len(h.d.viewers), c.regions+len(h.d.regions), c.seen+h.d.viewerSeq
+		c.viewers, c.seen = c.viewers+len(h.d.viewers), c.seen+h.d.viewerSeq
 		h.d.mu.Unlock()
 	}
 	return c

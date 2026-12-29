@@ -220,7 +220,7 @@ func TestTickBacklogOrder(t *testing.T) {
 				for _, s := range saved[:near] {
 					want[tickModelKey{s.Tick, 0, s.Pos, s.Block}]++
 				}
-				q.release()
+				q.release(true)
 				q = &tickQueue{}
 				q.load(saved, now, func(b uint32) uint32 { return b / 2 }, func(cube.Pos) bool { return true })
 				if round == 299 {

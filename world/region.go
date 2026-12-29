@@ -95,8 +95,10 @@ type Region struct {
 
 	// Guarded by d.mu. sections, added, reshaped and contested are also
 	// changed by the region's own tick, under d.mu.
-	state    regionState
-	next     time.Time
+	state regionState
+	// next is when its next tick is due. queued is set from when the workers are given it until they come with it.
+	next     time.Time `image:"-"`
+	queued   bool      `image:"-"`
 	sections map[sectionPos]struct{}
 	// added are sections claimed since the last tick ended.
 	added []sectionPos
@@ -555,8 +557,9 @@ func (r *Region) release(pos mcdb.ChunkPos) {
 		}
 		delete(r.chunks, pos)
 		c.r = nil
-		c.ticks.release()
-		c.randomTicks.release()
+		reuse := !r.d.saves.paused.Load()
+		c.ticks.release(reuse)
+		c.randomTicks.release(reuse)
 		r.chunkDrops++
 		if c.col.Finalisation == chunk.FinalisationNeedsPopulation {
 			// Never ticked: its first tick works its structure mobs out again, so the

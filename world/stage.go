@@ -58,7 +58,7 @@ func (d *Dimension) loadView(pos mcdb.ChunkPos) {
 		defer func() { returnTickList(lent, col.ScheduledBlocks) }()
 		if genErr := d.generate(pos, col); genErr != nil {
 			d.log.Error("generate chunk", "pos", pos, "err", genErr)
-		} else if errors.Is(err, mcdb.ErrNotFound) && !d.conf.DiscardGenerated {
+		} else if errors.Is(err, mcdb.ErrNotFound) && !d.conf.DiscardGenerated && !d.saves.paused.Load() {
 			// Saved as made, as BDS saves every chunk it generates: coming back reads it
 			// instead of generating it again, and it stays as it was first seen.
 			stored, err := made.store(func() error { return d.conf.Store.StoreColumn(pos, d.conf.Dim, col) })

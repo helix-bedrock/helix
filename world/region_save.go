@@ -37,8 +37,11 @@ const (
 // changed or it has or had live entities: they are saved with the blocks but
 // do not make a save of their own every tick. A chunk saved less than its delay
 // ago waits, the auto-save too (which then happens once it may), unless force:
-// unloading and Close.
+// unloading and Close. While the store gets nothing (PlayerSaves.Pause) only one that unloads is saved, to be kept.
 func (r *Region) save(c *Chunk, ticks, force bool) {
+	if r.d.saves.paused.Load() && c != r.unloading {
+		return // still to be saved once the store takes it
+	}
 	if c.saveFailed.Load() {
 		c.saveAgain()
 	}

@@ -27,7 +27,7 @@ const (
 )
 
 // playbackLimits is what /playback does not do yet, told when a recording starts.
-const playbackLimits = "§7Not exact yet: parts of the world that join or split, and chunks changed and unloaded meanwhile. " +
+const playbackLimits = "§7Nothing of the world is saved until the recording ends: after a crash it is as when it began. " +
 	"A player joining or leaving ends the recording. Backwards jumps from copy to copy (playback-copy-distance)."
 
 // playbackOrders are the orders by the word typed for each.

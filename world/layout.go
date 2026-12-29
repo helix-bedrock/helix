@@ -38,6 +38,7 @@ func (d *Dimension) newRegion(next time.Time) *Region {
 // schedule queues a ready region's next tick. Under d.mu.
 func (d *Dimension) schedule(r *Region) {
 	if !d.closing {
+		r.queued = true
 		d.sched.workers.schedule(r)
 	}
 }
@@ -62,12 +63,8 @@ func (d *Dimension) kill(r *Region) {
 // it as needed.
 func (d *Dimension) runTick(r *Region) {
 	d.mu.Lock()
-	if r.state != stateReady || d.closing {
-		d.mu.Unlock()
-		return
-	}
-	if d.held {
-		d.heldBack = append(d.heldBack, r)
+	r.queued = false
+	if r.state != stateReady || d.closing || d.held { // Held.Release queues it again
 		d.mu.Unlock()
 		return
 	}
@@ -127,7 +124,7 @@ func (d *Dimension) runTick(r *Region) {
 		return
 	}
 	if reschedule && r.state == stateReady {
-		d.sched.workers.schedule(r)
+		d.schedule(r)
 	}
 }
 

@@ -226,7 +226,7 @@ func TestTickQueueMatchesPlain(t *testing.T) {
 					continue
 				}
 				// The chunk unloads and comes back, once with the world clock behind.
-				q.release()
+				q.release(true)
 				q, want = &tickQueue{}, &plainQueue{clock: now}
 				q.load(saved, now, func(b uint32) uint32 { return b / 2 }, func(cube.Pos) bool { return true })
 				for _, s := range saved {

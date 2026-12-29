@@ -12,7 +12,7 @@ import (
 // Dimension.Hold makes one; nothing of the dimension ticks until Release.
 type Held struct {
 	d *Dimension
-	// regions are the dimension's regions when the hold began.
+	// regions are the dimension's regions when the hold began, or after the last tick run in it (renew).
 	regions []*Region
 	// guest is set on a hold let in by another one, which holds on after it (Yield).
 	guest bool
@@ -87,13 +87,11 @@ func (h *Held) Release() {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	d.held = false
-	for _, r := range d.heldBack {
-		if r.state == stateReady {
+	for _, r := range d.regions {
+		if r.state == stateReady && !r.queued {
 			d.schedule(r)
 		}
 	}
-	clear(d.heldBack)
-	d.heldBack = d.heldBack[:0]
 	d.idle.Broadcast()
 }
 
@@ -101,6 +99,7 @@ func (h *Held) Release() {
 // done: a long hold calls it between two ticks. came reports whether there was one, and ok is false once the dimension
 // closes: then Release it. The regions stay held all the while.
 func (h *Held) Yield() (came, ok bool) {
+	defer h.renew()
 	d := h.d
 	d.mu.Lock()
 	defer d.mu.Unlock()
@@ -113,6 +112,30 @@ func (h *Held) Yield() (came, ok bool) {
 		d.lent, came = false, true
 	}
 	return came, !d.closing
+}
+
+// renew holds the regions the dimension has now: work and ticks run meanwhile make new ones and join others.
+func (h *Held) renew() {
+	h.d.mu.Lock()
+	if !slices.Equal(h.regions, h.d.regions) {
+		h.regions = slices.Clone(h.d.regions)
+	}
+	h.d.mu.Unlock()
+	for _, r := range h.regions {
+		r.ticking.Store(true)
+	}
+}
+
+// arrange joins and splits the regions as they do between two ticks (Dimension.maintain), in the order they were made.
+func (h *Held) arrange() {
+	h.d.mu.Lock()
+	for _, r := range h.regions {
+		if r.state == stateReady {
+			h.d.maintain(r)
+		}
+	}
+	h.d.mu.Unlock()
+	h.renew()
 }
 
 // Regions are the dimension's regions, in the order they were made. Do not change the slice.
@@ -137,7 +160,7 @@ func (h *Held) Holds(r *Region) bool { return slices.Contains(h.regions, r) }
 // dimension and then in the order they were made, so that the same world runs the same way every time, which regions
 // ticking side by side do not promise. It is how /playback records and runs a recording again. The world stays held
 // and its clock stands at the tick run; it is frozen when it is released, and Unfreeze lets it go on by itself. A
-// region whose tick panics is reported to the panic handler. Regions keep their borders until the release.
+// region whose tick panics is reported to the panic handler. Regions join and split once all of them have ticked.
 func Tick(held ...*Held) {
 	if len(held) == 0 {
 		return
@@ -147,6 +170,7 @@ func Tick(held ...*Held) {
 		for _, r := range h.regions {
 			h.d.guarded(r.tick)
 		}
+		h.arrange()
 	}
 }
 

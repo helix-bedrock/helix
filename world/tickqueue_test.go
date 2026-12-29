@@ -41,12 +41,12 @@ func TestTickListsAreNotShared(t *testing.T) {
 	want := small.save()
 	for range 4 {
 		s := big.snapshot()
-		s.releaseCopy()
+		s.releaseCopy(true)
 		s = small.snapshot()
 		if got := s.save(); !slices.Equal(got, want) {
 			t.Fatal("a snapshot in used memory lists other ticks")
 		}
-		s.releaseCopy()
+		s.releaseCopy(true)
 	}
 }
 
@@ -59,6 +59,6 @@ func BenchmarkTickSnapshot(b *testing.B) {
 	b.ReportAllocs()
 	for b.Loop() {
 		s := q.snapshot()
-		s.releaseCopy()
+		s.releaseCopy(true)
 	}
 }

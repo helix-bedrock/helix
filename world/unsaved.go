@@ -94,6 +94,10 @@ func (d *Dimension) storeChunk(s *chunkSave) {
 		_ = d.saves.storeTied(tiedNode{at: s.at()}) // noted on the chunk
 		return
 	}
+	if d.saves.paused.Load() {
+		c.noteHeld(s)
+		return
+	}
 	s.finish()
 	c.order.mu.Lock()
 	if !c.order.outdated(s) {
@@ -170,6 +174,7 @@ func (d *Dimension) keepUnstored(c *Chunk) {
 		if c.unstored == nil {
 			return
 		}
+		c.unstored.finish() // it may load again from the copy
 		u := &unsavedChunk{save: c.unstored, network: c.networkBlockEntities(), live: make([]loadedBlockEntity, 0, len(c.blockEntities))}
 		for pos, be := range c.blockEntities {
 			u.live = append(u.live, loadedBlockEntity{pos: pos, be: be})
@@ -180,7 +185,7 @@ func (d *Dimension) keepUnstored(c *Chunk) {
 			d.unsaved = map[mcdb.ChunkPos]*unsavedChunk{}
 		}
 		d.unsaved[c.pos] = u
-		if !d.unsavedWaits {
+		if !d.unsavedWaits && !d.saves.paused.Load() {
 			d.unsavedWaits, d.unsavedWait = true, unsavedRetry
 			time.AfterFunc(d.unsavedWait, d.retryUnsaved)
 		}
@@ -192,7 +197,7 @@ func (d *Dimension) keepUnstored(c *Chunk) {
 func (d *Dimension) retryUnsaved() {
 	d.unsavedMu.Lock()
 	defer d.unsavedMu.Unlock()
-	if len(d.unsaved) == 0 {
+	if len(d.unsaved) == 0 || d.saves.paused.Load() {
 		d.unsavedWaits = false
 		return
 	}
@@ -203,6 +208,14 @@ func (d *Dimension) retryUnsaved() {
 	time.AfterFunc(d.unsavedWait, d.retryUnsaved)
 }
 
+// storeKept has the unloaded chunks kept while the store got nothing (PlayerSaves.Pause) stored now.
+func (d *Dimension) storeKept() {
+	d.unsavedMu.Lock()
+	d.unsavedWaits, d.unsavedWait = true, unsavedRetry
+	d.unsavedMu.Unlock()
+	d.retryUnsaved()
+}
+
 // unsavedAt tries to store the unloaded chunk kept at pos, and returns it if the store still
 // refuses it; nil when there is none to load instead of the stored one. Runs: the chunk's
 // worker.
@@ -210,8 +223,8 @@ func (d *Dimension) unsavedAt(pos mcdb.ChunkPos) *unsavedChunk {
 	d.unsavedMu.Lock()
 	u := d.unsaved[pos]
 	d.unsavedMu.Unlock()
-	if u == nil {
-		return nil
+	if u == nil || d.saves.paused.Load() {
+		return u
 	}
 	var err error
 	if at := (tiedPos{d.conf.Dim, pos}); d.saves.tied(at) {

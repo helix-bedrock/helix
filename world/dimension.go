@@ -84,14 +84,13 @@ type Dimension struct {
 	closing   bool `image:"-"`
 	// settled is set once closing saves the chunks: what is asked for from then on is not done.
 	settled bool
-	// held keeps regions from starting a tick (Hold); heldBack are those that were due.
+	// held keeps regions from starting a tick (Hold).
 	held bool
 	// asking counts the Holds waiting; lent is set while the one that holds lets one of them in (Held.Yield).
 	asking int `image:"-"`
 	lent   bool
 	// guestLeft is set when the one let in released its hold.
 	guestLeft bool
-	heldBack  []*Region `image:"-"`
 	// ticked are the chunks that ticked since the dimension opened (edge.go).
 	ticked tickedChunks
 
@@ -142,7 +141,7 @@ type Dimension struct {
 	unsavedWait  time.Duration
 
 	// saves are Config.PlayerSaves, or the dimension's own.
-	saves    *PlayerSaves `image:"-"`
+	saves    *PlayerSaves
 	ownSaves bool
 
 	closeOnce sync.Once

@@ -305,7 +305,8 @@ func (r *Recorder) run(started chan<- error) {
 	r.host.TapInput(r.tap)
 	r.keep(r.unhandled())
 	begin := time.Now()
-	s.quiet()
+	world.KeepUnsaved(s.held...)
+	s.unsaved = true
 	s.crowd, s.online = world.CrowdOf(s.held...), slices.Clone(r.host.Online())
 	if err := s.copy(false); err != nil {
 		r.letGo()
@@ -366,8 +367,10 @@ type session struct {
 	held     []*world.Held
 	hostTick func()
 	letGo    func()
-	crowd    world.Crowd
-	online   []*player.Player
+	// unsaved is whether the store gets nothing meanwhile (world.KeepUnsaved).
+	unsaved bool
+	crowd   world.Crowd
+	online  []*player.Player
 	// every is the ticks between two copies, most how many ticks a recording may have.
 	every, most int
 	// steps are the ticks recorded, copies the copies in their order, at the ticks run since the first of them.
@@ -388,6 +391,9 @@ type session struct {
 
 // release lets the world go.
 func (s *session) release() {
+	if s.unsaved {
+		world.SaveAgain(s.held...)
+	}
 	if s.letGo != nil {
 		s.letGo()
 	}
@@ -449,7 +455,7 @@ func (s *session) loop(length time.Duration) string {
 			outside = true
 		}
 		if !s.same() {
-			return "The recording ended: somebody joined or left, or a new part of the world began to tick. That cannot be recorded yet."
+			return "The recording ended: somebody joined or left. That cannot be recorded yet."
 		}
 		if outside {
 			if err := s.interrupted(); err != nil {

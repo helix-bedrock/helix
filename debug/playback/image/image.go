@@ -43,7 +43,7 @@ type Rules struct {
 // files say of an entity, and the recipes and creative items as the clients are sent them. maxBytes is Rules.MaxBytes.
 func WorldRules(maxBytes int64) Rules {
 	return Rules{Skip: []reflect.Type{
-		reflect.TypeFor[mcdb.WorldStore](), reflect.TypeFor[mcdb.PlayerStore](),
+		reflect.TypeFor[mcdb.WorldStore](),
 		reflect.TypeFor[definition.Definition](), reflect.TypeFor[definition.Group](), reflect.TypeFor[definition.Event](),
 		reflect.TypeFor[definition.Trigger](), reflect.TypeFor[definition.Filter](), reflect.TypeFor[definition.Test](),
 		reflect.TypeFor[packet.CraftingData](), reflect.TypeFor[packet.CreativeContent](),
