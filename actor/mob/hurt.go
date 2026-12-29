@@ -7,7 +7,8 @@ import (
 )
 
 // Hurt takes damage from the attacker (NoID for none) with a cause. It applies BDS's hurt
-// time: within it only damage above the last hurt counts. It reports the damage dealt,
+// time: within it only damage above the last hurt counts, both after the armour, and every hit that counts starts it
+// anew. It reports the damage dealt,
 // what absorption took of it included, and whether the hit landed: one whose damage is taken away whole still does, but for a fall.
 func (m *Mob) Hurt(amount float32, by behavior.ID, cause int, tick uint64) (dealt float32, landed bool) {
 	return m.hurt(amount, by, cause, tick, false)
@@ -67,29 +68,37 @@ func (m *Mob) hurt(amount float32, by behavior.ID, cause int, tick uint64, ignor
 		m.traceHurt("hurt stopped by the mob's own rules", amount, cause)
 		return 0, false
 	}
-	dealt = amount
-	var absorbed float32
-	if m.hurtTime > 0 && !ignoreCooldown {
-		if amount <= m.lastHurtAmount {
-			m.traceHurt("hurt ignored in hurt time", amount, cause)
-			m.postGameEvent(gameEventDamage, m.body.Pos)
-			m.hurtSwallowed = true
-			return 0, false
-		}
-		dealt = amount - m.lastHurtAmount
+	armour, _ := m.hooks.(ArmorHooks)
+	// hurtTotal is what counts against the next hits in the hurt time: this one with what came before it.
+	waits, hurtTotal := m.hurtTime > 0 && !ignoreCooldown, amount
+	if waits && amount <= m.lastHurtAmount {
+		return m.swallow(amount, cause)
 	}
-	if h, ok := m.hooks.(ArmorHooks); ok {
-		dealt, absorbed = h.AfterArmor(m, dealt, cause, by)
-		if dealt+absorbed <= 0 && FallDamage(cause) {
+	var absorbed float32
+	if armour != nil && armour.TakesWhole(m, amount, cause) {
+		absorbed = amount
+	} else {
+		if armour != nil {
+			hurtTotal = armour.Reduced(m, amount, cause, by)
+		}
+		if hurtTotal <= 0 && FallDamage(cause) {
 			m.traceHurt("fall taken away whole", amount, cause)
 			return 0, false
 		}
+		dealt = hurtTotal
+		if waits {
+			if hurtTotal <= m.lastHurtAmount {
+				return m.swallow(amount, cause)
+			}
+			dealt -= m.lastHurtAmount
+		}
+		if armour != nil {
+			dealt, absorbed = armour.Took(m, amount, dealt, cause)
+		}
 	}
-	if m.hurtTime <= 0 || ignoreCooldown {
-		m.hurtTime = hurtTicks
-	}
+	m.hurtTime = hurtTicks
 	m.hurtThisTick, m.hurtAt = true, tick
-	m.lastHurtAmount = amount
+	m.lastHurtAmount = hurtTotal
 	m.traceHurt("hurt", dealt, cause)
 	before := m.hp.Value()
 	m.hp.SetValue(max(m.hp.Value()-dealt, 0))
@@ -121,6 +130,14 @@ func (m *Mob) hurt(amount float32, by behavior.ID, cause int, tick uint64, ignor
 	m.postGameEvent(gameEventDamage, m.body.Pos)
 	m.snapshot()
 	return dealt + absorbed, true
+}
+
+// swallow ends a hit that does no more than the last one did, in its hurt time: it is only heard.
+func (m *Mob) swallow(amount float32, cause int) (dealt float32, landed bool) {
+	m.traceHurt("hurt ignored in hurt time", amount, cause)
+	m.postGameEvent(gameEventDamage, m.body.Pos)
+	m.hurtSwallowed = true
+	return 0, false
 }
 
 // rememberHurtBy sets what last hurt the mob, at the tick.

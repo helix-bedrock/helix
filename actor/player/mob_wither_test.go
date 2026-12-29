@@ -279,7 +279,7 @@ func TestWitherOwnArmour(t *testing.T) {
 			hit, want float32
 			cause     DamageCause
 		}{{5, 4.7, DamageEntityAttack}, {320, 309.76, DamageEntityAttack}, {5, 5, DamageMagic}} {
-			if got, _ := o.AfterArmor(o.m, c.hit, int(c.cause), behavior.NoID); math.Abs(float64(got-c.want)) > 1e-3 {
+			if got := o.Reduced(o.m, c.hit, int(c.cause), behavior.NoID); math.Abs(float64(got-c.want)) > 1e-3 {
 				t.Errorf("hit %v of cause %d leaves %v, want %v", c.hit, c.cause, got, c.want)
 			}
 		}

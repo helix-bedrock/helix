@@ -15,29 +15,35 @@ import (
 // (horse and wolf armour).
 var mobArmourSlots = [...]int{mob.EquipHead, mob.EquipChest, mob.EquipLegs, mob.EquipFeet, mob.EquipBody}
 
-// AfterArmor is what a mob's armour leaves of damage v of cause: BDS 1.26.60's Mob hurt
-// takes the same steps for every mob as for players: a helmet against falling blocks, the
-// armour share from the worn pieces'
-// protection and toughness, then the protection enchantments. The worn pieces
-// wear by the damage before armour, as the health change's BDS does.
-// Resistance and the absorption attribute come last, as the health delegate
-// takes them. A wolf's armour takes the whole hit instead (armourTakes), which still landed.
-func (m *Mob) AfterArmor(_ *mob.Mob, v float32, cause int, by behavior.ID) (left, absorbed float32) {
+// TakesWhole is a wolf's armour taking the hit (armourTakes), which still landed.
+func (m *Mob) TakesWhole(_ *mob.Mob, v float32, cause int) bool {
+	return m.armourTakes(v, DamageCause(cause))
+}
+
+// Reduced is what a mob's armour leaves of damage v of cause: BDS takes the same steps for every mob as for
+// players: a helmet against falling blocks, the armour share from the worn pieces' protection and toughness,
+// then the protection enchantments, and Resistance last.
+func (m *Mob) Reduced(_ *mob.Mob, v float32, cause int, by behavior.ID) float32 {
 	c := DamageCause(cause)
-	if m.armourTakes(v, c) {
-		return 0, v
-	}
 	if !armorBypassed(c) {
-		raw := v
 		v = m.armourShare(v, c)
-		m.wearArmour(raw, c)
 	}
 	if m.class().witchArmour {
 		v = m.witchReduction(v, c, by)
 	} else if c != causeEnchantsSkip {
 		v = m.protectionShare(v, c)
 	}
-	return m.absorb(m.effectResist(v, c), c)
+	return m.effectResist(v, c)
+}
+
+// Took wears the pieces by the damage before armour, however much of it counted, and has the absorption attribute
+// take its share of left.
+func (m *Mob) Took(_ *mob.Mob, v, left float32, cause int) (dealt, absorbed float32) {
+	c := DamageCause(cause)
+	if !armorBypassed(c) {
+		m.wearArmour(v, c)
+	}
+	return m.absorb(left, c)
 }
 
 // The armour points zombies and evokers have of their own, and the most worn armour adds to such
