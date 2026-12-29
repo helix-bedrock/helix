@@ -79,10 +79,11 @@ func (m *Mob) Slot(slot int) behavior.Item { return m.Equipment(slot) }
 // Armor is the item in an armour slot, 0 head to 3 feet and 4 body.
 func (m *Mob) Armor(slot int) behavior.Item { return m.Equipment(EquipHead + slot) }
 
-// equipmentCount is how many slots hold something: Molang's query.equipment_count.
+// equipmentCount is how many of the four armour slots hold something, Molang's
+// query.equipment_count: what a mob holds in its hands does not count.
 func (m *Mob) equipmentCount() int32 {
 	n := int32(0)
-	for _, it := range m.equip {
+	for _, it := range m.equip[EquipHead:EquipBody] {
 		if !it.Empty() {
 			n++
 		}
