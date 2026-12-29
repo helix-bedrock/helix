@@ -129,7 +129,8 @@ type Holder[V comparable] interface {
 type Server[V comparable, E any] interface {
 	// Registry gives stacks their network IDs and most items per slot.
 	Registry() *registry.Registry
-	// Fresh is a stack with a new stack ID, as every stack put in a slot gets.
+	// Fresh is a stack with a new stack ID, as a stack gets that is put in a slot; one whose
+	// count alone changes keeps its ID.
 	Fresh(s item.Stack) item.Stack
 	// NumberStorage gives a storage item (a bundle) about to be sent its container ID, and
 	// reports whether the stack is one.
@@ -224,7 +225,12 @@ func (inv *Inventory[V, E]) SetItem(slot int, s item.Stack) bool {
 		return false
 	}
 	was := *cur
-	*cur = inv.server.Fresh(s)
+	if s.Recounts(was) {
+		s.NetID = was.NetID
+		*cur = s
+	} else {
+		*cur = inv.server.Fresh(s)
+	}
 	if inv.kind == KindArmour && inv.owned() {
 		inv.server.Equipped(inv.owner, slot, was)
 	}

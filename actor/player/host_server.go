@@ -5,6 +5,7 @@ import (
 	"sync"
 	"sync/atomic"
 
+	"github.com/helix-bedrock/helix/game/item"
 	"github.com/helix-bedrock/helix/server/allowlist"
 	"github.com/helix-bedrock/helix/server/ops"
 	"github.com/helix-bedrock/protocol/packet"
@@ -55,12 +56,12 @@ type counters struct {
 	// runtimeIDs numbers players' entities; stackIDs numbers item stacks
 	// for the network, as BDS does with one counter for the whole server.
 	runtimeIDs atomic.Uint64
-	stackIDs   atomic.Int32
+	stackIDs   item.NetIDs
 	// storageIDs numbers storage items (bundles) for the network, BDS's dynamic
 	// container IDs: one counter for the level, the first being 0.
 	storageIDs atomic.Int32
 	// tradeIDs numbers trade offers for the network (container_trade.go).
-	tradeIDs atomic.Int32
+	tradeIDs item.NetIDs
 	// enchantIDs numbers enchanting tables' options.
 	enchantIDs atomic.Uint32
 	// soundHandles numbers the sounds that are stopped later.

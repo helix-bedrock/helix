@@ -295,7 +295,7 @@ func (e chestEntities) Load(pos cube.Pos, saved map[string]any) (world.BlockEnti
 }
 
 // nextStackID numbers an item stack for the network.
-func (s *Host) nextStackID() int32 { return s.stackIDs.Add(1) }
+func (s *Host) nextStackID() int32 { return s.stackIDs.Next() }
 
 // NetworkData is what the client gets of a chest: where it is and its partner.
 func (c *Chest) NetworkData(pos cube.Pos) map[string]any {

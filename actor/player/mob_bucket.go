@@ -94,7 +94,7 @@ func mobBucketOf(typ string) (mobBucket, bool) {
 // turnedInto is the stack an entity file turns the held item into, by a name that may be an old one.
 func (p *Player) turnedInto(into string) ItemStack {
 	name, aux := item.Named(into)
-	return ItemStack{Name: name, Meta: aux, Count: 1, NetID: p.s.stackIDs.Add(1)}
+	return ItemStack{Name: name, Meta: aux, Count: 1, NetID: p.s.nextStackID()}
 }
 
 // bucketMob takes the mob into the held bucket if it is one a bucket takes: true if it was
@@ -116,7 +116,7 @@ func (p *Player) bucketMob(r *world.Region, o *Mob) bool {
 	if !saved {
 		return false
 	}
-	full := ItemStack{Name: b.item, Count: 1, Tag: data, NetID: p.s.stackIDs.Add(1)}
+	full := ItemStack{Name: b.item, Count: 1, Tag: data, NetID: p.s.nextStackID()}
 	at := o.entity.Position()
 	o.m.InteractVibration("")
 	o.s.entityRemoved(o.entity, RemoveCaptured)
@@ -307,7 +307,7 @@ func (p *Player) drinkMilk() {
 	p.ClearEffects()
 	if !p.creative() {
 		p.useHeld()
-		left := ItemStack{Name: itemname.Bucket, Count: 1, NetID: p.s.stackIDs.Add(1)}
+		left := ItemStack{Name: itemname.Bucket, Count: 1, NetID: p.s.nextStackID()}
 		p.giveOrDrop(left)
 	}
 	p.flush()

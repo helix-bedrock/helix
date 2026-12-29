@@ -138,6 +138,36 @@ func TestSetItemShows(t *testing.T) {
 	}
 }
 
+// TestRecountKeepsID checks that a stack keeps the ID clients know it by while only its count
+// changes, and that another item, another tag or a stack put in an emptied slot gets a new one.
+func TestRecountKeepsID(t *testing.T) {
+	t.Parallel()
+	inv, _, _, _ := double(t)
+	inv.SetItem(0, stack(itemname.Stick, 64))
+	id := inv.Item(0).NetID
+	for _, count := range []uint8{63, 20, 64} {
+		inv.SetItem(0, stack(itemname.Stick, count))
+		if got := inv.Item(0); got.NetID != id || got.Count != count {
+			t.Errorf("recounted to %d: ID %d count %d, want ID %d", count, got.NetID, got.Count, id)
+		}
+	}
+	inv.AddItem(stack(itemname.Stick, 10))
+	if got := inv.Item(1); got.NetID == id {
+		t.Errorf("a second stack has the first one's ID %d", id)
+	}
+	seen := append(make([]int32, 0, 5), id)
+	tagged := stack(itemname.Bucket, 1)
+	tagged.Tag = map[string]any{"a": int32(1)}
+	for _, s := range []item.Stack{stack(itemname.Bucket, 1), tagged, {}, tagged} {
+		inv.SetItem(0, s)
+		got := inv.Item(0).NetID
+		if s.Empty() != (got == 0) || !s.Empty() && slices.Contains(seen, got) {
+			t.Errorf("%v put in: ID %d, used before %v", s, got, seen)
+		}
+		seen = append(seen, got)
+	}
+}
+
 // TestViewsKeepItems checks that what players see changes with the listeners and the inventory's
 // own view, and what the inventory holds does not.
 func TestViewsKeepItems(t *testing.T) {

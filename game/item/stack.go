@@ -53,6 +53,13 @@ func (s Stack) StacksWith(o Stack) bool {
 		slices.Equal(s.CanPlaceOn(), o.CanPlaceOn()) && slices.Equal(s.CanDestroy(), o.CanDestroy())
 }
 
+// Recounts reports whether s is what was in the slot before with nothing but its count changed.
+// Clients know such a stack by the ID it had, as in BDS: what they ask for while a hopper takes
+// from it or adds to it still names it.
+func (s Stack) Recounts(was Stack) bool {
+	return was.NetID != 0 && !s.Empty() && !was.Empty() && s.StorageID == was.StorageID && s.StacksWith(was)
+}
+
 // Same reports whether two stacks are the same items, whatever their IDs.
 func (a Stack) Same(b Stack) bool {
 	if a.Empty() || b.Empty() {

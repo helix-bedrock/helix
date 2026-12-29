@@ -433,7 +433,7 @@ func (p *Player) Give(s ItemStack) ItemStack {
 		p.flush()
 		return ItemStack{}
 	}
-	rest := p.inventory.add(p.s.reg, s, func() int32 { return p.s.stackIDs.Add(1) }, p.sendSlot)
+	rest := p.inventory.add(p.s.reg, s, p.s.nextStackID, p.sendSlot)
 	p.syncStorage()
 	p.sendEquipment()
 	p.flush()

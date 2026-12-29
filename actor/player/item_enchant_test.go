@@ -107,7 +107,7 @@ func TestEnchantResultSlot(t *testing.T) {
 func TestUIItemsAtLoad(t *testing.T) {
 	t.Parallel()
 	p, _ := apiWorld(t, func(*Setup) {})
-	ids := func() int32 { return p.s.stackIDs.Add(1) }
+	ids := p.s.nextStackID
 	var inv playerItems
 	inv.ui[enchantInputSlot] = ItemStack{Name: itemname.Book, Count: 1}
 	inv.ui[enchantLapisSlot] = ItemStack{Name: itemname.LapisLazuli, Count: 5}

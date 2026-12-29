@@ -153,7 +153,7 @@ func (w offerMaker) TradeItem(name string, aux int16, count int32) (ItemStack, b
 }
 
 // nextTradeID is the number clients name the next offer by.
-func (s *Host) nextTradeID() int32 { return s.tradeIDs.Add(1) }
+func (s *Host) nextTradeID() int32 { return s.tradeIDs.Next() }
 
 // TradeFunction runs one give function and returns what it does to the price.
 func (w offerMaker) TradeFunction(st *ItemStack, f *trade.Function) (c trade.Cost) {

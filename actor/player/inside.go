@@ -76,7 +76,7 @@ func InsidePlayer(k inside.Key, st Start) (*Player, error) {
 		startEmeraldSlot: {Name: itemname.Emerald, Count: startEmeralds},
 		startHelmetSlot:  {Name: itemname.DiamondHelmet, Count: 1},
 	} {
-		it.NetID = s.stackIDs.Add(1)
+		it.NetID = s.nextStackID()
 		p.inventory.main[slot] = it
 	}
 	if st.Dimension == nil && st.Register == nil {

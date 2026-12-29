@@ -43,7 +43,7 @@ func (p *Player) transfer(count byte, srcInfo, dstInfo protocol.StackRequestSlot
 			*dst.stack, *src.stack = *src.stack, ItemStack{}
 			return protocol.ItemStackResponseStatusOK, []slotRef{src, dst}
 		}
-		moved.NetID = p.s.stackIDs.Add(1)
+		moved.NetID = p.s.nextStackID()
 		*dst.stack = moved
 	case !oneItemSlot(dst.kind) && dst.stack.StacksWith(moved) && int(dst.stack.Count)+int(count) <= int(max):
 		dst.stack.Count += count
@@ -126,7 +126,7 @@ func (p *Player) craftCreative(a *protocol.CraftCreativeStackRequestAction) (uin
 			break
 		}
 		s.Count = s.MaxStack(p.s.reg)
-		s.NetID = p.s.stackIDs.Add(1)
+		s.NetID = p.s.nextStackID()
 		p.requests.work.ui[createdOutputSlot] = s
 		return protocol.ItemStackResponseStatusOK, nil
 	}
