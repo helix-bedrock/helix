@@ -1,19 +1,19 @@
 module github.com/helix-bedrock/helix
 
-go 1.26.5
+go 1.26.7
 
 require (
 	github.com/THEBOSS9345/bedrock-skin-go v0.2.7
 	github.com/go-gl/mathgl v1.2.0
 	github.com/google/uuid v1.6.0
-	github.com/helix-bedrock/entity v0.0.0-20261228223425-503202eef9a7
+	github.com/helix-bedrock/entity v0.0.0-20261229024618-690113df8016
 	github.com/helix-bedrock/helix-data v0.0.0-20261228192254-8cdc9ff48237
 	github.com/helix-bedrock/helix-data/namecheck v0.0.0-20261223132705-e816604485bc
 	github.com/helix-bedrock/nethernet v0.0.0-20261205175001-b6f1fcd9e047
 	github.com/helix-bedrock/protocol v0.0.0-20261223191302-281965f87110
 	github.com/helix-bedrock/raknet v0.0.0-20261203184535-bc6f52a13018
 	github.com/helix-bedrock/redstone v0.0.0-20261226193521-236d3544029a
-	github.com/helix-bedrock/world v0.0.0-20261228010102-0a54a65a0975
+	github.com/helix-bedrock/world v0.0.0-20261229182914-7d3d17f2afea
 	github.com/helix-bedrock/worldgen v0.0.0-20261228040316-5d03323bb980
 	github.com/pion/ice/v4 v4.4.10
 	github.com/pion/webrtc/v4 v4.2.30
@@ -26,7 +26,7 @@ require (
 	github.com/fogleman/simplify v0.0.0-20170216171241-d32f302d5046 // indirect
 	github.com/go-jose/go-jose/v4 v4.1.9 // indirect
 	github.com/golang/snappy v1.0.0 // indirect
-	github.com/klauspost/compress v1.20.3 // indirect
+	github.com/klauspost/compress v1.21.0 // indirect
 	github.com/pion/datachannel v1.6.4 // indirect
 	github.com/pion/dtls/v3 v3.1.16 // indirect
 	github.com/pion/interceptor v0.1.53 // indirect
