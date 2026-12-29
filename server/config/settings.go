@@ -80,6 +80,10 @@ const (
 	KeyPlaybackMemory   Key = "playback-memory"
 	KeyPlaybackArea     Key = "playback-area"
 	KeyPlaybackSaveSize Key = "playback-save-size"
+	// KeyCommandBurst and KeyCommandEvery are how fast players who are no operators may send
+	// commands.
+	KeyCommandBurst Key = "command-burst"
+	KeyCommandEvery Key = "command-interval"
 )
 
 // setting is one key of the settings file: how it is read, written and explained.
@@ -184,6 +188,11 @@ must be loaded, so a wider one needs a longer view distance.`,
 		1, film.MaxSide, func(p Properties) *int { return p.PlaybackSide }),
 	between(KeyPlaybackSaveSize, "How much room in MB the saved recordings of a world may take together, in its folder playback.",
 		1, 1<<20, func(p Properties) *int { return p.PlaybackSavedMB }),
+	between(KeyCommandBurst, `How many commands a player who is no operator may send at once; one more is refused with a
+message until one is earned back. Operators and the console have no limit.`,
+		1, 1<<16, func(p Properties) *int { return p.CommandBurst }),
+	span(KeyCommandEvery, "How long a player who is no operator takes to earn back one command.",
+		time.Millisecond, time.Minute, func(p Properties) *time.Duration { return p.CommandEvery }),
 }
 
 // file is a new settings file with the values the settings have now.

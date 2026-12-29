@@ -328,6 +328,7 @@ func (s *Server) newHost() (*player.Host, error) {
 		MobEvents:          s.world.MobEvents,
 		TickingAreas:       s.world.TickingAreas,
 		Schedule:           s.world.Schedule,
+		Commands:           s.conf.Commands,
 	}, s.setup)
 	if err != nil {
 		return nil, err

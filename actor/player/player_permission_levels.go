@@ -235,7 +235,7 @@ const defaultPermissionsID = -1
 // not online is ignored, then the sender's own right is checked, then the target gets the
 // level, everyone is told and the operator list keeps it. A request that is refused changes
 // nothing, and the sender is shown what the target really has. Each request costs a command
-// credit (see commandCreditMax). defaultPermissionsID as the target changes the level of new
+// credit (see CommandBudget). defaultPermissionsID as the target changes the level of new
 // players instead, which the sender gets no answer to, as BDS. Runs: the sender's region.
 func handleRequestPermissions(p *Player, pk *packet.RequestPermissions) {
 	if !p.spendCommand(time.Now()) {

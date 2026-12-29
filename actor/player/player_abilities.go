@@ -382,7 +382,7 @@ func (p *Player) Flying() bool { return p.abilities.Flag(AbilityFlying) }
 // Only flying can be had this way, by a player who may fly, is creative or may change
 // permissions; everyone is told when it changes. Any other ability, a value that is not a
 // yes or no, or a player who may not fly changes nothing, and the sender is shown its real
-// abilities. Each request costs a command credit (see commandCreditMax). Runs: the sender's
+// abilities. Each request costs a command credit (see CommandBudget). Runs: the sender's
 // region.
 func handleRequestAbility(p *Player, pk *packet.RequestAbility) {
 	if !p.spendCommand(time.Now()) {

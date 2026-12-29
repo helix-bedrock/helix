@@ -120,6 +120,9 @@ type Config struct {
 	// SubChunkRate is how many sub chunks a second a client may ask for; what it asks for beyond
 	// that is not answered. 0 means world.DefaultSubChunkRate.
 	SubChunkRate int
+	// Commands is how fast players who are no operators may send commands; operators and the
+	// console have no limit.
+	Commands player.CommandBudget
 	// Setup runs at boot after vanilla is registered, before everything is
 	// frozen: plugins register, replace and delete blocks, items, biomes
 	// and entity types, and replace or wrap packet handlers here. Nil means
@@ -225,6 +228,7 @@ func DefaultConfig() Config {
 		SprintTimeout:      world.DefaultSprintTimeout,
 		OverrunLogInterval: world.DefaultOverrunLogInterval, Playback: playback.DefaultConfig(),
 		SubChunkRate:   world.DefaultSubChunkRate,
+		Commands:       player.CommandBudget{Burst: player.DefaultCommandBurst, Every: player.DefaultCommandEvery},
 		PluginStopWait: manager.DefaultStopWait,
 	}
 }
@@ -244,6 +248,7 @@ func (c *Config) LoadProperties(path string) error {
 		SkinKilobytes: &c.Network.Skins.Limits.Kilobytes, SkinRate: &c.Network.Skins.Pace.KilobytesPerSecond, SkinInterval: &c.Network.Skins.Pace.Interval,
 		PlaybackLength: &c.Playback.Length, PlaybackDistance: &c.Playback.Distance, PlaybackMemoryMB: &c.Playback.MemoryMB,
 		PlaybackSide: &c.Playback.Side, PlaybackSavedMB: &c.Playback.SavedMB, OverrunLogInterval: &c.OverrunLogInterval, PacketLimitLogInterval: &c.Network.PacketLimits.LogInterval,
+		CommandBurst: &c.Commands.Burst, CommandEvery: &c.Commands.Every,
 	}.Load(path)
 }
 

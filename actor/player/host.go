@@ -154,6 +154,8 @@ type HostConfig struct {
 	TickingAreas *tickingarea.Areas
 	// Schedule is what /schedule set to run later; nil starts empty, unsaved.
 	Schedule *function.Schedule
+	// Commands is how fast players who are no operators may send commands.
+	Commands CommandBudget
 }
 
 // Host runs the players of one world: it admits them, owns the player
@@ -166,6 +168,8 @@ type Host struct {
 	consoleHold sync.Mutex `image:"-"`
 	log         *slog.Logger
 	onTick      func()
+	// commandBudget is how fast players who are no operators may send commands.
+	commandBudget CommandBudget
 	// ticks is the Host's part in freezing and stepping the world's ticks (host_tickstate.go).
 	ticks       tickGate
 	reg         *registry.Registry
@@ -357,6 +361,7 @@ func NewHost(conf HostConfig, setup *Setup) (*Host, error) {
 	}
 	h := &Host{
 		log:                conf.Log,
+		commandBudget:      conf.Commands.withDefaults(),
 		onTick:             conf.OnTick,
 		reg:                conf.Registry,
 		aimAssist:          aimassist.NewTable(conf.Registry.CameraAimAssist),

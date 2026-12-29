@@ -518,26 +518,47 @@ func (p *Player) commandsPacket() *packet.AvailableCommands {
 	return p.s.commands.Packet(&CommandSource{p: p})
 }
 
-// Command budget: Helix's own rule, beyond BDS. A player may bank commandCreditMax commands and
-// earns one every commandEvery (5 a second): faster than anyone types or clicks a command block
-// button, but cheat clients sending hundreds a second lose the rest unanswered. It goes by time,
-// not ticks: on a server that falls behind, a player's commands would else be lost too.
+// CommandBudget is how fast a player who is no operator may send commands: Helix's own rule,
+// beyond BDS. A player may bank Burst commands and earns one back every Every: faster than
+// anyone types or clicks a command block button, but cheat clients sending hundreds a second
+// are refused the rest. It goes by time, not ticks: on a server that falls behind, a player's
+// commands would else be lost too. Operators and the console have no budget.
+type CommandBudget struct {
+	// Burst is how many commands a player may send at once. 0 means DefaultCommandBurst.
+	Burst int
+	// Every is how long a player takes to earn one command back. 0 means DefaultCommandEvery.
+	Every time.Duration
+}
+
+// The default command budget: 10 at once, 5 a second.
 const (
-	commandCreditMax = 10
-	commandEvery     = 200 * time.Millisecond
+	DefaultCommandBurst = 10
+	DefaultCommandEvery = 200 * time.Millisecond
 )
 
-// spendCommand takes one of the player's command credits at now, false if none is left. Region
-// tick.
+// withDefaults is b with every unset field at its default.
+func (b CommandBudget) withDefaults() CommandBudget {
+	return CommandBudget{Burst: cmp.Or(b.Burst, DefaultCommandBurst), Every: cmp.Or(b.Every, DefaultCommandEvery)}
+}
+
+// commandRefused is what a player whose command budget is spent is told.
+const commandRefused = "Too many commands at once: wait a moment and send it again."
+
+// spendCommand takes one of the player's command credits at now, false if none is left. An
+// operator spends none. Region tick.
 func (p *Player) spendCommand(now time.Time) bool {
+	if p.abilities.Permission == PermissionOperator {
+		return true
+	}
+	b := p.s.commandBudget
 	full := p.commandsFull
 	if full.Before(now) {
 		full = now
 	}
-	if full.Sub(now) > (commandCreditMax-1)*commandEvery {
+	if full.Sub(now) > time.Duration(b.Burst-1)*b.Every {
 		return false
 	}
-	p.commandsFull = full.Add(commandEvery)
+	p.commandsFull = full.Add(b.Every)
 	return true
 }
 
@@ -579,6 +600,9 @@ func (s *Host) feedback(out *command.Output) []command.Message {
 // does, in a CommandOutput.
 func handleCommandRequest(p *Player, pk *packet.CommandRequest) {
 	if !p.spendCommand(time.Now()) {
+		p.send(&packet.CommandOutput{CommandOrigin: pk.CommandOrigin, OutputType: packet.CommandOutputTypeAllOutput,
+			OutputMessages: []protocol.CommandOutputMessage{{Message: commandRefused}}})
+		p.flush()
 		return
 	}
 	line := pk.CommandLine

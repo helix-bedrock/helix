@@ -9,6 +9,7 @@ import (
 	"github.com/helix-bedrock/helix/actor/mob/golem"
 	"github.com/helix-bedrock/helix/actor/vehicle"
 	"github.com/helix-bedrock/helix/game/gameevent"
+	"github.com/helix-bedrock/helix/game/item"
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
@@ -127,7 +128,7 @@ func (s *Host) lightPortal(r *world.Region, pos cube.Pos) bool {
 // for any other item.
 func (s *Host) dispenseShulker(d dispense) bool {
 	it := d.c.items[d.slot]
-	if !isShulkerBox(it.Name) {
+	if !item.ShulkerBox(it.Name) {
 		return false
 	}
 	b, ok := d.r.Block(d.front, 0)

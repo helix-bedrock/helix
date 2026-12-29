@@ -60,6 +60,9 @@ type Properties struct {
 	PlaybackLength, PlaybackDistance *time.Duration
 	PlaybackMemoryMB                 *int
 	PlaybackSide, PlaybackSavedMB    *int
+	// CommandBurst and CommandEvery are command-burst and command-interval.
+	CommandBurst *int
+	CommandEvery *time.Duration
 }
 
 // Load reads the server settings file at path (server.properties) into the settings. A missing
