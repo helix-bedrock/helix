@@ -72,7 +72,7 @@ func InsideMob(k inside.Key, m *Mob) *MobInside {
 			return mob.InsideTesterOf(k, m.m, actorOf(other))
 		},
 		Touch: func(r *world.Region, lo, hi mgl32.Vec3) {
-			m.s.tickHazardsFrom(r, m, lo, hi, mgl32.Vec3{}, m.s.touching(r, lo, hi))
+			m.s.tickHazardsFrom(r, m, mgl32.Vec3{}, m.s.touching(r, lo, hi))
 		},
 	}
 }

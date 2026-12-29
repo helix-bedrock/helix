@@ -146,6 +146,8 @@ func (s *Host) liquidTop(r *world.Region, pos cube.Pos) float32 {
 type burnState struct {
 	ticks int32
 	shown bool
+	// inLava is set while the player touches lava, where water puts no fire out.
+	inLava bool
 }
 
 // OnFire returns how many ticks the player has left on fire. Runs: the player's region.
@@ -199,7 +201,7 @@ func (p *Player) fireProtection() int32 {
 func (p *Player) fireImmune() bool { return p.invulnerable() }
 
 // tickBurning is a player's tick of the shared hazards (mob_living.go): what it stands in hurts
-// it and sets it on fire, lava hurts it, and its fire burns down. A berry bush also slows it.
+// it and sets it on fire, and lava hurts it; its fire burns down later in the tick (burnDown). A berry bush also slows it.
 // Runs: the player's region, once a tick.
 func (p *Player) tickBurning() {
 	if p.entity == nil || p.dead() {
@@ -221,7 +223,8 @@ func (p *Player) tickBurning() {
 	if p.invulnerable() && c.contact == contactCactus {
 		c.contact = contactNone
 	}
-	p.s.tickHazardsFrom(r, p, lo, hi, moved, c)
+	p.s.tickHazardsFrom(r, p, moved, c)
+	p.burn.inLava = c.lava
 	if c.lava {
 		p.awardLavaSwim()
 	}
@@ -235,6 +238,21 @@ func (p *Player) tickBurning() {
 		p.s.standOnEggs(r, p.feet(), playerVolume, entityname.Player, p.abilities.Flag(AbilityMine))
 		p.s.standOnBrittleIce(r, p.feet(), p.vehicle != nil, false)
 	}
+}
+
+// burnDown is the player's burnStep. A player nothing hurts is out at once. Runs: Late.
+func (p *Player) burnDown(e *world.Entity) {
+	r := e.Region()
+	if p.burn.ticks <= 0 || r == nil || p.dead() {
+		return
+	}
+	defer p.guard()
+	if p.invulnerable() {
+		p.Extinguish()
+		return
+	}
+	lo, hi := p.bodyBox()
+	p.s.burnStep(r, p, lo, hi, p.burn.inLava)
 }
 
 // showBurning tells everyone, the player too, when the fire flag changes.

@@ -122,6 +122,8 @@ type Mob struct {
 	effectTable *map[int32]*Effect
 	// hazards are the hazard blocks its box touched when it thought (thinkHazards).
 	hazards thoughtHazards
+	// inLava is set while it touches lava, where water puts no fire out.
+	inLava bool
 	// surface is set for a mob the natural spawner put on the surface; the spawner counts
 	// surface and underground mobs apart.
 	surface bool
@@ -313,7 +315,7 @@ func (o *Mob) boxed() {
 func (o *Mob) config(pos mgl32.Vec3, rot world.Rotation) world.EntityConfig {
 	return world.EntityConfig{
 		UniqueID: int64(o.m.ID()), RuntimeID: o.m.RuntimeID(), Pos: pos, Rot: rot,
-		Owner: o, Target: targetKind(o), Actor: true, Added: o.added, Spawn: o.spawnPackets, Move: o.movePacket, Physics: o.physics, Publish: o.publish, Serial: o.goals, Think: o.think, Input: o.apply, Save: o.saveEntity,
+		Owner: o, Target: targetKind(o), Actor: true, Added: o.added, Spawn: o.spawnPackets, Move: o.movePacket, Physics: o.physics, Publish: o.publish, Serial: o.goals, Think: o.think, Input: o.apply, Late: o.burn, Save: o.saveEntity,
 		TickAnywhere: o.isGlobal(), StaySeen: o.staySeen(), Hear: o.hearing(),
 	}
 }

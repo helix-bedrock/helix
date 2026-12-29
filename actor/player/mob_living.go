@@ -46,15 +46,14 @@ var (
 )
 
 // tickHazards is one tick of what a living entity's box lo..hi touches: contact blocks
-// (moved is how far it moved this tick, which a berry bush needs), fire and lava, then its
-// own fire burning down, hurting once a second, or going out in water or rain. It returns
-// what the box touched. Runs: the entity's region, once a tick.
+// (moved is how far it moved this tick, which a berry bush needs), fire and lava. Its own fire
+// burns down later in the tick (burnStep). It returns what the box touched. Runs: the entity's region, once a tick.
 func (s *Host) tickHazards(r *world.Region, l Living, lo, hi, moved mgl32.Vec3) burnContact {
-	return s.tickHazardsFrom(r, l, lo, hi, moved, s.touching(r, lo, hi))
+	return s.tickHazardsFrom(r, l, moved, s.touching(r, lo, hi))
 }
 
 // tickHazardsFrom is tickHazards with what the box touches already found.
-func (s *Host) tickHazardsFrom(r *world.Region, l Living, lo, hi, moved mgl32.Vec3, c burnContact) burnContact {
+func (s *Host) tickHazardsFrom(r *world.Region, l Living, moved mgl32.Vec3, c burnContact) burnContact {
 	if l.Dead() {
 		return c
 	}
@@ -69,8 +68,7 @@ func (s *Host) tickHazardsFrom(r *world.Region, l Living, lo, hi, moved mgl32.Ve
 	if l.Dead() {
 		return c
 	}
-	immune := l.FireImmune()
-	if !immune {
+	if !l.FireImmune() {
 		if c.fire > 0 {
 			l.TakeDamage(c.fire, DamageSource{Cause: DamageFire})
 			l.SetOnFire(burnSeconds)
@@ -83,24 +81,28 @@ func (s *Host) tickHazardsFrom(r *world.Region, l Living, lo, hi, moved mgl32.Ve
 			l.TakeDamage(d, DamageSource{Cause: DamageLava})
 		}
 	}
+	return c
+}
+
+// burnStep is one tick of a living entity's fire: water puts it out unless inLava, else it hurts once a second
+// and burns down. BDS does it in a system over all actors once each has ticked (Late), so a fire that a hit
+// sets tries to hurt in the tick of the hit already, which the hit's own hurt time swallows, and next a second
+// after it.
+func (s *Host) burnStep(r *world.Region, l Living, lo, hi mgl32.Vec3, inLava bool) {
 	ticks := l.OnFire()
-	if ticks <= 0 || l.Dead() {
-		return c
-	}
-	if !immune && l.Wet() && !c.lava {
+	switch {
+	case l.FireImmune():
+		l.SetFireTicks(ticks - immuneBurnOut)
+		return
+	case l.Wet() && !inLava:
 		l.SetFireTicks(0)
 		fizzOut(r, lo, hi)
-		return c
-	}
-	if immune {
-		l.SetFireTicks(ticks - immuneBurnOut)
-		return c
+		return
 	}
 	if ticks%burnEvery == 0 {
 		l.TakeDamage(burnDamage, DamageSource{Cause: DamageFireTick})
 	}
 	l.SetFireTicks(ticks - 1)
-	return c
 }
 
 // contactHurt deals contact damage for what the box touches. A berry bush hurts only what
@@ -268,6 +270,17 @@ func (m *Mob) BlastPush(push mgl32.Vec3) {
 	b.Vel = behavior.Vec3{X: b.Vel.X + push[0], Y: b.Vel.Y + push[1], Z: b.Vel.Z + push[2]}
 }
 
+// burn is the mob's burnStep. Runs: Late.
+func (m *Mob) burn(e *world.Entity) {
+	if m.OnFire() <= 0 || m.gone || m.Dead() || m.portal.arrival != nil {
+		return
+	}
+	if r := e.Region(); r != nil {
+		box := m.m.Box()
+		m.s.burnStep(r, m, mglVec(box.Min), mglVec(box.Max), m.inLava)
+	}
+}
+
 // tickHazards runs the shared hazards on the mob, then its landing. Runs: Apply.
 func (m *Mob) tickHazards(r *world.Region) {
 	b := m.m.Body()
@@ -280,9 +293,9 @@ func (m *Mob) tickHazards(r *world.Region) {
 		return
 	}
 	if h := &m.hazards; h.ok && h.r == r && h.lo == lo && h.hi == hi && h.writes == r.BlockWrites() {
-		m.s.tickHazardsFrom(r, m, lo, hi, moved, h.c)
+		m.inLava = m.s.tickHazardsFrom(r, m, moved, h.c).lava
 	} else {
-		m.s.tickHazards(r, m, lo, hi, moved)
+		m.inLava = m.s.tickHazards(r, m, lo, hi, moved).lava
 	}
 	m.hazards = thoughtHazards{}
 	m.tickFrostWalk(r, mglVec(b.Pos), b.OnGround)

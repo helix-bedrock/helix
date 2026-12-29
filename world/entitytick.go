@@ -86,6 +86,23 @@ func (r *Region) tickActors() {
 	r.countTicked(ticked)
 	r.runThinkers()
 	r.actInOrder()
+	r.actLate()
+}
+
+// actLate runs the Late of the entities that ticked, the newest first. The players' ran before the chunks' (tick).
+func (r *Region) actLate() {
+	for i := len(r.entities) - 1; i >= 0; i-- {
+		e := r.entities[i]
+		if e.conf.Late == nil || e.gone || e.acts != r.ticks && e.conf.Viewer == nil {
+			continue
+		}
+		r.source.e = e
+		e.conf.Late(e)
+		if r.addsNew.Load() {
+			r.tieAdds()
+		}
+	}
+	r.source.e = nil
 }
 
 // addThinker puts e in thinkers if it has anything to run before its Input.

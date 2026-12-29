@@ -262,7 +262,7 @@ type lastPlace struct {
 func (p *Player) entityConfig(pos mgl32.Vec3, rot world.Rotation) world.EntityConfig {
 	return world.EntityConfig{
 		UniqueID: p.uniqueID, RuntimeID: p.runtimeID, Pos: pos, Rot: rot, Viewer: p.viewer, Owner: p, Target: targetKind(p), Actor: true,
-		Spawn: p.spawnPackets, Move: p.movePacket, Think: p.think, Input: p.handleInput,
+		Spawn: p.spawnPackets, Move: p.movePacket, Think: p.think, Input: p.handleInput, Late: p.burnDown,
 		Removed: p.entityRemoved, SavePlayer: p.savedWith,
 	}
 }

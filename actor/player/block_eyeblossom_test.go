@@ -52,7 +52,7 @@ func TestEyeblossomInPotAndBee(t *testing.T) {
 		onRegion(d, func(r *world.Region) {
 			r.SetBlock(cube.Pos{8, 70, 8}, 0, open)
 			lo, hi := mgl32.Vec3{8.3, 70, 8.3}, mgl32.Vec3{8.7, 70.5, 8.7}
-			p.s.tickHazardsFrom(r, o, lo, hi, mgl32.Vec3{}, p.s.touching(r, lo, hi))
+			p.s.tickHazardsFrom(r, o, mgl32.Vec3{}, p.s.touching(r, lo, hi))
 			e, has := o.m.Effects().Get(EffectPoison)
 			if has != c.poisoned || has && e.Duration != eyeblossomPoison {
 				t.Errorf("%s at difficulty %d: poisoned %v", c.mob, c.difficulty, has)

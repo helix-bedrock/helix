@@ -217,6 +217,10 @@ type EntityConfig struct {
 	// Primed gives it a place in the world's list of fuses when it is added, as a primed TNT has
 	// one from the start.
 	Primed bool
+	// Late runs after every entity of the tick has had its Input, Fuse and Flight, players' included, for what
+	// BDS does in a system over all the actors that ticked: a hit of this tick counts already, whichever of the
+	// two ticks first.
+	Late func(e *Entity)
 	// TickAnywhere runs Physics, Publish, Serial, Think, Input and Flight even while the entity's chunk is not ticking. Without
 	// it an entity that is not a player's stands still where no simulation zone or ticking
 	// ticket reaches, as BDS ticks actors only in ticking chunks; a player's always ticks.
