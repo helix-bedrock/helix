@@ -79,14 +79,20 @@ type Position struct{ X, Y, Z Coord }
 // MaxCoord is how far from the middle of the world a place can be, in every direction.
 const MaxCoord = 30_000_000
 
-// Resolve is the position as seen from a source.
+// Resolve is the position as seen from a source, no farther out than MaxCoord in any direction,
+// as BDS holds every place a command names.
 func (p Position) Resolve(src Source) mgl32.Vec3 {
 	at := src.Position()
 	if p.X.Local {
 		yaw, pitch := src.Rotation()
-		return LocalOffset(at, yaw, pitch, p.X.Value, p.Y.Value, p.Z.Value)
+		at = LocalOffset(at, yaw, pitch, p.X.Value, p.Y.Value, p.Z.Value)
+	} else {
+		at = mgl32.Vec3{coordAt(p.X, at[0]), coordAt(p.Y, at[1]), coordAt(p.Z, at[2])}
 	}
-	return mgl32.Vec3{coordAt(p.X, at[0]), coordAt(p.Y, at[1]), coordAt(p.Z, at[2])}
+	for i, v := range at {
+		at[i] = mgl32.Clamp(v, -MaxCoord, MaxCoord)
+	}
+	return at
 }
 
 // coordAt is one coordinate from where the source is.

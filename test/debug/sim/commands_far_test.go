@@ -24,3 +24,15 @@ func TestFarCoordinatesNameNoLoadedBlock(t *testing.T) {
 		{"setblock -2147483649 -60 0 stone", `-setblock.outOfWorld`},
 	})
 }
+
+// TestFarPlacesAreHeldInTheWorld: a command that takes any place, loaded or not, uses the farthest
+// one the world has in that direction for one past it.
+func TestFarPlacesAreHeldInTheWorld(t *testing.T) {
+	runCommandCases(t, []commandCase{
+		{"spawnpoint @s 2147483647 -60 -99999999999999999999", `+spawnpoint.success.single ["Probe" "30000000" "-60" "-30000000"]`},
+		{"setworldspawn 68719476741 -60 -2147483648", `+setworldspawn.success ["30000000" "-60" "-30000000"]`},
+		{"setworldspawn 0 -60 0", `+setworldspawn.success ["0" "-60" "0"]`},
+		{"summon armor_stand 0 2147483647 0", `+summon.success`},
+		{"testfor @e[type=armor_stand,x=0,y=30000000,z=0,r=2]", `+testfor.success ["Armor Stand"]`},
+	})
+}

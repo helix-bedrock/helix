@@ -253,9 +253,6 @@ func tpPosition(src command.Source, out *command.Output, list []command.Target, 
 		dim = c.Dimension()
 	}
 	feet := dest.Resolve(src)
-	for i, v := range feet {
-		feet[i] = mgl32.Clamp(v, -command.MaxCoord, command.MaxCoord)
-	}
 	if check && !tpLoaded(src, world.BlockAt(feet)) {
 		out.Fail(messagekey.CommandsTpOutOfWorld)
 		return
