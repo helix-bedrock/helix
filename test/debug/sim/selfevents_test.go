@@ -336,7 +336,8 @@ func TestSelfEvents(t *testing.T) {
 		return ""
 	}
 	change("fresh")
-	eventually(t, "bravo shown the fresh skin", func() bool { return skinOf(bravo) == "fresh" })
+	// Alpha too: its own copy, coming later, would pass for the one it gets with the refusal.
+	eventually(t, "both shown the fresh skin", func() bool { return skinOf(alpha) == "fresh" && skinOf(bravo) == "fresh" })
 	shown := len(alpha.Received(packet.IDPlayerSkin))
 	change("nope")
 	eventually(t, "alpha shown its kept skin", func() bool {
