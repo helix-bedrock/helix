@@ -49,6 +49,10 @@ type Properties struct {
 	ConnectTimeout, SignInTimeout *time.Duration
 	// SubChunkRate is sub-chunk-requests-per-second.
 	SubChunkRate *int
+	// SkinKilobytes is skin-max-kilobytes, SkinRate skin-change-kilobytes-per-second and
+	// SkinInterval skin-change-interval.
+	SkinKilobytes, SkinRate *int
+	SkinInterval            *time.Duration
 	// OverrunLogInterval is log-overrun-interval, PacketLimitLogInterval log-packet-limit-interval.
 	OverrunLogInterval, PacketLimitLogInterval *time.Duration
 	// PlaybackLength, PlaybackDistance and PlaybackMemoryMB are playback-length, playback-copy-distance and

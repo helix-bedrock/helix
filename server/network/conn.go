@@ -36,17 +36,21 @@ func (c *Conn) Protocol() int32 { return c.login.Protocol }
 // CacheEnabled reports whether the client caches chunk blobs.
 func (c *Conn) CacheEnabled() bool { return c.login.CacheEnabled }
 
-// Skin is the skin the player joined with, as StepSkin decided it, or as it was sent when that
-// step was removed.
+// Skin is the skin the player joined with, as StepSkin decided it. When that step was removed it
+// is checked here, and a plain one if it is refused: no way in leads around the checks.
 func (c *Conn) Skin() protocol.Skin {
 	if c.login.Skin.SkinID != "" {
 		return c.login.Skin
 	}
-	s, err := c.login.Client.Skin()
+	s, err := c.Skins().FromLogin(&c.login.Client)
 	if err != nil {
 		return skin.Plain()
 	}
-	return s
+	out, refuse, _ := c.Skins().Apply(s)
+	if refuse {
+		return skin.Plain()
+	}
+	return out
 }
 
 // Skins is what skins are allowed, for one changed while playing.

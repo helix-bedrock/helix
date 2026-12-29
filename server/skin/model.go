@@ -96,12 +96,9 @@ func (p *Policy) Models(raw []byte) ([]model, error) {
 	if err := json.Unmarshal(raw, &top); err != nil {
 		return nil, err
 	}
-	models, err := readModels(top)
+	models, err := readModels(top, l.Models)
 	if err != nil {
 		return nil, err
-	}
-	if len(models) > l.Models {
-		return nil, fmt.Errorf("%d models", len(models))
 	}
 	var n counts
 	for i := range models {
@@ -125,8 +122,8 @@ type legacyModel struct {
 }
 
 // readModels reads every model under top: a "minecraft:geometry" list, or one model for each
-// "geometry." key.
-func readModels(top map[string]json.RawMessage) ([]model, error) {
+// "geometry." key. More than most is an error.
+func readModels(top map[string]json.RawMessage, most int) ([]model, error) {
 	var out []model
 	add := func(id, base string, bones []bedrockskin.Bone, sides ...*float64) error {
 		for _, s := range sides {
@@ -136,6 +133,10 @@ func readModels(top map[string]json.RawMessage) ([]model, error) {
 		}
 		if id == "" {
 			return errors.New("a model has no identifier")
+		}
+		// Before the look for a second one below, which takes longer with each model.
+		if len(out) == most {
+			return fmt.Errorf("more than %d models", most)
 		}
 		for _, m := range out {
 			if m.id == id {

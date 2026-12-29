@@ -325,7 +325,7 @@ func encryption(ctx context.Context, lg *Login) error {
 // checkSkin decides the skin the player is shown with (Config.Skins). Helix's own step, beyond
 // BDS: after the encryption, so only a client that holds the key of its login gets this far.
 func checkSkin(_ context.Context, lg *Login) error {
-	s, err := lg.Client.Skin()
+	s, err := lg.l.conf.Skins.FromLogin(&lg.Client)
 	if err != nil {
 		// Not even readable, so there is none to allow.
 		if lg.l.conf.Skins.Action == skin.Kick {

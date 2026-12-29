@@ -61,6 +61,10 @@ const (
 	KeySignInTimeout Key = "sign-in-timeout"
 	// KeySubChunkRate is how many sub chunks a second a client may ask for.
 	KeySubChunkRate Key = "sub-chunk-requests-per-second"
+	// KeySkinKilobytes, KeySkinInterval and KeySkinRate limit players' skins (skin.Limits, skin.Pace).
+	KeySkinKilobytes Key = "skin-max-kilobytes"
+	KeySkinInterval  Key = "skin-change-interval"
+	KeySkinRate      Key = "skin-change-kilobytes-per-second"
 	// KeyPluginStopWait is how long a stopping server waits for plugins.
 	KeyPluginStopWait Key = "plugin-stop-wait"
 	// KeySprintTimeout is how long /tick sprint may take.
@@ -151,6 +155,15 @@ that does.`,
 answered. A whole view of 32 chunks is about 100000. Lower protects against floods, higher fills
 large views faster.`,
 		1<<10, 1<<20, func(p Properties) *int { return p.SubChunkRate }),
+	between(KeySkinKilobytes, `The largest skin in KiB a player may have, with its cape, model and animations. Everyone is sent
+the skin of everyone, so large ones slow down joining. A player with a larger one gets a plain skin.`,
+		128, 10<<10, func(p Properties) *int { return p.SkinKilobytes }),
+	span(KeySkinInterval, `The least time between two skin changes of one player while playing. Of faster ones the last is
+shown when the time is up.`,
+		100*time.Millisecond, time.Hour, func(p Properties) *time.Duration { return p.SkinInterval }),
+	between(KeySkinRate, `How many KiB a second of changed skins each player is sent at most. More changes wait for their
+turn, so nobody can fill the others' connections by changing skins.`,
+		32, 1<<20, func(p Properties) *int { return p.SkinRate }),
 	span(KeyPluginStopWait, "How long a stopping server waits for the background tasks of each plugin. 0s does not wait.",
 		0, 5*time.Minute, func(p Properties) *time.Duration { return p.PluginStopWait }),
 	span(KeySprintTimeout, "How long /tick sprint may take before it is ended early.",
