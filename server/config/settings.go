@@ -3,6 +3,7 @@ package config
 import (
 	"bytes"
 	"cmp"
+	"errors"
 	"fmt"
 	"strconv"
 	"strings"
@@ -240,15 +241,26 @@ func toggle(key Key, comment string, at func(Properties) *bool) setting {
 	}
 }
 
-// number is a setting that is a whole number.
+// number is a setting that is a whole number. As BDS, an empty value keeps the default, and a
+// number past what 32 bits hold is taken as the nearest one they hold, with a warning.
 func number[T int | int32](key Key, comment string, at func(Properties) *T) setting {
 	return setting{
 		key: key, comment: comment,
 		text: func(p Properties) string { return strconv.FormatInt(int64(*at(p)), 10) },
 		set: func(p Properties, value string) error {
+			if value == "" {
+				return nil
+			}
 			n, err := strconv.ParseInt(value, 10, 32)
+			if errors.Is(err, strconv.ErrRange) {
+				p.log().Warn("settings: number out of range, taking the nearest", "key", key, "value", value, "taken", n)
+				err = nil
+			}
+			if err != nil {
+				return fmt.Errorf("%q is not a whole number", value)
+			}
 			*at(p) = T(n)
-			return err
+			return nil
 		},
 	}
 }
@@ -258,12 +270,16 @@ func between(key Key, comment string, lo, hi int, at func(Properties) *int) sett
 	return limited(number(key, comment, at), lo, hi, at, strconv.Itoa)
 }
 
-// span is a time from lo to hi, written with its unit, such as 30s or 2m.
+// span is a time from lo to hi, written with its unit, such as 30s or 2m. An empty value keeps
+// the default, as a number's does.
 func span(key Key, comment string, lo, hi time.Duration, at func(Properties) *time.Duration) setting {
 	return limited(setting{
 		key: key, comment: comment,
 		text: func(p Properties) string { return spanText(*at(p)) },
 		set: func(p Properties, value string) error {
+			if value == "" {
+				return nil
+			}
 			d, err := time.ParseDuration(value)
 			if err != nil {
 				return fmt.Errorf("%q is not a time with its unit, such as 30s or 2m", value)

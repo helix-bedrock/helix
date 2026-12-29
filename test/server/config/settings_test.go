@@ -39,8 +39,8 @@ func load(t *testing.T, key config.Key, value string) (helix.Config, error) {
 	return c, c.LoadProperties(path)
 }
 
-// TestLimits checks each setting's default in a new file and that values outside its limits stop
-// the start.
+// TestLimits checks each setting's default in a new file, that an empty value keeps it and that
+// values outside its limits stop the start.
 func TestLimits(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "server.properties")
 	c := helix.DefaultConfig()
@@ -55,12 +55,12 @@ func TestLimits(t *testing.T) {
 		if !strings.Contains(string(written), "\n"+string(key)+"="+s.standard+"\n") {
 			t.Errorf("a new file has no %s=%s", key, s.standard)
 		}
-		for _, value := range []string{s.lowest, s.standard, s.highest} {
+		for _, value := range []string{s.lowest, s.standard, s.highest, ""} {
 			if _, err := load(t, key, value); err != nil {
 				t.Errorf("%s=%s: %v", key, value, err)
 			}
 		}
-		for _, value := range []string{s.below, s.above, "", "soon"} {
+		for _, value := range []string{s.below, s.above, "soon"} {
 			if _, err := load(t, key, value); err == nil {
 				t.Errorf("%s=%s was accepted", key, value)
 			}

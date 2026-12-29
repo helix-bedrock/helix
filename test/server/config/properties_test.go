@@ -1,6 +1,9 @@
 package config_test
 
 import (
+	"bytes"
+	"log/slog"
+	"math"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -96,5 +99,46 @@ func TestPropertiesWithByteOrderMark(t *testing.T) {
 	}
 	if err := c.LoadProperties(path); err != nil || c.MaxPlayers != 4 {
 		t.Errorf("comment after the mark: max-players %d, %v", c.MaxPlayers, err)
+	}
+}
+
+// TestPropertiesNumbers checks numbers as BDS reads them: a value past what 32 bits hold is
+// taken as the nearest that fits, with a warning, an empty value keeps the default, and text
+// that is no number still stops the start.
+func TestPropertiesNumbers(t *testing.T) {
+	t.Parallel()
+	path := filepath.Join(t.TempDir(), "server.properties")
+	var logged bytes.Buffer
+	for _, c := range []struct {
+		file    string
+		players int
+		warns   bool
+		fails   bool
+	}{
+		{"max-players=99999999999\n", math.MaxInt32, true, false},
+		{"max-players=-99999999999\n", math.MinInt32, true, false},
+		{"max-players=\n", helix.DefaultConfig().MaxPlayers, false, false},
+		{"max-players=many\n", 0, false, true},
+	} {
+		if err := os.WriteFile(path, []byte(c.file), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		logged.Reset()
+		conf := helix.DefaultConfig()
+		conf.Log = slog.New(slog.NewTextHandler(&logged, nil))
+		err := conf.LoadProperties(path)
+		if (err != nil) != c.fails {
+			t.Errorf("%q: error %v, want one: %v", c.file, err, c.fails)
+			continue
+		}
+		if c.fails {
+			continue
+		}
+		if conf.MaxPlayers != c.players {
+			t.Errorf("%q: max-players %d, want %d", c.file, conf.MaxPlayers, c.players)
+		}
+		if warned := strings.Contains(logged.String(), "max-players"); warned != c.warns {
+			t.Errorf("%q: warned %v, want %v (%s)", c.file, warned, c.warns, logged.String())
+		}
 	}
 }

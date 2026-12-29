@@ -10,6 +10,7 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"log/slog"
 	"math/rand/v2"
 	"net"
 	"os"
@@ -76,6 +77,17 @@ type Properties struct {
 	// CommandBurst and CommandEvery are command-burst and command-interval.
 	CommandBurst *int
 	CommandEvery *time.Duration
+	// Log is told of values the settings take otherwise than written, such as a number too
+	// large brought into range. Nil is slog.Default().
+	Log *slog.Logger
+}
+
+// log is where the settings warn.
+func (p Properties) log() *slog.Logger {
+	if p.Log == nil {
+		return slog.Default()
+	}
+	return p.Log
 }
 
 // utf8BOM is the byte order mark an editor may write at the start of a UTF-8 file.

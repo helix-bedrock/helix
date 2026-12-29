@@ -250,7 +250,7 @@ func (c *Config) LoadProperties(path string) error {
 		SkinKilobytes:      &c.Network.Skins.Limits.Kilobytes, SkinRate: &c.Network.Skins.Pace.KilobytesPerSecond, SkinInterval: &c.Network.Skins.Pace.Interval,
 		PlaybackLength: &c.Playback.Length, PlaybackDistance: &c.Playback.Distance, PlaybackMemoryMB: &c.Playback.MemoryMB,
 		PlaybackSide: &c.Playback.Side, PlaybackSavedMB: &c.Playback.SavedMB, OverrunLogInterval: &c.OverrunLogInterval, PacketLimitLogInterval: &c.Network.PacketLimits.LogInterval,
-		CommandBurst: &c.Commands.Burst, CommandEvery: &c.Commands.Every,
+		CommandBurst: &c.Commands.Burst, CommandEvery: &c.Commands.Every, Log: c.Log,
 	}.Load(path)
 }
 
