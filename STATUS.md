@@ -11,7 +11,7 @@ animals have been through it.
 | Part | State |
 |---|---|
 | Server and world | ✅ done |
-| Player movement, health and combat | 🧪 built, the last parts being tested |
+| Player movement, health and combat | ✅ done |
 | Items and inventory | ✅ done |
 | Blocks | ✅ done |
 | Farming and plants | ✅ done |
@@ -69,17 +69,17 @@ names, is in the [full notes](#full-notes) at the bottom.
 - ✅ Elytra gliding
 - ✅ Riding minecarts and boats
 - ✅ Moving through nether and end portals
-- 🧪 Status effects, on players and mobs
-- 🧪 Drowning and air bubbles
-- 🧪 Riding mobs: horses, pigs and striders, saddles and steering
-- 🧪 Respawn anchors
-- 🧪 Respawning around the world spawn on a safe block, as BDS searches
-- 🧪 Adventure mode: can place on and can destroy lists
-- 🧪 Spears: jabs, charges and knocking riders off
-- 🧪 Slime, honey and magma blocks acting on players and mobs
-- 🧪 Chorus fruit teleporting and food cooldowns
-- 🧪 Pick block with data (Ctrl + pick block)
-- 🧪 Freezing in powder snow, Frost Walker
+- ✅ Status effects, on players and mobs
+- ✅ Drowning and air bubbles
+- ✅ Riding mobs: horses, pigs and striders, saddles and steering
+- ✅ Respawn anchors
+- ✅ Respawning around the world spawn on a safe block, as BDS searches
+- ✅ Adventure mode: can place on and can destroy lists
+- ✅ Spears: jabs, charges and knocking riders off
+- ✅ Slime, honey and magma blocks acting on players and mobs
+- ✅ Chorus fruit teleporting and food cooldowns
+- ✅ Pick block with data (Ctrl + pick block)
+- ✅ Freezing in powder snow, Frost Walker
 
 ## Items and inventory
 
