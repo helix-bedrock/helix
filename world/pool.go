@@ -19,15 +19,13 @@ type pool struct {
 	cond *sync.Cond
 	// done is told when no job is queued or running (quiet).
 	done *sync.Cond
-	// ready is the chains to run but for those whose turn is that of a save, which are in saves.
-	ready, saves chainHeap
+	// ready is the chains to run but for those whose turn is that of a save, which are in saves, and
+	// of a chunk only shown to players, in views.
+	ready, saves, views chainHeap
 	// savesRun is how many saves ran since the last other job (savesPerJob).
 	savesRun int
 	chains   map[mcdb.ChunkPos]*chain
-	// fifo is the ready chains in the order they became ready (with stale
-	// entries left behind, recognised by seq): every oldestEvery-th pick
-	// takes the oldest, so far chunks are never starved.
-	fifo   []fifoEntry
+	// picks counts the turns, for viewEvery.
 	picks  uint64
 	seq    uint64
 	closed bool
@@ -47,13 +45,13 @@ const (
 	prioZone
 	// prioSend is making the network form of a chunk that is there already and that a player waits
 	// for: a small part of the work of making a chunk. Behind the loads, the chunks of a player
-	// who stands beside one who flies would come only in the turns of the oldest load, each of
+	// who stands beside one who flies would come only in the turns of the views, each of
 	// them a turn less for the chunks still to be made.
 	prioSend
 	// prioSave is the save of a chunk: the periodic one, that of one unloading and of Close. It is a
 	// small part of the work of making a chunk, and the copy to be saved takes memory until it is
 	// done: behind the loads, copies would pile up for as long as players fly over new land, and
-	// the turns of the oldest load would go to them (every chunk made is saved soon after). They
+	// the turns of the views would go to them (every chunk made is saved soon after). They
 	// run before the loads, but only savesPerJob of them in a row.
 	prioSave
 	// prioNeeded is work something waits on to go on: chunks tickets and RunAt hold loaded and
@@ -91,9 +89,11 @@ const noPriority priority = -1 << 62
 // each load up for no more than these few.
 const savesPerJob = 4
 
-// oldestEvery is how often a worker takes the oldest ready chain instead of
-// the most urgent.
-const oldestEvery = 8
+// viewEvery is how often a worker takes the first of the chunks only shown to players, however many
+// more urgent ones wait: else a view would not fill while others fly over new land. It is the first by
+// its turn, not the one that waits longest: with many players far apart those are in another place each
+// time, and a lone chunk needs all the terrain around it.
+const viewEvery = 8
 
 // chain is the queued jobs of one chunk position.
 type chain struct {
@@ -124,11 +124,6 @@ type loadOrder struct {
 	pos     mcdb.ChunkPos
 	prio    priority
 	atLeast bool
-}
-
-type fifoEntry struct {
-	c   *chain
-	seq uint64
 }
 
 func newPool(n int) *pool {
@@ -186,8 +181,11 @@ func (p *pool) raiseLocked(c *chain, prio priority) {
 
 // heapOf is the heap a chain of priority prio waits in.
 func (p *pool) heapOf(prio priority) *chainHeap {
-	if prio == prioSave {
+	switch {
+	case prio == prioSave:
 		return &p.saves
+	case prio <= prioView:
+		return &p.views
 	}
 	return &p.ready
 }
@@ -289,53 +287,28 @@ func (p *pool) push(c *chain) {
 	p.seq++
 	c.seq = p.seq
 	heap.Push(p.heapOf(c.prio), c)
-	if c.prio != prioSave {
-		p.fifo = append(p.fifo, fifoEntry{c: c, seq: c.seq})
-	}
 }
 
 // queued is how many chains wait to run.
-func (p *pool) queued() int { return p.ready.Len() + p.saves.Len() }
+func (p *pool) queued() int { return p.ready.Len() + p.saves.Len() + p.views.Len() }
 
 // next takes the chain to run next. Under p.mu, with one queued.
 func (p *pool) next() *chain {
-	// A save is no turn: the loads it runs before would lose more of theirs to the oldest one.
-	if p.saves.Len() > 0 && (p.ready.Len() == 0 || p.ready[0].prio < prioSave && p.savesRun < savesPerJob) {
+	// A save is no turn: the loads it runs before would lose more of theirs to a view's.
+	urgent := p.ready.Len() > 0 && p.ready[0].prio > prioSave
+	if p.saves.Len() > 0 && (p.queued() == p.saves.Len() || !urgent && p.savesRun < savesPerJob) {
 		p.savesRun++
 		c, _ := heap.Pop(&p.saves).(*chain)
 		return c
 	}
 	p.savesRun = 0
 	p.picks++
-	if p.picks%oldestEvery == 0 {
-		for len(p.fifo) > 0 {
-			f := p.fifo[0]
-			p.fifo[0] = fifoEntry{}
-			p.fifo = p.fifo[1:]
-			if f.c.idx >= 0 && f.c.seq == f.seq {
-				heap.Remove(&p.ready, f.c.idx)
-				return f.c
-			}
-		}
+	from := &p.ready
+	if p.views.Len() > 0 && (p.ready.Len() == 0 || p.picks%viewEvery == 0) {
+		from = &p.views
 	}
-	c, _ := heap.Pop(&p.ready).(*chain)
-	if len(p.fifo) > 4*p.ready.Len()+64 {
-		p.compactFifo()
-	}
+	c, _ := heap.Pop(from).(*chain)
 	return c
-}
-
-// compactFifo drops the stale entries of fifo.
-func (p *pool) compactFifo() {
-	n := 0
-	for _, f := range p.fifo {
-		if f.c.idx >= 0 && f.c.seq == f.seq {
-			p.fifo[n] = f
-			n++
-		}
-	}
-	clear(p.fifo[n:])
-	p.fifo = p.fifo[:n]
 }
 
 // close runs every queued job, then stops the workers.

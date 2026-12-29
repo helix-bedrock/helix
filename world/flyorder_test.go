@@ -57,7 +57,7 @@ func (g *stepGenerator) until(t *testing.T, what string, done func() bool) {
 // computer makes no difference.
 func TestFlyerGetsChunksAhead(t *testing.T) {
 	// most is how many chunks may be made after a move up to the one the player is in: one the
-	// worker had taken on before the move, one whose turn it was as the oldest load, then that one.
+	// worker had taken on before the move, one whose turn it was as a view's, then that one.
 	// When those two fall into the same move depends on the picks before, saves too.
 	const radius, moves, most = 8, 60, 3
 	for _, perMove := range []int{2, 7} {
@@ -146,7 +146,7 @@ func TestZonesOfJoinersInTurn(t *testing.T) {
 			last = max(last, gen.made[pos])
 		}
 		t.Logf("player %d's zone was there after %d chunks", i, last)
-		// Half a zone more for the oldest load, which is taken now and then (oldestEvery).
+		// Half a zone more for the views, which have a turn now and then (viewEvery).
 		if most := (i+1)*len(zone) + len(zone)/2; last > most {
 			t.Errorf("player %d's zone was there after %d chunks, want at most %d", i, last, most)
 		}
@@ -206,7 +206,7 @@ func TestZonesOfMovedInTurn(t *testing.T) {
 	}
 	slices.Sort(last[:])
 	t.Logf("zones of %d chunks were there after %v chunks", zone, last)
-	// With the ring beside each zone, some as large again, and the turns of the oldest load.
+	// With the ring beside each zone, some as large again, and the turns of the views.
 	for i, n := range last {
 		if most := (i + 1) * 5 * zone / 2; n > most {
 			t.Errorf("zone %d was there after %d chunks, want at most %d", i, n, most)
@@ -222,7 +222,7 @@ func TestZonesOfMovedInTurn(t *testing.T) {
 
 // TestStandingBesideFlyer has a player join while another flies, long since, faster than the chunks
 // around it are made: the chunks the flyer left behind before they were made must not take the turns
-// of the oldest load, which are all the standing player gets.
+// of the views, which are all the standing player gets.
 func TestStandingBesideFlyer(t *testing.T) {
 	const radius, apart, moves, perMove = 8, 1000, 100, 2
 	gen := &stepGenerator{step: make(chan struct{}), done: make(chan struct{}), made: map[mcdb.ChunkPos]int{}}
@@ -277,8 +277,8 @@ func TestStandingBesideFlyer(t *testing.T) {
 	if before == len(view) {
 		t.Fatal("the standing player had the whole view before the flight")
 	}
-	// Some of the oldest loads are the flyer's own.
-	got, least := made()-before, moves*perMove/oldestEvery/2
+	// Some of the views' turns are the flyer's own.
+	got, least := made()-before, moves*perMove/viewEvery/2
 	t.Logf("the standing player had %d of %d and got %d of the %d chunks made", before, len(view), got, moves*perMove)
 	if got < least {
 		t.Errorf("the standing player got %d of the %d chunks made, want at least %d", got, moves*perMove, least)

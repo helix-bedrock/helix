@@ -1,6 +1,7 @@
 package world
 
 import (
+	"slices"
 	"sync"
 	"testing"
 
@@ -68,9 +69,34 @@ func TestPoolSavesFirst(t *testing.T) {
 	}
 }
 
-// TestSavesTakeNoTurns checks that the oldest load gets its turns although a save follows every
+// TestViewsInTurn checks that the share of the views goes to one player's after another's while more
+// urgent loads always wait, whoever asked first: by turns in every place they would need the terrain of
+// all of them at once.
+func TestViewsInTurn(t *testing.T) {
+	const players, chunks = 5, 6
+	p := newPool(1)
+	hold, running := make(chan struct{}), make(chan struct{})
+	p.do(mcdb.ChunkPos{-1, -1}, prioNeeded, func() { close(running); <-hold })
+	<-running
+	var order []int64
+	for z := range int32(chunks) { // all of them ask for one chunk after another
+		for x := range int64(players) {
+			p.queue(mcdb.ChunkPos{int32(x), z}, poolJob{fn: func() { order = append(order, x) }, prio: viewPriority(x, int64(z)), load: &chunkLoad{}}) //nolint:gosec // few players
+		}
+	}
+	for x := range int32(players * chunks * viewEvery) {
+		p.queue(mcdb.ChunkPos{x, -1}, poolJob{fn: func() {}, prio: zonePriority(0, 0), load: &chunkLoad{}})
+	}
+	close(hold)
+	p.close()
+	if len(order) != players*chunks || !slices.IsSorted(order) {
+		t.Errorf("views were made in the order %v", order)
+	}
+}
+
+// TestSavesTakeNoTurns checks that a view gets its turns although a save follows every
 // chunk made, as when a player flies over new land beside one who stands and waits: every
-// oldestEvery-th load made is one of those that wait longest, never a save in its place.
+// viewEvery-th load made is one of a view, never a save in its place.
 func TestSavesTakeNoTurns(t *testing.T) {
 	const waiting, made = 10, 200
 	p := newPool(1)
@@ -95,7 +121,7 @@ func TestSavesTakeNoTurns(t *testing.T) {
 	p.queue(mcdb.ChunkPos{0, 0}, poolJob{fn: func() { fly(0) }, prio: zonePriority(0, 0), load: &chunkLoad{}})
 	close(hold)
 	p.close()
-	if most := waiting*oldestEvery + 1; last > most {
+	if most := waiting*viewEvery + 1; last > most {
 		t.Errorf("the last of the %d loads that waited longest was load %d, want at most %d", waiting, last, most)
 	}
 }
