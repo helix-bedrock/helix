@@ -10,6 +10,8 @@ import (
 	"unicode/utf8"
 
 	"github.com/go-gl/mathgl/mgl32"
+
+	"github.com/helix-bedrock/world/cube"
 )
 
 // Text is the rest of the line, spaces and all: a chat message, say.
@@ -123,10 +125,16 @@ func (f RelativeFloat) Resolve(from float32) float32 {
 // a whole x or z holds the block's middle; Resolve gives the block itself.
 type BlockPosition struct{ X, Y, Z Coord }
 
-// Resolve is the block as seen from a source.
+// blockNudge is what BDS adds to each coordinate of a command's position before it takes
+// the block, so a position a hair under a block's edge, such as a relative one off by float
+// error, names the block above it.
+const blockNudge = 0.001
+
+// Resolve is the block as seen from a source, by cube.PosAt: a coordinate past the world's
+// 32-bit block coordinates names a block no chunk holds, never one near 0.
 func (p BlockPosition) Resolve(src Source) [3]int {
 	v := Position(p).Resolve(src)
-	return [3]int{int(math.Floor(float64(v[0]))), int(math.Floor(float64(v[1]))), int(math.Floor(float64(v[2])))}
+	return cube.PosAt(float64(v[0]+blockNudge), float64(v[1]+blockNudge), float64(v[2]+blockNudge))
 }
 
 // Targets are what a selector (@a, @p[r=5]) or a name found. The engine resolves them, so

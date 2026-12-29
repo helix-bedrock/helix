@@ -119,7 +119,8 @@ func (c setWorldSpawn) Run(src command.Source, out *command.Output) {
 		at = world.BlockAt(c.SpawnPoint.Value.Resolve(src))
 	} else {
 		pos := src.Position()
-		at[0], at[2] = int(math.Floor(float64(pos[0]))), int(math.Floor(float64(pos[2])))
+		col := world.BlockAt(pos)
+		at[0], at[2] = col[0], col[2]
 		space, found := spaceOf(src)
 		if found {
 			at[1], found = h.AboveTopSolid(space.r, at[0], at[2])

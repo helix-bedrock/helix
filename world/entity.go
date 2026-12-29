@@ -748,9 +748,10 @@ func LookVector(yaw, pitch float32) mgl32.Vec3 {
 	return mgl32.Vec3{float32(-math.Sin(y) * math.Cos(p)), float32(-math.Sin(p)), float32(math.Cos(y) * math.Cos(p))}
 }
 
-// BlockAt is the block a position is in.
+// BlockAt is the block a position is in, by cube.PosAt: a coordinate past the world's 32-bit
+// block coordinates names a block no chunk holds, never one near 0.
 func BlockAt(v mgl32.Vec3) cube.Pos {
-	return cube.Pos{int(math.Floor(float64(v[0]))), int(math.Floor(float64(v[1]))), int(math.Floor(float64(v[2])))}
+	return cube.PosAt(float64(v[0]), float64(v[1]), float64(v[2]))
 }
 
 // BlockCorner is the lowest corner of a block, as a position.
