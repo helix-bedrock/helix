@@ -11,6 +11,7 @@ import (
 	"github.com/helix-bedrock/helix-data/entityname"
 	"github.com/helix-bedrock/helix-data/itemname"
 	"github.com/helix-bedrock/helix-data/statename"
+	"github.com/helix-bedrock/helix/actor/mob"
 	"github.com/helix-bedrock/helix/actor/player"
 	"github.com/helix-bedrock/helix/command"
 	"github.com/helix-bedrock/helix/internal/playertest"
@@ -428,4 +429,33 @@ func TestSulfurCubeSplits(t *testing.T) {
 		}
 	})
 	w.Wait(t, func(r *world.Region) bool { return len(foundTypes(w, r)) == 0 })
+}
+
+// TestSulfurCubePicksUp has a sulfur cube take one block off a stack on the ground: its definition names the blocks
+// it wants by tags. A stick is none of them.
+func TestSulfurCubePicksUp(t *testing.T) {
+	t.Parallel()
+	w := playertest.OpenFloor(t)
+	at := w.Player.Entity().Position()
+	var cube *player.Mob
+	var stick, mud *player.ItemActor
+	w.Run(func(*world.Region) {
+		w.HostIn.Rules().MobGriefing = true
+		cube, _ = w.Host.SpawnMobEvent(w.Dim, entityname.SulfurCube, at.Add(mgl32.Vec3{1.5, 0, 0}), 0, mediumEvent)
+		drop := func(name string, x float32) *player.ItemActor {
+			return w.Host.SpawnItem(w.Dim, player.ItemStack{Name: name, Count: 5}, at.Add(mgl32.Vec3{x, 0, 0}), mgl32.Vec3{})
+		}
+		stick, mud = drop(itemname.Stick, 2.5), drop(blockname.Mud, 4)
+	})
+	if cube == nil {
+		t.Fatal("no sulfur cube")
+	}
+	w.Wait(t, func(*world.Region) bool {
+		return playertest.Mob(cube).Brain.Equipment(mob.EquipMainhand).Name == blockname.Mud
+	})
+	w.Run(func(*world.Region) {
+		if held := playertest.Mob(cube).Brain.Equipment(mob.EquipMainhand).Count; held != 1 || mud.Stack().Count != 4 || stick.Stack().Count != 5 {
+			t.Errorf("holds %d, left %d of the mud and %d sticks", held, mud.Stack().Count, stick.Stack().Count)
+		}
+	})
 }

@@ -2,6 +2,7 @@ package player
 
 import (
 	"encoding/json"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -291,10 +292,18 @@ func (r itemRules) Matches(d string, it behavior.Item) bool {
 	return r.nameMatches(d, it)
 }
 
-// nameMatches compares a name with an optional ":aux" ending, which any aux value fits without.
+// nameMatches compares a name with an optional ":aux" ending, which any aux value fits without. A name no item has
+// is a tag's, as in the blocks a sulfur cube wants.
 func (r itemRules) nameMatches(d string, it behavior.Item) bool {
 	name, aux := item.Named(d)
-	return name == it.Name && (aux == it.Aux || !namesAux(d))
+	if name == it.Name {
+		return aux == it.Aux || !namesAux(d)
+	}
+	if _, isItem := r.s.reg.Items.ByName(name); isItem {
+		return false
+	}
+	t, ok := r.s.reg.Items.ByName(it.Name)
+	return ok && slices.Contains(t.Tags, name)
 }
 
 // namesAux reports a name in the game's data that ends in an aux value: "minecraft:coal:1".
@@ -337,13 +346,7 @@ func (r itemRules) tagsMatch(expr, name string) bool {
 	anyHas := false
 	for _, a := range strings.Split(expr[open+1:end], ",") {
 		tag := strings.Trim(strings.TrimSpace(a), `'"`)
-		has := false
-		for _, h := range t.Tags {
-			if h == tag {
-				has = true
-				break
-			}
-		}
+		has := slices.Contains(t.Tags, tag)
 		if all && !has {
 			return false
 		}
