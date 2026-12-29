@@ -105,13 +105,19 @@ var noSpawnBlock = cube.Pos{int(unsetSpawn), int(unsetSpawn), int(unsetSpawn)}
 // forced reports whether the point has no block behind it.
 func (st spawnPointState) forced() bool { return st.set && st.pos == noSpawnBlock }
 
-// respawnDimension is the dimension a dead player comes back in, unless its anchor keeps it in
-// the Nether: a forced point's own, else the overworld.
+// anchored reports whether the point is a respawn anchor's.
+func (st spawnPointState) anchored() bool { return st.set && !st.forced() && st.dim == spawnNether }
+
+// respawnDimension is the dimension a dead player comes back in, wherever it died: a forced
+// point's own, an anchor's Nether, else the overworld.
 func (p *Player) respawnDimension() *world.Dimension {
 	if p.spawn.forced() {
 		if d := p.s.dimension(mcdb.Dimension(p.spawn.dim)); d != nil {
 			return d
 		}
+	}
+	if p.spawn.anchored() && p.s.nether != nil {
+		return p.s.nether
 	}
 	return p.s.overworld
 }

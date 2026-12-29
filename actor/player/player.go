@@ -265,6 +265,9 @@ type Player struct {
 	// where a RespawnEvent listener brings the player back (combat_lifeevents.go).
 	dying     deathChoice
 	respawnAt world.Location
+	// anchorAsked asks the Nether about the anchor the dead player would come back at, nil when nothing
+	// is asked (combat_respawncross.go).
+	anchorAsked *anchorAsk
 	// respawnPos is the eye position the respawn sequence found and sent in ReadyToSpawn: as
 	// BDS, the respawn action brings the player back exactly there, where the client already
 	// put itself. Set while respawn is respawnWaitAction.

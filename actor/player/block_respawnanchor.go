@@ -52,7 +52,7 @@ func (a *respawnAnchorBlock) Use(u *BlockUse) bool {
 		p.sendHeld()
 		return true
 	}
-	charge := anchorCharge(p, u.Block)
+	charge := p.s.anchorCharge(u.Block)
 	if u.Item.Name == blockname.Glowstone && charge < anchorMaxCharge {
 		if !p.creative() {
 			p.useHeld()
@@ -74,8 +74,8 @@ func (a *respawnAnchorBlock) Use(u *BlockUse) bool {
 }
 
 // anchorCharge is the charge of an anchor state, 0 to 4.
-func anchorCharge(p *Player, block uint32) int32 {
-	c, _ := p.s.reg.Blocks.States(block)[statename.RespawnAnchorCharge].(int32)
+func (s *Host) anchorCharge(block uint32) int32 {
+	c, _ := s.reg.Blocks.States(block)[statename.RespawnAnchorCharge].(int32)
 	return c
 }
 
@@ -167,28 +167,40 @@ func (a *respawnAnchorBlock) isSolid(s *Host, b uint32) bool {
 	return a.solid[s.reg.Blocks.Name(b)]
 }
 
-// anchorSpot is where a player respawns at its anchor in r, or false if the anchor is gone or
-// empty, or there is no room. take uses up a charge, as BDS does when it respawns the player.
-func (p *Player) anchorSpot(r *world.Region, take bool) (mgl32.Vec3, bool) {
-	if r == nil || !p.spawn.set || p.spawn.forced() || p.spawn.dim != spawnNether {
-		return mgl32.Vec3{}, false
+// anchorPlace is where the anchor of the respawn point sp in r brings a player back, or false if
+// the anchor is gone or empty, or there is no room. Runs: owner of r, the Nether's.
+func (s *Host) anchorPlace(r *world.Region, sp spawnPointState) (cube.Pos, bool) {
+	b, ok := r.Block(sp.pos, 0)
+	if !ok || s.reg.Blocks.Name(b) != blockname.RespawnAnchor || s.anchorCharge(b) <= 0 {
+		return cube.Pos{}, false
 	}
-	b, ok := r.Block(p.spawn.pos, 0)
-	if !ok || p.s.reg.Blocks.Name(b) != blockname.RespawnAnchor || anchorCharge(p, b) <= 0 {
-		return mgl32.Vec3{}, false
-	}
-	a := p.s.anchorBlock()
+	a := s.anchorBlock()
 	if a == nil {
+		return cube.Pos{}, false
+	}
+	return a.standSpot(s, r, sp.stand)
+}
+
+// anchorSpot is where the player, in the Nether, comes back at its anchor. False if its respawn
+// point is no anchor or the anchor does not work.
+func (p *Player) anchorSpot() (mgl32.Vec3, bool) {
+	r := p.entity.Region()
+	if r == nil || !p.spawn.anchored() || p.dim != p.s.nether {
 		return mgl32.Vec3{}, false
 	}
-	at, ok := a.standSpot(p.s, r, p.spawn.stand)
-	if !ok {
-		return mgl32.Vec3{}, false
+	at, ok := p.s.anchorPlace(r, p.spawn)
+	return positionIn(at), ok
+}
+
+// useAnchorCharge takes a charge from the anchor that brings the player back.
+func (p *Player) useAnchorCharge() {
+	if _, ok := p.anchorSpot(); !ok {
+		return
 	}
-	if take {
-		p.s.setAnchorCharge(r, p.spawn.pos, b, anchorCharge(p, b)-1)
+	r := p.entity.Region()
+	if b, ok := r.Block(p.spawn.pos, 0); ok {
+		p.s.setAnchorCharge(r, p.spawn.pos, b, p.s.anchorCharge(b)-1)
 	}
-	return positionIn(at), true
 }
 
 // standSpot is BDS's place search: where the player stood when it set the
@@ -215,25 +227,6 @@ func (a *respawnAnchorBlock) canStand(s *Host, r *world.Region, pos cube.Pos) bo
 	at, ok2 := r.Block(pos, 0)
 	above, ok3 := r.Block(pos.Side(cube.FaceUp), 0)
 	return ok1 && ok2 && ok3 && a.isSolid(s, below) && !a.isSolid(s, at) && !a.isSolid(s, above)
-}
-
-// respawnAtAnchor respawns a player who died in the Nether at its anchor there, taking a
-// charge. BDS 1.26.60's Respawn checks the spawn against the dimension the
-// player died in, so an anchor never pulls a player back from another
-// dimension: one who died elsewhere respawns as without it. False if the player is not in
-// the Nether or its spawn is no anchor; an anchor that is gone, empty or blocked is
-// forgotten with BDS's message, and the caller respawns the player as without one.
-func (p *Player) respawnAtAnchor() bool {
-	if !p.spawn.set || p.spawn.forced() || p.spawn.dim != spawnNether || p.s.nether == nil || p.dim != p.s.nether {
-		return false
-	}
-	at, ok := p.anchorSpot(p.entity.Region(), true)
-	if !ok {
-		p.forgetAnchor()
-		return false
-	}
-	p.s.game.sys.Respawn(p, at)
-	return true
 }
 
 // forgetAnchor clears a spawn whose anchor no longer works, with BDS's message.

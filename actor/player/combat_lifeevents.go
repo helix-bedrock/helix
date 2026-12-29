@@ -115,16 +115,20 @@ func deathText(p *Player, src DamageSource) (string, []string) {
 }
 
 // decideRespawn fires the RespawnEvent of a player who pressed respawn and keeps where a
-// listener set for respawnSet. It gives the eye position the client is told it comes back at,
-// given vanilla's: the place set in the player's dimension, or where the player is for one in
-// another, which it goes to once alive.
-func (p *Player) decideRespawn(vanilla mgl32.Vec3) mgl32.Vec3 {
+// listener set for setRespawn and respawnSet.
+func (p *Player) decideRespawn() {
 	p.respawnAt = world.Location{}
 	if ev := &p.s.game.respawnEv; ev.Has() {
 		e := RespawnEvent{Player: p}
 		ev.fire(&e)
 		p.respawnAt = e.Location
 	}
+}
+
+// setRespawn is the eye position the client is told it comes back at, given vanilla's: the place
+// a listener set in the player's dimension, or where the player is for one in another, which it
+// goes to once alive.
+func (p *Player) setRespawn(vanilla mgl32.Vec3) mgl32.Vec3 {
 	switch l := p.respawnAt; l.Dimension {
 	case nil:
 		return vanilla
