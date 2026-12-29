@@ -29,6 +29,9 @@ type global struct {
 	players map[uuid.UUID]*Player
 	order   []*Player // in the order they joined
 
+	// skins is the line of the players' skin changes.
+	skins skinQueue
+
 	list atomic.Pointer[[]*Player]
 
 	// panicked is told of a panic in the loop, which it recovers.

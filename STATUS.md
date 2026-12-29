@@ -392,6 +392,15 @@ date. Where they and the lists above disagree, the lists are right.
   `OnItemBreak` hears it break; `OnEmote` may keep a player's emote from the others. Emotes are
   shown to those who see the player, at most one every 10 ticks (Helix's own rule, not yet
   compared with BDS) (`test/debug/sim/vitals_test.go`).
+- **Skins changed while playing (compared with BDS 1.26.70, tested with bots, not in game):** a new
+  skin is shown to everyone online, the player too, and to who joins later, and the others are told
+  in the chat; which skins are trusted is decided by the server. A skin the checks refuse (not one of
+  the game's sizes, too large in all, a broken model or animation) reaches nobody: everyone sees a
+  plain one instead, as on BDS. The changes of all players wait in one line, so nobody can fill the
+  others' connections; `skin-max-kilobytes`, `skin-change-interval` and
+  `skin-change-kilobytes-per-second` in server.properties set the limits. Stricter than BDS: the size
+  of capes, personas and animations, and models a skin names. A skin sold with its own model is not
+  marked trusted (`test/debug/sim/skinchange_test.go`, `test/server/skin/skin_test.go`).
 - **Food, portals, skins, respawn points and books (tested with bots, not in game):** `OnFood` may
   refuse or change hunger changing from food, exhaustion or the peaceful difficulty (`SetFood`
   fires none), and `Exhaust` costs a player exhaustion; `OnPortal` may keep a player from going

@@ -2795,6 +2795,9 @@ const PermissionOperator = moved.PermissionOperator
 // PermissionVisitor is player.PermissionVisitor.
 const PermissionVisitor = moved.PermissionVisitor
 
+// PersonaMessage is player.PersonaMessage.
+const PersonaMessage = moved.PersonaMessage
+
 // PickUpFunc is player.PickUpFunc.
 type PickUpFunc = moved.PickUpFunc
 
@@ -3081,6 +3084,9 @@ type SignSide = moved.SignSide
 
 // SkinChangeEvent is player.SkinChangeEvent.
 type SkinChangeEvent = moved.SkinChangeEvent
+
+// SkinMessage is player.SkinMessage.
+const SkinMessage = moved.SkinMessage
 
 // SmithEvent is player.SmithEvent.
 type SmithEvent = moved.SmithEvent

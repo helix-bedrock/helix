@@ -54,7 +54,11 @@ func (g *global) joinMessage(p *Player) {
 	if e.Message == "" {
 		return
 	}
-	pk := translatedText(e.Message, e.Params)
+	g.sendOthers(p, translatedText(e.Message, e.Params))
+}
+
+// sendOthers sends pk to everyone on the list but p. Global owner only.
+func (g *global) sendOthers(p *Player, pk packet.Packet) {
 	for _, o := range g.order {
 		if o != p {
 			o.sendNow(pk)

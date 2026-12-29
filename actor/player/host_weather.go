@@ -1,6 +1,8 @@
 package player
 
 import (
+	"time"
+
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix/game/weather"
 	"github.com/helix-bedrock/helix/world"
@@ -55,6 +57,7 @@ func (s *Host) inRain(r *world.Region, top mgl32.Vec3) bool {
 // go, since the loop itself keeps the tick rate.
 func (s *Host) globalTick() {
 	s.globalTicks++
+	s.global.skins.turn(s.global, time.Now())
 	if s.globalTicks%mapSaveTicks == 0 {
 		s.maps.Save()
 		s.saveVillages()

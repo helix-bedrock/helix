@@ -337,8 +337,11 @@ func TestSelfEvents(t *testing.T) {
 	}
 	change("fresh")
 	eventually(t, "bravo shown the fresh skin", func() bool { return skinOf(bravo) == "fresh" })
+	shown := len(alpha.Received(packet.IDPlayerSkin))
 	change("nope")
-	eventually(t, "alpha shown its kept skin", func() bool { return skinOf(alpha) == "fresh" })
+	eventually(t, "alpha shown its kept skin", func() bool {
+		return len(alpha.Received(packet.IDPlayerSkin)) > shown && skinOf(alpha) == "fresh"
+	})
 	change("swap")
 	eventually(t, "bravo shown the plugin's skin", func() bool { return skinOf(bravo) == "swapped" })
 	on(alpha, func(p *player.Player) {
@@ -347,7 +350,9 @@ func TestSelfEvents(t *testing.T) {
 		}
 		s := p.Skin()
 		s.SkinID = "set"
-		p.SetSkin(s)
+		if err := p.SetSkin(s); err != nil {
+			t.Error(err)
+		}
 	})
 	eventually(t, "both shown the set skin", func() bool { return skinOf(alpha) == "set" && skinOf(bravo) == "set" })
 	if got := heard(sp, &sp.skins); len(got) != 3 || got[0] != "fresh" || got[1] != "nope" || got[2] != "swap" {
