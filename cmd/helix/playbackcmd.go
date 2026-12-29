@@ -2,6 +2,7 @@ package main
 
 import (
 	"errors"
+	"strings"
 	"sync/atomic"
 
 	"github.com/helix-bedrock/helix-data/commandword"
@@ -17,7 +18,7 @@ import (
 const playbackCommand = "playback"
 
 // playbackLimits is what /playback does not do yet, told when a recording starts.
-const playbackLimits = "§7Not exact yet: arrow spread, fishing, raids, trial spawners and some other random rolls, parts of the world that join or split, and chunks changed and unloaded meanwhile, ticking areas and /schedule after a restart. " +
+const playbackLimits = "§7Not exact yet: parts of the world that join or split, and chunks changed and unloaded meanwhile. " +
 	"A player joining or leaving ends the recording. Backwards jumps from copy to copy (playback-copy-distance). save, replay, load and delete do not exist yet."
 
 // playbackOrders are the orders by the word typed for each.
@@ -62,7 +63,7 @@ func (c *playbackControl) recorder(p *player.Player) *playback.Recorder {
 func (c *playbackControl) run(p *player.Player, args []string) string {
 	order, ok := playbackOrders[args[0]]
 	if !ok {
-		return "Use: /playback record, rewind, backwards, forward or stop. While there is a recording, /tick freeze, unfreeze and step [time] stand it still, let it go on and move it."
+		return "Use: /playback record, rewind, backwards, forward or stop. While there is a recording, /tick freeze, unfreeze and step [time] stand it still, let it go on and move it; step -20 goes back."
 	}
 	rec := c.recorder(p)
 	go func() {
@@ -95,9 +96,14 @@ func (c *playbackControl) tick(p *player.Player, args []string) string {
 	case args[0] == wordStep:
 		n := int64(1)
 		if len(args) > 1 {
+			// Only a recording goes back: "-20", "-1s".
+			time, back := strings.CutPrefix(args[1], "-")
 			var ok bool
-			if n, ok = parseTickTime(args[1]); !ok {
+			if n, ok = parseTickTime(time); !ok {
 				return tickUsage
+			}
+			if back {
+				n = -n
 			}
 		}
 		return do(func() (string, error) { return rec.Step(int(n)) })

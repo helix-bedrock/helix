@@ -149,8 +149,8 @@ func (r *Recorder) Status() (Status, error) {
 	return a.now, err
 }
 
-// Step moves a recording that stands still or plays by n ticks, backward for a negative n; one that is recorded only
-// goes forward. It is never called on a region.
+// Step moves the recording by n ticks, backward for a negative n: one that is recorded stops being so then, and is
+// shown. It is never called on a region.
 func (r *Recorder) Step(n int) (string, error) {
 	a, err := r.ask(request{ticks: n})
 	return a.said, err
@@ -454,6 +454,9 @@ func (s *session) where(doing string) string {
 // move is Step.
 func (s *session) move(n int) string {
 	s.paused = true
+	if n < 0 {
+		s.watch()
+	}
 	if s.live {
 		for range n {
 			if s.advance() != nil || !s.live {

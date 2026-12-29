@@ -99,6 +99,13 @@ func TestRewindWithPlayer(t *testing.T) {
 	if at := p.State().Position; at != end {
 		t.Errorf("run again the player ends at %v, not %v", at, end)
 	}
+	const back = 5
+	if _, err := rec.Step(-back); err != nil {
+		t.Fatal(err)
+	}
+	if st, err = rec.Status(); err != nil || st.At != st.Ticks-back || st.Differs != 0 {
+		t.Errorf("%d ticks back: %+v, %v", back, st, err)
+	}
 	if _, err := rec.Step(-st.Ticks); err != nil {
 		t.Fatal(err)
 	}
