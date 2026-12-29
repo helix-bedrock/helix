@@ -271,6 +271,9 @@ func (p *Player) entityConfig(pos mgl32.Vec3, rot world.Rotation) world.EntityCo
 // what the player held there, then finishes a move to another dimension or, when the
 // player leaves, hands back where it was.
 func (p *Player) entityRemoved(e *world.Entity) {
+	if p.isLeaving() {
+		p.runLast()
+	}
 	p.leaveEntity(e)
 	if mv := p.moving; mv != nil {
 		p.moving = nil
