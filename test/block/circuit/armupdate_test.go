@@ -1,6 +1,7 @@
 package circuit_test
 
 import (
+	"fmt"
 	"testing"
 
 	"github.com/helix-bedrock/helix/world"
@@ -49,39 +50,67 @@ func TestPistonArmTellsItsNeighbours(t *testing.T) {
 	w.waitAfter(t, func(r *world.Region) { place(r, power, w.reg.Blocks.Air()) }, pulsed)
 }
 
-// TestPistonRetractClearsArmPlace checks a piston drawing back removes whatever stands where its
-// arm was, not only its arm: an extended piston put down with its saved data (as a picked one)
-// facing into obsidian removes the obsidian when it draws back unpowered, as BDS.
-func TestPistonRetractClearsArmPlace(t *testing.T) {
+// TestPistonWithoutItsArmGoes checks a piston that is out but has no arm in front goes a tick
+// later, without drops, and leaves what is in front, as on a real BDS 1.26.70: one whose arm is
+// replaced by obsidian or air, and one put down with its saved data (as a picked one) facing
+// into obsidian.
+func TestPistonWithoutItsArmGoes(t *testing.T) {
 	t.Parallel()
 	for _, kind := range []string{"minecraft:piston", "minecraft:sticky_piston"} {
-		t.Run(kind, func(t *testing.T) {
-			t.Parallel()
-			w := openWorld(t)
-			piston := w.state(t, kind, map[string]any{"facing_direction": int32(3)})
-			obsidian := w.state(t, "minecraft:obsidian", nil)
-			block := w.state(t, "minecraft:redstone_block", nil)
-			at, power := cube.Pos{1, surfaceY, 8}, cube.Pos{1, surfaceY, 9}
-			copied, front := cube.Pos{5, surfaceY, 8}, cube.Pos{5, surfaceY, 7}
-			w.run(func(r *world.Region) { place(r, at, piston) })
-			var saved map[string]any
-			const extended = uint8(2) // a piston's saved State when out all the way
-			w.waitAfter(t, func(r *world.Region) { place(r, power, block) }, func(r *world.Region) bool {
-				be, ok := r.BlockEntity(at)
-				if !ok {
-					return false
-				}
-				saved = be.SaveData(copied)
-				return saved["State"] == extended && saved["NewState"] == extended
-			})
-			w.run(func(r *world.Region) { place(r, front, obsidian) })
-			w.waitAfter(t, func(r *world.Region) {
-				place(r, copied, piston)
-				be, ok := r.Dimension().BlockEntityMaker().Load(copied, saved)
-				if !ok || !r.SetBlockEntity(copied, be) {
-					t.Error("the piston's data did not load")
-				}
-			}, func(r *world.Region) bool { return w.name(r, front) == "minecraft:air" })
+		for _, front := range []string{"minecraft:obsidian", "minecraft:air"} {
+			for _, loaded := range []bool{false, true} {
+				t.Run(fmt.Sprint(kind, front, loaded), func(t *testing.T) {
+					t.Parallel()
+					pistonWithoutArm(t, kind, front, loaded)
+				})
+			}
+		}
+	}
+}
+
+// pistonWithoutArm is one case of TestPistonWithoutItsArmGoes: front is what takes the arm's
+// place, loaded if a copy is put down from the piston's saved data instead.
+func pistonWithoutArm(t *testing.T, kind, front string, loaded bool) {
+	w := openWorld(t)
+	piston := w.state(t, kind, map[string]any{"facing_direction": int32(3)})
+	inFront := w.state(t, front, nil)
+	block := w.state(t, "minecraft:redstone_block", nil)
+	at, power := cube.Pos{1, surfaceY, 8}, cube.Pos{1, surfaceY, 9}
+	copied := cube.Pos{5, surfaceY, 8}
+	w.run(func(r *world.Region) { place(r, at, piston) })
+	var saved map[string]any
+	const extended = uint8(2) // a piston's saved State when out all the way
+	w.waitAfter(t, func(r *world.Region) { place(r, power, block) }, func(r *world.Region) bool {
+		be, ok := r.BlockEntity(at)
+		if !ok {
+			return false
+		}
+		saved = be.SaveData(copied)
+		return saved["State"] == extended && saved["NewState"] == extended
+	})
+	watch := at
+	if loaded {
+		watch = copied
+		w.run(func(r *world.Region) {
+			place(r, copied.Side(cube.FaceNorth), inFront)
+			place(r, copied, piston)
+			be, ok := r.Dimension().BlockEntityMaker().Load(copied, saved)
+			if !ok || !r.SetBlockEntity(copied, be) {
+				t.Error("the piston's data did not load")
+			}
 		})
+	} else {
+		w.run(func(r *world.Region) { place(r, at.Side(cube.FaceNorth), inFront) })
+	}
+	w.wait(t, func(r *world.Region) bool { return w.name(r, watch) == "minecraft:air" })
+	w.run(func(r *world.Region) {
+		if n := w.name(r, watch.Side(cube.FaceNorth)); n != front {
+			t.Errorf("in front: %s, want %s", n, front)
+		}
+	})
+	select {
+	case pos := <-w.fell:
+		t.Errorf("broke with drops at %v", pos)
+	default:
 	}
 }

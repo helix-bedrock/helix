@@ -537,9 +537,11 @@ func (t *Ticker) NeighbourChanged(r *world.Region, pos, from cube.Pos, block uin
 }
 
 // QueuedTick breaks wire, a repeater or a comparator that lost its support, joins
-// wire up, and turns a lit lamp with no power off.
+// wire up, turns a lit lamp with no power off, and takes away a piston that lost its arm.
 func (t *Ticker) QueuedTick(r *world.Region, pos cube.Pos, block uint32) {
 	switch t.kind(block) {
+	case kindPiston:
+		t.removeLoose(r, pos, block)
 	case kindWire:
 		if !t.attach.WireSurvives(r, pos) {
 			t.fall(r, pos, block)

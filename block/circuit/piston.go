@@ -24,6 +24,8 @@ const (
 	pistonCarryHeight = 0.05
 	// pistonChainDepth is how many blocks on an arm's push is passed along.
 	pistonChainDepth = 12
+	// pistonAtRest is the arm's last progress up to which a piston counts as not out (holds).
+	pistonAtRest = 0.0001
 	// nameSlime is the block that throws what it pushes.
 	nameSlime = "minecraft:slime"
 )
@@ -186,6 +188,11 @@ func (e *pistonEntity) TickBlockEntity(r *world.Region, pos cube.Pos) {
 	t := e.t
 	block, ok := r.Block(pos, 0)
 	if !ok || t.kind(block) != kindPiston {
+		return
+	}
+	// One that can no longer stand does not move: it waits for its removal.
+	if !e.holds(r, pos, block) {
+		r.ScheduleTick(pos, block, 1, 0)
 		return
 	}
 	dir := t.facingOf(block)
@@ -497,8 +504,8 @@ func (e *pistonEntity) change(r *world.Region, pos cube.Pos, block uint32, dir p
 			return false
 		}
 		r.UpdateNeighbours(pos)
-		// As BDS, whatever stands in the arm's place goes, not only the arm: a block put there
-		// while the piston was out is removed without drops, and a liquid in the cell stays.
+		// As BDS, the arm's place is emptied whatever stands there, without drops, and a liquid
+		// in the cell stays. A piston whose arm was replaced while out is already gone (holds).
 		if r.SetBlock(front, 0, t.blocks.Air()) {
 			r.UpdateNeighbours(front)
 		}
@@ -747,27 +754,47 @@ func (t *Ticker) ArmAlone(r *world.Region, pos cube.Pos, block uint32) bool {
 	return ok && t.kind(b) != kindPiston
 }
 
-// armNeighbour removes an arm whose piston is gone and breaks a piston whose arm is
-// gone while it is out, as one breaks with the other in BDS.
+// armNeighbour removes an arm whose piston is gone, and asks a piston that can no longer
+// stand to go a tick later (holds), as BDS.
 func (t *Ticker) armNeighbour(r *world.Region, pos cube.Pos, block uint32) {
-	dir := pistonFaces[t.facingOf(block)]
 	if t.IsArm(block) {
-		behind := pos.Side(dir.Opposite())
+		behind := pos.Side(pistonFaces[t.facingOf(block)].Opposite())
 		if b, ok := r.Block(behind, 0); ok && t.kind(b) != kindPiston && r.SetBlock(pos, 0, t.blocks.Air()) {
 			r.UpdateNeighbours(pos)
 		}
 		return
 	}
+	if e, ok := t.pistonAt(r, pos); ok && !e.holds(r, pos, block) {
+		r.ScheduleTick(pos, block, 1, 0)
+	}
+}
+
+// pistonAt is the piston block entity at pos, if there is one.
+func (t *Ticker) pistonAt(r *world.Region, pos cube.Pos) (*pistonEntity, bool) {
 	be, ok := r.BlockEntity(pos)
 	if !ok {
-		return
+		return nil, false
 	}
 	e, ok := be.(*pistonEntity)
-	if !ok || e.state != pistonExpanded {
-		return
+	return e, ok
+}
+
+// holds is BDS's survival rule of a piston block: one whose arm has left its base must have its
+// own arm in front, unless it is drawing back. A piston that is in, or whose move has just
+// started, always stands.
+func (e *pistonEntity) holds(r *world.Region, pos cube.Pos, block uint32) bool {
+	if e.state == pistonRetracting || e.last <= pistonAtRest {
+		return true
 	}
-	if b, ok := r.Block(pos.Side(dir), 0); ok && !t.IsArm(b) {
-		t.fall(r, pos, block)
+	front, ok := r.Block(pos.Side(pistonFaces[e.t.facingOf(block)]), 0)
+	return !ok || front == e.t.armOf(block)
+}
+
+// removeLoose takes away a piston that can no longer stand (holds), without drops and leaving
+// what is in front, as BDS. Runs: owner of the chunk.
+func (t *Ticker) removeLoose(r *world.Region, pos cube.Pos, block uint32) {
+	if e, ok := t.pistonAt(r, pos); ok && !e.holds(r, pos, block) && r.SetBlock(pos, 0, t.blocks.Air()) {
+		r.UpdateNeighbours(pos)
 	}
 }
 
