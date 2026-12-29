@@ -228,6 +228,12 @@ type bandwidth struct {
 	} `json:"default_values"`
 }
 
+// physics is minecraft:physics; both are on when left out.
+type physics struct {
+	HasCollision bool `json:"has_collision"`
+	HasGravity   bool `json:"has_gravity"`
+}
+
 // ErrNone is Parse's error for a definition without the projectile
 // component: the type is something else, such as a mob.
 var ErrNone = errors.New("no projectile component")
@@ -275,6 +281,13 @@ func Parse(id, group string, data []byte) (Spec, error) {
 		RemoveOnHit: c.OnHit.Remove != nil, TeleportOwner: c.OnHit.Teleport != nil,
 		AngleOffset: c.AngleOffset, SplashPotion: c.OnHit.Thrown != nil, SplashRange: splashRange,
 		DouseFire: c.OnHit.Douse != nil,
+	}
+	if rawPhysics, has := d.Entity.Components[componentname.Physics]; has {
+		on := physics{HasCollision: true, HasGravity: true}
+		if err := json.Unmarshal(rawPhysics, &on); err != nil {
+			return Spec{}, fmt.Errorf("projectile %s: %w", id, err)
+		}
+		s.NoCollision, s.NoGravity = !on.HasCollision, !on.HasGravity
 	}
 	_, s.PushableByBlock = d.Entity.Components[componentname.PushableByBlock]
 	if raw, has := d.Entity.Components[component.PushableByEntityName]; has {

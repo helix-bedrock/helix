@@ -21,6 +21,9 @@ type Spec struct {
 	Group string
 	// Width and Height are its collision box.
 	Width, Height float32
+	// NoCollision is set when its minecraft:physics turns collision off (a shulker's bullet), NoGravity
+	// when it turns gravity off. Both only take the flag of that name off what clients see.
+	NoCollision, NoGravity bool
 	// PushableByBlock is set when it has minecraft:pushable_by_block: pistons push it.
 	PushableByBlock bool
 	// PushableByEntity is its minecraft:pushable_by_entity, nil without one: mobs push it as

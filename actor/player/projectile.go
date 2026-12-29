@@ -305,6 +305,12 @@ func (t *Projectile) spawnPackets(e *world.Entity) []packet.Packet {
 
 func (t *Projectile) flags() int64 {
 	f := int64(projectileFlags)
+	if t.spec.NoCollision {
+		f &^= 1 << protocol.EntityDataFlagHasCollision
+	}
+	if t.spec.NoGravity {
+		f &^= 1 << protocol.EntityDataFlagHasGravity
+	}
 	if t.shown {
 		f |= 1 << protocol.EntityDataFlagShowName
 	} else {

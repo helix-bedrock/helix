@@ -9,6 +9,7 @@ import (
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/entityname"
 	"github.com/helix-bedrock/helix/world"
+	"github.com/helix-bedrock/protocol"
 )
 
 // TestBulletAimsAtPose checks that a shulker's bullet, the one projectile whose definition says it
@@ -35,6 +36,9 @@ func TestBulletAimsAtPose(t *testing.T) {
 		o.m.SetTarget(behavior.ID(p.entity.UniqueID()))
 		bullet := p.s.newProjectile(spec, mgl32.Vec3{8.5, float32(y + 2), 8.5}, mgl32.Vec3{0, 1, 0}, spec.Power, nil)
 		bullet.shooter = o
+		if bullet.flags()&(1<<protocol.EntityDataFlagHasCollision) != 0 {
+			t.Error("a bullet shows the collision its definition turns off")
+		}
 		for _, c := range []struct {
 			flags  uint8
 			height float32
