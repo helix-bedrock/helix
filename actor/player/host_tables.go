@@ -9,6 +9,7 @@ import (
 	"github.com/helix-bedrock/helix/block/blockuse"
 	"github.com/helix-bedrock/helix/block/connect"
 	"github.com/helix-bedrock/helix/block/copper"
+	"github.com/helix-bedrock/helix/block/place"
 	"github.com/helix-bedrock/helix/block/sculk"
 	"github.com/helix-bedrock/helix/game/container"
 	"github.com/helix-bedrock/helix/game/item"
@@ -22,6 +23,7 @@ import (
 type hostTables struct {
 	connections *connect.Table
 	attach      *attach.Table
+	place       *place.Table
 	chests      *chestTable
 	furnaces    *container.FurnaceFacts
 	discs       map[string]data.MusicDisc
@@ -64,6 +66,9 @@ func loadHostTables(reg *registry.Registry) (*hostTables, error) {
 	}
 	if t.attach, err = attach.New(reg.Blocks); err != nil {
 		return nil, fmt.Errorf("player: attached blocks: %w", err)
+	}
+	if t.place, err = place.New(reg.Blocks, t.attach); err != nil {
+		return nil, err
 	}
 	if t.discs, err = loadDiscs(); err != nil {
 		return nil, err

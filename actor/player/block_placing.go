@@ -12,6 +12,7 @@ import (
 	"github.com/helix-bedrock/helix/block/attach"
 	"github.com/helix-bedrock/helix/block/blockuse"
 	"github.com/helix-bedrock/helix/block/fall"
+	"github.com/helix-bedrock/helix/block/place"
 	"github.com/helix-bedrock/helix/game/gameevent"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
@@ -50,6 +51,33 @@ type BlockPlaceEvent struct {
 // PlaceStateFunc picks the state placed (BDS's getPlacementBlock); false
 // places nothing.
 type PlaceStateFunc func(pl *Placement) (uint32, bool)
+
+// vanillaPlaceState is the state a block is placed in: a block behaviour's rule first, else the rules
+// of block/place.
+func vanillaPlaceState(pl *Placement) (uint32, bool) {
+	p := pl.Player
+	name := p.s.reg.Blocks.Name(pl.Block)
+	r := p.entity.Region()
+	if f := p.s.farm; f != nil && r != nil && pl.Item.Name == blockname.Bamboo {
+		if sapling, ok := f.BambooPlacement(r, pl.Pos); ok {
+			return sapling, true
+		}
+	}
+	if s, ok := p.s.game.blocks.Get()[name].(PlacementStater); ok {
+		return s.PlacementState(pl)
+	}
+	if k, ok := pileOf(name); ok && !k.lands {
+		return k.place(pl)
+	}
+	if isDripstone(name) {
+		return dripstoneState(pl, name)
+	}
+	if r == nil {
+		return pl.Block, true
+	}
+	by := place.Placer{Pos: p.entity.Position(), Feet: p.feet()[1], Height: playerHeight, Yaw: p.entity.Rotation().Yaw}
+	return p.s.place.State(r, by, place.Click{Pos: pl.Pos, Face: cube.Face(pl.Face), Point: pl.ClickPos}, pl.Block), true
+}
 
 // PlaceCheckFunc decides whether the block may go at pl.Pos (BDS's
 // may-place test).

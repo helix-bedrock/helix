@@ -70,10 +70,6 @@ func (t *gameTables) load() error {
 	if err != nil {
 		return err
 	}
-	placement, err := data.PlacementData()
-	if err != nil {
-		return err
-	}
 	spears, err := spear.Load()
 	if err != nil {
 		return err
@@ -98,7 +94,6 @@ func (t *gameTables) load() error {
 		handEquipped:   set(flags.HandEquipped),
 		replaceables:   set(bp.Replaceable),
 		notReplacedBy:  map[string]map[string]bool{},
-		placement:      placement,
 		explorers:      explorers,
 		signs:          signs,
 		trials:         trials,

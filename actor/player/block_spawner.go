@@ -249,7 +249,7 @@ func (m *MobSpawner) spot(r *world.Region, pos cube.Pos) (mgl32.Vec3, bool) {
 			return at, false
 		}
 	}
-	d := absInt(b[0]-pos[0]) + absInt(b[1]-pos[1]) + absInt(b[2]-pos[2])
+	d := l1(cube.Pos{b[0] - pos[0], b[1] - pos[1], b[2] - pos[2]})
 	return at, d <= int(m.spawnRange)
 }
 

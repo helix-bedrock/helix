@@ -32,6 +32,7 @@ import (
 	"github.com/helix-bedrock/helix/block/farm"
 	"github.com/helix-bedrock/helix/block/fire"
 	"github.com/helix-bedrock/helix/block/liquid"
+	"github.com/helix-bedrock/helix/block/place"
 	"github.com/helix-bedrock/helix/game/crafting"
 	"github.com/helix-bedrock/helix/game/daytime"
 	"github.com/helix-bedrock/helix/game/function"
@@ -220,6 +221,8 @@ type Host struct {
 	connections *connect.Table
 	// attach is what holds torches, lanterns and ladders.
 	attach *attach.Table
+	// place is the state each block is placed in.
+	place *place.Table
 	// sculk is the block states sculk catalysts' charge spreads with.
 	sculk *sculk.Blocks
 	// circuits is what redstone answers for. Set before any player joins.
@@ -377,6 +380,7 @@ func NewHost(conf HostConfig, setup *Setup) (*Host, error) {
 		game:               g,
 		connections:        t.connections,
 		attach:             t.attach,
+		place:              t.place,
 		sculk:              t.sculk,
 		chests:             t.chests,
 		doubleSlabs:        t.doubleSlabs,

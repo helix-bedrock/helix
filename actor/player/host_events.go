@@ -58,7 +58,7 @@ type listenOptions struct {
 	// global runs the listener on the global owner (Global).
 	global bool
 	// places are where the listener hears events (InDimension, InArea); none is everywhere.
-	places []place
+	places []listenArea
 }
 
 // IgnoreCancelled skips the listener when an earlier one cancelled the event, so it need
@@ -82,8 +82,8 @@ func IgnoreCancelled() ListenOption {
 // listeners hear nothing until the server runs.
 func Global() ListenOption { return func(o *listenOptions) { o.global = true } }
 
-// place is a dimension, or an area of one, that a scoped listener hears events in.
-type place struct {
+// listenArea is a dimension, or an area of one, that a scoped listener hears events in.
+type listenArea struct {
 	dim      mcdb.Dimension
 	area     bool
 	min, max cube.Pos
@@ -96,7 +96,7 @@ type place struct {
 func InDimension(dims ...mcdb.Dimension) ListenOption {
 	return func(o *listenOptions) {
 		for _, d := range dims {
-			o.places = append(o.places, place{dim: d})
+			o.places = append(o.places, listenArea{dim: d})
 		}
 	}
 }
@@ -108,7 +108,7 @@ func InArea(dim mcdb.Dimension, a, b cube.Pos) ListenOption {
 	lo := cube.Pos{min(a[0], b[0]), min(a[1], b[1]), min(a[2], b[2])}
 	hi := cube.Pos{max(a[0], b[0]), max(a[1], b[1]), max(a[2], b[2])}
 	return func(o *listenOptions) {
-		o.places = append(o.places, place{dim: dim, area: true, min: lo, max: hi})
+		o.places = append(o.places, listenArea{dim: dim, area: true, min: lo, max: hi})
 	}
 }
 
@@ -132,7 +132,7 @@ func where[E any](e *E) (*world.Dimension, cube.Pos) {
 
 // hears reports whether a listener scoped to places hears an event at dim and pos. One with
 // no places hears every event.
-func hears(places []place, dim *world.Dimension, pos cube.Pos) bool {
+func hears(places []listenArea, dim *world.Dimension, pos cube.Pos) bool {
 	if len(places) == 0 {
 		return true
 	}
@@ -154,7 +154,7 @@ type listener[E any] struct {
 	owner *plugin.Owner
 	fn    func(e *E)
 	// places are where it hears events, nil for everywhere.
-	places          *[]place
+	places          *[]listenArea
 	priority        Priority
 	ignoreCancelled bool
 	global          bool

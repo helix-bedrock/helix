@@ -380,8 +380,6 @@ type gameTables struct {
 	handEquipped  map[string]bool
 	replaceables  map[string]bool
 	notReplacedBy map[string]map[string]bool
-	// placement is helix-data's blocks.json (placement).
-	placement map[string]data.Placement
 	// explorers are helix-data's kinds of explorer maps.
 	explorers []data.ExplorerMap
 	// signs is which sign item and blocks belong together.

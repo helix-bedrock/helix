@@ -9,7 +9,6 @@ import (
 	"github.com/helix-bedrock/helix-data/statename"
 	"github.com/helix-bedrock/helix/game/container"
 	"github.com/helix-bedrock/helix/game/crafting"
-	"github.com/helix-bedrock/helix/game/direction"
 	"github.com/helix-bedrock/helix/game/item"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
@@ -18,31 +17,6 @@ import (
 
 // crafterEjectHeight is how far above the bottom of a crafter what it throws out starts.
 const crafterEjectHeight = 0.3
-
-// crafter turns a crafter as BDS places it. Its side is the opposite of the way
-// the player looks: looking down at it or up at it from close by turns the crafter to the
-// player, with the top as the way the player faces.
-func (s *placeState) crafter() {
-	face := direction.FromYaw(s.yaw).Opposite().Face()
-	tilt := container.CrafterLevel
-	if at := s.pl.Player.entity.Position(); absInt(int(floorInt(at[0]))-s.pl.Pos[0]) <= 1 && absInt(int(floorInt(at[2]))-s.pl.Pos[2]) <= 1 {
-		y := float32(s.pl.Pos[1])
-		switch {
-		case s.feet > y:
-			tilt = container.CrafterUp
-		case y > s.feet+playerHeight:
-			tilt = container.CrafterDown
-		}
-	}
-	s.states[statename.Orientation] = container.CrafterOrientation(face, tilt)
-}
-
-func absInt(v int) int {
-	if v < 0 {
-		return -v
-	}
-	return v
-}
 
 // crafterFace is the way a crafter faces, down if its state is not one of BDS's.
 func (s *Host) crafterFace(block uint32) cube.Face {

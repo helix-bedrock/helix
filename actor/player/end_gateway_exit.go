@@ -537,3 +537,11 @@ func (s *Host) nearestGateway(r *world.Region, e cube.Pos) (cube.Pos, bool) {
 
 // sq is n squared.
 func sq(n int) int { return n * n }
+
+// abs is v without its sign.
+func abs(v int) int {
+	if v < 0 {
+		return -v
+	}
+	return v
+}

@@ -49,7 +49,7 @@ file you touch before changing it, and update its entry when behaviour changes.
 - `actor/`, below `actor/player`: `mob` (mob brains), `vehicle` (cart and boat movement),
   `projectile` (what a projectile's definition says, its aim, start and damage).
 - `block/`: each block family's own behaviour: `liquid`, `fall`, `fire`, `farm`,
-  `drip`, `connect`, `attach`, `blockuse`, `copper`, `egg`
+  `drip`, `connect`, `attach`, `blockuse`, `copper`, `place` (the state a block is placed in), `egg`
   (turtle egg, sniffer egg, dried ghast), `sculk` (sculk spread), `shape` (collision boxes,
   moving a box or a ray through blocks, bounce, bubble columns).
 - `game/`: game-wide systems: `daytime`, `weather`, `village`, `loot`,
