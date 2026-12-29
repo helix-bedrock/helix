@@ -41,8 +41,8 @@ type RaidEnv interface {
 	RaidStarting(r *world.Region, v RaidView) bool
 	// RaidPlace looks for where a wave comes in, by way attempt (0 to raid.Attempts-1).
 	RaidPlace(r *world.Region, attempt int, box behavior.Box) (raid.Pos, bool)
-	// RaidWave spawns the wave for the raid and returns its mobs. Mobs that ride them and come
-	// a tick later are added with JoinRaid.
+	// RaidWave spawns the wave for the raid and returns its mobs, those that ride others included. One that gets
+	// on later is added with JoinRaid.
 	RaidWave(r *world.Region, v RaidView, at raid.Pos) []Raider
 	// RaidSpawned tells of a wave that came in.
 	RaidSpawned(r *world.Region, v RaidView)

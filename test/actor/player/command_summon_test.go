@@ -366,3 +366,22 @@ func TestSummonJohnny(t *testing.T) {
 		}
 	})
 }
+
+// withRiderEvent is the event a camel husk of the desert spawns with: a husk and a parched ride it.
+const withRiderEvent = "minecraft:spawn_with_rider"
+
+// TestSummonBringsRiders has the riders of a camel husk in the world as soon as it is, before its
+// first think finds it without riders and takes them away.
+func TestSummonBringsRiders(t *testing.T) {
+	t.Parallel()
+	w := summonWorld(t, nil)
+	want := []string{entityname.CamelHusk, entityname.Husk, entityname.Parched}
+	w.Run(func(r *world.Region) {
+		if !w.Host.Summon(r, entityname.CamelHusk, mgl32.Vec3{3.5, 100, 8.5}, 0, withRiderEvent, "") {
+			t.Error("no camel husk")
+		}
+		if got := foundTypes(w, r); !slices.Equal(got, want) {
+			t.Errorf("came with %v, want %v", got, want)
+		}
+	})
+}

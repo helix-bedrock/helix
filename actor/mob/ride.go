@@ -74,7 +74,8 @@ type riding struct {
 	// left is the vehicle the mob last got off while the two still touch, NoID for none: BDS's
 	// previous vehicle, which neither pushes nor picks up the mob until they part.
 	left behavior.ID
-	// ridersQueued is minecraft:addrider waiting for the mob's first think.
+	// ridersQueued is minecraft:addrider waiting for the mob to be in the world (SeatRiders), at
+	// the latest for its first think.
 	ridersQueued bool
 	// mountPath is find_mount's path to its mount.
 	mountPath *path.Path
@@ -358,6 +359,16 @@ func (m *Mob) runRideOp(o *op) {
 	case opEjectRiders:
 		m.ejectRiders()
 	}
+}
+
+// RidersWaiting reports that minecraft:addrider's riders are still to be spawned. Runs: owner.
+func (m *Mob) RidersWaiting() bool { return m.ride.ridersQueued }
+
+// SeatRiders spawns the riders that wait (RidersWaiting) and seats them. The mob must be in its
+// region. Runs: owner, outside the think phase.
+func (m *Mob) SeatRiders() {
+	m.ride.ridersQueued = false
+	m.spawnRiders()
 }
 
 // spawnRiders is minecraft:addrider (as in BDS): each rider

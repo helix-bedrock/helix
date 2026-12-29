@@ -42,7 +42,7 @@ const (
 	SpawnWarden
 	// SpawnSummoned is a mob another's definition summons or spawns: an evoker's vexes.
 	SpawnSummoned
-	// SpawnSplit is a smaller slime or magma cube a dying one splits into.
+	// SpawnSplit is a smaller slime, magma cube or sulfur cube a dying one splits into.
 	SpawnSplit
 	// SpawnEffect is a slime Oozing or a silverfish Infested lets out.
 	SpawnEffect
@@ -101,6 +101,13 @@ func (o *Mob) spawn(r *world.Region, reason SpawnReason) bool {
 	if !o.admitted(r, reason) {
 		return false
 	}
+	// Its components are read now, so those that bring riders (minecraft:addrider) have them
+	// before the mob first thinks: a camel husk that sees no rider would send them away.
+	o.m.Ready(r)
+	if o.m.RidersWaiting() && o.enter(r) {
+		o.m.SeatRiders()
+		return true
+	}
 	o.add(r)
 	return true
 }
@@ -108,9 +115,11 @@ func (o *Mob) spawn(r *world.Region, reason SpawnReason) bool {
 // spawnNow is spawn with the mob in r and shown at once, for one that rides or is ridden in the
 // same tick; false too when r does not hold its chunk. Runs: owner of r.
 func (o *Mob) spawnNow(r *world.Region, reason SpawnReason) bool {
-	if !o.admitted(r, reason) {
-		return false
-	}
+	return o.admitted(r, reason) && o.enter(r)
+}
+
+// enter puts the mob in r and shows it at once; false when r does not hold its chunk. Runs: owner of r.
+func (o *Mob) enter(r *world.Region) bool {
 	pos, rot := o.start()
 	e, ok := r.AddEntityNow(o.config(pos, rot))
 	if !ok {

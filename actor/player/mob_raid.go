@@ -274,6 +274,12 @@ func (e villageEnv) RaidWave(r *world.Region, v village.RaidView, at raid.Pos) [
 				continue
 			}
 			wave = append(wave, village.Raider{ID: o.m.ID(), Health: o.m.HealthValue()})
+			for _, id := range o.m.Riders() {
+				if rider, ok := s.entityByID(r, id).(*Mob); ok {
+					rider.m.SetVillageID(v.Village)
+					wave = append(wave, village.Raider{ID: id, Health: rider.m.HealthValue()})
+				}
+			}
 		}
 	}
 	return wave
