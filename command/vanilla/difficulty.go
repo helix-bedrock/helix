@@ -1,6 +1,8 @@
 package vanilla
 
 import (
+	"strings"
+
 	"github.com/helix-bedrock/helix-data/commandname"
 	"github.com/helix-bedrock/helix-data/commandword"
 	"github.com/helix-bedrock/helix-data/messagekey"
@@ -25,8 +27,10 @@ type difficultyByNumber struct {
 	Difficulty int32 `cmd:"difficulty"`
 }
 
-// difficultyNames are the difficulties' names, peaceful to hard.
-func difficultyNames() []string { return []string{"Peaceful", "Easy", "Normal", "Hard"} }
+// difficultyNames are the words for the difficulties, peaceful to hard.
+func difficultyNames() []string {
+	return []string{commandword.Peaceful, commandword.Easy, commandword.Normal, commandword.Hard}
+}
 
 // difficultyOf is the number of a difficulty by its name or first letter.
 func difficultyOf(name command.Difficulty) (int32, bool) {
@@ -68,5 +72,6 @@ func setDifficulty(src command.Source, out *command.Output, d int32) {
 		return
 	}
 	h.SetDifficulty(d)
-	out.Success(messagekey.CommandsDifficultySuccess, difficultyNames()[d])
+	// BDS answers with the name in capitals.
+	out.Success(messagekey.CommandsDifficultySuccess, strings.ToUpper(difficultyNames()[d]))
 }
