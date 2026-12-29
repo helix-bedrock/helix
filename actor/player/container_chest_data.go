@@ -8,6 +8,7 @@ import (
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/data"
 	"github.com/helix-bedrock/helix/block/blockuse"
+	"github.com/helix-bedrock/helix/block/sign"
 	"github.com/helix-bedrock/helix/game/direction"
 	"github.com/helix-bedrock/helix/game/item"
 	"github.com/helix-bedrock/helix/game/vibration"
@@ -177,8 +178,8 @@ func (e chestEntities) New(block uint32) world.BlockEntity {
 		return &bannerEntity{}
 	case isFrameBlock(name):
 		return e.s.newFrame(name == blockname.GlowFrame)
-	case isSignBlock(name):
-		return newSignEntity(blockfamily.HangingSign.Has(name))
+	case sign.IsBlock(name):
+		return &signEntity{Entity: sign.New(blockfamily.HangingSign.Has(name))}
 	}
 	t := e.s.chests
 	if int(block) >= len(t.kind) || t.kind[block] == chestNone {
@@ -252,7 +253,7 @@ func (e chestEntities) Load(pos cube.Pos, saved map[string]any) (world.BlockEnti
 	case nbtkey.BlockEntityItemFrame, nbtkey.BlockEntityGlowItemFrame:
 		return e.s.loadFrame(saved, id == nbtkey.BlockEntityGlowItemFrame), true
 	case nbtkey.BlockEntitySign, nbtkey.BlockEntityHangingSign:
-		return loadSign(saved), true
+		return &signEntity{Entity: sign.LoadEntity(saved)}, true
 	case nbtkey.BlockEntityEnchantTable:
 		return &enchantTableEntity{saved: maps.Clone(saved)}, true
 	}

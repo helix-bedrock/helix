@@ -7,6 +7,7 @@ import (
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/entityname"
 	"github.com/helix-bedrock/helix-data/itemname"
+	"github.com/helix-bedrock/helix/block/sign"
 	"github.com/helix-bedrock/helix/game/item"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
@@ -175,8 +176,8 @@ func (s *Host) pickedItem(block uint32) (ItemStack, bool) {
 		item = as
 	case double:
 		item = single
-	case isSignBlock(name):
-		item = s.game.signs.items[name]
+	case sign.IsBlock(name):
+		item = s.game.signs.Item(name)
 	case planter != "":
 		item = planter
 	}

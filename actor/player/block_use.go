@@ -9,6 +9,7 @@ import (
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix/block/blockuse"
 	"github.com/helix-bedrock/helix/block/shape"
+	"github.com/helix-bedrock/helix/block/sign"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
 )
@@ -139,7 +140,7 @@ func vanillaUseBlock(u *BlockUse) bool {
 	if use, ok := p.s.game.blockUses[name]; ok {
 		return use(p, r, u)
 	}
-	if isSignBlock(name) {
+	if sign.IsBlock(name) {
 		return p.useSign(r, u)
 	}
 	if blockfamily.CandleCake.Has(name) {

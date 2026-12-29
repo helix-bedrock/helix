@@ -4,6 +4,7 @@ import (
 	"math"
 
 	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix/internal/nbtnum"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
 	"github.com/helix-bedrock/world/nbtkey"
@@ -81,7 +82,7 @@ func (e *skullEntity) SaveData(pos cube.Pos) map[string]any {
 		nbtkey.ID: nbtkey.BlockEntitySkull, nbtkey.IsMovable: uint8(1),
 		nbtkey.X: int32(pos[0]), nbtkey.Y: int32(pos[1]), nbtkey.Z: int32(pos[2]), //nolint:gosec // block coordinates fit int32
 		nbtkey.Rotation: e.rotation, skullTypeTag: e.skullType,
-		skullAnimTag: flagByte(e.animating), skullMouthTag: e.mouthTicks,
+		skullAnimTag: nbtnum.Bool(e.animating), skullMouthTag: e.mouthTicks,
 	}
 }
 

@@ -7,6 +7,7 @@ import (
 	"github.com/helix-bedrock/helix-data/identifier"
 	"github.com/helix-bedrock/helix-data/messagekey"
 	"github.com/helix-bedrock/helix/actor/mob"
+	"github.com/helix-bedrock/helix/internal/nbtnum"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
@@ -575,7 +576,7 @@ func (p *Player) deathMetadata() protocol.EntityMetadata {
 	return protocol.EntityMetadata{
 		protocol.EntityDataKeyPlayerLastDeathPosition:  protocol.BlockPos{int32(d.pos[0]), int32(d.pos[1]), int32(d.pos[2])}, //nolint:gosec // block coordinates fit int32
 		protocol.EntityDataKeyPlayerLastDeathDimension: d.dimension,
-		protocol.EntityDataKeyPlayerHasDied:            flagByte(d.died),
+		protocol.EntityDataKeyPlayerHasDied:            nbtnum.Bool(d.died),
 	}
 }
 

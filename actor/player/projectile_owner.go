@@ -5,6 +5,7 @@ import (
 	"github.com/helix-bedrock/helix-data/entityname"
 	"github.com/helix-bedrock/helix-data/itemname"
 	"github.com/helix-bedrock/helix/actor/mob"
+	"github.com/helix-bedrock/helix/internal/nbtnum"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/nbtkey"
 )
@@ -101,8 +102,8 @@ func (t *Projectile) staysStuck() bool { return t.spec.ID == entityname.ThrownTr
 func (t *Projectile) saveOwner(data map[string]any) {
 	id := int64(t.shotBy())
 	data[ownerIDTag], data[mobKeyOwner] = id, id
-	data[projectileKeyPlayer] = flagByte(!t.fromMob)
-	data[projectileKeyCreative] = flagByte(t.pickup == arrowPickupCreative)
+	data[projectileKeyPlayer] = nbtnum.Bool(!t.fromMob)
+	data[projectileKeyCreative] = nbtnum.Bool(t.pickup == arrowPickupCreative)
 	groups := []any{groupAdded + t.spec.ID}
 	if t.spec.Group != "" {
 		groups = append(groups, groupAdded+t.spec.Group)
@@ -113,8 +114,8 @@ func (t *Projectile) saveOwner(data map[string]any) {
 	}
 	data[projectileKeyPower] = uint8(t.power) //nolint:gosec // enchantment levels are small
 	data[projectileKeyPunch] = uint8(t.punch)
-	data[projectileKeyFlame] = flagByte(t.flame)
-	data[projectileKeyInfinity] = flagByte(t.pickup == arrowPickupInfinity)
+	data[projectileKeyFlame] = nbtnum.Bool(t.flame)
+	data[projectileKeyInfinity] = nbtnum.Bool(t.pickup == arrowPickupInfinity)
 }
 
 // loadOwner reads what saveOwner wrote. A save without an owner's ID is Helix's old one, whose byte for who may

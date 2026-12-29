@@ -6,6 +6,7 @@ import (
 
 	"github.com/helix-bedrock/helix-data/data"
 	"github.com/helix-bedrock/helix/actor/mob/spear"
+	"github.com/helix-bedrock/helix/block/sign"
 	"github.com/helix-bedrock/helix/block/spawner"
 )
 
@@ -62,7 +63,7 @@ func (t *gameTables) load() error {
 	if err != nil {
 		return err
 	}
-	signs, err := newSignTable()
+	signs, err := sign.Load()
 	if err != nil {
 		return err
 	}

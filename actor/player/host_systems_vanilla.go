@@ -5,6 +5,7 @@ import (
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/data"
 	"github.com/helix-bedrock/helix/actor/mob/spear"
+	"github.com/helix-bedrock/helix/block/sign"
 	"github.com/helix-bedrock/helix/block/spawner"
 	"github.com/helix-bedrock/helix/game/enchant"
 	"github.com/helix-bedrock/helix/game/loot"
@@ -383,7 +384,7 @@ type gameTables struct {
 	// explorers are helix-data's kinds of explorer maps.
 	explorers []data.ExplorerMap
 	// signs is which sign item and blocks belong together.
-	signs signTable
+	signs *sign.Table
 	// trials are what trial spawners do.
 	trials spawner.Configs
 	// combat is helix-data's item_combat table of items.json.

@@ -42,7 +42,7 @@ func (t *Projectile) saveEntity(e *world.Entity) (chunk.Entity, bool) {
 	if t.pointKnown {
 		data[projectileKeyHitPoint] = []float32{t.stuckPoint[0], t.stuckPoint[1], t.stuckPoint[2]}
 	}
-	data[nbtkey.OnGround] = flagByte(ground)
+	data[nbtkey.OnGround] = nbtnum.Bool(ground)
 	t.saveOwner(data)
 	t.saveTrident(data)
 	if t.isPotion() {
