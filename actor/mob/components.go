@@ -29,7 +29,7 @@ func (m *Mob) refresh() {
 func (m *Mob) rebuild(comps definition.Group) {
 	order := m.classGoalsLast(m.inst.Order())
 	prev := m.stateComps
-	m.readAttributes(comps)
+	m.readAttributes(prev, comps)
 	m.readStrength(comps)
 	m.readNavigation(order, prev, comps)
 	m.readMovement(order, prev, comps)
@@ -148,8 +148,9 @@ func listed(def *definition.Definition, component string) bool {
 	return false
 }
 
-// readAttributes reads the attribute components the minimal hookup uses.
-func (m *Mob) readAttributes(comps definition.Group) {
+// readAttributes reads the attribute components the minimal hookup uses; prev is what the
+// last reload read.
+func (m *Mob) readAttributes(prev, comps definition.Group) {
 	if v, ok := m.roll(rollHealth, comps[attribute.Health]); ok {
 		m.setHealthRange(v)
 	}
@@ -203,7 +204,9 @@ func (m *Mob) readAttributes(comps definition.Group) {
 		}
 		m.attackEffect = parseAttackEffect(raw)
 	}
-	if raw, ok := comps[componentname.CollisionBox]; ok {
+	// A collision box the reload leaves alone keeps the box a goal set, such as the breeze's
+	// smaller box while it jumps.
+	if raw, ok := comps[componentname.CollisionBox]; ok && !m.unchanged(componentname.CollisionBox, prev, comps) {
 		var b struct{ Width, Height float32 }
 		if json.Unmarshal(raw, &b) == nil {
 			m.setSize(b.Width, b.Height)
