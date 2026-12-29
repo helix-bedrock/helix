@@ -37,20 +37,17 @@ func (c *Conn) Protocol() int32 { return c.login.Protocol }
 func (c *Conn) CacheEnabled() bool { return c.login.CacheEnabled }
 
 // Skin is the skin the player joined with, as StepSkin decided it. When that step was removed it
-// is checked here, and a plain one if it is refused: no way in leads around the checks.
-func (c *Conn) Skin() protocol.Skin {
+// is checked here, and a plain one if it is refused: no way in leads around the checks. refused is
+// why it is not the skin the client sent, nil if it is.
+func (c *Conn) Skin() (s protocol.Skin, refused error) {
 	if c.login.Skin.SkinID != "" {
-		return c.login.Skin
+		return c.login.Skin, c.login.SkinRefused
 	}
-	s, err := c.Skins().FromLogin(&c.login.Client)
-	if err != nil {
-		return skin.Plain()
-	}
-	out, refuse, _ := c.Skins().Apply(s)
+	s, refuse, err := c.Skins().Login(&c.login.Client)
 	if refuse {
-		return skin.Plain()
+		s = skin.Plain()
 	}
-	return out
+	return s, err
 }
 
 // Skins is what skins are allowed, for one changed while playing.

@@ -401,7 +401,8 @@ date. Where they and the lists above disagree, the lists are right.
   skin is shown to everyone online, the player too, and to who joins later, and the others are told
   in the chat; which skins are trusted is decided by the server. A skin the checks refuse (not one of
   the game's sizes, too large in all, a broken model or animation) reaches nobody: everyone sees a
-  plain one instead, as on BDS. The changes of all players wait in one line, so nobody can fill the
+  plain one instead, as on BDS. The player is told in its chat and the log has the reason, also when the
+  skin it joins with is refused (Helix's own). The changes of all players wait in one line, so nobody can fill the
   others' connections; `skin-max-kilobytes`, `skin-change-interval` and
   `skin-change-kilobytes-per-second` in server.properties set the limits. Stricter than BDS: the size
   of capes, personas and animations, and models a skin names. A skin sold with its own model is

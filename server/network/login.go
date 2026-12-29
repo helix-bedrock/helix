@@ -9,7 +9,6 @@ import (
 	"net"
 	"time"
 
-	"github.com/helix-bedrock/helix/server/skin"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/auth"
 	"github.com/helix-bedrock/protocol/conn"
@@ -34,6 +33,8 @@ type Login struct {
 	Client login.ClientData
 	// Skin is the skin to show the player with, set by StepSkin.
 	Skin protocol.Skin
+	// SkinRefused is why Skin is not the one the client sent, nil if it is; set by StepSkin.
+	SkinRefused error
 	// Authenticated reports whether Xbox Live vouched for Identity.
 	Authenticated bool
 	// ClientKey is the client's public key, from the login token.
@@ -325,25 +326,14 @@ func encryption(ctx context.Context, lg *Login) error {
 // checkSkin decides the skin the player is shown with (Config.Skins). Helix's own step, beyond
 // BDS: after the encryption, so only a client that holds the key of its login gets this far.
 func checkSkin(_ context.Context, lg *Login) error {
-	s, err := lg.l.conf.Skins.FromLogin(&lg.Client)
-	if err != nil {
-		// Not even readable, so there is none to allow.
-		if lg.l.conf.Skins.Action == skin.Kick {
-			return Refuse(packet.DisconnectReasonSkinIssue, "", err)
-		}
-		s = protocol.Skin{}
-		if lg.l.conf.Skins.Action == skin.Allow {
-			s = skin.Plain()
-		}
-	}
-	out, refuse, bad := lg.l.conf.Skins.Apply(s)
+	out, refuse, err := lg.l.conf.Skins.Login(&lg.Client)
 	if refuse {
-		return Refuse(packet.DisconnectReasonSkinIssue, "", bad)
+		return Refuse(packet.DisconnectReasonSkinIssue, "", err)
 	}
-	if bad != nil {
-		lg.log.Info("skin replaced", "err", bad)
+	if err != nil {
+		lg.log.Info("skin refused at login", "err", err)
 	}
-	lg.Skin = out
+	lg.Skin, lg.SkinRefused = out, err
 	// The expensive part of the login is over.
 	lg.release()
 	return nil

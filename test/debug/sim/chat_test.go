@@ -12,6 +12,7 @@ import (
 	"github.com/helix-bedrock/helix/actor/player"
 	"github.com/helix-bedrock/helix/debug/sim"
 	"github.com/helix-bedrock/helix/server/chat"
+	"github.com/helix-bedrock/helix/server/skin"
 	"github.com/helix-bedrock/protocol/packet"
 )
 
@@ -69,7 +70,12 @@ func (p *chatPlugin) heard() ([]string, int) {
 // chats are the chat lines a bot was sent: "name: message" for chat, the text for raw lines.
 func chats(b *sim.Bot) []string {
 	var out []string
+	notice := skin.Notice(nil)
 	for _, t := range b.Texts() {
+		// Bots join without a picture, which is refused.
+		if t.Message == notice {
+			continue
+		}
 		switch t.TextType {
 		case packet.TextTypeChat:
 			out = append(out, t.SourceName+": "+t.Message)

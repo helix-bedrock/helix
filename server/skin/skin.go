@@ -63,6 +63,9 @@ type Policy struct {
 	Extra func(s *protocol.Skin) error
 	// Replacement is the skin shown instead; nil is Plain.
 	Replacement func() protocol.Skin
+	// Notice is the line of chat a player gets whose skin is refused, for the reason err; nil or an
+	// empty line says nothing. The log always has the reason.
+	Notice func(err error) string
 }
 
 // Limits bound a skin's parts.
@@ -135,7 +138,24 @@ func DefaultPolicy() Policy {
 		Pace:    Pace{Interval: DefaultInterval, KilobytesPerSecond: DefaultKilobytesPerSecond},
 		BuiltIn: BuiltInModels(),
 		Sold:    data.SoldSkinModel,
+		Notice:  Notice,
 	}
+}
+
+// Lines of chat for a player whose skin is refused.
+const (
+	// noticeRefused is for a skin that fails the checks.
+	noticeRefused = "§eYour skin cannot be used on this server, so another one is shown. Tell the server's owner if you think this is a mistake."
+	// noticeCustom is for one refused with ErrCustom.
+	noticeCustom = "§eThis server only shows skins made in the character creator or sold in the store, so another one is shown."
+)
+
+// Notice is the default of Policy.Notice.
+func Notice(err error) string {
+	if errors.Is(err, ErrCustom) {
+		return noticeCustom
+	}
+	return noticeRefused
 }
 
 // Player models every client has.
@@ -154,6 +174,16 @@ const (
 // base humanoid.
 func BuiltInModels() []string {
 	return []string{ModelHumanoid, ModelWide, ModelSlim, ModelCape}
+}
+
+// Login is Apply for the skin a client logs in with. One that cannot even be read is refused, with
+// Allow too.
+func (p *Policy) Login(d *login.ClientData) (out protocol.Skin, refuse bool, err error) {
+	s, err := p.FromLogin(d)
+	if err != nil {
+		return p.refused(s, err)
+	}
+	return p.Apply(s)
 }
 
 // FromLogin reads the skin a client logs in with. One over Limits.Kilobytes is not even decoded,
@@ -234,6 +264,11 @@ func (p *Policy) Apply(s protocol.Skin) (out protocol.Skin, refuse bool, err err
 	if err == nil {
 		return s, false, nil
 	}
+	return p.refused(s, err)
+}
+
+// refused is what Apply returns for the skin s, refused for the reason err.
+func (p *Policy) refused(s protocol.Skin, err error) (out protocol.Skin, refuse bool, reason error) {
 	if p.Action == Kick {
 		return s, true, err
 	}

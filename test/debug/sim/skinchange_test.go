@@ -97,12 +97,20 @@ func TestSkinChange(t *testing.T) {
 		"wrong model": func(s *protocol.Skin) { s.SkinResourcePatch = []byte(`{"geometry":{"default":"geometry.nope"}}`) },
 	}
 	told := len(textsOf(bravo, player.SkinMessage))
+	policy := skin.DefaultPolicy()
+	notices := func(b *sim.Bot) int { return len(textsOf(b, policy.Notice(nil))) }
+	// Both joined without any picture.
+	eventually(t, "both told that the skin they joined with is refused", func() bool { return notices(alpha) == 1 && notices(bravo) == 1 })
 	for name, change := range refused {
 		send(id, "good before "+name, nil)
 		shown("good before " + name)
 		told++
 		send(id, name, change)
 		shown(plain)
+	}
+	eventually(t, "alpha is told of each refused skin", func() bool { return notices(alpha) == 1+len(refused) })
+	if n := notices(bravo) - 1; n != 0 {
+		t.Errorf("bravo is told %d times that alpha's skin was refused", n)
 	}
 	if n := len(textsOf(bravo, player.SkinMessage)); n != told {
 		t.Errorf("bravo told of %d skins, want %d", n, told)

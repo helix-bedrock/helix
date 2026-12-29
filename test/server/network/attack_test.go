@@ -41,8 +41,8 @@ func TestSilentClients(t *testing.T) {
 	cl.encrypt()
 	read[*packet.PlayStatus](cl)
 	cl.packs()
-	if c := accept(t, l); c.Skin().SkinID != skin.Plain().SkinID {
-		t.Fatalf("a skin with no image was kept: %q", c.Skin().SkinID)
+	if s, refused := accept(t, l).Skin(); s.SkinID != skin.Plain().SkinID || refused == nil {
+		t.Fatalf("a skin with no image was kept: %q, %v", s.SkinID, refused)
 	}
 }
 

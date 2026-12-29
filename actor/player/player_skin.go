@@ -119,6 +119,7 @@ func (p *Player) applySkin(next *protocol.Skin) {
 	out, keep, err := p.conn.Skins().Apply(*next)
 	if err != nil {
 		p.s.log.Info("changed skin refused", "name", p.name, "err", err)
+		p.tellSkinRefused(err)
 	}
 	if keep {
 		p.keepSkin()
@@ -148,6 +149,18 @@ func (p *Player) applySkin(next *protocol.Skin) {
 		// Checking a skin takes longer than a tick has.
 		go p.recheckSkin(&e)
 	})
+}
+
+// tellSkinRefused tells the player that its skin was refused for the reason err, in the words of the
+// server's skin rules, so that a mistake does not go unnoticed. Helix's own message. Runs: anywhere.
+func (p *Player) tellSkinRefused(err error) {
+	notice := p.conn.Skins().Notice
+	if notice == nil {
+		return
+	}
+	if text := notice(err); text != "" {
+		p.sendNow(&packet.Text{TextType: packet.TextTypeRaw, Message: text})
+	}
 }
 
 // recheckSkin checks a skin the listeners of e may have changed, and shows it. Runs: a goroutine

@@ -89,6 +89,9 @@ type Player struct {
 	// skin is what others see; it changes on the global owner (player_skin.go). pendingSkin is one waiting.
 	skin        atomic.Pointer[protocol.Skin] `image:"-"`
 	pendingSkin skinChange                    `image:"-"`
+	// skinRefused is why the player is not shown in the skin it joined with, until it is told; nil if it
+	// is. Its network goroutine only.
+	skinRefused error `image:"-"`
 	// broken is set once something of the player's panicked: it is being disconnected.
 	broken   atomic.Bool `image:"-"`
 	ids      mcdb.PlayerIDs
@@ -386,8 +389,9 @@ func (s *Host) newPlayer(c *network.Conn, id uuid.UUID) *Player {
 		gameMode: s.level.GameMode, abilities: DefaultAbilities(), attributes: DefaultAttributes(),
 		breakSpeed: 1, reachScale: 1, rng: rand.New(rand.NewPCG(rand.Uint64(), rand.Uint64())), //nolint:gosec // gameplay randomness
 	}
-	skin := c.Skin()
+	skin, refused := c.Skin()
 	p.skin.Store(&skin)
+	p.skinRefused = refused
 	return p
 }
 

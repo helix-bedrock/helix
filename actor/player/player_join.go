@@ -387,6 +387,10 @@ func (p *Player) readLoop(done <-chan struct{}) {
 			p.initialised.Store(true)
 			s.log.Info("Player spawned", "name", p.name)
 			p.arrivedIn()
+			if p.skinRefused != nil {
+				p.tellSkinRefused(p.skinRefused)
+				p.skinRefused = nil
+			}
 		}
 	}
 }
