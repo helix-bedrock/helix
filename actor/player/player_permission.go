@@ -1,6 +1,7 @@
 package player
 
 import (
+	"github.com/helix-bedrock/helix/block/attach"
 	"github.com/helix-bedrock/helix/game/item"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
@@ -8,21 +9,25 @@ import (
 	"github.com/helix-bedrock/helix-data/blockname"
 )
 
-// worldBuilderBlocks are the blocks with BDS's RequiresWorldBuilder property (BlockType
-// properties bit 21, set where allow, deny and border are
-// registered): only a creative operator breaks them.
-var worldBuilderBlocks = map[string]bool{blockname.Allow: true, blockname.Deny: true, blockname.BorderBlock: true}
-
 // BlockPermissionFunc decides whether p may break the block at pos (destroy) or use what it
 // holds on the block at pos, clicked on face. Vanilla is BDS's allow, deny and border block
-// rules.
+// rules and its operator blocks.
 type BlockPermissionFunc func(p *Player, pos cube.Pos, face int32, destroy bool) bool
 
 // vanillaBlockPermission is BDS's block build and break permission check, without the
-// deny particle: BDS's game mode checks ask for none.
+// deny particle: BDS's game mode checks ask for none. As BDS's destroy, an operator block
+// (command and structure blocks) breaks only for a player who may use operator blocks.
 func vanillaBlockPermission(p *Player, pos cube.Pos, face int32, destroy bool) bool {
 	r := p.entity.Region()
 	if r == nil {
+		return false
+	}
+	block, loaded := r.Block(pos, 0)
+	if !loaded {
+		return false
+	}
+	blocks := p.s.reg.Blocks
+	if destroy && attach.Operator.Of(blocks, block) && !p.operatorBlocks() {
 		return false
 	}
 	ability := AbilityBuild
@@ -32,11 +37,8 @@ func vanillaBlockPermission(p *Player, pos cube.Pos, face int32, destroy bool) b
 	if p.worldBuilder() {
 		return p.abilities.Flag(ability)
 	}
-	block, loaded := r.Block(pos, 0)
-	if !loaded {
-		return false
-	}
-	name := p.s.reg.Blocks.Name(block)
+	worldBuilt := attach.WorldBuilder.Of(blocks, block)
+	name := blocks.Name(block)
 	fallback := p.adventureMay(name, destroy)
 	if destroy && fallback && p.s.ignoresDestroyPermission(r, pos, name) {
 		return true
@@ -55,11 +57,11 @@ func vanillaBlockPermission(p *Player, pos cube.Pos, face int32, destroy bool) b
 	}
 	switch p.s.columnRule(r, target) {
 	case ruleAllow:
-		return !destroy || !worldBuilderBlocks[name]
+		return !destroy || !worldBuilt
 	case ruleDeny:
 		return false
 	}
-	return fallback && (!destroy || !worldBuilderBlocks[name])
+	return fallback && (!destroy || !worldBuilt)
 }
 
 // adventureMay is what the game mode allows with no allow or deny block: anything outside
@@ -139,4 +141,12 @@ func (s *Host) columnRule(r *world.Region, pos cube.Pos) columnRule {
 // an NPC says: an operator in creative mode (measured on BDS 1.26.70).
 func (p *Player) worldBuilder() bool {
 	return p.mode() == GameModeCreative && p.abilities.Flag(AbilityOperatorCommands)
+}
+
+// operatorBlocks is BDS's check that p may use operator blocks: an operator who builds
+// instantly and may run commands. Only such a player places, breaks or edits a command or
+// structure block.
+func (p *Player) operatorBlocks() bool {
+	a := &p.abilities
+	return a.Flag(AbilityInstantBuild) && a.CommandPermission != CommandPermissionAny && a.Flag(AbilityOperatorCommands)
 }

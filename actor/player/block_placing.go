@@ -220,8 +220,7 @@ func (p *Player) mayUseBlockItem(held ItemStack) bool {
 		return true
 	}
 	blocks := p.s.reg.Blocks
-	a := &p.abilities
-	if attach.Operator.Of(blocks, block) && (!a.Flag(AbilityInstantBuild) || a.CommandPermission == CommandPermissionAny || !a.Flag(AbilityOperatorCommands)) {
+	if attach.Operator.Of(blocks, block) && !p.operatorBlocks() {
 		return false
 	}
 	if attach.WorldBuilder.Of(blocks, block) && !p.worldBuilder() {
