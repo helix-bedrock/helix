@@ -10,10 +10,6 @@ import (
 )
 
 const (
-	// children is how many slimes a split always makes; extraChildren the most it adds at
-	// random.
-	children      = 2
-	extraChildren = 2
 	// splitSize is the smallest size that splits.
 	splitSize = 2
 )
@@ -43,9 +39,34 @@ func ClientEvent(landed bool) byte {
 // Splits reports whether a dead one of the size leaves smaller ones when it is removed.
 func Splits(size int32) bool { return size >= splitSize }
 
-// Split is what a dead one of the size leaves: how many, and the component group of their size.
-func Split(size int32, rnd behavior.Random) (n int32, group string) {
-	return children + rnd.NextInt(extraChildren+1), sizeGroup(size / 2)
+// Litter is what a dead one of a type leaves when it splits. The zero value leaves nothing.
+type Litter struct {
+	// Least is how many it always leaves; Extra the most it adds at random.
+	Least, Extra int32
+	// Halved gives the children half the size of the dead one. Without it their definition
+	// decides, as they are born.
+	Halved bool
+}
+
+// The litters, by type.
+var (
+	// SlimeLitter is that of slimes and magma cubes.
+	SlimeLitter = Litter{Least: 2, Extra: 2, Halved: true}
+	// SulfurLitter is that of the sulfur cube.
+	SulfurLitter = Litter{Least: 2}
+)
+
+// Split is what a dead one of the size leaves: how many, and the component group of their size,
+// empty when their definition decides it.
+func (l Litter) Split(size int32, rnd behavior.Random) (n int32, group string) {
+	n = l.Least
+	if l.Extra > 0 {
+		n += rnd.NextInt(l.Extra + 1)
+	}
+	if l.Halved {
+		group = sizeGroup(size / 2)
+	}
+	return n, group
 }
 
 // sizeGroup is the component group of a size, as BDS sets them.

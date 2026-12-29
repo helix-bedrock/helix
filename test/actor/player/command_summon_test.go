@@ -385,3 +385,47 @@ func TestSummonBringsRiders(t *testing.T) {
 		}
 	})
 }
+
+// mediumEvent is the event a sulfur cube big enough to hold a block spawns with.
+const mediumEvent = "minecraft:spawn_medium"
+
+// sulfurCube is a medium sulfur cube on solid ground, that has thought.
+func sulfurCube(t *testing.T, w *playertest.World) *player.Mob {
+	t.Helper()
+	var cube *player.Mob
+	w.Run(func(r *world.Region) {
+		if !w.Host.Summon(r, entityname.SulfurCube, mgl32.Vec3{3.5, 100, 8.5}, 0, mediumEvent, "") {
+			t.Error("no sulfur cube")
+		}
+		for _, e := range r.AppendEntitiesIn(nil, -64, -64, 64, 64) {
+			if m, ok := e.Owner().(*player.Mob); ok {
+				cube = m
+			}
+		}
+	})
+	if cube == nil {
+		t.Fatal("the sulfur cube is not there")
+	}
+	w.WaitTicks(t, 2)
+	return cube
+}
+
+// TestSulfurCubeSplits has a dead sulfur cube leave two small ones, and those nothing.
+func TestSulfurCubeSplits(t *testing.T) {
+	t.Parallel()
+	w := summonWorld(t, nil)
+	cube := sulfurCube(t, w)
+	w.Run(func(*world.Region) { cube.Kill() })
+	two := []string{entityname.SulfurCube, entityname.SulfurCube}
+	w.Wait(t, func(r *world.Region) bool {
+		return cube.Entity().Region() == nil && slices.Equal(foundTypes(w, r), two)
+	})
+	w.Run(func(r *world.Region) {
+		for _, e := range r.AppendEntitiesIn(nil, -64, -64, 64, 64) {
+			if m, ok := e.Owner().(*player.Mob); ok {
+				m.Kill()
+			}
+		}
+	})
+	w.Wait(t, func(r *world.Region) bool { return len(foundTypes(w, r)) == 0 })
+}

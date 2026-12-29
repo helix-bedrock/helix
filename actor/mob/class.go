@@ -9,6 +9,7 @@ import (
 
 	"github.com/helix-bedrock/helix/actor/mob/fish"
 	"github.com/helix-bedrock/helix/actor/mob/guardian"
+	"github.com/helix-bedrock/helix/actor/mob/slime"
 	"github.com/helix-bedrock/helix/actor/mob/zombie"
 )
 
@@ -90,8 +91,10 @@ type class struct {
 	shulker bool
 	// guardian: it is a guardian or an elder guardian.
 	guardian bool
-	// slime: its jumps and landings are shown, and it splits when it dies.
+	// slime: its jumps and landings are shown.
 	slime bool
+	// litter is what it splits into when it dies.
+	litter slime.Litter
 	// zombie: it is built on the zombie class.
 	zombie bool
 	// spawnBonus: one the world spawns gets the random spawn bonus (attrroll.go).
@@ -220,7 +223,7 @@ var classes = map[string]*class{
 	},
 	entityname.IronGolem:   {points: basePoints, wholeDamage: true, chasesThroughFire: true},
 	entityname.Llama:       {points: animalPoints, ambientInterval: animalAmbientInterval, llama: true, tack: true, chests: true},
-	entityname.MagmaCube:   {points: basePoints, shows: slimeShows, lavaSlime: true, monster: true, slime: true},
+	entityname.MagmaCube:   {points: basePoints, shows: slimeShows, lavaSlime: true, monster: true, slime: true, litter: slime.SlimeLitter},
 	entityname.Mooshroom:   {points: animalPoints, ambientInterval: animalAmbientInterval},
 	entityname.Mule:        {points: animalPoints, shows: horseShows, horse: true, tack: true, chests: true, think: (*Mob).horseThink},
 	entityname.Nautilus:    {points: nautilusPoints},
@@ -247,13 +250,13 @@ var classes = map[string]*class{
 	entityname.Silverfish:    {points: basePoints, monster: true},
 	entityname.Skeleton:      {points: basePoints, before: startVariant(skeletonVariant), adultSeat: adultSeatOffset, monster: true},
 	entityname.SkeletonHorse: {points: animalPoints, shows: horseShows, horse: true, tack: true, think: (*Mob).horseThink},
-	entityname.Slime:         {points: basePoints, shows: slimeShows, monster: true, slime: true},
+	entityname.Slime:         {points: basePoints, shows: slimeShows, monster: true, slime: true, litter: slime.SlimeLitter},
 	entityname.Sniffer:       {points: animalPoints, ambientInterval: animalAmbientInterval},
 	entityname.Spider:        {points: basePoints, monster: true},
 	entityname.Squid:         {points: basePoints, ambientInterval: animalAmbientInterval, squid: true},
 	entityname.Stray:         {points: basePoints, before: startVariant(strayVariant), adultSeat: adultSeatOffset, monster: true},
 	entityname.Strider:       {points: animalPoints, ambientInterval: animalAmbientInterval, autoStep: striderAutoStep},
-	entityname.SulfurCube:    {points: basePoints, shows: slimeShows},
+	entityname.SulfurCube:    {points: basePoints, shows: slimeShows, litter: slime.SulfurLitter},
 	entityname.Tadpole:       {points: basePoints, preStep: (*Mob).fishPreStep, flop: fish.Tadpole()},
 	entityname.TraderLlama:   {points: animalPoints, ambientInterval: animalAmbientInterval, llama: true, tack: true, chests: true},
 	entityname.Tropicalfish:  {points: basePoints, preStep: (*Mob).fishPreStep, flop: fish.Usual()},

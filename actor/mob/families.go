@@ -113,25 +113,27 @@ func (m *Mob) showSlimeJump() {
 
 // queueSlimeSplit queues the split of a dead slime being removed. Runs: move.
 func (m *Mob) queueSlimeSplit() {
-	if m.class.slime && m.Dead() && slime.Splits(m.Variant()) {
+	if m.class.litter.Least > 0 && m.Dead() && slime.Splits(m.Variant()) {
 		m.do(op{kind: opSlimeSplit})
 	}
 }
 
-// slimeSplit spawns the dead slime's children, born slimes of its type named as it was. A child
+// slimeSplit spawns the dead slime's children, born ones of its type named as it was. A child
 // that cannot spawn is skipped, as in BDS. Runs: Apply.
 func (m *Mob) slimeSplit() {
 	h, ok := m.hooks.(SpawnHooks)
 	if !ok {
 		return
 	}
-	n, group := slime.Split(m.Variant(), m.v.rnd)
+	n, group := m.class.litter.Split(m.Variant(), m.v.rnd)
 	for range n {
 		c := h.SpawnEntity(m, m.typ, "", SpawnBorn)
 		if c == nil {
 			continue
 		}
-		c.AddGroup(group)
+		if group != "" {
+			c.AddGroup(group)
+		}
 		if m.nameTag != "" {
 			c.SetNameTag(m.nameTag)
 		}
