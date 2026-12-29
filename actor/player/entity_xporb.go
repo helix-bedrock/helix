@@ -9,7 +9,9 @@ import (
 	"github.com/helix-bedrock/entity/state"
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/entityname"
+	"github.com/helix-bedrock/helix/actor/loose"
 	"github.com/helix-bedrock/helix/actor/mob"
+	"github.com/helix-bedrock/helix/block/liquid"
 	"github.com/helix-bedrock/helix/game/experience"
 	"github.com/helix-bedrock/helix/game/gameevent"
 	"github.com/helix-bedrock/helix/server/registry"
@@ -63,8 +65,8 @@ const (
 type XPOrb struct {
 	s      *Host
 	entity *world.Entity
-	// body moves the orb with the item entities' collision and holds its speed.
-	body ItemActor
+	// body is its speed and how it moves, as an item does.
+	body loose.Body
 	// value is the experience it gives, and age the ticks it has lived, or those of the
 	// youngest orb it took in; it leaves at xpOrbLifetime.
 	value, age int32
@@ -128,11 +130,10 @@ func (s *Host) spawnOrbOrMerge(r *world.Region, pos mgl32.Vec3, value int32) {
 		return
 	}
 	o := &XPOrb{s: s, value: value, health: itemHealth}
-	o.body.s = s
 	// A new orb flies off as in BDS: each axis its own draw, up to xpOrbSpreadSide either
 	// way across and xpOrbSpreadUp upward, facing a random way. Orbs loaded from a save
 	// keep their saved motion instead.
-	o.body.vel = mgl32.Vec3{
+	o.body.Vel = mgl32.Vec3{
 		(rand.Float32()*2 - 1) * xpOrbSpreadSide, //nolint:gosec // gameplay randomness
 		rand.Float32() * xpOrbSpreadUp,           //nolint:gosec // gameplay randomness
 		(rand.Float32()*2 - 1) * xpOrbSpreadSide, //nolint:gosec // gameplay randomness
@@ -167,7 +168,7 @@ func (s *Host) orbsNear(r *world.Region, pos mgl32.Vec3, joining *XPOrb) []*XPOr
 func (o *XPOrb) config(uniqueID int64, runtimeID uint64, pos mgl32.Vec3, rot world.Rotation) world.EntityConfig {
 	return world.EntityConfig{
 		UniqueID: uniqueID, RuntimeID: runtimeID, Pos: pos, Rot: rot,
-		Owner: o, Spawn: o.spawnPackets, Move: o.body.movePacket, Think: o.think, Input: o.tick, Save: o.saveEntity,
+		Owner: o, Spawn: o.spawnPackets, Move: movePacket, Think: o.think, Input: o.tick, Save: o.saveEntity,
 	}
 }
 
@@ -189,7 +190,7 @@ func (o *XPOrb) spawnPackets(e *world.Entity) []packet.Packet {
 	meta[protocol.EntityDataKeyIsBuoyant], meta[protocol.EntityDataKeyBuoyancyData] = byte(1), xpOrbBuoyancy
 	return []packet.Packet{&packet.AddActor{
 		EntityUniqueID: e.UniqueID(), EntityRuntimeID: e.RuntimeID(), EntityType: entityname.XpOrb,
-		Position: e.Position(), Velocity: o.body.vel, EntityMetadata: meta,
+		Position: e.Position(), Velocity: o.body.Vel, EntityMetadata: meta,
 	}}
 }
 
@@ -202,7 +203,7 @@ func (o *XPOrb) saveEntity(e *world.Entity) (chunk.Entity, bool) {
 		data = map[string]any{}
 	}
 	pos, rot := e.Position(), e.Rotation()
-	vel := o.body.vel
+	vel := o.body.Vel
 	data[nbtkey.Identifier] = entityname.XpOrb
 	data[nbtkey.Pos] = []float32{pos[0], pos[1], pos[2]}
 	data[nbtkey.Motion] = []float32{vel[0], vel[1], vel[2]}
@@ -224,12 +225,11 @@ func (s *Host) loadOrb(r *world.Region, at mcdb.ChunkPos, saved chunk.Entity) bo
 		o.health = int32(h)
 	}
 	o.stay.load(saved.Data)
-	o.body.s = s
 	o.value, _ = saved.Data[xpOrbValueKey].(int32)
 	age, _ := saved.Data[nbtkey.Age].(int16)
 	o.age = int32(age)
 	if v, isList := floats(saved.Data[nbtkey.Motion]); isList && len(v) == 3 {
-		o.body.vel = mgl32.Vec3{v[0], v[1], v[2]}
+		o.body.Vel = mgl32.Vec3{v[0], v[1], v[2]}
 	}
 	o.entity = r.AddLoadedEntity(at, o.config(saved.ID, s.runtimeIDs.Add(1), mgl32.Vec3{pos[0], pos[1], pos[2]}, world.Rotation{}))
 	return true
@@ -249,20 +249,18 @@ func (o *XPOrb) think(e *world.Entity) {
 	if r == nil || o.taken {
 		return
 	}
-	vel := &o.body.vel
-	vel[1] -= LooseGravity
+	vel := &o.body.Vel
+	vel[1] -= loose.Gravity
 	st := thought{ok: true}
-	if m, _ := liquidAt(o.s.reg, r, world.BlockAt(e.Position())); m == registry.MaterialLava {
+	if m, _ := liquid.MaterialAt(o.s.reg.Blocks, r, world.BlockAt(e.Position())); m == registry.MaterialLava {
 		vel[1] = xpOrbLavaUp
 		vel[0] = (rand.Float32() - rand.Float32()) * xpOrbLavaSide //nolint:gosec // an orb's path, not a secret
 		vel[2] = (rand.Float32() - rand.Float32()) * xpOrbLavaSide //nolint:gosec // an orb's path, not a secret
 		st.lava = true
 	}
-	middle := orbMiddle(e.Position())
-	o.body.thinking = true
-	o.body.pushOut(r, e, e.Position(), middle)
-	o.body.thinking = false
-	*vel, st.stops = o.s.slowedMove(r, middle, xpOrbHalfWidth, *vel)
+	middle, shapes := orbMiddle(e.Position()), o.s.shapes()
+	o.body.PushOut(shapes, r, e.Position(), middle)
+	*vel, st.stops = loose.Slowed(shapes, r, middle, xpOrbHalfWidth, *vel)
 	st.pos, st.hitY = o.collide(r, e.Position())
 	o.next = st
 }
@@ -290,8 +288,7 @@ func (o *XPOrb) tick(e *world.Entity) {
 	}
 	st := o.next
 	o.next = thought{}
-	o.body.flagsDirty = false
-	vel := &o.body.vel
+	vel := &o.body.Vel
 	if st.lava {
 		playSound(r, world.BlockAt(e.Position()), soundEvent{name: packet.SoundEventFizz, pos: e.Position(), extra: 0}, nil)
 	}
@@ -309,14 +306,7 @@ func (o *XPOrb) tick(e *world.Entity) {
 	if o.orbPortal(r, e) {
 		return
 	}
-	drag := float32(looseDrag)
-	if onGround {
-		drag = itemGroundDrag
-		if b, ok := r.Block(world.BlockAt(pos).Side(cube.FaceDown), 0); ok && b != o.s.reg.Blocks.Air() {
-			drag = o.s.reg.Blocks.Properties(b).Friction * looseDrag
-		}
-	}
-	*vel = mgl32.Vec3{vel[0] * drag, vel[1] * looseDrag, vel[2] * drag}
+	o.body.Slow(o.s.reg.Blocks, r, world.BlockAt(pos).Side(cube.FaceDown), onGround)
 	if onGround {
 		vel[1] *= xpOrbBounce
 	}
@@ -357,7 +347,7 @@ func (o *XPOrb) follow(r *world.Region, e *world.Entity) {
 	d := o.target.bodyCenter().Sub(pos)
 	way, touching := experience.Pull(d)
 	if !touching {
-		o.body.vel = o.body.vel.Add(way)
+		o.body.Vel = o.body.Vel.Add(way)
 		return
 	}
 	o.step(r, e, way)
@@ -371,20 +361,20 @@ func (o *XPOrb) follow(r *world.Region, e *world.Entity) {
 func orbMiddle(pos mgl32.Vec3) mgl32.Vec3 { return pos.Add(mgl32.Vec3{0, xpOrbHeight / 2, 0}) }
 
 // orbBox is the box of an orb at pos.
-func orbBox(pos mgl32.Vec3) (lo, hi mgl32.Vec3) { return cubeBox(orbMiddle(pos), xpOrbHalfWidth) }
+func orbBox(pos mgl32.Vec3) (lo, hi mgl32.Vec3) { return loose.Box(orbMiddle(pos), xpOrbHalfWidth) }
 
 // collide is where the orb's speed takes it from pos, stopped by the blocks as an item is.
 func (o *XPOrb) collide(r *world.Region, pos mgl32.Vec3) (out mgl32.Vec3, hitY bool) {
-	middle, hitY := o.body.collide(r, orbMiddle(pos))
+	middle, hitY := o.body.Collide(o.s.shapes(), r, orbMiddle(pos))
 	return middle.Sub(mgl32.Vec3{0, xpOrbHeight / 2, 0}), hitY
 }
 
 // step moves the orb by d as far as the blocks let it, beside its own speed, which it keeps.
 func (o *XPOrb) step(r *world.Region, e *world.Entity, d mgl32.Vec3) {
-	vel := o.body.vel
-	o.body.vel = d
+	vel := o.body.Vel
+	o.body.Vel = d
 	pos, _ := o.collide(r, e.Position())
-	o.body.vel = vel
+	o.body.Vel = vel
 	e.Apply(world.Movement{Pos: pos, Rot: e.Rotation(), OnGround: e.OnGround(), Tick: e.Tick()})
 }
 

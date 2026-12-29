@@ -8,6 +8,7 @@ import (
 	"github.com/helix-bedrock/helix-data/entityname"
 	"github.com/helix-bedrock/helix-data/itemname"
 	"github.com/helix-bedrock/helix/actor/projectile"
+	"github.com/helix-bedrock/helix/block/liquid"
 	"github.com/helix-bedrock/helix/block/shape"
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/helix/world"
@@ -342,14 +343,14 @@ func (h *FishingHook) float(r *world.Region, pos mgl32.Vec3) bool {
 	}
 	h.bob += hookBobStep
 	at := world.BlockAt(pos)
-	here, _ := liquidAt(h.s.reg, r, at)
+	here, _ := liquid.MaterialAt(h.s.reg.Blocks, r, at)
 	if here == registry.MaterialLava {
 		h.retrieve(r)
 		return true
 	}
 	var level, dip float32
 	if here == registry.MaterialWater {
-		if above, _ := liquidAt(h.s.reg, r, at.Add(cube.Pos{0, 1, 0})); above == registry.MaterialWater {
+		if above, _ := liquid.MaterialAt(h.s.reg.Blocks, r, at.Add(cube.Pos{0, 1, 0})); above == registry.MaterialWater {
 			level = hookFullWater
 		} else {
 			level = float32(at[1]) - pos[1] + 1
@@ -393,7 +394,7 @@ func (s *Host) boxTouchesWater(r *world.Region, lo, hi mgl32.Vec3) bool {
 	for x := itemFloor(lo[0]); x <= itemFloor(hi[0]); x++ {
 		for y := itemFloor(lo[1]); y <= itemFloor(hi[1]); y++ {
 			for z := itemFloor(lo[2]); z <= itemFloor(hi[2]); z++ {
-				if m, _ := liquidAt(s.reg, r, cube.Pos{x, y, z}); m == registry.MaterialWater {
+				if m, _ := liquid.MaterialAt(s.reg.Blocks, r, cube.Pos{x, y, z}); m == registry.MaterialWater {
 					return true
 				}
 			}

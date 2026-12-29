@@ -6,6 +6,7 @@ import (
 
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/entity/physics"
+	"github.com/helix-bedrock/helix/actor/loose"
 	"github.com/helix-bedrock/helix/block/fall"
 	"github.com/helix-bedrock/helix/block/shape"
 	"github.com/helix-bedrock/helix/game/loot"
@@ -18,18 +19,8 @@ import (
 	"github.com/helix-bedrock/world/nbtkey"
 )
 
-// How loose things fall, those that are no mob: a dropped item, an experience orb, lit TNT and
-// a falling block.
-const (
-	// LooseGravity is taken from the upward speed each tick, in blocks per tick.
-	LooseGravity = 0.04
-	// looseDrag is the share of the speed kept each tick.
-	looseDrag = 0.98
-	// blockGroundDrag and blockBounce are what a block sized one (TNT, a falling block) keeps on
-	// the ground of its speed along it, and what turns its fall back up.
-	blockGroundDrag = 0.7
-	blockBounce     = -0.5
-)
+// LooseGravity is taken from the upward speed each tick, in blocks per tick.
+const LooseGravity = loose.Gravity
 
 // BDS 1.26.60's falling block actor (FallingBlockActor; its tick is
 // FallingBlockNormalTickSystem,; breaking into an item; saving
@@ -221,9 +212,9 @@ func (f *FallingBlock) tick(e *world.Entity) {
 	onGround := f.move(r, e)
 	pos := e.Position()
 	// BDS takes its speed before the drag, unlike an item's or primed TNT's.
-	lo, hi := cubeBox(pos, fallingHalf)
+	lo, hi := loose.Box(pos, fallingHalf)
 	f.water.look(f.s, e, f.s.bodyInWater(r, lo, hi), pos, f.vel)
-	f.vel = f.vel.Mul(looseDrag)
+	f.vel = f.vel.Mul(loose.Drag)
 	if dy := pos[1] - fromY; dy < 0 {
 		f.fallen -= dy
 	}
@@ -236,7 +227,7 @@ func (f *FallingBlock) tick(e *world.Entity) {
 		return
 	}
 	if f.s.falling != nil && f.s.falling.StopsFalling(r, at, f.block, onGround) {
-		f.vel = mgl32.Vec3{f.vel[0] * blockGroundDrag, f.vel[1] * blockBounce, f.vel[2] * blockGroundDrag}
+		f.vel = loose.Rebound(f.vel)
 		if onGround {
 			f.hurtLanding(r, e)
 			f.fallen = 0
@@ -279,27 +270,11 @@ func (f *FallingBlock) think(e *world.Entity) {
 	if r == nil || f.gone || f.landed {
 		return
 	}
-	f.vel[1] -= LooseGravity
+	f.vel[1] -= loose.Gravity
 	var stops bool
-	f.vel, stops = f.s.slowedMove(r, e.Position(), fallingHalf, f.vel)
+	f.vel, stops = loose.Slowed(f.s.shapes(), r, e.Position(), fallingHalf, f.vel)
 	pos, hitY := f.s.shapes().Steps(r, e.Position(), fallingHalf, &f.vel, &f.mover)
 	f.next = thought{pos: pos, hitY: hitY, ok: true, stops: stops}
-}
-
-// cubeBox is the box of something half as wide and high as half whose middle is at.
-func cubeBox(at mgl32.Vec3, half float32) (lo, hi mgl32.Vec3) {
-	h := mgl32.Vec3{half, half, half}
-	return at.Sub(h), at.Add(h)
-}
-
-// slowedMove is what the cobwebs and powder snow that something of half's size at pos is in leave
-// of its move by vel, and whether it stops after it: dropped items, experience orbs, primed TNT
-// and falling blocks alike, as measured on BDS 1.26.70. A sweet berry bush slows none of them.
-func (s *Host) slowedMove(r *world.Region, pos mgl32.Vec3, half float32, vel mgl32.Vec3) (left mgl32.Vec3, stops bool) {
-	var slow shape.Slowdown
-	lo, hi := cubeBox(pos, half)
-	slow.Add(s.shapes(), r, lo, hi)
-	return slow.Take(vel)
 }
 
 func (f *FallingBlock) move(r *world.Region, e *world.Entity) bool {

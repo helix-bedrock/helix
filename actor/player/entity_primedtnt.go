@@ -8,6 +8,7 @@ import (
 	"github.com/helix-bedrock/entity/physics"
 	"github.com/helix-bedrock/helix-data/itemname"
 	"github.com/helix-bedrock/helix-data/statename"
+	"github.com/helix-bedrock/helix/actor/loose"
 	"github.com/helix-bedrock/helix/block/shape"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
@@ -148,7 +149,7 @@ func (t *PrimedTNT) tick(e *world.Entity) {
 	}
 	t.start = e.Position()
 	t.move(r, e)
-	lo, hi := cubeBox(e.Position(), TNTHalfSize)
+	lo, hi := loose.Box(e.Position(), TNTHalfSize)
 	t.water.look(t.s, e, t.s.bodyInWater(r, lo, hi), e.Position(), t.vel)
 	t.s.vehiclePortal(r, e, lo, hi, &t.stay)
 }
@@ -190,9 +191,9 @@ func (t *PrimedTNT) think(e *world.Entity) {
 	if r == nil || t.gone {
 		return
 	}
-	t.vel[1] -= LooseGravity
+	t.vel[1] -= loose.Gravity
 	var stops bool
-	t.vel, stops = t.s.slowedMove(r, e.Position(), TNTHalfSize, t.vel)
+	t.vel, stops = loose.Slowed(t.s.shapes(), r, e.Position(), TNTHalfSize, t.vel)
 	pos, hitY := t.s.shapes().Steps(r, e.Position(), TNTHalfSize, &t.vel, &t.mover)
 	t.next = thought{pos: pos, hitY: hitY, ok: true, stops: stops}
 }
@@ -211,11 +212,11 @@ func (t *PrimedTNT) move(_ *world.Region, e *world.Entity) {
 		t.vel = mgl32.Vec3{}
 		return
 	}
-	t.vel = t.vel.Mul(looseDrag)
+	t.vel = t.vel.Mul(loose.Drag)
 	if t.onGround {
-		lo, _ := cubeBox(pos, TNTHalfSize)
+		lo, _ := loose.Box(pos, TNTHalfSize)
 		t.s.restOnOre(e.Region(), pos, lo[1])
-		t.vel = mgl32.Vec3{t.vel[0] * blockGroundDrag, t.vel[1] * blockBounce, t.vel[2] * blockGroundDrag}
+		t.vel = loose.Rebound(t.vel)
 	}
 }
 
@@ -224,7 +225,7 @@ func (t *PrimedTNT) BlastBox() (lo, hi mgl32.Vec3, ok bool) {
 	if t.gone || t.entity == nil {
 		return lo, hi, false
 	}
-	lo, hi = cubeBox(t.entity.Position(), TNTHalfSize)
+	lo, hi = loose.Box(t.entity.Position(), TNTHalfSize)
 	return lo, hi, true
 }
 

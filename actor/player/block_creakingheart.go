@@ -13,6 +13,7 @@ import (
 	"github.com/helix-bedrock/helix-data/entityname"
 	"github.com/helix-bedrock/helix-data/statename"
 	"github.com/helix-bedrock/helix/actor/mob"
+	"github.com/helix-bedrock/helix/block/liquid"
 	"github.com/helix-bedrock/helix/game/direction"
 	"github.com/helix-bedrock/helix/game/gameevent"
 	"github.com/helix-bedrock/helix/game/particle"
@@ -343,7 +344,7 @@ func (h *CreakingHeart) surface(r *world.Region, top cube.Pos) (cube.Pos, bool) 
 			return false
 		}
 		// Grass and flowers do not stop a creaking; water and lava do.
-		m, _ := liquidAt(s.reg, r, p)
+		m, _ := liquid.MaterialAt(s.reg.Blocks, r, p)
 		return m == 0
 	}
 	for i := range heartSpawnDrop {

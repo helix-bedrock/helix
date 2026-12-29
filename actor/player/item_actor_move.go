@@ -1,12 +1,9 @@
 package player
 
 import (
-	"math"
-
 	"github.com/go-gl/mathgl/mgl32"
 
-	"github.com/helix-bedrock/helix/block/liquid"
-	"github.com/helix-bedrock/helix/server/registry"
+	"github.com/helix-bedrock/helix/actor/loose"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/chunk"
 	"github.com/helix-bedrock/world/cube"
@@ -20,7 +17,7 @@ const endPortalReach = 0.05
 
 // smallBox is the box of a dropped item at pos, which is its middle.
 func smallBox(pos mgl32.Vec3) (lo, hi mgl32.Vec3) {
-	return cubeBox(pos, ItemHalfSize)
+	return loose.Box(pos, ItemHalfSize)
 }
 
 // endPortalTarget is where something other than a player goes through an end portal in
@@ -96,192 +93,25 @@ func (s *Host) leaveForDimension(e *world.Entity, saved *chunk.Entity, trip port
 	return mcdb.ChunkPos{int32(block[0] >> 4), int32(block[2] >> 4)} //nolint:gosec // chunk coordinates fit int32
 }
 
-// itemStickyBlocks slows an item by the slime or honey it rests on, then by the honey blocks
-// its box is in, and lets the bubble columns it is in push it, after its move as BDS's
-// stand-on and entity inside systems run: honey keeps 0.4 of its horizontal speed for each block and
-// holds its fall at 0.12 a tick. Items never sneak, so nothing turns these off.
-func (i *ItemActor) itemStickyBlocks(r *world.Region, pos mgl32.Vec3, inWater bool) {
-	if i.onGround {
-		k := i.s.shapes().StandOnKeep(r, pos.Sub(mgl32.Vec3{0, ItemHalfSize, 0}), i.vel[1])
-		i.vel[0] *= k
-		i.vel[2] *= k
-	}
-	lo, hi := smallBox(pos)
-	if !inWater {
-		i.vel = i.s.shapes().InHoney(r, lo, hi, i.vel)
-	}
-	i.vel[1], _ = i.s.shapes().BubblePush(r, lo, hi, i.vel[1])
-}
-
-// BDS 1.26.70's push out of blocks, which only items and experience orbs run.
+// The ways out of a block, by the side something leaves through, in the order of [PushDirection]'s list.
 const (
-	// pushSpeed is how fast it leaves a block, pushSpeedStairs how fast it leaves stairs.
-	pushSpeed       = 0.25
-	pushSpeedStairs = 0.1
-
-	// PushDown to PushEast are the ways out of a block, by the side it leaves through.
-	PushDown = iota - 2
-	// PushUp is through the top.
-	PushUp
-	// PushNorth is through the side towards -z.
-	PushNorth
-	// PushSouth is through the side towards +z.
-	PushSouth
-	// PushWest is through the side towards -x.
-	PushWest
-	// PushEast is through the side towards +x.
-	PushEast
-	// PushNowhere is for a block with every side closed, and how many sides there are.
-	PushNowhere
+	// PushDown is loose.PushDown.
+	PushDown = loose.PushDown
+	// PushUp is loose.PushUp.
+	PushUp = loose.PushUp
+	// PushNorth is loose.PushNorth.
+	PushNorth = loose.PushNorth
+	// PushSouth is loose.PushSouth.
+	PushSouth = loose.PushSouth
+	// PushWest is loose.PushWest.
+	PushWest = loose.PushWest
+	// PushEast is loose.PushEast.
+	PushEast = loose.PushEast
+	// PushNowhere is loose.PushNowhere.
+	PushNowhere = loose.PushNowhere
 )
 
-// pushDirs are BDS's directions, in the order of the push constants.
-var pushDirs = [...]mgl32.Vec3{{0, -1, 0}, {0, 1, 0}, {0, 0, -1}, {0, 0, 1}, {-1, 0, 0}, {1, 0, 0}}
-
-// PushDirection is BDS's choice of way out from a position in a block: the nearest open
-// side, tried in the order west, east, down, up, north, south, each only when strictly
-// nearer, so a tie goes to the side tried first. closed is in the order of the push
-// constants.
+// PushDirection is loose.PushDirection.
 func PushDirection(at cube.Pos, pos mgl32.Vec3, closed *[PushNowhere]bool) int {
-	fx, fy, fz := pos[0]-float32(at[0]), pos[1]-float32(at[1]), pos[2]-float32(at[2])
-	dist, dir := float32(math.MaxFloat32), PushNowhere
-	if !closed[PushWest] && fx < dist {
-		dist, dir = fx, PushWest
-	}
-	if !closed[PushEast] && dist > 1-fx {
-		dist, dir = 1-fx, PushEast
-	}
-	if !closed[PushDown] && dist > fy {
-		dist, dir = fy, PushDown
-	}
-	if !closed[PushUp] && dist > 1-fy {
-		dist, dir = 1-fy, PushUp
-	}
-	if !closed[PushNorth] && dist > fz {
-		dist, dir = fz, PushNorth
-	}
-	if !closed[PushSouth] && dist > 1-fz {
-		dir = PushSouth
-	}
-	return dir
-}
-
-// closedSide reports whether the block at pos counts as a closed side. One not loaded does not.
-func (s *Host) closedSide(r *world.Region, pos cube.Pos) bool {
-	b, ok := r.Block(pos, 0)
-	return ok && s.reg.Blocks.Properties(b).PushesOut
-}
-
-// pushOut is the push out of blocks. pos is where the block is looked for, centre the middle
-// of the box. It sets the speed outright, so what a moving item had is forgotten. With every
-// side closed and a plain block, it rises through the blocks with its collision off until it
-// is out.
-func (i *ItemActor) pushOut(r *world.Region, e *world.Entity, pos, centre mgl32.Vec3) {
-	at := world.BlockAt(pos)
-	b, ok := r.Block(at, 0)
-	if !ok {
-		i.setNoClip(e, false)
-		return
-	}
-	props := i.s.reg.Blocks.Properties(b)
-	lo := centre.Sub(mgl32.Vec3{ItemHalfSize, ItemHalfSize, ItemHalfSize})
-	hi := centre.Add(mgl32.Vec3{ItemHalfSize, ItemHalfSize, ItemHalfSize})
-	origin := blockVec(at)
-	if !props.PushesOut || !boxesHit(props.CollisionAt(at[0], at[2]), origin, lo, hi) {
-		i.setNoClip(e, false)
-		return
-	}
-	var closed [PushNowhere]bool
-	allClosed := true
-	for n, side := range [...]cube.Face{cube.FaceDown, cube.FaceUp, cube.FaceNorth, cube.FaceSouth, cube.FaceWest, cube.FaceEast} {
-		closed[n] = i.s.closedSide(r, at.Side(side))
-		allClosed = allClosed && closed[n]
-	}
-	i.setNoClip(e, allClosed && len(props.Collision) < 2)
-
-	speed := float32(pushSpeed)
-	if props.Stairs {
-		speed = pushSpeedStairs
-	}
-	dir := PushDirection(at, pos, &closed)
-	switch dir {
-	case PushNowhere:
-		dir = PushUp
-	case PushUp:
-		// Rising from a lower shape only needs to clear its top, so it goes slower near it.
-		height, hit := topBoxHeight(props.CollisionAt(at[0], at[2]), origin, lo, hi)
-		if !hit {
-			if len(props.Collision) > 1 {
-				return
-			}
-		} else {
-			speed *= max(height+2*ItemHalfSize+float32(at[1])-pos[1], 0)
-		}
-	}
-	i.vel = pushDirs[dir].Mul(speed)
-}
-
-// setNoClip turns its collision off or on, telling those who see an item.
-func (i *ItemActor) setNoClip(e *world.Entity, on bool) {
-	if i.noClip == on {
-		return
-	}
-	i.noClip = on
-	if i.thinking {
-		i.flagsDirty = true
-		return
-	}
-	// An item with a view keeps its flags with its name; an orb never sent any.
-	if i.entity != e || i.view != nil {
-		return
-	}
-	i.sendFlags(e)
-}
-
-// boxesHit reports whether the box lo..hi overlaps the box around all of a block's collision
-// boxes, which is the one shape BDS's first check looks at.
-func boxesHit(boxes []registry.Box, origin, lo, hi mgl32.Vec3) bool {
-	if len(boxes) == 0 {
-		return false
-	}
-	all := boxes[0]
-	for _, b := range boxes[1:] {
-		for n := range 3 {
-			all[n] = min(all[n], b[n])
-			all[n+3] = max(all[n+3], b[n+3])
-		}
-	}
-	return boxHits(all, origin, lo, hi)
-}
-
-// topBoxHeight is the height of the last of a block's boxes the box lo..hi overlaps.
-func topBoxHeight(boxes []registry.Box, origin, lo, hi mgl32.Vec3) (float32, bool) {
-	var height float32
-	hit := false
-	for _, b := range boxes {
-		if boxHits(b, origin, lo, hi) {
-			height, hit = b[4]-b[1], true
-		}
-	}
-	return height, hit
-}
-
-func boxHits(b registry.Box, origin, lo, hi mgl32.Vec3) bool {
-	for n := range 3 {
-		if lo[n] >= origin[n]+b[n+3] || hi[n] <= origin[n]+b[n] {
-			return false
-		}
-	}
-	return true
-}
-
-// applyFlow pushes the item along the current of the liquid blocks its box touches, as BDS's
-// liquid physics does (liquid.Push): an item looks in its whole box for lava and water.
-func (i *ItemActor) applyFlow(r liquid.BlockReader, pos mgl32.Vec3) {
-	const half = ItemHalfSize
-	box := liquid.Area{
-		Min: cube.Pos{itemFloor(pos[0] - half), itemFloor(pos[1] - half), itemFloor(pos[2] - half)},
-		Max: cube.Pos{itemFloor(pos[0] + half), itemFloor(pos[1] + half), itemFloor(pos[2] + half)},
-	}
-	i.vel = i.vel.Add(liquid.Push(i.s.reg.Blocks, r, box, box))
+	return loose.PushDirection(at, pos, closed)
 }

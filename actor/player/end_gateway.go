@@ -323,7 +323,7 @@ func (s *Host) gatewayMove(e *world.Entity, feet mgl32.Vec3) bool {
 		if !e.Apply(world.Movement{Pos: feet, Rot: e.Rotation()}) {
 			return false
 		}
-		o.vel = mgl32.Vec3{}
+		o.body.Vel = mgl32.Vec3{}
 		return true
 	case *Projectile:
 		return e.Apply(world.Movement{Pos: feet, Rot: e.Rotation()})

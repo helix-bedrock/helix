@@ -12,6 +12,7 @@ import (
 	"github.com/helix-bedrock/helix-data/identifier"
 	"github.com/helix-bedrock/helix-data/itemname"
 	"github.com/helix-bedrock/helix-data/statename"
+	"github.com/helix-bedrock/helix/actor/loose"
 	"github.com/helix-bedrock/helix/block/egg"
 	"github.com/helix-bedrock/helix/game/gameevent"
 	"github.com/helix-bedrock/helix/server/registry"
@@ -451,7 +452,7 @@ func (s *Host) clearFrogSpawn(r *world.Region, pos cube.Pos) {
 
 // breakFrogSpawn breaks the frogspawn the falling block's box at pos is in. Runs: owner.
 func (f *FallingBlock) breakFrogSpawn(r *world.Region, pos mgl32.Vec3) {
-	lo, hi := cubeBox(pos, fallingHalf)
+	lo, hi := loose.Box(pos, fallingHalf)
 	first, last := world.BlockAt(lo), world.BlockAt(hi)
 	for x := first[0]; x <= last[0]; x++ {
 		for z := first[2]; z <= last[2]; z++ {

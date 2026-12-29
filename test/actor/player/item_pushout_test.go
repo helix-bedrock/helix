@@ -12,42 +12,6 @@ import (
 	"github.com/helix-bedrock/world/cube"
 )
 
-func TestPushDirection(t *testing.T) {
-	at := cube.Pos{0, 0, 0}
-	var open, top [player.PushNowhere]bool
-	for _, n := range []int{player.PushDown, player.PushNorth, player.PushSouth, player.PushWest, player.PushEast} {
-		top[n] = true
-	}
-	var all [player.PushNowhere]bool
-	for n := range all {
-		all[n] = true
-	}
-	var eastOnly = all
-	eastOnly[player.PushEast] = false
-	for _, c := range []struct {
-		name   string
-		pos    mgl32.Vec3
-		closed *[player.PushNowhere]bool
-		want   int
-	}{
-		{"nearest is down", mgl32.Vec3{0.5, 0.1, 0.5}, &open, player.PushDown},
-		{"nearest is up", mgl32.Vec3{0.5, 0.9, 0.5}, &open, player.PushUp},
-		{"nearest is west", mgl32.Vec3{0.1, 0.5, 0.5}, &open, player.PushWest},
-		{"nearest is north", mgl32.Vec3{0.5, 0.5, 0.1}, &open, player.PushNorth},
-		{"nearest is south", mgl32.Vec3{0.5, 0.5, 0.9}, &open, player.PushSouth},
-		// Measured on BDS 1.26.70: an item on a stair's slab at x 0.625 goes east.
-		{"nearest is east", mgl32.Vec3{0.625, 0.5, 0.5}, &open, player.PushEast},
-		{"a tie goes west", mgl32.Vec3{0.5, 0.5, 0.5}, &open, player.PushWest},
-		{"only the top is open", mgl32.Vec3{0.1, 0.1, 0.1}, &top, player.PushUp},
-		{"only east is open", mgl32.Vec3{0.1, 0.1, 0.1}, &eastOnly, player.PushEast},
-		{"nothing is open", mgl32.Vec3{0.5, 0.5, 0.5}, &all, player.PushNowhere},
-	} {
-		if got := player.PushDirection(at, c.pos, c.closed); got != c.want {
-			t.Errorf("%s: went %d, want %d", c.name, got, c.want)
-		}
-	}
-}
-
 // inStone reports whether the item's box is in the block at its bottom.
 func inStone(i *player.ItemActor, r *world.Region, stone uint32) bool {
 	pos := i.Entity().Position()

@@ -4,6 +4,7 @@ import (
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/entity/path"
 	"github.com/helix-bedrock/entity/physics"
+	"github.com/helix-bedrock/helix/block/liquid"
 	"github.com/helix-bedrock/helix/game/gameevent"
 
 	"github.com/helix-bedrock/helix-data/entityname"
@@ -240,7 +241,7 @@ func (s *Host) touchesWater(r *world.Region, lo, hi mgl32.Vec3) bool {
 		for y := from[1]; y <= to[1]; y++ {
 			for z := from[2]; z <= to[2]; z++ {
 				pos := cube.Pos{x, y, z}
-				if k, _ := liquidAt(s.reg, r, pos); k == registry.MaterialWater || s.inWater(r, blockCenter(pos)) {
+				if k, _ := liquid.MaterialAt(s.reg.Blocks, r, pos); k == registry.MaterialWater || s.inWater(r, blockCenter(pos)) {
 					return true
 				}
 			}

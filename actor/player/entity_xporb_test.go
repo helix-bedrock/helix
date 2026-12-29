@@ -18,7 +18,7 @@ func oneOrb(t *testing.T, p *Player, r *world.Region, pos mgl32.Vec3) *XPOrb {
 	p.s.SpawnExperience(r, pos, 1)
 	for _, e := range r.AppendEntities(nil) {
 		if o, ok := e.Owner().(*XPOrb); ok && !o.taken {
-			o.body.vel = mgl32.Vec3{}
+			o.body.Vel = mgl32.Vec3{}
 			return o
 		}
 	}
@@ -52,8 +52,8 @@ func TestOrbSeeks(t *testing.T) {
 			t.Fatal("the orb did not find the player when it was time")
 		}
 		moved, want := o.entity.Position().Sub(before), p.bodyCenter().Sub(before).Mul(experience.PullScale)
-		if !moved.ApproxEqualThreshold(want, 1e-3) || o.body.vel != (mgl32.Vec3{}) {
-			t.Errorf("over the player the orb moved %v at speed %v, want %v and none", moved, o.body.vel, want)
+		if !moved.ApproxEqualThreshold(want, 1e-3) || o.body.Vel != (mgl32.Vec3{}) {
+			t.Errorf("over the player the orb moved %v at speed %v, want %v and none", moved, o.body.Vel, want)
 		}
 	})
 }
@@ -86,7 +86,6 @@ func TestOrbPath(t *testing.T) {
 			// In reach of the player it may be taken at any tick, so it gets more than one try.
 			for done := false; !done; {
 				o := &XPOrb{s: p.s, value: 1, health: itemHealth}
-				o.body.s = p.s
 				o.entity = r.NewEntity(o.config(c.id, p.s.runtimeIDs.Add(1), c.start, world.Rotation{}))
 				r.Add(o.entity)
 				for n := 1; n <= c.ticks && !o.taken; n++ {

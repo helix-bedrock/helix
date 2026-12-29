@@ -69,15 +69,15 @@ func (l *Liquids) settle(r *world.Region, pos cube.Pos, k Kind, drop int) int {
 		shallowest = l.shallower(r, n, k, shallowest, &sources)
 	}
 	depth := shallowest + drop
-	if depth >= falling || shallowest < 0 {
+	if depth >= FallingDepth || shallowest < 0 {
 		depth = -1
 	}
 	above := pos.Add(cube.Pos{0, 1, 0})
 	aboveDepth := l.depthOf(r, above, k)
 	if aboveDepth >= 0 {
 		depth = aboveDepth
-		if aboveDepth < falling {
-			depth += falling
+		if aboveDepth < FallingDepth {
+			depth += FallingDepth
 		}
 	}
 	if sources == 1 && aboveDepth == 0 {
@@ -106,7 +106,7 @@ func (l *Liquids) shallower(r *world.Region, pos cube.Pos, k Kind, shallowest in
 	if d == 0 {
 		*sources++
 	}
-	if d >= falling {
+	if d >= FallingDepth {
 		d = 0
 	}
 	if shallowest < 0 || d < shallowest {
@@ -178,8 +178,8 @@ func (l *Liquids) flow(r *world.Region, pos cube.Pos, k Kind, depth, drop int) {
 					}
 				}
 				d := depth
-				if d < falling {
-					d += falling
+				if d < FallingDepth {
+					d += FallingDepth
 				}
 				l.spreadTo(r, below, pos, cube.FaceUp, k, d)
 				return
@@ -212,10 +212,10 @@ func (l *Liquids) flow(r *world.Region, pos cube.Pos, k Kind, depth, drop int) {
 	}
 	least := min(costs[0], costs[1], costs[2], costs[3])
 	next := 1
-	if depth < falling {
+	if depth < FallingDepth {
 		next = depth + drop
 	}
-	if next >= falling {
+	if next >= FallingDepth {
 		return
 	}
 	for i, c := range costs {

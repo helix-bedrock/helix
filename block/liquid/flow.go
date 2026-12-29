@@ -26,8 +26,8 @@ const (
 	fallingFlowDown = 6
 	// flowDepths is the depth step a neighbour one lower counts as.
 	flowDepths = 8
-	// fallingDepth and above is falling liquid.
-	fallingDepth = 8
+	// FallingDepth is added to the depth of liquid that falls, so this and above is falling liquid.
+	FallingDepth = 8
 )
 
 // BlockReader reads blocks; *world.Region is one.
@@ -86,7 +86,7 @@ func depthOf(blocks *registry.Blocks, r *reader, pos cube.Pos, material uint8) (
 
 // flatDepth is a liquid's depth with falling counted as 0, as the flow does.
 func flatDepth(depth int32) int32 {
-	if depth >= fallingDepth {
+	if depth >= FallingDepth {
 		return 0
 	}
 	return depth
@@ -135,7 +135,7 @@ func flow(blocks *registry.Blocks, r *reader, pos cube.Pos, material uint8) mgl3
 		f[0] += float32(to[0] * int(step))
 		f[2] += float32(to[2] * int(step))
 	}
-	if ok && own >= fallingDepth {
+	if ok && own >= FallingDepth {
 		for _, s := range direction.Clockwise() {
 			side := pos.Side(s)
 			if solidAt(blocks, r, side) || solidAt(blocks, r, cube.Pos{side[0], side[1] + 1, side[2]}) {
@@ -209,4 +209,27 @@ func flowingBeside(blocks *registry.Blocks, r *reader, pos cube.Pos, material ui
 		}
 	}
 	return false
+}
+
+// MaterialAt is the material of the liquid at pos, 0 for none, and whether it is falling, in either block
+// layer.
+func MaterialAt(blocks *registry.Blocks, r *world.Region, pos cube.Pos) (material uint8, falling bool) {
+	var cc world.ChunkCache
+	return CachedMaterialAt(blocks, r, &cc, pos)
+}
+
+// CachedMaterialAt is MaterialAt, finding the chunk through cc first.
+func CachedMaterialAt(blocks *registry.Blocks, r *world.Region, cc *world.ChunkCache, pos cube.Pos) (material uint8, falling bool) {
+	for layer := uint8(0); layer < 2; layer++ {
+		b, ok := r.CachedBlock(cc, pos, layer)
+		if !ok {
+			continue
+		}
+		m := blocks.Properties(b).Material
+		if m == registry.MaterialWater || m == registry.MaterialLava {
+			depth, _ := blocks.States(b)[statename.LiquidDepth].(int32)
+			return m, depth&FallingDepth != 0
+		}
+	}
+	return 0, false
 }

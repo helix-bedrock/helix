@@ -8,6 +8,7 @@ import (
 	"github.com/helix-bedrock/helix-data/entityname"
 	"github.com/helix-bedrock/helix-data/statename"
 	"github.com/helix-bedrock/helix/actor/mob"
+	"github.com/helix-bedrock/helix/block/liquid"
 	"github.com/helix-bedrock/helix/block/shape"
 	"github.com/helix-bedrock/helix/game/effect"
 	"github.com/helix-bedrock/helix/game/gameevent"
@@ -111,7 +112,7 @@ func (s *Host) touching(r *world.Region, lo, hi mgl32.Vec3) burnContact {
 				if !c.campfire.candle && s.fire != nil && s.fire.IsCandle(b) && !s.fire.CandleLit(b) {
 					c.campfire.candle, c.campfire.candlePos = true, pos
 				}
-				if m, _ := cachedLiquidAt(s.reg, r, &cc, pos); m == registry.MaterialLava {
+				if m, _ := liquid.CachedMaterialAt(s.reg.Blocks, r, &cc, pos); m == registry.MaterialLava {
 					c.lava = true
 					if s.liquidTop(r, pos) > lo[1] {
 						c.lavaBurn = true
@@ -135,7 +136,7 @@ func (s *Host) liquidTop(r *world.Region, pos cube.Pos) float32 {
 			}
 		}
 	}
-	if depth >= liquidFalling {
+	if depth >= liquid.FallingDepth {
 		depth = 0
 	}
 	return float32(pos[1]) + 1 - float32(depth+1)/liquidLevels

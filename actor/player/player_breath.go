@@ -10,6 +10,7 @@ import (
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/entity/state"
 	"github.com/helix-bedrock/helix/actor/mob"
+	"github.com/helix-bedrock/helix/block/liquid"
 	"github.com/helix-bedrock/helix/game/item"
 	"github.com/helix-bedrock/helix/server/plugin"
 	"github.com/helix-bedrock/helix/server/registry"
@@ -391,7 +392,7 @@ func (s *Host) liquidIn(r *world.Region, pos cube.Pos) (uint32, bool) {
 // liquidHeightOf matches BDS of liquid block liq at pos.
 func (s *Host) liquidHeightOf(liq uint32, pos cube.Pos) float32 {
 	depth, _ := s.reg.Blocks.States(liq)[statename.LiquidDepth].(int32)
-	if depth >= liquidFalling {
+	if depth >= liquid.FallingDepth {
 		depth = 0
 	}
 	return float32(pos[1]) + 1 - float32(depth)/liquidLevels

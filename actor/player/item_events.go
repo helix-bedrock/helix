@@ -98,10 +98,10 @@ func (i *ItemActor) Position() mgl32.Vec3 {
 }
 
 // Velocity is how fast the item moves, in blocks a tick. Runs: owner of its entity.
-func (i *ItemActor) Velocity() mgl32.Vec3 { return i.vel }
+func (i *ItemActor) Velocity() mgl32.Vec3 { return i.body.Vel }
 
 // SetVelocity sets how fast the item moves. Runs: owner of its entity.
-func (i *ItemActor) SetVelocity(v mgl32.Vec3) { i.vel = v }
+func (i *ItemActor) SetVelocity(v mgl32.Vec3) { i.body.Vel = v }
 
 // PickupDelay is how many more ticks pass before the item may be picked up, ItemNeverPickedUp for
 // never. Runs: owner of its entity.

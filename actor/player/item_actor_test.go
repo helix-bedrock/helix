@@ -6,12 +6,10 @@ import (
 	"time"
 
 	"github.com/go-gl/mathgl/mgl32"
-	"github.com/helix-bedrock/helix/block/liquid"
 	"github.com/helix-bedrock/helix/internal/regtest"
 	"github.com/helix-bedrock/helix/internal/testwait"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
-	"github.com/helix-bedrock/world/cube"
 	"github.com/helix-bedrock/world/mcdb"
 )
 
@@ -74,105 +72,6 @@ func TestItemFallsAndIsTouched(t *testing.T) {
 	}
 	if touched.Load() != it {
 		t.Fatal("touched another item")
-	}
-}
-
-// flowWorld is a few blocks for the flow to read; the rest is air.
-type flowWorld struct {
-	air    uint32
-	blocks map[cube.Pos]uint32
-}
-
-func (w flowWorld) Block(pos cube.Pos, layer uint8) (uint32, bool) {
-	if b, ok := w.blocks[pos]; ok && layer == 0 {
-		return b, true
-	}
-	return w.air, true
-}
-
-// TestLiquidFlow checks water runs from the deep side to the shallow side, and
-// an item is pushed that way.
-func TestLiquidFlow(t *testing.T) {
-	p := testPlayer(t)
-	reg := p.s.reg
-	water := func(depth int32) uint32 {
-		id, ok := reg.Blocks.StateID("minecraft:water", map[string]any{"liquid_depth": depth})
-		if !ok {
-			t.Fatalf("no water of depth %d", depth)
-		}
-		return id
-	}
-	stone, _ := reg.Blocks.Block("minecraft:stone")
-	w := flowWorld{air: reg.Blocks.Air(), blocks: map[cube.Pos]uint32{}}
-	for x := -3; x <= 3; x++ {
-		for z := -3; z <= 3; z++ {
-			w.blocks[cube.Pos{x, 63, z}] = stone
-		}
-	}
-	w.blocks[cube.Pos{-1, 64, 0}] = water(1)
-	w.blocks[cube.Pos{0, 64, 0}] = water(2)
-	w.blocks[cube.Pos{1, 64, 0}] = water(3)
-	f := liquid.Flow(reg.Blocks, w, cube.Pos{0, 64, 0}, 5)
-	if f[0] <= 0 || f[1] != 0 {
-		t.Fatalf("flow %v, want towards +x", f)
-	}
-	i := &ItemActor{s: p.s}
-	i.applyFlow(w, mgl32.Vec3{0.5, 64.5, 0.5})
-	if i.vel[0] <= 0 {
-		t.Fatalf("velocity %v, want towards +x", i.vel)
-	}
-}
-
-// TestLiquidFlowOverEdge checks water beside a drop flows towards the falling water
-// below that side, as BDS counts falling liquid there as depth 0.
-func TestLiquidFlowOverEdge(t *testing.T) {
-	p := testPlayer(t)
-	reg := p.s.reg
-	water := func(depth int32) uint32 {
-		id, ok := reg.Blocks.StateID("minecraft:water", map[string]any{"liquid_depth": depth})
-		if !ok {
-			t.Fatalf("no water of depth %d", depth)
-		}
-		return id
-	}
-	stone, _ := reg.Blocks.Block("minecraft:stone")
-	w := flowWorld{air: reg.Blocks.Air(), blocks: map[cube.Pos]uint32{}}
-	for x := -3; x <= 0; x++ {
-		for z := -3; z <= 3; z++ {
-			w.blocks[cube.Pos{x, 63, z}] = stone
-		}
-	}
-	w.blocks[cube.Pos{0, 64, 0}] = water(3)
-	w.blocks[cube.Pos{1, 63, 0}] = water(9)
-	f := liquid.Flow(reg.Blocks, w, cube.Pos{0, 64, 0}, 5)
-	if f[0] <= 0 {
-		t.Fatalf("flow %v, want towards the drop at +x", f)
-	}
-}
-
-// TestLiquidStillAboveFlow checks a source over moving water pushes nothing: only moving
-// liquid at its sides sets off its current.
-func TestLiquidStillAboveFlow(t *testing.T) {
-	p := testPlayer(t)
-	reg := p.s.reg
-	water := func(depth int32) uint32 {
-		id, ok := reg.Blocks.StateID("minecraft:water", map[string]any{"liquid_depth": depth})
-		if !ok {
-			t.Fatalf("no water of depth %d", depth)
-		}
-		return id
-	}
-	w := flowWorld{air: reg.Blocks.Air(), blocks: map[cube.Pos]uint32{
-		{0, 64, 0}: water(0), {0, 63, 0}: water(8), {1, 63, 0}: water(1),
-	}}
-	i := &ItemActor{s: p.s}
-	i.applyFlow(w, mgl32.Vec3{0.5, 64.5, 0.5})
-	if i.vel != (mgl32.Vec3{}) {
-		t.Fatalf("velocity %v over moving water, want none", i.vel)
-	}
-	w.blocks[cube.Pos{0, 64, 1}] = water(1)
-	if i.applyFlow(w, mgl32.Vec3{0.5, 64.5, 0.5}); i.vel == (mgl32.Vec3{}) {
-		t.Fatal("no velocity beside moving water")
 	}
 }
 

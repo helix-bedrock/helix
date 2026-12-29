@@ -8,12 +8,11 @@ import (
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/helix-data/entityname"
 	"github.com/helix-bedrock/helix-data/itemname"
-	"github.com/helix-bedrock/helix-data/statename"
+	"github.com/helix-bedrock/helix/actor/loose"
 	"github.com/helix-bedrock/helix/actor/mob"
 	"github.com/helix-bedrock/helix/game/gameevent"
 	"github.com/helix-bedrock/helix/game/item"
 	"github.com/helix-bedrock/helix/server/plugin"
-	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
@@ -26,7 +25,7 @@ import (
 // An item actor's numbers, from BDS 1.26.60.
 const (
 	// ItemHalfSize is half of its box, and how far its position is above its bottom.
-	ItemHalfSize = 0.125
+	ItemHalfSize = loose.HalfSize
 	// itemLifetime is how many ticks an item stays in the world.
 	itemLifetime = 6000
 	// itemMergeInterval is how often, in ticks, an item looks for items to
@@ -41,13 +40,6 @@ const (
 	itemRestSpeed = 0.0001
 	itemRestTicks = 4
 
-	itemGroundDrag     = 0.58800006
-	itemWaterDrag      = 0.99
-	itemLavaDrag       = 0.95
-	itemBuoyancyTarget = 0.06
-	itemBuoyancyAdd    = 0.0005
-	itemBuoyancyRate   = 0.01
-
 	// itemFlags are an item's actor flags.
 	itemFlags = 1<<protocol.EntityDataFlagHasGravity | 1<<protocol.EntityDataFlagHasCollision
 	// itemViewInterval is how often, in ticks, an item's name tag is updated.
@@ -57,9 +49,6 @@ const (
 	// BDS gives a new one.
 	itemIdentifier = "minecraft:item"
 	itemHealth     = 5
-
-	// liquidFalling is the bit of liquid_depth that marks a falling liquid.
-	liquidFalling = 8
 )
 
 // ItemActor is an item lying in the world. Its stack is the server's: it was
@@ -69,18 +58,17 @@ type ItemActor struct {
 	s      *Host
 	entity *world.Entity
 	stack  ItemStack
-	vel    mgl32.Vec3
+	// body is its speed and how it moves.
+	body loose.Body
 
 	age, pickupDelay, throwTime int32
-	onGround, taken             bool
+	taken                       bool
 	// falling tells when it lands.
 	falling gameevent.Falling
-	// noClip is its collision being off while it rises out of closed-in blocks.
-	noClip bool
-	// thinking is set in its think step, when a change of noClip waits for Input to be sent
-	// (flagsDirty); next is the move the step worked out.
-	thinking, flagsDirty bool
-	next                 thought
+	// flagsDirty is that its think step turned its collision on or off, which Input sends; next is
+	// the move the step worked out.
+	flagsDirty bool
+	next       thought
 	// saved keeps what BDS saved for the item that Helix does not use (its
 	// health, owner and the actor fields), written back as it was.
 	saved map[string]any
@@ -149,7 +137,7 @@ func (s *Host) newItem(stack ItemStack, vel mgl32.Vec3, pickupDelay, throwTime i
 	// A stack in the world has no slot, so no network ID the client names.
 	stack.NetID = 0
 	s.held.OffloadStack(stack)
-	return &ItemActor{s: s, stack: stack, vel: vel, pickupDelay: pickupDelay, throwTime: throwTime, health: itemHealth, thrower: behavior.NoID}
+	return &ItemActor{s: s, stack: stack, body: loose.Body{Vel: vel}, pickupDelay: pickupDelay, throwTime: throwTime, health: itemHealth, thrower: behavior.NoID}
 }
 
 // enter makes the item's entity, to be added to w.
@@ -164,7 +152,7 @@ func (i *ItemActor) enter(w world.Place, pos mgl32.Vec3, rot world.Rotation) *wo
 func (i *ItemActor) config(uniqueID int64, runtimeID uint64, pos mgl32.Vec3, rot world.Rotation) world.EntityConfig {
 	return world.EntityConfig{
 		UniqueID: uniqueID, RuntimeID: runtimeID, Pos: pos, Rot: rot,
-		Owner: i, Spawn: i.spawnPackets, Move: i.movePacket, Think: i.think, Input: i.tick, Save: i.saveEntity,
+		Owner: i, Spawn: i.spawnPackets, Move: movePacket, Think: i.think, Input: i.tick, Save: i.saveEntity,
 		VisibleTo: i.visibleFunc(), SpawnFor: i.spawnForFunc(),
 	}
 }
@@ -181,13 +169,13 @@ func (i *ItemActor) saveEntity(e *world.Entity) (chunk.Entity, bool) {
 	}
 	pos, rot := e.Position(), e.Rotation()
 	var onGround uint8
-	if i.onGround {
+	if i.body.OnGround {
 		onGround = 1
 	}
 	data[nbtkey.Health] = int16(i.health) //nolint:gosec // at most what it was saved with
 	data[nbtkey.Identifier] = itemIdentifier
 	data[nbtkey.Pos] = []float32{pos[0], pos[1], pos[2]}
-	data[nbtkey.Motion] = []float32{i.vel[0], i.vel[1], i.vel[2]}
+	data[nbtkey.Motion] = []float32{i.body.Vel[0], i.body.Vel[1], i.body.Vel[2]}
 	data[nbtkey.Rotation] = []float32{rot.Yaw, rot.Pitch}
 	data[nbtkey.OnGround] = onGround
 	data[nbtkey.Age] = int16(min(i.age, math.MaxInt16)) //nolint:gosec // clamped: a plugin's lifetime can outlast the saved field
@@ -298,7 +286,7 @@ func (s *Host) restoreItem(r *world.Region, at mcdb.ChunkPos, saved chunk.Entity
 		i.health = int32(h)
 	}
 	if v, isList := floats(saved.Data[nbtkey.Motion]); isList && len(v) == 3 {
-		i.vel = mgl32.Vec3{v[0], v[1], v[2]}
+		i.body.Vel = mgl32.Vec3{v[0], v[1], v[2]}
 	}
 	var rot world.Rotation
 	if v, isList := floats(saved.Data[nbtkey.Rotation]); isList && len(v) == 2 {
@@ -307,7 +295,7 @@ func (s *Host) restoreItem(r *world.Region, at mcdb.ChunkPos, saved chunk.Entity
 	age, _ := saved.Data[nbtkey.Age].(int16)
 	i.age = int32(age)
 	onGround, _ := saved.Data[nbtkey.OnGround].(uint8)
-	i.onGround = onGround != 0
+	i.body.OnGround = onGround != 0
 	i.entity = r.AddLoadedEntity(at, i.config(saved.ID, s.runtimeIDs.Add(1), mgl32.Vec3{pos[0], pos[1], pos[2]}, rot))
 	if s.game != nil && s.game.itemLoadEv.Has() {
 		s.game.itemLoadEv.fire(&ItemLoadEvent{Item: i, Region: r, Pos: mgl32.Vec3{pos[0], pos[1], pos[2]}})
@@ -360,8 +348,8 @@ func (s *Host) SetItemLifetime(by *plugin.Owner, ticks int32) {
 	s.game.itemLifetime.Set(by, "lifetime", func(v *int32) { *v = ticks })
 }
 
-// movePacket moves the item for the players who see it.
-func (i *ItemActor) movePacket(e *world.Entity) packet.Packet {
+// movePacket moves an item or an orb for the players who see it.
+func movePacket(e *world.Entity) packet.Packet {
 	rot := e.Rotation()
 	var flags byte
 	if e.OnGround() {
@@ -404,18 +392,18 @@ func (i *ItemActor) tick(e *world.Entity) {
 	}
 	if !st.rest {
 		i.place(r, e, st.pos, st.hitY)
-		lo, hi := cubeBox(e.Position(), ItemHalfSize)
-		i.water.look(i.s, e, i.s.touchesWater(r, lo, hi), e.Position(), i.vel)
+		lo, hi := smallBox(e.Position())
+		i.water.look(i.s, e, i.s.touchesWater(r, lo, hi), e.Position(), i.body.Vel)
 		if st.stops {
-			i.vel = mgl32.Vec3{}
+			i.body.Vel = mgl32.Vec3{}
 		}
-		i.itemStickyBlocks(r, e.Position(), st.inWater)
+		i.body.Stick(i.s.shapes(), r, e.Position(), st.inWater)
 	}
 	// An item at rest is on something solid, so only a moving one can get into a portal.
 	if (!st.rest || i.stay.cooldown > 0) && i.itemPortal(r, e) {
 		return
 	}
-	if i.onGround {
+	if i.body.OnGround {
 		// An item on a big dripleaf tips it, moving or at rest, as any actor standing on one does.
 		i.s.standOnDripleaf(r, e.Position().Sub(mgl32.Vec3{0, ItemHalfSize, 0}))
 	}
@@ -431,46 +419,6 @@ func (i *ItemActor) tick(e *world.Entity) {
 		i.s.entityRemoved(e, RemoveDespawned)
 		e.Remove()
 	}
-}
-
-// liquidForces applies water's and lava's pull to the velocity. It returns
-// whether gravity applies and whether the item is in water.
-func (i *ItemActor) liquidForces(r *world.Region, pos mgl32.Vec3) (gravity, inWater bool) {
-	at := world.BlockAt(pos)
-	k, falling := liquidAt(i.s.reg, r, at)
-	if k == 0 || falling {
-		return true, k == registry.MaterialWater
-	}
-	drag := float32(itemWaterDrag)
-	if k == registry.MaterialLava {
-		drag = itemLavaDrag
-	}
-	y := i.vel[1] + itemBuoyancyAdd
-	i.vel = mgl32.Vec3{i.vel[0] * drag, (itemBuoyancyTarget-y)*itemBuoyancyRate + y, i.vel[2] * drag}
-	return false, k == registry.MaterialWater
-}
-
-// liquidAt returns the Material of the liquid at pos (0 for none) and
-// whether it is falling, in either block layer.
-func liquidAt(reg *registry.Registry, r *world.Region, pos cube.Pos) (material uint8, falling bool) {
-	var cc world.ChunkCache
-	return cachedLiquidAt(reg, r, &cc, pos)
-}
-
-// cachedLiquidAt is liquidAt, finding the chunk through cc first.
-func cachedLiquidAt(reg *registry.Registry, r *world.Region, cc *world.ChunkCache, pos cube.Pos) (material uint8, falling bool) {
-	for layer := uint8(0); layer < 2; layer++ {
-		b, ok := r.CachedBlock(cc, pos, layer)
-		if !ok {
-			continue
-		}
-		m := reg.Blocks.Properties(b).Material
-		if m == registry.MaterialWater || m == registry.MaterialLava {
-			depth, _ := reg.Blocks.States(b)[statename.LiquidDepth].(int32)
-			return m, depth&liquidFalling != 0
-		}
-	}
-	return 0, false
 }
 
 // mergeNearby joins the item with the items around it.
@@ -558,24 +506,24 @@ func (i *ItemActor) think(e *world.Entity) {
 	if r == nil || i.taken {
 		return
 	}
-	i.thinking = true
-	pos := e.Position()
-	i.applyFlow(r, pos)
-	gravity, inWater := i.liquidForces(r, pos)
+	pos, shapes := e.Position(), i.s.shapes()
+	i.body.Flow(i.s.reg.Blocks, r, pos)
+	gravity, inWater := i.body.Float(shapes, r, pos)
 	// BDS looks from the bottom of the box; its position is half the box above that.
-	i.pushOut(r, e, mgl32.Vec3{pos[0], pos[1] - ItemHalfSize, pos[2]}, pos)
+	noClip := i.body.NoClip
+	i.body.PushOut(shapes, r, mgl32.Vec3{pos[0], pos[1] - ItemHalfSize, pos[2]}, pos)
+	i.flagsDirty = i.flagsDirty || i.body.NoClip != noClip
 	st := thought{ok: true, inWater: inWater}
-	st.rest = i.onGround && i.vel.Dot(i.vel) <= itemRestSpeed && !inWater && i.age%itemRestTicks != 0
+	st.rest = i.body.OnGround && i.body.Vel.Dot(i.body.Vel) <= itemRestSpeed && !inWater && i.age%itemRestTicks != 0
 	if !st.rest {
 		if gravity {
-			i.vel[1] -= LooseGravity
+			i.body.Vel[1] -= loose.Gravity
 		}
 		if !inWater {
-			i.vel, st.stops = i.s.slowedMove(r, pos, ItemHalfSize, i.vel)
+			i.body.Vel, st.stops = loose.Slowed(shapes, r, pos, ItemHalfSize, i.body.Vel)
 		}
-		st.pos, st.hitY = i.collide(r, pos)
+		st.pos, st.hitY = i.body.Collide(shapes, r, pos)
 	}
-	i.thinking = false
 	i.next = st
 }
 
@@ -593,61 +541,16 @@ func (i *ItemActor) sendNoClip(e *world.Entity) {
 
 // place puts the item where its move took it and applies the drag.
 func (i *ItemActor) place(r *world.Region, e *world.Entity, pos mgl32.Vec3, hitY bool) {
-	onGround := hitY && i.vel[1] < 0
-	if hitY {
-		i.vel[1] = i.s.shapes().Bounce(r, pos.Sub(mgl32.Vec3{0, ItemHalfSize, 0}), i.vel[1])
-	}
-	i.onGround = onGround
-	if i.falling.Landed(pos[1]-e.Position()[1], onGround) {
+	i.body.Land(i.s.shapes(), r, pos, hitY)
+	if i.falling.Landed(pos[1]-e.Position()[1], i.body.OnGround) {
 		i.s.postEntityGameEvent(r, gameevent.HitGround, pos.Sub(mgl32.Vec3{0, ItemHalfSize, 0}), i)
 	}
-	if !e.Apply(world.Movement{Pos: pos, Rot: e.Rotation(), OnGround: onGround, Tick: e.Tick()}) {
-		i.vel = mgl32.Vec3{}
+	if !e.Apply(world.Movement{Pos: pos, Rot: e.Rotation(), OnGround: i.body.OnGround, Tick: e.Tick()}) {
+		i.body.Vel = mgl32.Vec3{}
 		return
 	}
-	drag := float32(looseDrag)
-	if hitY {
-		drag = itemGroundDrag
-		below := cube.Pos{itemFloor(pos[0]), itemFloor(pos[1]-ItemHalfSize) - 1, itemFloor(pos[2])}
-		if b, ok := r.Block(below, 0); ok && b != i.s.reg.Blocks.Air() {
-			drag = i.s.reg.Blocks.Properties(b).Friction * looseDrag
-		}
-	}
-	i.vel = mgl32.Vec3{i.vel[0] * drag, i.vel[1] * looseDrag, i.vel[2] * drag}
+	i.body.Slow(i.s.reg.Blocks, r, world.BlockAt(pos.Sub(mgl32.Vec3{0, ItemHalfSize, 0})).Side(cube.FaceDown), hitY)
 }
 
-// collide returns where the item ends up, clipping y, then x, then z against
-// the blocks, and stops the velocity on x and z where it hit. hitY reports a
-// hit on the y axis; the caller still needs the velocity's sign.
-func (i *ItemActor) collide(r *world.Region, pos mgl32.Vec3) (out mgl32.Vec3, hitY bool) {
-	if i.noClip {
-		return pos.Add(i.vel), false
-	}
-	pos, pushed := i.s.shapes().Depenetrate(r, pos, ItemHalfSize)
-	hitY = pushed[1]
-	for _, axis := range [...]int{0, 2} {
-		if pushed[axis] {
-			i.vel[axis] = 0
-		}
-	}
-	for _, axis := range [...]int{1, 0, 2} {
-		d := i.clip(r, pos, axis, i.vel[axis])
-		if d != i.vel[axis] {
-			if axis == 1 {
-				hitY = true
-			} else {
-				i.vel[axis] = 0
-			}
-		}
-		pos[axis] += d
-	}
-	return pos, hitY
-}
-
-// clip returns how far of d the item's box can move along axis before it
-// hits a block. A block not loaded stops it.
-func (i *ItemActor) clip(r *world.Region, pos mgl32.Vec3, axis int, d float32) float32 {
-	return i.s.shapes().SweepCube(r, pos, ItemHalfSize, axis, d)
-}
-
+// itemFloor is the block coordinate f is in.
 func itemFloor(f float32) int { return int(math.Floor(float64(f))) }

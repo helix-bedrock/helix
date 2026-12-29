@@ -126,11 +126,11 @@ func (s *Host) PistonPush(r *world.Region, e *world.Entity, p circuit.Push) bool
 		return p.Arm
 	case *ItemActor:
 		if thrown {
-			o.vel = throw
+			o.body.Vel = throw
 		}
 	case *XPOrb:
 		if thrown {
-			o.body.vel = throw
+			o.body.Vel = throw
 		}
 	case *PrimedTNT:
 		if thrown {

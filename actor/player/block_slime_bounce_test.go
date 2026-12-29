@@ -25,7 +25,7 @@ func TestLandingBounce(t *testing.T) {
 	item := func(p *Player, d *world.Dimension, feet mgl32.Vec3) falling {
 		i := p.s.spawnItem(d, ItemStack{Name: "minecraft:stick", Count: 1},
 			feet.Add(mgl32.Vec3{0, ItemHalfSize, 0}), mgl32.Vec3{}, dropPickupDelay, dropThrowTime)
-		return falling{i.entity, i.tick, &i.vel, &i.next}
+		return falling{i.entity, i.tick, &i.body.Vel, &i.next}
 	}
 	boat := func(p *Player, d *world.Dimension, feet mgl32.Vec3) falling {
 		// BDS puts a new boat this much lower.

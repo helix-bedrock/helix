@@ -167,7 +167,7 @@ func (i *ItemActor) addPacket(e *world.Entity, v ItemView) packet.Packet {
 	maps.Copy(meta, nameMetadata(v.Name, i.flags()))
 	return &packet.AddItemActor{
 		EntityUniqueID: e.UniqueID(), EntityRuntimeID: e.RuntimeID(), Item: v.Stack.NetworkShown(i.s.reg),
-		Position: e.Position(), Velocity: i.vel, EntityMetadata: meta, FromFishing: i.fished,
+		Position: e.Position(), Velocity: i.body.Vel, EntityMetadata: meta, FromFishing: i.fished,
 	}
 }
 
@@ -214,7 +214,7 @@ func (i *ItemActor) sendStackSize() {
 // blocks, and on fire while it burns.
 func (i *ItemActor) flags() int64 {
 	f := int64(itemFlags)
-	if i.noClip {
+	if i.body.NoClip {
 		f &^= 1 << protocol.EntityDataFlagHasCollision
 	}
 	if i.burnTicks > 0 && !i.taken {

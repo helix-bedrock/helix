@@ -329,7 +329,7 @@ func (i *ItemActor) BlastPush(push mgl32.Vec3) {
 	if i.taken {
 		return
 	}
-	i.vel = i.vel.Add(push)
+	i.body.Vel = i.body.Vel.Add(push)
 }
 
 // BlastBox is the orb's box.
@@ -358,5 +358,5 @@ func (o *XPOrb) BlastPush(push mgl32.Vec3) {
 	if o.taken {
 		return
 	}
-	o.body.vel = o.body.vel.Add(push)
+	o.body.Vel = o.body.Vel.Add(push)
 }

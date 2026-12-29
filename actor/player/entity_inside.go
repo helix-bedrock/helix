@@ -114,7 +114,7 @@ func InsideItem(k inside.Key, i *ItemActor) *ItemInside {
 		return nil
 	}
 	return &ItemInside{
-		NoClip: func() bool { return i.noClip }, Resting: func() bool { return i.onGround },
+		NoClip: func() bool { return i.body.NoClip }, Resting: func() bool { return i.body.OnGround },
 		Step: func() { i.next = thought{}; i.tick(i.entity) }, Thrower: &i.thrower, Fished: &i.fished,
 		Save: func() (chunk.Entity, bool) { return i.saveEntity(i.entity) },
 		Shown: func() (*packet.AddItemActor, bool) {
@@ -154,9 +154,9 @@ func InsideLoose(k inside.Key, v any) *LooseInside {
 	case *FallingBlock:
 		return &LooseInside{Gone: func() bool { return v.gone }, Velocity: &v.vel, Step: func(r *world.Region) { v.think(v.entity); v.move(r, v.entity) }}
 	case *ItemActor:
-		return &LooseInside{Gone: func() bool { return v.taken }, Velocity: &v.vel, Step: func(*world.Region) { v.tick(v.entity) }}
+		return &LooseInside{Gone: func() bool { return v.taken }, Velocity: &v.body.Vel, Step: func(*world.Region) { v.tick(v.entity) }}
 	case *XPOrb:
-		return &LooseInside{Gone: func() bool { return v.taken }, Velocity: &v.body.vel, Step: func(*world.Region) { v.tick(v.entity) }}
+		return &LooseInside{Gone: func() bool { return v.taken }, Velocity: &v.body.Vel, Step: func(*world.Region) { v.tick(v.entity) }}
 	case *LeashKnot:
 		return &LooseInside{Gone: func() bool { return v.gone }, Step: func(*world.Region) { v.tick(v.entity) }}
 	}

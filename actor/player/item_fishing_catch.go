@@ -10,6 +10,7 @@ import (
 	"github.com/helix-bedrock/entity/componentname"
 	"github.com/helix-bedrock/helix-data/entityname"
 	"github.com/helix-bedrock/helix/actor/mob"
+	"github.com/helix-bedrock/helix/block/liquid"
 	"github.com/helix-bedrock/helix/game/item"
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/helix/world"
@@ -195,7 +196,7 @@ func (h *FishingHook) fishComing(r *world.Region, pos mgl32.Vec3) {
 			protocol.EntityDataKeyFishX: fx, protocol.EntityDataKeyFishZ: fz, protocol.EntityDataKeyFishAngle: deg,
 		}))
 		at := cube.Pos{itemFloor(pos[0] + fx), itemFloor(pos[1]), itemFloor(pos[2] + fz)}
-		if m, _ := liquidAt(h.s.reg, r, at); m == registry.MaterialWater {
+		if m, _ := liquid.MaterialAt(h.s.reg.Blocks, r, at); m == registry.MaterialWater {
 			h.entity.Send(actorEvent(rid, packet.ActorEventFishhookFishPosition))
 		}
 		return
