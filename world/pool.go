@@ -20,7 +20,7 @@ type pool struct {
 	// done is told when no job is queued or running (quiet).
 	done *sync.Cond
 	// ready is the chains to run but for those whose turn is that of a save, which are in saves, and
-	// of a chunk only shown to players, in views.
+	// of a chunk of a view, in views.
 	ready, saves, views chainHeap
 	// savesRun is how many saves ran since the last other job (savesPerJob).
 	savesRun int
@@ -37,14 +37,17 @@ type pool struct {
 type priority int64
 
 const (
-	// prioView is a chunk players are shown but that does not tick, one player's
-	// after another's and nearer first (see viewPriority).
+	// prioView is a chunk of a player's view, whether it ticks or not, one player's view after
+	// another's and nearer first (see Viewer.priority).
 	prioView priority = (iota + 1) << classShift
-	// prioZone is a chunk players' simulation zones hold loaded, one player's after another's and
-	// nearer first, and before those what players who join wait for (see Viewer.zonePriority).
-	prioZone
+	// prioJoin is a chunk players who join wait for to be spawned, one player's after another's so
+	// that the first need not wait for the last.
+	prioJoin
+	// prioGround is a chunk a player stands on or beside: whoever is let in needs ground, however
+	// many views are still to be made.
+	prioGround
 	// prioSend is making the network form of a chunk that is there already and that a player waits
-	// for: a small part of the work of making a chunk. Behind the loads, the chunks of a player
+	// for, or reading back one that was made before: a small part of the work of making a chunk. Behind the loads, the chunks of a player
 	// who stands beside one who flies would come only in the turns of the views, each of
 	// them a turn less for the chunks still to be made.
 	prioSend
@@ -68,16 +71,10 @@ const (
 	maxTurn = 1<<(classShift-1-distBits) - 1
 )
 
-// viewPriority is prioView for a chunk dist2 (squared chunks) from a player whose view has
-// turn turn (see viewTurn): earlier turns first, and in a turn the nearer chunk.
-func viewPriority(turn, dist2 int64) priority { return prioView - behind(turn, dist2) }
-
-// zonePriority is viewPriority for a chunk a simulation zone holds (see Viewer.zonePriority).
-func zonePriority(turn, dist2 int64) priority { return prioZone - behind(turn, dist2) }
-
-// behind is how far below the most urgent of its kind a chunk of turn turn and distance dist2 is.
-func behind(turn, dist2 int64) priority {
-	return priority(min(turn, maxTurn)<<distBits + min(max(dist2, 0), 1<<distBits-1))
+// behind is the priority of a chunk dist2 (squared chunks) from a player whose turn is turn (see
+// viewTurn), among those of the kind p: earlier turns first, and in a turn the nearer chunk.
+func (p priority) behind(turn, dist2 int64) priority {
+	return p - priority(min(turn, maxTurn)<<distBits+min(max(dist2, 0), 1<<distBits-1))
 }
 
 // noPriority is below every other: that of a chain without jobs.
@@ -89,8 +86,8 @@ const noPriority priority = -1 << 62
 // each load up for no more than these few.
 const savesPerJob = 4
 
-// viewEvery is how often a worker takes the first of the chunks only shown to players, however many
-// more urgent ones wait: else a view would not fill while others fly over new land. It is the first by
+// viewEvery is how often a worker takes the first of the chunks of the views, however many more
+// urgent ones wait: else a view would not fill while others join or fly over new land. It is the first by
 // its turn, not the one that waits longest: with many players far apart those are in another place each
 // time, and a lone chunk needs all the terrain around it.
 const viewEvery = 8

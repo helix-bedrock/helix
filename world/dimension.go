@@ -92,7 +92,10 @@ type Dimension struct {
 	// guestLeft is set when the one let in released its hold.
 	guestLeft bool
 	// ticked are the chunks that ticked since the dimension opened (edge.go).
-	ticked tickedChunks
+	ticked chunkBits
+	// made are the chunks read or made and kept since the dimension opened: getting one again is
+	// only reading it (Viewer.priority).
+	made chunkBits
 
 	// parallelMin and parallelHelpers are SetParallel's settings.
 	parallelMin     atomic.Int64
@@ -102,8 +105,8 @@ type Dimension struct {
 	loadMu  sync.Mutex
 	pending map[mcdb.ChunkPos]bool
 	waiters map[mcdb.ChunkPos][]*Viewer
-	// viewTurns and zoneTurns count the turns given to views and to simulation zones (viewTurn).
-	viewTurns, zoneTurns atomic.Int64
+	// viewTurns counts the turns given to views (viewTurn).
+	viewTurns atomic.Int64
 
 	// entityView is the live EntityViewRadius2.
 	entityView atomic.Int32
@@ -459,7 +462,7 @@ func (d *Dimension) postViewer(v *Viewer, fn func(*Region)) {
 // want registers v as waiting for the encoded chunk at pos and starts
 // making it if nobody has.
 func (d *Dimension) want(pos mcdb.ChunkPos, v *Viewer) {
-	prio := viewPriority(v.shown.next(&d.viewTurns, v.lastRadius), v.loadDist(pos))
+	prio := v.nextPriority(pos)
 	d.loadMu.Lock()
 	d.waiters[pos] = append(d.waiters[pos], v)
 	start := !d.pending[pos]
@@ -616,6 +619,9 @@ func (d *Dimension) load(pos mcdb.ChunkPos, l *chunkLoad) {
 		}
 	} else if unsaved == nil {
 		col.Chunk.ReplaceBiomes(d.resolveBiome)
+	}
+	if !discard {
+		d.made.add(pos)
 	}
 	settle := d.settleChunk(pos, col)
 	entities := make([]chunk.BlockEntity, 0, len(col.BlockEntities))

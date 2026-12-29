@@ -193,13 +193,13 @@ Folders:
   work, to the region owning the new section or a new one, as entities
   are handed off, instead of merging the two regions. Loads, generation, network encoding and
   saves run on a worker pool (`pool.go`) that takes the most urgent first:
-  chunks tickets and `RunAt` hold and block entities being opened, then the
-  chunks of the simulation zones (`Viewer.zonePriority`: what joining players
-  wait for, one player after another, then the nearest to any player), then
-  chunks shown (one player's view after another's in turns, `Viewer.nextTurn`;
-  in a view the nearest first), then
-  unload saves, then auto-saves; every 8th pick is the oldest, so nothing
-  starves. When a player gets to another chunk its loads are put in order
+  chunks tickets and `RunAt` hold and block entities being opened, then saves
+  (a few for each load), then chunks made before that only have to be read or
+  encoded, then (`Viewer.priority`) the chunks players stand on or beside, then
+  what joining players wait for, one player after another, then the views, one
+  player's whole view with the zone in it that ticks after another's in turns
+  (`viewTurn`; in a view the nearest first), so that the terrain around one place
+  is made once; every 8th pick is a view's, so none starves. When a player gets to another chunk its loads are put in order
   again, those behind it last (`Region.reorderLoads`). A load nobody holds the chunk of any more when its turn comes is
   skipped (`chunkLoad`). Jobs for one chunk run one at a time in order, on any free
   worker. Each player is a `Viewer`

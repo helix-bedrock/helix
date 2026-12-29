@@ -28,9 +28,9 @@ func TestPoolOrder(t *testing.T) {
 	// Hold the only worker so the rest queue up.
 	p.do(mcdb.ChunkPos{9, 9}, prioNeeded, func() { <-block })
 	p.do(a, prioSave, note("a save"))
-	p.do(b, viewPriority(1, 100), note("b far"))
-	p.do(c, viewPriority(1, 1), note("c near"))
-	p.do(zone, zonePriority(0, 0), note("zone"))
+	p.do(b, prioView.behind(1, 100), note("b far"))
+	p.do(c, prioView.behind(1, 1), note("c near"))
+	p.do(zone, prioGround.behind(0, 0), note("zone"))
 	p.do(made, prioSend, note("made"))
 	p.do(a, prioNeeded, note("a load"))
 	close(block)
@@ -57,7 +57,7 @@ func TestPoolSavesFirst(t *testing.T) {
 	ran, last := 0, 0
 	for x := range int32(moves) {
 		for z := range int32(loads) {
-			p.queue(mcdb.ChunkPos{x, z}, poolJob{fn: func() { ran++ }, prio: zonePriority(0, 0), load: &chunkLoad{}})
+			p.queue(mcdb.ChunkPos{x, z}, poolJob{fn: func() { ran++ }, prio: prioGround.behind(0, 0), load: &chunkLoad{}})
 		}
 		p.do(mcdb.ChunkPos{x, loads}, prioSave, func() { ran++; last = ran })
 	}
@@ -81,11 +81,11 @@ func TestViewsInTurn(t *testing.T) {
 	var order []int64
 	for z := range int32(chunks) { // all of them ask for one chunk after another
 		for x := range int64(players) {
-			p.queue(mcdb.ChunkPos{int32(x), z}, poolJob{fn: func() { order = append(order, x) }, prio: viewPriority(x, int64(z)), load: &chunkLoad{}}) //nolint:gosec // few players
+			p.queue(mcdb.ChunkPos{int32(x), z}, poolJob{fn: func() { order = append(order, x) }, prio: prioView.behind(x, int64(z)), load: &chunkLoad{}}) //nolint:gosec // few players
 		}
 	}
 	for x := range int32(players * chunks * viewEvery) {
-		p.queue(mcdb.ChunkPos{x, -1}, poolJob{fn: func() {}, prio: zonePriority(0, 0), load: &chunkLoad{}})
+		p.queue(mcdb.ChunkPos{x, -1}, poolJob{fn: func() {}, prio: prioGround.behind(0, 0), load: &chunkLoad{}})
 	}
 	close(hold)
 	p.close()
@@ -109,16 +109,16 @@ func TestSavesTakeNoTurns(t *testing.T) {
 		loads++
 		p.do(mcdb.ChunkPos{x, 0}, prioSave, func() {})
 		if x < made {
-			p.queue(mcdb.ChunkPos{x + 1, 0}, poolJob{fn: func() { fly(x + 1) }, prio: zonePriority(0, 0), load: &chunkLoad{}})
+			p.queue(mcdb.ChunkPos{x + 1, 0}, poolJob{fn: func() { fly(x + 1) }, prio: prioGround.behind(0, 0), load: &chunkLoad{}})
 		}
 	}
 	for x := range int32(made / 2) { // made already, and still to be saved
 		p.do(mcdb.ChunkPos{x, 1}, prioSave, func() {})
 	}
 	for x := range int32(waiting) {
-		p.queue(mcdb.ChunkPos{x, 2}, poolJob{fn: func() { loads++; last = loads }, prio: viewPriority(maxTurn, 0), load: &chunkLoad{}})
+		p.queue(mcdb.ChunkPos{x, 2}, poolJob{fn: func() { loads++; last = loads }, prio: prioView.behind(maxTurn, 0), load: &chunkLoad{}})
 	}
-	p.queue(mcdb.ChunkPos{0, 0}, poolJob{fn: func() { fly(0) }, prio: zonePriority(0, 0), load: &chunkLoad{}})
+	p.queue(mcdb.ChunkPos{0, 0}, poolJob{fn: func() { fly(0) }, prio: prioGround.behind(0, 0), load: &chunkLoad{}})
 	close(hold)
 	p.close()
 	if most := waiting*viewEvery + 1; last > most {
@@ -140,7 +140,7 @@ func TestSaveBurstLetsLoadsRun(t *testing.T) {
 		p.do(mcdb.ChunkPos{x, 0}, prioSave, func() { ran++ })
 	}
 	for x := range int32(loads) {
-		p.queue(mcdb.ChunkPos{x, 1}, poolJob{fn: func() { ran++; last = ran }, prio: viewPriority(1, 0), load: &chunkLoad{}})
+		p.queue(mcdb.ChunkPos{x, 1}, poolJob{fn: func() { ran++; last = ran }, prio: prioView.behind(1, 0), load: &chunkLoad{}})
 	}
 	p.do(mcdb.ChunkPos{0, 2}, prioNeeded, func() { ran++; needed = ran })
 	close(hold)

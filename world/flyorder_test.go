@@ -146,8 +146,8 @@ func TestZonesOfJoinersInTurn(t *testing.T) {
 			last = max(last, gen.made[pos])
 		}
 		t.Logf("player %d's zone was there after %d chunks", i, last)
-		// Half a zone more for the views, which have a turn now and then (viewEvery).
-		if most := (i+1)*len(zone) + len(zone)/2; last > most {
+		// The views have a turn now and then (viewEvery), and half a zone more for what was asked late.
+		if most := (i+1)*len(zone)*viewEvery/(viewEvery-1) + len(zone)/2; last > most {
 			t.Errorf("player %d's zone was there after %d chunks, want at most %d", i, last, most)
 		}
 		v.Close()
@@ -157,10 +157,11 @@ func TestZonesOfJoinersInTurn(t *testing.T) {
 	gen.until(t, "the dimension to close", func() bool { return len(closed) > 0 })
 }
 
-// TestZonesOfMovedInTurn has players who were let in long ago taken to far places at once: their
-// zones must be made one after another too, not all by turns by how near each chunk is to its
-// player, for which a generator would need the terrain of every place at the same time.
-func TestZonesOfMovedInTurn(t *testing.T) {
+// TestViewsOfMovedInTurn has players who were let in long ago taken to far places at once: the ground
+// under every one of them must come first, and then the views, each whole, one after another. All by
+// turns by how near each chunk is to its player, a generator would need the terrain of every place at
+// the same time.
+func TestViewsOfMovedInTurn(t *testing.T) {
 	const players, radius, apart = 6, 8, 100
 	gen := &stepGenerator{step: make(chan struct{}), done: make(chan struct{}), made: map[mcdb.ChunkPos]int{}}
 	d, db := openDimWith(t, vanillaRegistry(t), t.TempDir(), func(c *Config) { c.Generator, c.Workers = gen, 1 })
@@ -194,22 +195,34 @@ func TestZonesOfMovedInTurn(t *testing.T) {
 	}
 	before := len(gen.made)
 	gen.until(t, "the views to be made", still)
-	// The turns are drawn as the regions tick, so the players come in any order.
-	var last [players]int
-	var zone int
+	// spans are the first and last chunk made of each zone but the ground, all of which a player asks
+	// for at once. The turns are drawn as the regions tick, so the players come in any order.
+	var spans [players][2]int
+	ground, beside := 0, 0
 	for i := range views {
-		around := chunksSimulated(nil, centre(i), d.conf.SimulationDistance)
-		zone = len(around)
-		for _, pos := range around {
-			last[i] = max(last[i], gen.made[pos]-before)
+		beside = 0
+		for _, pos := range chunksSimulated(nil, centre(i), d.conf.SimulationDistance) {
+			at := gen.made[pos] - before
+			if dist2(pos, centre(i)) <= groundDist2 {
+				beside++
+				ground = max(ground, at)
+				continue
+			}
+			if spans[i][0] == 0 || at < spans[i][0] {
+				spans[i][0] = at
+			}
+			spans[i][1] = max(spans[i][1], at)
 		}
 	}
-	slices.Sort(last[:])
-	t.Logf("zones of %d chunks were there after %v chunks", zone, last)
-	// With the ring beside each zone, some as large again, and the turns of the views.
-	for i, n := range last {
-		if most := (i + 1) * 5 * zone / 2; n > most {
-			t.Errorf("zone %d was there after %d chunks, want at most %d", i, n, most)
+	slices.SortFunc(spans[:], func(a, b [2]int) int { return a[1] - b[1] })
+	t.Logf("the ground of %d chunks each was there after %d, the rest of the zones from and to %v", beside, ground, spans)
+	// With the turns the views have meanwhile and what the worker had begun.
+	if most := players*beside*viewEvery/(viewEvery-1) + 2; ground > most {
+		t.Errorf("the ground of all players was there after %d chunks, want at most %d", ground, most)
+	}
+	for i := range spans[1:] {
+		if spans[i+1][0] < spans[i][1] {
+			t.Errorf("zone %d was begun at chunk %d, before the one before it was there at %d", i+1, spans[i+1][0], spans[i][1])
 		}
 	}
 	for _, v := range views {
@@ -220,11 +233,103 @@ func TestZonesOfMovedInTurn(t *testing.T) {
 	gen.until(t, "the dimension to close", func() bool { return len(closed) > 0 })
 }
 
+// TestReadBackBeforeViews has a player go back to where it was while the view of another, far away,
+// is still to be made: the chunks that tick around it again were made before, so they must be there
+// before that view.
+func TestReadBackBeforeViews(t *testing.T) {
+	const radius, back, apart = 8, 4, 100
+	gen := &stepGenerator{step: make(chan struct{}), done: make(chan struct{}), made: map[mcdb.ChunkPos]int{}}
+	d, db := openDimWith(t, vanillaRegistry(t), t.TempDir(), func(c *Config) { c.Generator, c.Workers = gen, 1 })
+	defer func() { _ = db.Close() }()
+	walker, other := d.AddViewer(func(packet.Packet) {}, func() {}), d.AddViewer(func(packet.Packet) {}, func() {})
+	asked := func(v *Viewer, fn func(r *Region) bool) bool {
+		got := make(chan bool, 1)
+		d.postViewer(v, func(r *Region) { got <- fn(r) })
+		return <-got
+	}
+	move := func(v *Viewer, to mcdb.ChunkPos) {
+		v.Move(to, radius)
+		waitFor(t, "the move", func() bool {
+			return asked(v, func(*Region) bool { return v.lastRadius == radius && v.lastCentre == to })
+		})
+	}
+	whole := func() bool {
+		return d.pool.still() && asked(walker, func(*Region) bool { return len(walker.queue) == 0 && len(walker.waiting) == 0 })
+	}
+	for _, x := range []int32{0, back} {
+		move(walker, mcdb.ChunkPos{x, 0})
+		move(other, mcdb.ChunkPos{x, 0})
+		gen.until(t, "the views", whole)
+	}
+	move(other, mcdb.ChunkPos{apart, 0})
+	waitFor(t, "the far view to be asked for", func() bool {
+		d.pool.mu.Lock()
+		defer d.pool.mu.Unlock()
+		return d.pool.queued() >= maxWaiting/2
+	})
+	before := len(gen.made)
+	move(walker, mcdb.ChunkPos{})
+	waitFor(t, "the walker's zone", func() bool {
+		if asked(walker, func(r *Region) bool {
+			return !slices.ContainsFunc(walker.scratch, func(pos mcdb.ChunkPos) bool { return r.chunks[pos] == nil })
+		}) {
+			return true
+		}
+		select { // one more chunk of the far view
+		case gen.step <- struct{}{}:
+			<-gen.done
+		case <-time.After(TickDuration):
+		}
+		return false
+	})
+	after := len(gen.made) - before
+	t.Logf("the zone was there after %d chunks were made", after)
+	if after > maxWaiting/2 {
+		t.Errorf("the zone made before was there only after %d other chunks", after)
+	}
+	walker.Close()
+	other.Close()
+	closed := make(chan error, 1)
+	go func() { closed <- d.Close() }()
+	gen.until(t, "the dimension to close", func() bool { return len(closed) > 0 })
+}
+
+// TestWalkerKeepsTurn has a player walk to and fro while it waits for its view to be made: it must
+// not lose its turn to those who came after it for asking for the chunks at the edge again.
+func TestWalkerKeepsTurn(t *testing.T) {
+	const radius, steps, apart = 8, 40, 100
+	gen := &stepGenerator{step: make(chan struct{}), done: make(chan struct{}), made: map[mcdb.ChunkPos]int{}}
+	d, db := openDimWith(t, vanillaRegistry(t), t.TempDir(), func(c *Config) { c.Generator, c.Workers = gen, 1 })
+	defer func() { _ = db.Close() }()
+	// turn moves v and returns its turn once its region saw that.
+	turn := func(v *Viewer, to mcdb.ChunkPos) (at int64) {
+		v.Move(to, radius)
+		waitFor(t, "the move", func() bool {
+			got := make(chan bool, 1)
+			d.postViewer(v, func(*Region) { at = v.turn.at; got <- v.lastRadius == radius && v.lastCentre == to })
+			return <-got
+		})
+		return at
+	}
+	walker, later := d.AddViewer(func(packet.Packet) {}, func() {}), d.AddViewer(func(packet.Packet) {}, func() {})
+	first, after := turn(walker, mcdb.ChunkPos{}), turn(later, mcdb.ChunkPos{apart, 0})
+	for i := range int32(steps) {
+		if now := turn(walker, mcdb.ChunkPos{(i + 1) % 2, 0}); now != first || now >= after {
+			t.Fatalf("after %d steps the walker has turn %d, want its first, %d, before %d", i+1, now, first, after)
+		}
+	}
+	walker.Close()
+	later.Close()
+	closed := make(chan error, 1)
+	go func() { closed <- d.Close() }()
+	gen.until(t, "the dimension to close", func() bool { return len(closed) > 0 })
+}
+
 // TestStandingBesideFlyer has a player join while another flies, long since, faster than the chunks
 // around it are made: the chunks the flyer left behind before they were made must not take the turns
-// of the views, which are all the standing player gets.
+// of the views, which are all the standing player gets once the flyer's turn is over.
 func TestStandingBesideFlyer(t *testing.T) {
-	const radius, apart, moves, perMove = 8, 1000, 100, 2
+	const radius, apart, moves, perMove = 8, 1000, 100, 4
 	gen := &stepGenerator{step: make(chan struct{}), done: make(chan struct{}), made: map[mcdb.ChunkPos]int{}}
 	d, db := openDimWith(t, vanillaRegistry(t), t.TempDir(), func(c *Config) { c.Generator, c.Workers = gen, 1 })
 	defer func() { _ = db.Close() }()
@@ -246,7 +351,7 @@ func TestStandingBesideFlyer(t *testing.T) {
 	}
 	at, stand := mcdb.ChunkPos{}, mcdb.ChunkPos{apart, 0}
 	flyer := join(at)
-	fly := func() {
+	fly := func(moves int) {
 		for range moves {
 			at[1]++
 			flyer.Move(at, radius)
@@ -270,16 +375,16 @@ func TestStandingBesideFlyer(t *testing.T) {
 		}
 		return n
 	}
-	fly()
+	fly(moves)
 	standing := join(stand)
 	before := made()
-	fly()
+	fly(longestTurn/perMove + moves) // the rest of the flyer's turn, at most the whole of it, and then
 	if before == len(view) {
 		t.Fatal("the standing player had the whole view before the flight")
 	}
 	// Some of the views' turns are the flyer's own.
 	got, least := made()-before, moves*perMove/viewEvery/2
-	t.Logf("the standing player had %d of %d and got %d of the %d chunks made", before, len(view), got, moves*perMove)
+	t.Logf("the standing player had %d of %d and got %d, %d chunks of its turns", before, len(view), got, moves*perMove)
 	if got < least {
 		t.Errorf("the standing player got %d of the %d chunks made, want at least %d", got, moves*perMove, least)
 	}
@@ -301,16 +406,16 @@ func TestPoolReorder(t *testing.T) {
 	add := func(x int32, name string, prio priority, load *chunkLoad) {
 		p.queue(mcdb.ChunkPos{x, 0}, poolJob{fn: func() { got = append(got, name) }, prio: prio, load: load})
 	}
-	add(1, "behind", zonePriority(maxTurn, 1), &chunkLoad{})
-	add(2, "ahead", zonePriority(maxTurn, 60), &chunkLoad{})
-	add(3, "shared", zonePriority(maxTurn, 4), &chunkLoad{})
+	add(1, "behind", prioGround.behind(maxTurn, 1), &chunkLoad{})
+	add(2, "ahead", prioGround.behind(maxTurn, 60), &chunkLoad{})
+	add(3, "shared", prioGround.behind(maxTurn, 4), &chunkLoad{})
 	add(4, "entity", prioNeeded, nil)
 	p.reorder([]loadOrder{
-		{pos: mcdb.ChunkPos{1, 0}, prio: zonePriority(maxTurn, 50)},
-		{pos: mcdb.ChunkPos{2, 0}, prio: zonePriority(maxTurn, 2)},
-		{pos: mcdb.ChunkPos{3, 0}, prio: zonePriority(maxTurn, 70), atLeast: true},
-		{pos: mcdb.ChunkPos{4, 0}, prio: zonePriority(maxTurn, 80)},
-		{pos: mcdb.ChunkPos{5, 0}, prio: zonePriority(maxTurn, 0)}, // nothing queued
+		{pos: mcdb.ChunkPos{1, 0}, prio: prioGround.behind(maxTurn, 50)},
+		{pos: mcdb.ChunkPos{2, 0}, prio: prioGround.behind(maxTurn, 2)},
+		{pos: mcdb.ChunkPos{3, 0}, prio: prioGround.behind(maxTurn, 70), atLeast: true},
+		{pos: mcdb.ChunkPos{4, 0}, prio: prioGround.behind(maxTurn, 80)},
+		{pos: mcdb.ChunkPos{5, 0}, prio: prioGround.behind(maxTurn, 0)}, // nothing queued
 	})
 	close(hold)
 	p.close()

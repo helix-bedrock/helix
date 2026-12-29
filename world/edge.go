@@ -62,7 +62,7 @@ func (r *Region) holdEdge(v *Viewer) {
 	for _, pos := range v.edge {
 		if _, ok := v.held[pos]; !ok {
 			v.held[pos] = false
-			r.holdAs(pos, v.nextZoned(pos))
+			r.holdAs(pos, v.nextPriority(pos))
 		}
 	}
 	for pos, sim := range v.held {
@@ -113,7 +113,7 @@ func (r *Region) holdTouched() {
 			}
 			v.held[pos] = false
 			v.touched = append(v.touched, pos)
-			r.holdAs(pos, v.nextZoned(pos))
+			r.holdAs(pos, v.nextPriority(pos))
 			viewed = true
 			break
 		}
@@ -155,40 +155,40 @@ func (r *Region) wakeEntities(pos mcdb.ChunkPos) {
 	}
 }
 
-// tickedShift makes tickedChunks' squares 32 chunks wide: 128 bytes each.
-const tickedShift = 5
+// squareShift makes chunkBits' squares 32 chunks wide: 128 bytes each.
+const squareShift = 5
 
-// tickedChunks is a set of chunks, one bit each, so a server that runs for weeks keeps it
+// chunkBits is a set of chunks, one bit each, so a server that runs for weeks keeps it
 // small. Safe for use by many goroutines at once.
-type tickedChunks struct {
+type chunkBits struct {
 	mu      sync.Mutex
-	squares map[mcdb.ChunkPos]*[1 << tickedShift]uint32
+	squares map[mcdb.ChunkPos]*[1 << squareShift]uint32
 }
 
 // at is the square, row and bit of the chunk at pos.
-func (*tickedChunks) at(pos mcdb.ChunkPos) (square mcdb.ChunkPos, row int32, bit uint32) {
-	const mask = 1<<tickedShift - 1
-	return mcdb.ChunkPos{pos[0] >> tickedShift, pos[1] >> tickedShift}, pos[1] & mask, 1 << uint32(pos[0]&mask) //nolint:gosec // masked
+func (*chunkBits) at(pos mcdb.ChunkPos) (square mcdb.ChunkPos, row int32, bit uint32) {
+	const mask = 1<<squareShift - 1
+	return mcdb.ChunkPos{pos[0] >> squareShift, pos[1] >> squareShift}, pos[1] & mask, 1 << uint32(pos[0]&mask) //nolint:gosec // masked
 }
 
 // add puts the chunk at pos in the set.
-func (t *tickedChunks) add(pos mcdb.ChunkPos) {
+func (t *chunkBits) add(pos mcdb.ChunkPos) {
 	square, row, bit := t.at(pos)
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	s := t.squares[square]
 	if s == nil {
 		if t.squares == nil {
-			t.squares = map[mcdb.ChunkPos]*[1 << tickedShift]uint32{}
+			t.squares = map[mcdb.ChunkPos]*[1 << squareShift]uint32{}
 		}
-		s = new([1 << tickedShift]uint32)
+		s = new([1 << squareShift]uint32)
 		t.squares[square] = s
 	}
 	s[row] |= bit
 }
 
 // remove takes the chunk at pos out of the set.
-func (t *tickedChunks) remove(pos mcdb.ChunkPos) {
+func (t *chunkBits) remove(pos mcdb.ChunkPos) {
 	square, row, bit := t.at(pos)
 	t.mu.Lock()
 	defer t.mu.Unlock()
@@ -198,7 +198,7 @@ func (t *tickedChunks) remove(pos mcdb.ChunkPos) {
 }
 
 // has reports whether the chunk at pos is in the set.
-func (t *tickedChunks) has(pos mcdb.ChunkPos) bool {
+func (t *chunkBits) has(pos mcdb.ChunkPos) bool {
 	square, row, bit := t.at(pos)
 	t.mu.Lock()
 	defer t.mu.Unlock()

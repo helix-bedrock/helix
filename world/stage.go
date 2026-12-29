@@ -80,6 +80,9 @@ func (d *Dimension) loadView(pos mcdb.ChunkPos) {
 	} else {
 		col.Chunk.ReplaceBiomes(d.resolveBiome)
 	}
+	if err == nil || !d.conf.DiscardGenerated {
+		d.made.add(pos)
+	}
 	d.chunkSeen(pos, col.Chunk)
 	entities := make([]chunk.BlockEntity, 0, len(col.BlockEntities))
 	for _, be := range col.BlockEntities {

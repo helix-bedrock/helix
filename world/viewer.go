@@ -70,10 +70,9 @@ type Viewer struct {
 	across  int
 	known   map[mcdb.ChunkPos]bool // sent, or asked for (waiting)
 	waiting map[mcdb.ChunkPos]bool
-	// shown is its turn among the players whose views are filled, and zoned that among those whose
-	// zones are.
-	shown, zoned viewTurn
-	queue        []mcdb.ChunkPos
+	// turn is its turn among the players whose views are made.
+	turn  viewTurn
+	queue []mcdb.ChunkPos
 	// held are the chunks it keeps loaded: true in the simulation zone, false beside it
 	// (edge.go).
 	held      map[mcdb.ChunkPos]bool
@@ -401,7 +400,11 @@ func (r *Region) rezone(v *Viewer, centre mcdb.ChunkPos, radius, sim int32) {
 	} else {
 		// In a new place it starts a new turn: with what is left of the last one it would get a part of
 		// what it sees there now and the rest after everyone else, with the terrain between made twice.
-		v.shown, v.zoned = viewTurn{}, viewTurn{}
+		v.turn = viewTurn{}
+	}
+	if len(v.queue) == 0 && len(v.waiting) == 0 {
+		// It has all it saw: what is new to it comes after the views of those who wait already.
+		v.turn = viewTurn{}
 	}
 	if side := viewSide(radius); side != v.across {
 		r.d.mu.Lock()
@@ -437,7 +440,7 @@ func (r *Region) rezone(v *Viewer, centre mcdb.ChunkPos, radius, sim int32) {
 	for _, pos := range v.scratch {
 		inSim[pos] = true
 		if _, ok := v.held[pos]; !ok {
-			r.holdAs(pos, v.nextZoned(pos))
+			r.holdAs(pos, v.nextPriority(pos))
 		}
 		v.held[pos] = true
 		r.wakeEntities(pos)
@@ -462,28 +465,31 @@ func (v *Viewer) loadDist(pos mcdb.ChunkPos) int64 {
 	return d
 }
 
-// firstZoned is the turn before the first one of the zones of players who were let in: the turns
-// up to it are those of players who join.
-const firstZoned = maxTurn / 2
+// groundDist2 is how far, in squared chunks, the chunks go that are a player's ground (prioGround):
+// the one it is in and the eight around it, any of which it can be in before those further on are made.
+const groundDist2 = 2
 
-// zonePriority is how urgent v needs the chunk at pos, which it holds loaded. The chunks a player
-// who joins waits for to be spawned come first, one player's after another's so that the first
-// need not wait for the last; then the zones of the others in their turns (viewTurn). By their
-// distance alone, the zones of many players taken to far places at once would be made all at the
-// same time.
-func (v *Viewer) zonePriority(pos mcdb.ChunkPos) priority {
-	turn := firstZoned + v.zoned.at
-	if !v.readyDone && inSimulation(pos, v.lastCentre, v.d.conf.SimulationDistance) {
-		turn = int64(min(v.id, firstZoned)) //nolint:gosec // below maxTurn
+// priority is how urgent v needs the chunk at pos. Its ground comes before the view of anyone. The
+// rest of its view, ticking or only shown, comes whole in its turn: made at different times, each
+// part would need the terrain they share again. A chunk made before is only read or encoded.
+func (v *Viewer) priority(pos mcdb.ChunkPos) priority {
+	dist := v.loadDist(pos)
+	switch {
+	case v.d.made.has(pos):
+		return prioSend.behind(0, dist)
+	case !v.readyDone && inSimulation(pos, v.lastCentre, v.d.conf.SimulationDistance):
+		return prioJoin.behind(int64(min(v.id, maxTurn)), dist) //nolint:gosec // at most maxTurn
+	case dist2(pos, v.lastCentre) <= groundDist2:
+		return prioGround.behind(v.turn.at, dist)
 	}
-	return zonePriority(turn, v.loadDist(pos))
+	return prioView.behind(v.turn.at, dist)
 }
 
-// nextZoned is zonePriority for a chunk v did not hold until now, which its turn counts.
+// nextPriority is priority for a chunk v asks for now, in a new turn if its last one is over.
 // Runs: owner of v's region.
-func (v *Viewer) nextZoned(pos mcdb.ChunkPos) priority {
-	v.zoned.next(&v.d.zoneTurns, min(v.d.conf.SimulationDistance, v.lastRadius))
-	return v.zonePriority(pos)
+func (v *Viewer) nextPriority(pos mcdb.ChunkPos) priority {
+	v.turn.begin(&v.d.viewTurns, v.lastRadius)
+	return v.priority(pos)
 }
 
 // reorderLoads puts the loads under way for v in the order of their distance (loadDist) to where
@@ -498,14 +504,14 @@ func (r *Region) reorderLoads(v *Viewer) {
 	if len(r.loading) > 0 {
 		for pos := range v.held {
 			if r.loading[pos] != nil {
-				v.orders = append(v.orders, loadOrder{pos: pos, prio: v.zonePriority(pos), atLeast: r.holds[pos] > 1})
+				v.orders = append(v.orders, loadOrder{pos: pos, prio: v.priority(pos), atLeast: r.holds[pos] > 1})
 			}
 		}
 	}
 	r.d.loadMu.Lock()
 	for pos := range v.waiting {
 		if r.loading[pos] == nil {
-			v.orders = append(v.orders, loadOrder{pos: pos, prio: viewPriority(v.shown.at, v.loadDist(pos)), atLeast: len(r.d.waiters[pos]) > 1})
+			v.orders = append(v.orders, loadOrder{pos: pos, prio: v.priority(pos), atLeast: len(r.d.waiters[pos]) > 1})
 		}
 	}
 	r.d.loadMu.Unlock()
@@ -565,26 +571,26 @@ func (r *Region) encodeAhead(v *Viewer) {
 }
 
 // viewTurn is a player's place among those whose chunks are made. The workers finish the chunks of
-// one turn before those of the next, so they fill one player's view after another's. Filling them all at
+// one turn before those of the next, so they fill one player's view, with the zone in it that ticks,
+// after another's. Filling them all at
 // once would need the terrain around every one of them at the same time: more than a generator
 // keeps, and with ten players joining far apart each chunk was generated twelve times over. A
 // turn is two views' worth of chunks, longestTurn at most, so a player who flies on and on, or
 // sees very far, lets the others through.
-// The zones that tick have turns of their own, before every view (prioZone).
 type viewTurn struct {
-	// at is the turn, and left how many more chunks the player may ask for in it.
+	// at is the turn, and left how many more chunks the player gets in it. Those that came count, not
+	// those asked for: a player who walks about while it waits asks for the chunks at the edge of its view
+	// again and again, and would lose its turn before it came.
 	at, left int64
 }
 
-// next counts a chunk of a view of radius chunks and returns the turn it is made in: a new one of
-// turns when the last is used up. Runs: owner of the viewer's region.
-func (t *viewTurn) next(turns *atomic.Int64, radius int32) int64 {
+// begin starts a new turn of turns for a view of radius chunks if the last one is over. Runs: owner
+// of the viewer's region.
+func (t *viewTurn) begin(turns *atomic.Int64, radius int32) {
 	if t.left <= 0 {
 		side := int64(viewSide(radius))
 		t.at, t.left = turns.Add(1), min(2*side*side, longestTurn)
 	}
-	t.left--
-	return t.at
 }
 
 // far reports whether the section of pos is more than MergeDistance
@@ -720,6 +726,7 @@ func (v *Viewer) arrived(pos mcdb.ChunkPos, nc *NetChunk) {
 		return
 	}
 	delete(v.waiting, pos)
+	v.turn.left--
 	v.send(nc.level)
 }
 
