@@ -206,11 +206,14 @@ func (w *World) Open() error {
 	if ldat.WorldStartCount == 0 {
 		ldat.WorldStartCount = -1
 	}
+	// Achievements may change level.dat (a new world starts in survival), so they are decided
+	// before this run takes its values from it.
+	achievements := w.openAchievements(ldat, dir, isNew)
 	w.Level = levelOf(ldat)
+	w.Level.Achievements = achievements
 	// As BDS: this run's entity IDs take the count read, and the next run takes one less.
 	ldat.WorldStartCount--
 	w.Level.NoMobSpawning = !w.conf.MobSpawning
-	w.openAchievements(ldat, dir, isNew)
 	w.Level.NoCheats = !w.conf.AllowCheats || w.Level.Achievements
 	w.Scheduler = w.newScheduler()
 	w.Scheduler.SetPanicHandler(w.conf.OnPanic)
@@ -281,19 +284,20 @@ func levelOf(ldat *leveldat.Data) player.Level {
 }
 
 // openAchievements decides whether the world gives achievements ([level.OpenAchievements]). With
-// the achievements setting off nothing is looked at and nothing is written.
-func (w *World) openAchievements(ldat *leveldat.Data, dir string, isNew bool) {
+// the achievements setting off nothing is looked at and nothing is written. It reports whether the
+// world gives them.
+func (w *World) openAchievements(ldat *leveldat.Data, dir string, isNew bool) bool {
 	if !w.conf.Achievements {
-		return
+		return false
 	}
 	if !level.OpenAchievements(ldat, dir, isNew) {
 		w.conf.Log.Warn("This world gives no achievements: it has had cheats on or was creative. Only a world that never was can give them", "world", ldat.LevelName)
-		return
+		return false
 	}
-	w.Level.Achievements = true
 	if w.conf.AllowCheats {
 		w.conf.Log.Info("Players cannot run cheat commands, because achievements are on")
 	}
+	return true
 }
 
 // worldType picks the world type: the configured one, else the one level.dat

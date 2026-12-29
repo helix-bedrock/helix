@@ -15,6 +15,7 @@ import (
 	"github.com/helix-bedrock/helix/internal/inside"
 	"github.com/helix-bedrock/helix/internal/regtest"
 	"github.com/helix-bedrock/helix/world"
+	"github.com/helix-bedrock/helix/world/level"
 	"github.com/helix-bedrock/helix/world/open"
 	"github.com/helix-bedrock/world/dbkey"
 	"github.com/helix-bedrock/world/mcdb"
@@ -86,6 +87,11 @@ func TestWorldAchievements(t *testing.T) {
 		d := w.Inside(inside.Open()).LevelDat()
 		if w.Level.Achievements != c.want || d.HasBeenLoadedInCreative != c.lost || w.Level.NoCheats != c.want {
 			t.Errorf("%s: achievements %v, lost %v, no cheats %v", c.name, w.Level.Achievements, d.HasBeenLoadedInCreative, w.Level.NoCheats)
+		}
+		// The run plays in the game mode level.dat keeps; a world that gives achievements is never
+		// creative, a new one not even on its first start.
+		if w.Level.GameMode != d.GameType || c.want && d.GameType == level.GameTypeCreative {
+			t.Errorf("%s: game mode %d, level.dat %d", c.name, w.Level.GameMode, d.GameType)
 		}
 		if c.change != nil {
 			c.change(d)
