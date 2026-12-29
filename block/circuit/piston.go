@@ -580,8 +580,10 @@ func (e *pistonEntity) walk(r *world.Region, pos, at cube.Pos, reached, move pis
 	case rules.noPull[name] && reached != move:
 		// These only move when pushed straight on: nothing sticks to them.
 		return true
-	case t.kind(block) == kindPiston && at != pos:
-		// A piston that is out does not move, and one to the side is simply left.
+	case t.kind(block) == kindPiston:
+		// A piston that is out does not move, and one to the side is simply left. The moving
+		// piston is one too: its state is already set, so slime that reaches round to it leaves
+		// it standing, and a push that would carry it into itself is stopped.
 		if be, ok := r.BlockEntity(at); ok {
 			if o, ok := be.(*pistonEntity); ok && o.state != pistonRetracted {
 				return reached != move

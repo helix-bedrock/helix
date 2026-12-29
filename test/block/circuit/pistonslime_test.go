@@ -102,3 +102,78 @@ func TestPistonSlimeAndHoney(t *testing.T) {
 	power("minecraft:air")
 	check("in", func(i int) []cell { return builds[i].in_ })
 }
+
+// TestStickyPistonStaysInItsOwnSlime checks slime that reaches round to the sticky piston moving
+// it leaves the piston where it stands, as on a real BDS 1.26.70: a pull takes the slime beside
+// the piston along and the piston stays, a push that would carry the piston into itself does
+// not start, and slime beside the piston's body is pushed past it.
+func TestStickyPistonStaysInItsOwnSlime(t *testing.T) {
+	t.Parallel()
+	type cell struct{ dx, dz int }
+	builds := []struct {
+		name       string
+		pull       bool
+		set, after []cell
+		arm        bool
+	}{
+		{"pullRoundTheBody", true,
+			[]cell{{2, 0}, {3, 0}, {3, 1}, {2, 1}, {1, 1}, {0, 1}, {-1, 1}},
+			[]cell{{-2, 1}, {-1, 1}, {0, 1}, {1, 0}, {1, 1}, {2, 0}, {2, 1}}, false},
+		{"pushIntoItself", false,
+			[]cell{{1, 0}, {1, 1}, {0, 1}, {-1, 1}, {-1, 0}},
+			[]cell{{-1, 0}, {-1, 1}, {0, 1}, {1, 0}, {1, 1}}, false},
+		{"pushBesideTheBody", false,
+			[]cell{{1, 0}, {1, 1}, {0, 1}},
+			[]cell{{1, 1}, {2, 0}, {2, 1}}, true},
+	}
+	for _, b := range builds {
+		t.Run(b.name, func(t *testing.T) {
+			t.Parallel()
+			w := openWorld(t)
+			// Up in the air, so the slime holds on to nothing but itself.
+			y := surfaceY + 5
+			at := cube.Pos{4, y, 8}
+			power := at.Side(cube.FaceUp)
+			east := w.state(t, "minecraft:sticky_piston", map[string]any{"facing_direction": int32(4)})
+			slime := w.state(t, "minecraft:slime", nil)
+			red := w.state(t, "minecraft:redstone_block", nil)
+			arm := at.Side(cube.FaceEast)
+			setSlime := func(r *world.Region) {
+				for _, c := range b.set {
+					place(r, cube.Pos{at[0] + c.dx, y, at[2] + c.dz}, slime)
+				}
+			}
+			w.run(func(r *world.Region) { place(r, at, east) })
+			if b.pull {
+				w.waitAfter(t, func(r *world.Region) { place(r, power, red) }, func(r *world.Region) bool {
+					return w.name(r, arm) == "minecraft:sticky_piston_arm_collision"
+				})
+				w.run(setSlime)
+				w.run(func(r *world.Region) { place(r, power, w.reg.Blocks.Air()) })
+			} else {
+				w.run(setSlime)
+				w.run(func(r *world.Region) { place(r, power, red) })
+			}
+			w.pass(20)
+			w.run(func(r *world.Region) {
+				if n := w.name(r, at); n != "minecraft:sticky_piston" {
+					t.Errorf("the piston's place holds %s", n)
+				}
+				if got := w.name(r, arm) == "minecraft:sticky_piston_arm_collision"; got != b.arm {
+					t.Errorf("arm out %v, want %v", got, b.arm)
+				}
+				var got []cell
+				for dx := -3; dx <= 5; dx++ {
+					for dz := -2; dz <= 2; dz++ {
+						if w.name(r, cube.Pos{at[0] + dx, y, at[2] + dz}) == "minecraft:slime" {
+							got = append(got, cell{dx, dz})
+						}
+					}
+				}
+				if !slices.Equal(got, b.after) {
+					t.Errorf("slime at %v, want %v", got, b.after)
+				}
+			})
+		})
+	}
+}
