@@ -490,6 +490,15 @@ func (m *Mob) pigmanTick() {
 	}
 }
 
+// squidHurt is a squid's ink, which every hit by an entity lets out, on land as well. Runs: whoever
+// hurts the mob.
+func (m *Mob) squidHurt(_ int, _ float32, attacker behavior.Actor) (stop bool) {
+	if attacker != nil {
+		m.do(op{kind: opActorEvent, n: packet.ActorEventSquidFleeing})
+	}
+	return false
+}
+
 // squidPreStep clears a squid's strafe and up input before its AI runs, so only the swim direction
 // moves it sideways.
 func (m *Mob) squidPreStep() {

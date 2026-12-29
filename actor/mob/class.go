@@ -210,7 +210,7 @@ var classes = map[string]*class{
 		points: basePoints, adultSeat: adultSeatOffset, zombieAux: zombie.Frostbite, chasesThroughFire: true, monster: true, zombie: true,
 	},
 	entityname.Ghast:     {points: ghastPoints, ambientInterval: ghastAmbientInterval, monster: true},
-	entityname.GlowSquid: {points: basePoints, ambientInterval: animalAmbientInterval, squid: true},
+	entityname.GlowSquid: {points: basePoints, ambientInterval: animalAmbientInterval, squid: true, hurt: (*Mob).squidHurt},
 	entityname.Goat:      {points: animalPoints, ambientInterval: animalAmbientInterval, horns: true},
 	entityname.Guardian: {
 		points: guardianPoints, flop: fish.Flop{Up: guardian.FlopUp, Side: guardian.FlopSide}, guardian: true, monster: true,
@@ -253,7 +253,7 @@ var classes = map[string]*class{
 	entityname.Slime:         {points: basePoints, shows: slimeShows, monster: true, slime: true, litter: slime.SlimeLitter},
 	entityname.Sniffer:       {points: animalPoints, ambientInterval: animalAmbientInterval},
 	entityname.Spider:        {points: basePoints, monster: true},
-	entityname.Squid:         {points: basePoints, ambientInterval: animalAmbientInterval, squid: true},
+	entityname.Squid:         {points: basePoints, ambientInterval: animalAmbientInterval, squid: true, hurt: (*Mob).squidHurt},
 	entityname.Stray:         {points: basePoints, before: startVariant(strayVariant), adultSeat: adultSeatOffset, monster: true},
 	entityname.Strider:       {points: animalPoints, ambientInterval: animalAmbientInterval, autoStep: striderAutoStep},
 	entityname.SulfurCube:    {points: basePoints, shows: slimeShows, litter: slime.SulfurLitter},
