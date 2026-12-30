@@ -125,20 +125,38 @@ func (l *List) On() bool {
 func (l *List) Admits(id playerlist.Identity) (allowed, pastLimit bool) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
+	e := l.entryOf(id)
+	if e == nil {
+		return !l.on, false
+	}
+	return true, e.IgnoresPlayerLimit
+}
+
+// Names says the list names a player joining, whether the list is on or not, binding an entry as
+// Admits does.
+func (l *List) Names(id playerlist.Identity) bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.entryOf(id) != nil
+}
+
+// entryOf is the entry of a player joining, binding it and saving the list when it changed; nil
+// without one or without Xbox Live's word for the player. l.mu is held.
+func (l *List) entryOf(id playerlist.Identity) *Entry {
 	xuid, ok := playerlist.TrustedXUID(id)
 	if !ok || !l.trusted {
-		return !l.on, false
+		return nil
 	}
 	i, who, changed := playerlist.Bind(l.store.Entries, Entry.player, id.Name(), xuid)
 	if i < 0 {
-		return !l.on, false
+		return nil
 	}
 	e := &l.store.Entries[i]
 	if changed {
 		e.Name, e.XUID = who.Name, who.XUID
 		l.store.SaveLogged()
 	}
-	return true, e.IgnoresPlayerLimit
+	return e
 }
 
 // Add lists a player by name and saves the list. As on BDS a name listed exactly so already is
