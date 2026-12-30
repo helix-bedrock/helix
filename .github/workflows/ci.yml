@@ -56,7 +56,9 @@ jobs:
         with:
           go-version: ${{ matrix.go }}
       - name: Test
-        run: go test -race -count=1 -timeout 15m ./test/debug/sim
+        # The package takes 9 to 15 minutes by now; a test that hangs still fails at its own wait
+        # limit (internal/testwait) with what it waited for.
+        run: go test -race -count=1 -timeout 30m ./test/debug/sim
 
   lint:
     name: Lint
