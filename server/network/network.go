@@ -28,6 +28,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/helix-bedrock/helix/game/item"
 	"github.com/helix-bedrock/helix/server/skin"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/conn"
@@ -114,7 +115,7 @@ type Config struct {
 func DefaultConfig() Config {
 	return Config{
 		CompressionThreshold: 1,
-		MaxBatchSize:         10 << 20,
+		MaxBatchSize:         item.ClientPacketLimit,
 		ReadTimeout:          30 * time.Second,
 		LoginTimeout:         time.Minute,
 		PackTimeout:          5 * time.Minute,

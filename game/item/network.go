@@ -25,7 +25,8 @@ func (s Stack) NetworkShown(reg *registry.Registry) protocol.ItemInstance {
 	return s.NetworkAs(reg, false)
 }
 
-// NetworkAs is network or NetworkShown, by own.
+// NetworkAs is network or NetworkShown, by own. A stack whose data is over ClientDataLimit
+// is sent without it (standIn): the server's stack keeps it.
 func (s Stack) NetworkAs(reg *registry.Registry, own bool) protocol.ItemInstance {
 	if s.Empty() {
 		return protocol.ItemInstance{}
@@ -34,10 +35,14 @@ func (s Stack) NetworkAs(reg *registry.Registry, own bool) protocol.ItemInstance
 	if !ok {
 		return protocol.ItemInstance{}
 	}
+	tag, place, breaks := s.networkTag(own), s.CanPlaceOn(), s.CanDestroy()
+	if !fitsLimit(tag, ClientDataLimit, place, breaks) {
+		tag, place, breaks = nil, nil, nil
+	}
 	st := protocol.ItemStack{
 		ItemType: protocol.ItemType{NetworkID: int32(t.ID), MetadataValue: uint32(uint16(s.Meta))},
-		Count:    uint16(s.Count), NBTData: s.networkTag(own),
-		CanBePlacedOn: s.CanPlaceOn(), CanBreak: s.CanDestroy(),
+		Count:    uint16(s.Count), NBTData: tag,
+		CanBePlacedOn: place, CanBreak: breaks,
 	}
 	if s.Block != nil {
 		name, _ := s.Block[nbtkey.BlockName].(string)
@@ -99,7 +104,7 @@ func FromNetwork(reg *registry.Registry, st protocol.ItemStack) Stack {
 // (a frame, shelf, pot...): without book pages, and what it holds (a box's items, a bundle's)
 // without pages at any depth, as NetworkShown sends it. Helix's own rule, beyond BDS, which
 // sends the saved item whole: a frame holding a box of books would be a megabyte in every
-// chunk sent.
+// chunk sent. Over ClientDataLimit it is the stand-in's (ClientNBT).
 func (s Stack) ShownNBT() map[string]any {
 	m := s.NBT(0, false)
 	if s.Empty() {
@@ -126,7 +131,7 @@ func (s Stack) ShownNBT() map[string]any {
 	} else {
 		m[nbtkey.Tag] = tag
 	}
-	return m
+	return clientNBT(s, m)
 }
 
 // ShownList is items as a block entity's data shows them, slot by slot (ShownNBT).

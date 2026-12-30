@@ -166,7 +166,7 @@ func (l *Lectern) NetworkData(pos cube.Pos) map[string]any {
 	if item.PagesIn(l.book.Tag) != nil {
 		book := l.book
 		book.Tag = item.WithPages(book.Tag)
-		m[lecternBookTag] = book.NBT(0, false)
+		m[lecternBookTag] = book.ClientNBT()
 	}
 	return m
 }

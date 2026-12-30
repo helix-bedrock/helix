@@ -100,6 +100,9 @@ func (e *jukeboxEntity) SaveData(pos cube.Pos) map[string]any {
 // NetworkData is what is saved, and whether the song plays and how far along.
 func (e *jukeboxEntity) NetworkData(pos cube.Pos) map[string]any {
 	m := e.SaveData(pos)
+	if !e.record.Empty() {
+		m[recordItemTag] = e.record.ClientNBT()
+	}
 	m[finishedTag] = uint8(0)
 	if e.finished {
 		m[finishedTag] = uint8(1)
