@@ -2,6 +2,7 @@ package player
 
 import (
 	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/helix/block/shape"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
 )
@@ -41,8 +42,7 @@ type portalTrip struct {
 }
 
 // stepPortal is one tick of an entity with the box lo to hi in or out of portals, and the trip
-// it makes now, if any. The end portal block's shape is endPortalReach higher and lower than
-// the block for this. Runs: the entity's region.
+// it makes now, if any (see portalsAt). Runs: the entity's region.
 func (s *Host) stepPortal(r *world.Region, e *world.Entity, lo, hi mgl32.Vec3, st *portalStay) (portalTrip, bool) {
 	if s.portals == nil {
 		return portalTrip{}, false
@@ -70,25 +70,45 @@ func (s *Host) stepPortal(r *world.Region, e *world.Entity, lo, hi mgl32.Vec3, s
 	return portalTrip{}, false
 }
 
-// portalsAt reports whether the box lo to hi is in a nether portal block, and in an end portal
-// block grown by endPortalReach up and down.
+// endPortalReach is how far above and below an end portal's collision shape its touch reaches,
+// in blocks, as BDS grows that shape for the check of who is in it.
+const endPortalReach = 0.05
+
+// portalsAt reports whether the box lo to hi is in a nether portal and in an end portal, as BDS's
+// entity inside step finds them for every kind of actor: among the blocks the box is in (see
+// shape.CellsIn) a nether portal counts by its block alone, an end portal only when the box also
+// overlaps its collision shape grown by endPortalReach up and down. Runs: r's region.
 func (s *Host) portalsAt(r *world.Region, lo, hi mgl32.Vec3) (nether, end bool) {
-	from := world.BlockAt(lo.Sub(mgl32.Vec3{0, endPortalReach, 0}))
-	to := world.BlockAt(hi.Add(mgl32.Vec3{0, endPortalReach, 0}))
-	bottom, top := world.BlockAt(lo)[1], world.BlockAt(hi)[1]
+	shapes := s.shapes()
+	from, to := shape.CellsIn(lo, hi)
 	for x := from[0]; x <= to[0]; x++ {
 		for y := from[1]; y <= to[1]; y++ {
 			for z := from[2]; z <= to[2]; z++ {
-				b, ok := r.Block(cube.Pos{x, y, z}, 0)
-				if !ok {
-					continue
+				at := cube.Pos{x, y, z}
+				b, ok := r.Block(at, 0)
+				switch {
+				case !ok:
+				case s.portals.IsPortal(b):
+					nether = true
+				case s.portals.IsEndPortal(b):
+					end = end || touchesEndPortal(shapes, r, at, b, lo, hi)
 				}
-				end = end || s.portals.IsEndPortal(b)
-				nether = nether || y >= bottom && y <= top && s.portals.IsPortal(b)
 			}
 		}
 	}
 	return nether, end
+}
+
+// touchesEndPortal reports whether the box lo to hi overlaps the end portal block b at at, its
+// collision shape grown by endPortalReach up and down.
+func touchesEndPortal(shapes shape.Shapes, r *world.Region, at cube.Pos, b uint32, lo, hi mgl32.Vec3) bool {
+	bLo, bHi, ok := shapes.Bounds(r, at, b)
+	if !ok {
+		return false
+	}
+	corner := mgl32.Vec3{float32(at[0]), float32(at[1]), float32(at[2])}
+	reach := mgl32.Vec3{0, endPortalReach, 0}
+	return shape.Overlaps(lo, hi, bLo.Add(corner).Sub(reach), bHi.Add(corner).Add(reach))
 }
 
 // vehiclePortal sends an empty boat or minecart, or primed TNT, through the portal it is in.

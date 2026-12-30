@@ -146,7 +146,8 @@ func (p *Player) tickPortal() {
 	if r == nil {
 		return
 	}
-	inNether, inEnd := p.portalBlocks(r)
+	boxLo, boxHi := p.bodyBox()
+	inNether, inEnd := p.s.portalsAt(r, boxLo, boxHi)
 	if inEnd && st.cooldown == 0 {
 		p.enterEndPortal()
 		st.cooldown = playerPortalCooldown
@@ -169,26 +170,6 @@ func (p *Player) tickPortal() {
 		st.time, st.cooldown = limit, portalTravelCooldown
 		p.enterNetherPortal()
 	}
-}
-
-// portalBlocks reports whether the player's box is in a nether portal or end portal
-// block.
-func (p *Player) portalBlocks(r *world.Region) (nether, end bool) {
-	boxLo, boxHi := p.bodyBox()
-	lo, hi := world.BlockAt(boxLo), world.BlockAt(boxHi)
-	for x := lo[0]; x <= hi[0]; x++ {
-		for y := lo[1]; y <= hi[1]; y++ {
-			for z := lo[2]; z <= hi[2]; z++ {
-				b, ok := r.Block(cube.Pos{x, y, z}, 0)
-				if !ok {
-					continue
-				}
-				nether = nether || p.s.portals.IsPortal(b)
-				end = end || p.s.portals.IsEndPortal(b)
-			}
-		}
-	}
-	return nether, end
 }
 
 // enterNetherPortal sends the player through a nether portal: from the overworld to

@@ -11,10 +11,6 @@ import (
 	"github.com/helix-bedrock/world/nbtkey"
 )
 
-// endPortalReach is how far above and below an end portal block its touch reaches, in
-// blocks, as BDS grows the block's shape for the check of who is in it.
-const endPortalReach = 0.05
-
 // smallBox is the box of a dropped item at pos, which is its middle.
 func smallBox(pos mgl32.Vec3) (lo, hi mgl32.Vec3) {
 	return loose.Box(pos, ItemHalfSize)

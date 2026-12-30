@@ -124,7 +124,8 @@ func (m *Mob) tickPortal(r *world.Region) {
 	if m.s.portals == nil {
 		return
 	}
-	nether, end := m.portalBlocks(r)
+	box := m.m.Box()
+	nether, end := m.s.portalsAt(r, mglVec(box.Min), mglVec(box.Max))
 	if (nether || end) && !m.canUsePortal() {
 		nether, end = false, false
 	}
@@ -156,25 +157,6 @@ func (m *Mob) tickPortal(r *world.Region) {
 // its dimension.
 func (m *Mob) canUsePortal() bool {
 	return !m.m.Dead() && m.m.Vehicle() == behavior.NoID && len(m.m.Riders()) == 0 && !m.m.DimensionBound()
-}
-
-// portalBlocks reports whether the mob's box is in a nether portal or end portal block.
-func (m *Mob) portalBlocks(r *world.Region) (nether, end bool) {
-	box := m.m.Box()
-	lo, hi := world.BlockAt(mglVec(box.Min)), world.BlockAt(mglVec(box.Max))
-	for x := lo[0]; x <= hi[0]; x++ {
-		for y := lo[1]; y <= hi[1]; y++ {
-			for z := lo[2]; z <= hi[2]; z++ {
-				b, ok := r.Block(cube.Pos{x, y, z}, 0)
-				if !ok {
-					continue
-				}
-				nether = nether || m.s.portals.IsPortal(b)
-				end = end || m.s.portals.IsEndPortal(b)
-			}
-		}
-	}
-	return nether, end
 }
 
 // enterNetherPortal sends the mob through a nether portal: to the Nether from the overworld
