@@ -62,6 +62,14 @@ const (
 	KeySignInTimeout Key = "sign-in-timeout"
 	// KeyOverwriteOperatorBlocks lets the game write over blocks only an operator may break.
 	KeyOverwriteOperatorBlocks Key = "overwrite-operator-blocks"
+	// KeyVPNFile is the owner's list of VPN ranges, KeyVPNAllowlisted whether allowlisted
+	// players may use one.
+	KeyVPNFile        Key = "vpn-ranges-file"
+	KeyVPNAllowlisted Key = "vpn-allowlisted"
+	// KeyBanMessage, KeyAddressBanMessage and KeyVPNMessage are what players kept out are told.
+	KeyBanMessage        Key = "ban-message"
+	KeyAddressBanMessage Key = "ip-ban-message"
+	KeyVPNMessage        Key = "vpn-message"
 	// KeySubChunkRate is how many sub chunks a second a client may ask for.
 	KeySubChunkRate Key = "sub-chunk-requests-per-second"
 	// KeyDisableCustomSkins is a setting of BDS: only the game's own skins are let (skin.Policy.TrustedOnly).
@@ -169,6 +177,18 @@ large views faster.`,
 	toggle(KeyOverwriteOperatorBlocks, `Pistons, growing trees, portals, the End's podium and everything else besides operators,
 commands and structures may write over command, structure, allow, deny and border blocks, as on BDS. With
 false such a block stays where it is.`, func(p Properties) *bool { return p.OverwriteOperatorBlocks }),
+	words(KeyBanMessage, `What a banned player is told; the reason of the ban and its end follow on lines of their
+own. /ban, /unban and /banlist change and show banned-players.json.`, func(p Properties) *string { return p.BanMessage }),
+	words(KeyAddressBanMessage, `What a player from a banned address is told. /ipban, /unbanip and /banlist ips change and
+show banned-ips.json.`, func(p Properties) *string { return p.AddressBanMessage }),
+	words(KeyVPNFile, `A text file of VPN and proxy address ranges, one address or CIDR range (203.0.113.0/24,
+2001:db8::/32) a line, # a comment. Connections from them are turned away. Empty, the default, is
+none. Helix asks no outside service: the list is the owner's own. No list is complete, and one may
+hold the address of a player who uses no VPN.`, func(p Properties) *string { return p.VPNFile }),
+	toggle(KeyVPNAllowlisted, "Players allowlist.json names may join through an address of vpn-ranges-file.",
+		func(p Properties) *bool { return p.VPNAllowlisted }),
+	words(KeyVPNMessage, "What a player turned away for an address of vpn-ranges-file is told.",
+		func(p Properties) *string { return p.VPNMessage }),
 	toggle(KeyDisableCustomSkins, `Only skins made in the game's character creator or sold in its store are shown. A player with any
 other gets a plain skin.`, func(p Properties) *bool { return p.DisableCustomSkins }),
 	between(KeySkinKilobytes, `The largest skin in KiB a player may have, with its cape, model and animations. Everyone is sent

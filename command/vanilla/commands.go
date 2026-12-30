@@ -80,6 +80,7 @@ var all = []command.Spec{
 	placeSpec,
 	packStackSpec,
 	allowlistSpec,
+	banSpec, unbanSpec, banListSpec, ipBanSpec, unbanIPSpec,
 	reloadConfigSpec, reloadPacketLimitsSpec,
 	damageSpec,
 	replaceItemSpec,
@@ -108,15 +109,17 @@ func Register(s *player.Setup) error {
 		return fmt.Errorf("helix: commands: %w", err)
 	}
 	for _, spec := range all {
-		as := list[spec.Name]
-		if spec.Description == "" {
-			spec.Description, spec.Aliases = as.Description, as.OtherNames()
-		}
-		spec.Cheat, spec.Flags, spec.OfClient = !as.WithoutCheats(), as.Flags, as.OfClient
-		spec.Permission = command.Permission(as.Permission)
-		spec.Words = map[string]command.Word{}
-		for word, a := range as.FixedWords(enums) {
-			spec.Words[word] = command.Word{Argument: a.Name, List: string(a.Enum)}
+		// Helix's own commands, which BDS has not, keep what their Spec says.
+		if as, ok := list[spec.Name]; ok {
+			if spec.Description == "" {
+				spec.Description, spec.Aliases = as.Description, as.OtherNames()
+			}
+			spec.Cheat, spec.Flags, spec.OfClient = !as.WithoutCheats(), as.Flags, as.OfClient
+			spec.Permission = command.Permission(as.Permission)
+			spec.Words = map[string]command.Word{}
+			for word, a := range as.FixedWords(enums) {
+				spec.Words[word] = command.Word{Argument: a.Name, List: string(a.Enum)}
+			}
 		}
 		if err := player.Commands(s).Add(Owner, spec); err != nil {
 			return err

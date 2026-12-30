@@ -16,6 +16,7 @@ import (
 	"github.com/helix-bedrock/helix/internal/regiontest"
 	"github.com/helix-bedrock/helix/internal/testwait"
 	"github.com/helix-bedrock/helix/server/allowlist"
+	"github.com/helix-bedrock/helix/server/banlist"
 	"github.com/helix-bedrock/helix/server/network"
 	"github.com/helix-bedrock/helix/server/ops"
 	"github.com/helix-bedrock/helix/world"
@@ -32,6 +33,8 @@ func Config(t testing.TB, plugins ...helix.AnyPlugin) helix.Config {
 	files := t.TempDir()
 	conf.OperatorsFile = filepath.Join(files, ops.FileName)
 	conf.AllowlistFile = filepath.Join(files, allowlist.FileName)
+	conf.Bans.PlayersFile = filepath.Join(files, banlist.PlayersFileName)
+	conf.Bans.AddressesFile = filepath.Join(files, banlist.AddressesFileName)
 	conf.PacketLimitsFile = filepath.Join(files, network.PacketLimitsFileName)
 	conf.WorldType, conf.OnlineMode, conf.NetherNet.Enabled = generator.NameFlat, false, false
 	conf.Transports = []network.Transport{network.NewMemory()}

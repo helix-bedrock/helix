@@ -189,7 +189,7 @@ func serverConfig(conf Config, dir string, memory *network.Memory) helix.Config 
 	}
 	c.WorldsDir, c.LevelName = dir, levelName
 	// A sim reads no server folder and leaves no files in the one it runs in.
-	c.AllowlistFile, c.PacketLimitsFile = "", ""
+	c.AllowlistFile, c.PacketLimitsFile, c.Bans.PlayersFile, c.Bans.AddressesFile = "", "", "", ""
 	c.WorldType = conf.WorldType
 	if c.WorldType == "" {
 		c.WorldType = generator.NameFlat

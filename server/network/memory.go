@@ -2,6 +2,7 @@ package network
 
 import (
 	"net"
+	"net/netip"
 	"os"
 	"sync"
 	"time"
@@ -45,8 +46,15 @@ func (t *Memory) Close() error { t.once.Do(func() { close(t.closed) }); return n
 
 // Dial connects to the server and returns the client's end, which reads and writes whole
 // batches (conn.Transport). It fails once the transport is closed.
-func (t *Memory) Dial() (*MemoryConn, error) {
+func (t *Memory) Dial() (*MemoryConn, error) { return t.DialFrom(netip.Addr{}) }
+
+// DialFrom is Dial for a client the server sees at addr, as if it came over the network: for
+// tests of what the server does by address. The zero address is loopback, as Dial's.
+func (t *Memory) DialFrom(addr netip.Addr) (*MemoryConn, error) {
 	client, server := memoryPair()
+	if addr.IsValid() {
+		server.remote = &net.UDPAddr{IP: addr.AsSlice(), Port: memoryPort}
+	}
 	select {
 	case t.conns <- server:
 		return client, nil
@@ -62,7 +70,12 @@ type MemoryConn struct {
 	deadline chan struct{}
 	closed   chan struct{}
 	once     *sync.Once
+	// remote is the other end's address; nil for loopback.
+	remote net.Addr
 }
+
+// memoryPort is the port of a memory connection's other end.
+const memoryPort = 1
 
 // memoryPair makes the two ends of a memory connection.
 func memoryPair() (*MemoryConn, *MemoryConn) {
@@ -142,9 +155,12 @@ func (m *MemoryConn) Close() error { m.once.Do(func() { close(m.closed) }); retu
 // LocalAddr is an empty UDP address.
 func (m *MemoryConn) LocalAddr() net.Addr { return &net.UDPAddr{} }
 
-// RemoteAddr is a loopback UDP address.
+// RemoteAddr is the address DialFrom gave, else a loopback UDP address.
 func (m *MemoryConn) RemoteAddr() net.Addr {
-	return &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 1}
+	if m.remote != nil {
+		return m.remote
+	}
+	return &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: memoryPort}
 }
 
 // SetDeadline does nothing.

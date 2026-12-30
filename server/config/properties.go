@@ -65,6 +65,11 @@ type Properties struct {
 	DisableCustomSkins *bool
 	// OverwriteOperatorBlocks is overwrite-operator-blocks.
 	OverwriteOperatorBlocks *bool
+	// VPNFile is vpn-ranges-file, VPNAllowlisted vpn-allowlisted.
+	VPNFile        *string
+	VPNAllowlisted *bool
+	// BanMessage is ban-message, AddressBanMessage ip-ban-message and VPNMessage vpn-message.
+	BanMessage, AddressBanMessage, VPNMessage *string
 	// SkinKilobytes is skin-max-kilobytes, SkinRate skin-change-kilobytes-per-second and
 	// SkinInterval skin-change-interval.
 	SkinKilobytes, SkinRate *int

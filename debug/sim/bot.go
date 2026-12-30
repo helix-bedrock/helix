@@ -13,6 +13,7 @@ import (
 	"fmt"
 	"io"
 	mrand "math/rand/v2"
+	"net/netip"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -160,7 +161,18 @@ func JoinAs(ctx context.Context, tr *network.Memory, id login.IdentityData, self
 // JoinCapturing is JoinAs that also writes every packet received, from the first, to
 // capture (when not nil) in the capture tool's format, so its dump tools read Helix too.
 func JoinCapturing(ctx context.Context, tr *network.Memory, id login.IdentityData, selfSigned string, seed uint64, lat *Latencies, capture io.Writer, record ...uint32) (*Bot, error) {
-	mc, err := tr.Dial()
+	return join(ctx, tr, netip.Addr{}, id, selfSigned, seed, lat, capture, record...)
+}
+
+// JoinFrom is JoinAs for a bot the server sees at addr, as a player of the network: for what the
+// server does by address, such as bans.
+func JoinFrom(ctx context.Context, tr *network.Memory, addr netip.Addr, id login.IdentityData, selfSigned string, seed uint64, lat *Latencies) (*Bot, error) {
+	return join(ctx, tr, addr, id, selfSigned, seed, lat, nil)
+}
+
+// join dials tr from addr (the zero one is loopback) and joins over the connection.
+func join(ctx context.Context, tr *network.Memory, addr netip.Addr, id login.IdentityData, selfSigned string, seed uint64, lat *Latencies, capture io.Writer, record ...uint32) (*Bot, error) {
+	mc, err := tr.DialFrom(addr)
 	if err != nil {
 		return nil, fmt.Errorf("sim: dial: %w", err)
 	}

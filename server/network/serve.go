@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net"
+	"net/netip"
 	"time"
 
 	"github.com/google/uuid"
@@ -190,15 +191,24 @@ type Guests interface {
 	Admits(lg *Login) (allowed, pastLimit bool)
 	// Refuses asks the plugins about a login: whether one refuses it, and what the player is told.
 	Refuses(lg *Login) (refused bool, message string)
+	// Screen asks about the address a connection comes from (PlayerAddr), before any of its login
+	// is read: whether it is turned away, and what it is told. It runs for every connection, so
+	// it is to be fast and allocate nothing.
+	Screen(addr netip.Addr) (refused bool, message string)
+	// Bans asks about a login whose identity was read: whether a ban keeps the player out, and
+	// what it is told.
+	Bans(lg *Login) (refused bool, message string)
 }
 
-// WithGuests adds the checks of a running server to a login: a player already online is refused
-// after the login packet, then one the allowlist keeps out, a full server and a plugin's refusal just
-// before the login succeeds.
+// WithGuests adds the checks of a running server to a login: an address turned away before
+// anything of the login, a player already online or banned after the login packet, then one the
+// allowlist keeps out, a full server and a plugin's refusal just before the login succeeds.
 func (s Steps) WithGuests(g Guests) Steps {
 	c := guestChecks{g}
 	return s.
+		Before(StepNetworkSettings, Step{Name: StepScreen, Run: c.screen}).
 		After(StepLogin, Step{Name: StepAlreadyOnline, Run: c.alreadyOnline}).
+		After(StepAlreadyOnline, Step{Name: StepBanned, Run: c.banned}).
 		Before(StepLoginSuccess, Step{Name: StepAllowlist, Run: c.allowlist}).
 		Before(StepLoginSuccess, Step{Name: StepServerFull, Run: c.serverFull}).
 		Before(StepLoginSuccess, Step{Name: StepPlugins, Run: c.plugins})
@@ -206,6 +216,10 @@ func (s Steps) WithGuests(g Guests) Steps {
 
 // The steps WithGuests adds, by Step.Name.
 const (
+	// StepScreen turns away an address, banned or of a VPN.
+	StepScreen = "screen"
+	// StepBanned refuses a banned player.
+	StepBanned = "banned"
 	// StepAlreadyOnline refuses a player who is online.
 	StepAlreadyOnline = "already_online"
 	// StepAllowlist refuses a player the allowlist does not name.
@@ -225,6 +239,32 @@ func (c guestChecks) alreadyOnline(_ context.Context, lg *Login) error {
 	id, err := uuid.Parse(lg.Identity.Identity)
 	if err == nil && c.guests.IsOnline(id) {
 		return Refuse(packet.DisconnectReasonServerIdConflict, "", errors.New("already online"))
+	}
+	return nil
+}
+
+// screen turns away a connection from an address Guests.Screen refuses. The client hears nothing
+// before its first packet, so that one packet is read, then the refusal is sent in place of the
+// network settings: no place among MaxLogins, no login read.
+func (c guestChecks) screen(ctx context.Context, lg *Login) error {
+	addr, ok := PlayerAddr(lg.RemoteAddr())
+	if !ok {
+		return nil
+	}
+	refused, message := c.guests.Screen(addr)
+	if !refused {
+		return nil
+	}
+	if _, err := lg.Read(ctx); err != nil {
+		return err
+	}
+	return Refuse(packet.DisconnectReasonKicked, message, errors.New("address refused"))
+}
+
+// banned refuses a player a ban keeps out.
+func (c guestChecks) banned(_ context.Context, lg *Login) error {
+	if refused, message := c.guests.Bans(lg); refused {
+		return Refuse(packet.DisconnectReasonKicked, message, errors.New("banned"))
 	}
 	return nil
 }

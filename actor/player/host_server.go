@@ -7,6 +7,7 @@ import (
 
 	"github.com/helix-bedrock/helix/game/item"
 	"github.com/helix-bedrock/helix/server/allowlist"
+	"github.com/helix-bedrock/helix/server/banlist"
 	"github.com/helix-bedrock/helix/server/ops"
 	"github.com/helix-bedrock/protocol/packet"
 )
@@ -33,6 +34,7 @@ type Server struct {
 	operators *ops.List
 	// allowlist and reloadPacketLimits are ServerConfig's; nil for none.
 	allowlist          *allowlist.List
+	bans               *banlist.Lists
 	reloadPacketLimits func() error
 	// defaultLevel is the permission level of players joining for the first time.
 	defaultLevel atomic.Uint32
@@ -98,6 +100,8 @@ type ServerConfig struct {
 	Operators *ops.List
 	// Allowlist is for /allowlist and who may join a full server. Nil: none.
 	Allowlist *allowlist.List
+	// Bans are the ban lists, for /ban and the rest. Nil: none.
+	Bans *banlist.Lists
 	// ReloadPacketLimits reads the packet limits' file again. Nil: there is none.
 	ReloadPacketLimits func() error
 	// DefaultPermission is the permission level of players joining for the first time: visitor,
@@ -109,7 +113,7 @@ type ServerConfig struct {
 func NewServer(conf ServerConfig) *Server {
 	s := &Server{
 		maxPlayersCap: max(conf.MaxPlayers, maxConnections), onMaxPlayers: conf.OnMaxPlayers, stop: conf.Stop,
-		operators: conf.Operators, allowlist: conf.Allowlist, reloadPacketLimits: conf.ReloadPacketLimits,
+		operators: conf.Operators, allowlist: conf.Allowlist, bans: conf.Bans, reloadPacketLimits: conf.ReloadPacketLimits,
 		onPanic: conf.OnPanic, onPlayerPanic: conf.OnPlayerPanic, trace: newPacketTrace(conf.TracePackets), viewDistance: conf.ViewDistance,
 	}
 	s.maxPlayers.Store(int32(conf.MaxPlayers)) //nolint:gosec // a player count
@@ -191,6 +195,9 @@ func (h *Host) SetMaxPlayers(n int) (set, bound int) {
 // Operators is the server's operator list (permissions.json), nil when the Host was made
 // without one. Runs: anywhere.
 func (h *Host) Operators() *ops.List { return h.server.operators }
+
+// Bans are the server's ban lists, nil when the Host was made without them. Runs: anywhere.
+func (h *Host) Bans() *banlist.Lists { return h.server.bans }
 
 // Allowlist is the server's allowlist, nil when the Host was made without one. Runs: anywhere.
 func (h *Host) Allowlist() *allowlist.List { return h.server.allowlist }

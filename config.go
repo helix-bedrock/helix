@@ -8,6 +8,7 @@ import (
 	"github.com/helix-bedrock/helix/block/circuit"
 	"github.com/helix-bedrock/helix/debug/playback"
 	"github.com/helix-bedrock/helix/server/allowlist"
+	"github.com/helix-bedrock/helix/server/banlist"
 	"github.com/helix-bedrock/helix/server/config"
 	"github.com/helix-bedrock/helix/server/network"
 	"github.com/helix-bedrock/helix/server/ops"
@@ -163,6 +164,9 @@ type Config struct {
 	// AllowlistFile is the allowlist, BDS's allowlist.json (package allowlist). It is read again on
 	// /allowlist reload. Empty keeps the list in memory only.
 	AllowlistFile string
+	// Bans are Helix's own bans of players and addresses, and the owner's VPN list (package
+	// banlist). BDS has none.
+	Bans BansConfig
 	// PacketLimitsFile is BDS's packetlimitconfig.json: limits shared by kinds of packets, in
 	// place of the groups of Network.PacketLimits. It is read again on /reloadpacketlimitconfig.
 	// Without the file, or with an empty name, those stay.
@@ -178,6 +182,24 @@ type Config struct {
 	Network network.Config
 	// Auth configures the Xbox Live token checks used in online mode.
 	Auth auth.Config
+}
+
+// BansConfig configures the bans (package banlist). The files are read again when they change,
+// and on /banlist reload.
+type BansConfig struct {
+	// PlayersFile is the list of banned players, banned-players.json. Empty keeps it in memory
+	// only.
+	PlayersFile string
+	// AddressesFile is the list of banned addresses, banned-ips.json. Empty keeps it in memory
+	// only.
+	AddressesFile string
+	// VPNFile is the owner's list of VPN and proxy address ranges: a text file, one address or
+	// CIDR range a line. Connections from them are turned away. Empty, the default, is none.
+	VPNFile string
+	// VPNAllowlisted lets the players the allowlist names join through a VPN.
+	VPNAllowlisted bool
+	// Messages are what players kept out are shown.
+	Messages banlist.Messages
 }
 
 // StorageConfig replaces where the world and its players are kept. Every
@@ -216,7 +238,10 @@ func DefaultConfig() Config {
 		OnlineMode:        true,
 		OperatorsFile:     ops.FileName,
 		AllowlistFile:     allowlist.FileName,
-		PacketLimitsFile:  network.PacketLimitsFileName,
+		Bans: BansConfig{
+			PlayersFile: banlist.PlayersFileName, AddressesFile: banlist.AddressesFileName, Messages: banlist.DefaultMessages(),
+		},
+		PacketLimitsFile: network.PacketLimitsFileName,
 		NetherNet: NetherNetConfig{
 			Enabled:         true,
 			Address:         ":19132",
@@ -257,7 +282,9 @@ func (c *Config) LoadProperties(path string) error {
 		PlaybackLength: &c.Playback.Length, PlaybackDistance: &c.Playback.Distance, PlaybackMemoryMB: &c.Playback.MemoryMB,
 		PlaybackSide: &c.Playback.Side, PlaybackSavedMB: &c.Playback.SavedMB, OverrunLogInterval: &c.OverrunLogInterval, PacketLimitLogInterval: &c.Network.PacketLimits.LogInterval,
 		OverwriteOperatorBlocks: &c.OverwriteOperatorBlocks,
-		CommandBurst:            &c.Commands.Burst, CommandEvery: &c.Commands.Every, Log: c.Log,
+		VPNFile:                 &c.Bans.VPNFile, VPNAllowlisted: &c.Bans.VPNAllowlisted,
+		BanMessage: &c.Bans.Messages.Player, AddressBanMessage: &c.Bans.Messages.Address, VPNMessage: &c.Bans.Messages.VPN,
+		CommandBurst: &c.Commands.Burst, CommandEvery: &c.Commands.Every, Log: c.Log,
 	}.Load(path)
 }
 

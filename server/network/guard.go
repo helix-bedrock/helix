@@ -135,22 +135,8 @@ func (g *Guard) entry(key netip.Addr, now time.Time) *guardEntry {
 
 // guardKey is what an address's logins are counted by, and whether they are at all.
 func guardKey(addr net.Addr) (netip.Addr, bool) {
-	var a netip.Addr
-	switch addr := addr.(type) {
-	case *net.UDPAddr:
-		if addr == nil {
-			return a, false
-		}
-		a, _ = netip.AddrFromSlice(addr.IP)
-	case *nethernet.Addr:
-		// A relayed player has the relay's address, which many share.
-		if addr == nil || addr.SelectedCandidate == nil || addr.SelectedCandidate.Typ == webrtc.ICECandidateTypeRelay {
-			return a, false
-		}
-		a, _ = netip.ParseAddr(addr.SelectedCandidate.Address)
-	}
-	a = a.Unmap().WithZone("")
-	if !a.IsValid() || a.IsLoopback() {
+	a, ok := PlayerAddr(addr)
+	if !ok || a.IsLoopback() {
 		return a, false
 	}
 	if a.Is6() {
@@ -159,4 +145,24 @@ func guardKey(addr net.Addr) (netip.Addr, bool) {
 		}
 	}
 	return a, true
+}
+
+// PlayerAddr is the address a player connects from: IPv4 for an IPv4-mapped address, no zone.
+// ok is false when there is none of its own: a NetherNet player relayed through a TURN server
+// has the relay's address, which many share.
+func PlayerAddr(addr net.Addr) (a netip.Addr, ok bool) {
+	switch addr := addr.(type) {
+	case *net.UDPAddr:
+		if addr == nil {
+			return a, false
+		}
+		a, _ = netip.AddrFromSlice(addr.IP)
+	case *nethernet.Addr:
+		if addr == nil || addr.SelectedCandidate == nil || addr.SelectedCandidate.Typ == webrtc.ICECandidateTypeRelay {
+			return a, false
+		}
+		a, _ = netip.ParseAddr(addr.SelectedCandidate.Address)
+	}
+	a = a.Unmap().WithZone("")
+	return a, a.IsValid()
 }

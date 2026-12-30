@@ -1,8 +1,11 @@
 package player
 
 import (
+	"net/netip"
+
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix/command"
+	"github.com/helix-bedrock/helix/server/network"
 	"github.com/helix-bedrock/helix/server/pack"
 	"github.com/helix-bedrock/helix/world"
 )
@@ -13,6 +16,13 @@ func (h *Host) Packs() pack.Stack { return h.packs }
 // Authenticated says Xbox Live vouched for the player's name and XUID at login. With online
 // mode off it is false, and the name and XUID are only what the client claimed. Runs: anywhere.
 func (p *Player) Authenticated() bool { return p.conn != nil && p.conn.Authenticated() }
+
+// IP is the IP address the player connects from (Address), and false when it has none of its
+// own (network.PlayerAddr): a player relayed through a TURN server. It is for operators and the
+// ban lists only, never to be shown to other players. Runs: anywhere.
+func (p *Player) IP() (netip.Addr, bool) {
+	return network.PlayerAddr(p.Address())
+}
 
 // listPermission is the permission level the operator list gives p, whose level is now
 // current, and whether it changes it. A listed player gets its entry's level; a name entry is
