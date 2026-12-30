@@ -34,7 +34,7 @@ func (m *Mob) rebuild(comps definition.Group) {
 	m.readNavigation(order, prev, comps)
 	m.readMovement(order, prev, comps)
 	m.readJump(comps)
-	ctx := component.Context{World: goalWorld{&m.v}, Mob: m.goalSelf(), Resolver: resolver{m}, Readded: m.inst.Readded}
+	ctx := component.Context{World: goalWorld{&m.v}, Mob: m.goalSelf(), Resolver: resolver{m}, Readded: m.inst.Readded, Parser: m.rt.parser}
 	m.readStates(ctx, comps)
 	m.readPathSettings()
 	m.readDynamicJump()
