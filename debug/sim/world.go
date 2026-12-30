@@ -81,6 +81,8 @@ type Config struct {
 	BotProcess []string
 	// BotView is the chunk radius a scenario's bots ask for. 0 means 4, a low client setting.
 	BotView int32
+	// MobSpawning lets mobs spawn on their own, as on a survival server.
+	MobSpawning bool
 	// Warmup is how long the load runs before measuring, Measure how long it is measured.
 	// Zero means DefaultWarmup and DefaultMeasure.
 	Warmup, Measure time.Duration
@@ -200,7 +202,7 @@ func serverConfig(conf Config, dir string, memory *network.Memory) helix.Config 
 	c.OnlineMode = false
 	c.NetherNet.Enabled = false
 	c.Transports = []network.Transport{memory}
-	c.MaxPlayers = MaxBots
+	c.MaxPlayers, c.MobSpawning = MaxBots, conf.MobSpawning
 	c.Plugins = conf.Plugins
 	return c
 }

@@ -5,6 +5,12 @@
 //	go run ./cmd/sim -list
 //	go run ./cmd/sim -scenario tnt -n 0,100,1000
 //	go run ./cmd/sim -scenario all -n 0,1000 -cores 4 -json results.json
+//
+// With -crowd it runs the crowd benchmark instead: survival players of many kinds on real terrain,
+// step by step until the server falls behind.
+//
+//	sim -crowd short
+//	sim -crowd full -history crowd.jsonl -profiles profiles
 package main
 
 import (
@@ -35,7 +41,11 @@ const botClient = "-botclient"
 
 func main() {
 	if len(os.Args) > 1 && os.Args[1] == botClient {
-		if err := sim.ServeBots(context.Background(), os.Args[2:], os.Stdin, os.Stdout); err != nil {
+		serve, args := sim.ServeBots, os.Args[2:]
+		if len(args) > 0 && args[0] == sim.CrowdProcess {
+			serve, args = sim.ServeCrowd, args[1:]
+		}
+		if err := serve(context.Background(), args, os.Stdin, os.Stdout); err != nil {
 			fmt.Fprintln(os.Stderr, "sim: bots:", err)
 			os.Exit(1) //nolint:forbidigo // the run reads the exit status, and ServeBots has cleaned up
 		}
@@ -57,6 +67,7 @@ type options struct {
 	cpuProfile, pprofAddr      string
 	size                       int
 	conf                       sim.Config
+	crowd                      crowdOptions
 }
 
 // parseFlags reads the command line.
@@ -84,6 +95,7 @@ func parseFlags() options {
 	flag.StringVar(&o.cpuProfile, "cpuprofile", "", "write a CPU profile of the whole run (every count, server start included) to this path")
 	flag.StringVar(&o.memProfile, "memprofile", "", "write a heap profile at the end of each run to this path, with scenario and n added")
 	flag.StringVar(&o.pprofAddr, "pprof", "", "serve net/http/pprof on this address (such as localhost:6061) while running, for heap profiles mid-run")
+	o.crowd.flags()
 	flag.Parse()
 	if o.memProfile != "" {
 		o.conf.HeapProfile = heapProfile(o.memProfile)
@@ -103,6 +115,9 @@ func run() error {
 	if o.pprofAddr != "" {
 		go servePprof(o.pprofAddr)
 	}
+	if o.crowd.kind != "" {
+		return runCrowd(o)
+	}
 	scenarios, err := pick(o.scenario, o.size)
 	if err != nil {
 		return err
@@ -121,7 +136,7 @@ func run() error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
 	if o.cpuProfile != "" {
-		end, err := startCPUProfile(o.cpuProfile)
+		end, err := sim.StartCPUProfile(o.cpuProfile)
 		if err != nil {
 			return err
 		}
@@ -158,22 +173,6 @@ func run() error {
 		}
 	}
 	return writeResults(all, o.jsonPath)
-}
-
-// startCPUProfile starts a CPU profile into path; the func it returns ends it.
-func startCPUProfile(path string) (func(), error) {
-	f, err := os.Create(path) //nolint:gosec // the person running the tool picks the file
-	if err != nil {
-		return nil, err
-	}
-	if err := pprof.StartCPUProfile(f); err != nil {
-		_ = f.Close()
-		return nil, err
-	}
-	return func() {
-		pprof.StopCPUProfile()
-		_ = f.Close()
-	}, nil
 }
 
 // heapProfile writes a heap profile per run to path with the scenario and count added.

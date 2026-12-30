@@ -3,6 +3,7 @@ package sim
 import (
 	"context"
 	"fmt"
+	"strconv"
 	"sync"
 	"time"
 
@@ -45,8 +46,11 @@ func (w *World) JoinBots(ctx context.Context, n int, mode int32) (*Bots, error) 
 	return bs, w.setGameMode(ctx, n, mode)
 }
 
+// botPrefix leads every bot's player name.
+const botPrefix = "bot"
+
 // botName is bot i's player name.
-func botName(i int) string { return fmt.Sprintf("bot%d", i) }
+func botName(i int) string { return botPrefix + strconv.Itoa(i) }
 
 // login logs n bots in, joinAtOnce at a time.
 func (w *World) login(ctx context.Context, n int) (*Bots, error) {
@@ -86,12 +90,17 @@ func (w *World) loginBot(ctx context.Context, i int, lat *Latencies) (*Bot, erro
 		return nil, fmt.Errorf("sim: dial: %w", err)
 	}
 	id := login.IdentityData{Identity: uuid.NewString(), DisplayName: botName(i)}
-	return joinOver(ctx, c, id, uuid.NewString(), uint64(botSeed+i), lat, nil, w.view) //nolint:gosec // small
+	return joinOver(ctx, c, id, uuid.NewString(), uint64(botSeed+i), lat, nil, w.view, nil) //nolint:gosec // small
 }
 
 // setGameMode gives the player of each of the first n bots the game mode, on the owner of its entity.
 func (w *World) setGameMode(ctx context.Context, n int, mode int32) error {
-	for i := range n {
+	return w.setGameModes(ctx, 0, n, mode)
+}
+
+// setGameModes is setGameMode for the bots from to to.
+func (w *World) setGameModes(ctx context.Context, from, to int, mode int32) error {
+	for i := from; i < to; i++ {
 		p, ok := w.Host.FindName(botName(i))
 		if !ok {
 			return fmt.Errorf("sim: %s is not online", botName(i))

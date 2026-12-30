@@ -105,6 +105,8 @@ type Bot struct {
 
 	// record are the packet IDs NewBot was asked to keep for a test.
 	record map[uint32]bool
+	// ear, when set, hears every packet it asked for on the goroutine that reads. Set before join.
+	ear ear
 	// capture, when set, gets every packet the bot receives in the capture tool's format:
 	// a little-endian uint32 length, then the raw packet with its header. Set before join.
 	capture io.Writer
@@ -116,6 +118,13 @@ type Bot struct {
 	breaks map[protocol.BlockPos]time.Time
 	texts  []packet.Text
 	got    []packet.Packet
+}
+
+// ear is what plays a bot with more than its scenario's own packets, such as a crowd player.
+type ear interface {
+	// hears are the IDs of the packets it wants decoded; hear gets them, each once and in order.
+	hears() []uint32
+	hear(pk packet.Packet)
 }
 
 // Texts returns a copy of the Text packets the bot has received, oldest first.
@@ -176,12 +185,13 @@ func join(ctx context.Context, tr *network.Memory, addr netip.Addr, id login.Ide
 	if err != nil {
 		return nil, fmt.Errorf("sim: dial: %w", err)
 	}
-	return joinOver(ctx, mc, id, selfSigned, seed, lat, capture, 0, record...)
+	return joinOver(ctx, mc, id, selfSigned, seed, lat, capture, 0, nil, record...)
 }
 
 // joinOver is JoinCapturing over a connection that is open already. With a view, the bot asks for
-// chunks that far and for their sub chunks; with 0 it asks for botViewRadius and no sub chunks.
-func joinOver(ctx context.Context, mc conn.Transport, id login.IdentityData, selfSigned string, seed uint64, lat *Latencies, capture io.Writer, view int32, record ...uint32) (*Bot, error) {
+// chunks that far and for their sub chunks; with 0 it asks for botViewRadius and no sub chunks. e, when
+// not nil, hears the packets it wants.
+func joinOver(ctx context.Context, mc conn.Transport, id login.IdentityData, selfSigned string, seed uint64, lat *Latencies, capture io.Writer, view int32, e ear, record ...uint32) (*Bot, error) {
 	name := id.DisplayName
 	key, err := ecdsa.GenerateKey(elliptic.P384(), rand.Reader)
 	if err != nil {
@@ -197,6 +207,11 @@ func joinOver(ctx context.Context, mc conn.Transport, id login.IdentityData, sel
 	if view > 0 {
 		b.view, b.subs = view, true
 		b.kept[packet.IDLevelChunk] = true
+	}
+	if b.ear = e; e != nil {
+		for _, id := range e.hears() {
+			b.kept[id] = true
+		}
 	}
 	for _, id := range record {
 		b.kept[id], b.record[id] = true, true
@@ -255,6 +270,9 @@ func (b *Bot) read() {
 			b.readErr.Store(&err)
 			return
 		}
+		if b.ear != nil {
+			b.ear.hear(pk)
+		}
 		if u, ok := pk.(*packet.UpdateBlock); ok {
 			b.answered(u.Position)
 			if !b.record[packet.IDUpdateBlock] {
@@ -294,19 +312,24 @@ func (b *Bot) read() {
 // askSubChunks asks for every sub chunk of the chunk lc tells of, as a client does.
 func (b *Bot) askSubChunks(lc *packet.LevelChunk) error {
 	n, _ := lc.SubChunkLimit.Value()
-	bottom := int32(0)
-	if lc.Dimension == 0 {
-		bottom = -4
-	}
 	req := &packet.SubChunkRequest{
 		Dimension: lc.Dimension,
-		Position:  protocol.SubChunkPos{lc.Position[0], bottom, lc.Position[1]},
+		Position:  protocol.SubChunkPos{lc.Position[0], dimensionBottom(lc.Dimension), lc.Position[1]},
 		Offsets:   make([]protocol.SubChunkOffset, 0, max(n, 0)),
 	}
 	for y := range min(max(n, 0), 24) {
 		req.Offsets = append(req.Offsets, protocol.SubChunkOffset{0, int8(y), 0}) //nolint:gosec // below 24
 	}
 	return b.Send(req)
+}
+
+// dimensionBottom is the lowest section of a dimension as clients number it: only the overworld
+// goes below 0.
+func dimensionBottom(dim int32) int32 {
+	if dim == 0 {
+		return clientSections().low
+	}
+	return 0
 }
 
 // answered records the delay of the break at pos, if the bot sent one.

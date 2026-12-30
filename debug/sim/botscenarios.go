@@ -48,7 +48,7 @@ func botScenarios() []Scenario {
 		{Name: "miners", About: "n survival bots each mining blocks by hand on its own patch, server-side break time", Unit: "bots", Bot: survivalMiner, BotMode: player.GameModeSurvival},
 		{Name: "explorers", About: "n bots flying out from spawn over vanilla terrain and back: generation, loading, saving", Unit: "bots", Bot: explorer, BotMode: creative, WorldType: generator.NameVanilla},
 		{
-			Name: "crowd", About: "everything at once over vanilla terrain: n bots, one in five exploring, with 3n cows, 10n items and n/2 lit TNT",
+			Name: "mix", About: "everything at once over vanilla terrain: n bots, one in five exploring, with 3n cows, 10n items and n/2 lit TNT",
 			Unit: "bots", Size: crowdSize, Bot: crowdBot, BotMode: creative, Start: startCrowd, Tick: tickCrowd, WorldType: generator.NameVanilla,
 		},
 		{Name: "joins", About: "n bots joining at once and leaving again, every ten seconds", Unit: "bots", Tick: tickJoins},
