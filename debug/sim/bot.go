@@ -72,6 +72,9 @@ type Bot struct {
 	kept       map[uint32]bool
 	// events gets the decoded packets the reader keeps.
 	events chan packet.Packet
+	// joinDone is closed once the join has ended, in or not: until then the reader waits for room
+	// in events, so a burst of world packets cannot push out the one the join waits for.
+	joinDone chan struct{}
 	// readErr is why the reader stopped.
 	readErr atomic.Pointer[error]
 	// view is the chunk radius it asks for. subs has it ask for the sub chunks of every chunk
@@ -201,7 +204,7 @@ func joinOver(ctx context.Context, mc conn.Transport, id login.IdentityData, sel
 		Name: name, key: key, kept: keptPackets(), lat: lat, Rand: mrand.New(mrand.NewPCG(seed, 3)), //nolint:gosec // a scenario's choices
 		c:        conn.New(mc, conn.Config{Pool: version.Latest.Packets(false), FromServer: true, DisableLimits: true}),
 		Identity: id, SelfSigned: selfSigned,
-		events: make(chan packet.Packet, 64), breaks: map[protocol.BlockPos]time.Time{},
+		events: make(chan packet.Packet, 64), joinDone: make(chan struct{}), breaks: map[protocol.BlockPos]time.Time{},
 		record: make(map[uint32]bool, len(record)), capture: capture, view: botViewRadius,
 	}
 	if view > 0 {
@@ -220,7 +223,9 @@ func joinOver(ctx context.Context, mc conn.Transport, id login.IdentityData, sel
 	go b.read()
 	ctx, cancel := context.WithTimeout(ctx, joinTimeout)
 	defer cancel()
-	if err := b.join(ctx); err != nil {
+	err = b.join(ctx)
+	close(b.joinDone)
+	if err != nil {
 		_ = b.c.Close()
 		return nil, fmt.Errorf("sim: %s join: %w", name, err)
 	}
@@ -300,11 +305,11 @@ func (b *Bot) read() {
 			b.got = append(b.got, pk)
 			b.mu.Unlock()
 		}
-		// Once in the world nothing waits for these; a full queue drops them rather than
-		// stop reading, which would back up the server's writes.
+		// The join reads every one of these. Once it is over nothing waits for them; a full
+		// queue drops them rather than stop reading, which would back up the server's writes.
 		select {
 		case b.events <- pk:
-		default:
+		case <-b.joinDone:
 		}
 	}
 }
