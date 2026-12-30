@@ -119,6 +119,9 @@ type pistonEntity struct {
 	state, newState  uint8
 	lastState        uint8
 	attached, breaks []cube.Pos
+	// kept is the blocks taken out of the move about to start because they would go where a
+	// block only an operator may break stays; kept to reuse its room.
+	kept []cube.Pos
 	// movable is if other pistons may carry this one, and so whether it may carry itself
 	// (BDS's isMovable): true from the start and again once a move ends drawn in, false
 	// from the moment it starts to push out by itself. A piston set down already out (a
@@ -467,7 +470,7 @@ func (e *pistonEntity) change(r *world.Region, pos cube.Pos, block uint32, dir p
 	switch e.newState {
 	case pistonExpanding:
 		e.state, e.movable = pistonExpanding, false
-		if !e.collect(r, pos, front, dir, dir) || e.overwrites(r, pos, front, true) || !e.ask(r, pos, Extend, dir) {
+		if !e.collect(r, pos, front, dir, dir) || !e.keepOperatorBlocks(r, pos, front, true) || !e.ask(r, pos, Extend, dir) {
 			e.state, e.movable = pistonRetracted, true
 			e.attached, e.breaks = e.attached[:0], e.breaks[:0]
 			return false
@@ -501,14 +504,16 @@ func (e *pistonEntity) change(r *world.Region, pos cube.Pos, block uint32, dir p
 		if !pull {
 			e.attached, e.breaks = e.attached[:0], e.breaks[:0]
 		}
-		if e.overwrites(r, pos, front, false) || !e.ask(r, pos, Retract, dir) {
+		e.keepOperatorBlocks(r, pos, front, false)
+		if !e.ask(r, pos, Retract, dir) {
 			e.stayOut()
 			return false
 		}
 		r.UpdateNeighbours(pos)
 		// As BDS, the arm's place is emptied whatever stands there, without drops, and a liquid
 		// in the cell stays. A piston whose arm was replaced while out goes a tick after that (holds).
-		if r.SetBlock(front, 0, t.blocks.Air()) {
+		// A block only an operator may break stays there (Helix's rule).
+		if t.mayOverwrite(r, front) && r.SetBlock(front, 0, t.blocks.Air()) {
 			r.UpdateNeighbours(front)
 		}
 		// As BDS, after the arm is gone, stuck projectiles in the arm's block fly for a

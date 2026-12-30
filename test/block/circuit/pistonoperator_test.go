@@ -2,6 +2,7 @@ package circuit_test
 
 import (
 	"fmt"
+	"maps"
 	"testing"
 
 	"github.com/helix-bedrock/helix-data/blockname"
@@ -35,6 +36,24 @@ func putPickedPiston(t *testing.T, w *testWorld, r *world.Region, at cube.Pos, k
 	}
 }
 
+// namesAround counts the blocks in both layers of the cube reaching span blocks round at.
+func namesAround(w *testWorld, r *world.Region, at cube.Pos, span int) map[string]int {
+	n := map[string]int{}
+	for x := -span; x <= span; x++ {
+		for y := -span; y <= span; y++ {
+			for z := -span; z <= span; z++ {
+				p := at.Add(cube.Pos{x, y, z})
+				for layer := range uint8(2) {
+					if b, ok := r.Block(p, layer); ok {
+						n[w.reg.Blocks.Name(b)]++
+					}
+				}
+			}
+		}
+	}
+	return n
+}
+
 // pistonState is the saved State of the piston at at.
 func pistonState(w *testWorld, at cube.Pos) any {
 	var s any
@@ -47,40 +66,52 @@ func pistonState(w *testWorld, at cube.Pos) any {
 }
 
 // TestPlacedOutPistonKeepsOperatorBlocks checks Helix's rule for helix-bedrock/helix#75: a
-// piston put down out from a picked item, with no power, in every facing, does not clear a
-// block only an operator may break in its arm's cell. It stays out and the block stays,
-// with nothing dropped; a plain block there is still cleared, as on BDS.
+// piston put down out from a picked item, with no power, in every facing, draws in as on BDS
+// but leaves a block only an operator may break in its arm's cell, in either layer, with its
+// block entity; a plain block there is still cleared, as on BDS. Nothing drops.
 func TestPlacedOutPistonKeepsOperatorBlocks(t *testing.T) {
 	t.Parallel()
 	for _, kind := range []string{blockname.Piston, blockname.StickyPiston} {
 		for facing, arm := range armWays {
 			for _, front := range append([]string{blockname.Obsidian}, operatorOnlyBlocks...) {
-				t.Run(fmt.Sprint(kind, arm, front), func(t *testing.T) {
-					t.Parallel()
-					w := openWorld(t)
-					at := cube.Pos{8, surfaceY + 8, 8}
-					w.run(func(r *world.Region) {
-						place(r, at.Side(arm), w.state(t, front, nil))
-						putPickedPiston(t, w, r, at, kind, facing)
-					})
-					w.pass(settleTicks)
-					want, wantState := front, pistonOut
-					if front == blockname.Obsidian {
-						want, wantState = blockname.Air, pistonIn
+				for _, layer := range []uint8{0, 1} {
+					if layer == 1 && front == blockname.Obsidian {
+						continue
 					}
-					w.run(func(r *world.Region) {
-						if n := w.name(r, at.Side(arm)); n != want {
-							t.Errorf("arm's cell: %s, want %s", n, want)
+					t.Run(fmt.Sprint(kind, arm, front, layer), func(t *testing.T) {
+						t.Parallel()
+						w := openWorld(t)
+						at := cube.Pos{8, surfaceY + 8, 8}
+						cell := at.Side(arm)
+						var entity bool
+						w.run(func(r *world.Region) {
+							r.SetBlock(cell, layer, w.state(t, front, nil))
+							_, entity = r.BlockEntity(cell)
+							putPickedPiston(t, w, r, at, kind, facing)
+						})
+						w.pass(settleTicks)
+						want := front
+						if front == blockname.Obsidian {
+							want = blockname.Air
 						}
-						if n := w.name(r, at); n != kind {
-							t.Errorf("piston: %s, want %s", n, kind)
+						w.run(func(r *world.Region) {
+							b, _ := r.Block(cell, layer)
+							if n := w.reg.Blocks.Name(b); n != want {
+								t.Errorf("arm's cell layer %d: %s, want %s", layer, n, want)
+							}
+							if _, ok := r.BlockEntity(cell); want != blockname.Air && ok != entity {
+								t.Errorf("arm's cell block entity %v, want %v", ok, entity)
+							}
+							if n := w.name(r, at); n != kind {
+								t.Errorf("piston: %s, want %s", n, kind)
+							}
+						})
+						if s := pistonState(w, at); s != pistonIn {
+							t.Errorf("piston state %v, want in", s)
 						}
+						noDrops(t, w)
 					})
-					if s := pistonState(w, at); s != wantState {
-						t.Errorf("piston state %v, want %v", s, wantState)
-					}
-					noDrops(t, w)
-				})
+				}
 			}
 		}
 	}
@@ -109,8 +140,10 @@ func TestOverwriteOperatorBlocksSetting(t *testing.T) {
 
 // TestPickedPistonPullKeepsOperatorBlocks is the layout of TestPickedPistonPullsItself, lying,
 // in every facing and mirrored, with a block only an operator may break in one of the cells
-// the slime goes into once the piston carried itself (one up). On BDS that block is lost;
-// in Helix the move does not start: the piston stays out, nothing moves, nothing drops.
+// a slime goes into once the piston carried itself (one up). On BDS that block is lost. In
+// Helix the piston still pulls and carries itself; the slime that would land there stays, and
+// so does any slime that would land on a staying one. Every block is still there once, none
+// left moving, nothing drops.
 func TestPickedPistonPullKeepsOperatorBlocks(t *testing.T) {
 	t.Parallel()
 	for facing, arm := range armWays {
@@ -132,10 +165,11 @@ func TestPickedPistonPullKeepsOperatorBlocks(t *testing.T) {
 						return at.Add(cube.Pos{s[0]*a + f[0]*b, 0, s[2]*a + f[2]*b})
 					}
 					slimes := [][2]int{{-1, 0}, {-1, 1}, {-1, 2}, {0, 2}}
-					// Each block of the list takes another of the three cells the slime goes into.
+					// Each block of the list takes another of the three cells a slime goes into.
 					into := slimes[1+i%3]
 					over := cell(into[0], into[1]).Add(cube.Pos{0, 1, 0})
 					slime := w.state(t, blockname.Slime, nil)
+					var before map[string]int
 					w.run(func(r *world.Region) {
 						place(r, at.Side(cube.FaceDown), w.state(t, blockname.Bedrock, nil))
 						for _, c := range slimes {
@@ -143,24 +177,21 @@ func TestPickedPistonPullKeepsOperatorBlocks(t *testing.T) {
 						}
 						place(r, over, w.state(t, guarded, nil))
 						putPickedPiston(t, w, r, at, blockname.StickyPiston, facing)
+						before = namesAround(w, r, at, 4)
 					})
 					w.pass(settleTicks)
 					w.run(func(r *world.Region) {
 						if n := w.name(r, over); n != guarded {
 							t.Errorf("guarded cell: %s, want %s", n, guarded)
 						}
-						if n := w.name(r, at); n != blockname.StickyPiston {
-							t.Errorf("piston: %s, want sticky piston", n)
+						if n := w.name(r, at); n == blockname.StickyPiston {
+							t.Error("the piston did not carry itself")
 						}
-						for _, c := range slimes {
-							if n := w.name(r, cell(c[0], c[1])); n != blockname.Slime {
-								t.Errorf("(%d,%d): %s, want slime", c[0], c[1], n)
-							}
+						after := namesAround(w, r, at, 4)
+						if !maps.Equal(before, after) {
+							t.Errorf("blocks before %v, after %v", before, after)
 						}
 					})
-					if st := pistonState(w, at); st != pistonOut {
-						t.Errorf("piston state %v, want out", st)
-					}
 					noDrops(t, w)
 				})
 			}

@@ -47,24 +47,43 @@ func (e *pistonEntity) moves(r *world.Region, pos cube.Pos, expanding bool) func
 	}
 }
 
-// overwrites reports whether the move about to start, the piston at pos with its arm's cell
-// at front, would clear or write over a block only an operator may break: in the arm's cell,
-// or where a moved block goes. Such a block never moves itself, so it never agreed to go.
-// Helix's own rule, stricter than BDS, unless the settings let pistons overwrite them.
-func (e *pistonEntity) overwrites(r *world.Region, pos, front cube.Pos, expanding bool) bool {
+// keepOperatorBlocks takes out of the move about to start, the piston at pos with its arm's
+// cell at front, every block that would go into a cell holding a block only an operator may
+// break, or that holds one in its liquid layer, and then every block that would go into the
+// place of one taken out, until none is left: those stay where they are and the rest of the
+// move goes on. It is all decided before anything moves, the piston carrying itself too, so
+// nothing is lost or doubled and no moving block is left without its piston. False when an
+// extend would set its arm over such a block or one that stays, which stops it as a block in
+// the way does. Helix's own rule, stricter than BDS, unless the settings let pistons
+// overwrite those blocks.
+func (e *pistonEntity) keepOperatorBlocks(r *world.Region, pos, front cube.Pos, expanding bool) bool {
 	t := e.t
+	e.kept = e.kept[:0]
 	if t.settings.Get().Piston.OverwriteOperatorBlocks {
-		return false
-	}
-	if t.operatorOnlyAt(r, front) {
 		return true
 	}
-	for s := range e.moves(r, pos, expanding) {
-		if t.operatorOnlyAt(r, s.at.Side(pistonFaces[s.move])) {
-			return true
+	for {
+		stays, found := cube.Pos{}, false
+		for s := range e.moves(r, pos, expanding) {
+			to := s.at.Side(pistonFaces[s.move])
+			if t.operatorOnlyAt(r, s.at) || t.operatorOnlyAt(r, to) || slices.Contains(e.kept, to) {
+				stays, found = s.at, true
+				break
+			}
 		}
+		if !found {
+			break
+		}
+		e.attached = slices.DeleteFunc(e.attached, func(p cube.Pos) bool { return p == stays })
+		e.kept = append(e.kept, stays)
 	}
-	return false
+	return !expanding || t.mayOverwrite(r, front) && !slices.Contains(e.kept, front)
+}
+
+// mayOverwrite reports whether a piston may clear or write over the cell at pos: it holds no
+// block only an operator may break, or the settings let pistons overwrite them.
+func (t *Ticker) mayOverwrite(r *world.Region, pos cube.Pos) bool {
+	return t.settings.Get().Piston.OverwriteOperatorBlocks || !t.operatorOnlyAt(r, pos)
 }
 
 // operatorOnlyAt reports whether the cell at pos holds a block only an operator may break,
