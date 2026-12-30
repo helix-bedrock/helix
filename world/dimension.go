@@ -65,6 +65,8 @@ type Dimension struct {
 	areas declaredAreas
 	// tickingAreas are the boxes of the ticking areas, whose rings the views hold (edge.go).
 	tickingAreas tickingBoxes
+	// simulation is SimulationDistance, which may change while the dimension runs.
+	simulation atomic.Int32 `image:"-"`
 
 	// mu guards the layout of the regions (which region owns each section)
 	// and every region's state. It is held between ticks, or for a moment
@@ -295,6 +297,7 @@ func New(conf Config) (*Dimension, error) {
 		ps, _ := conf.Store.(mcdb.PlayerStore)
 		d.saves, d.ownSaves = NewPlayerSaves(ps, d.log), true
 	}
+	d.simulation.Store(conf.SimulationDistance)
 	d.light = newLightTable(conf)
 	if err := d.SetEntityViewRadius2(conf.EntityViewRadius2); err != nil {
 		return nil, err
@@ -358,7 +361,11 @@ func (d *Dimension) Range() cube.Range { return d.r }
 
 // SimulationDistance is the radius in chunks of each player's simulation zone (BDS's
 // tick-distance). Safe from any goroutine.
-func (d *Dimension) SimulationDistance() int32 { return d.conf.SimulationDistance }
+func (d *Dimension) SimulationDistance() int32 { return d.simulation.Load() }
+
+// SetSimulationDistance changes the radius in chunks of the players' simulation zones: each
+// player's zone grows or shrinks to it on its region's next tick. Safe from any goroutine.
+func (d *Dimension) SetSimulationDistance(chunks int32) { d.simulation.Store(chunks) }
 
 // RunAt runs fn on the region that owns the chunk at pos, on its next tick
 // once the chunk is loaded, loading it if needed. After Close it does

@@ -98,6 +98,33 @@ func TestSimulationEdge(t *testing.T) {
 	}
 }
 
+// TestSetSimulationDistance checks the zone of a player who stands still grows and shrinks to a
+// changed distance, with its ring, and that what left it is no longer ticked.
+func TestSetSimulationDistance(t *testing.T) {
+	d := regiontest.OpenFlat(t, regtest.Vanilla(t), nil)
+	v := d.AddViewer(func(packet.Packet) {}, func() {})
+	defer v.Close()
+	const radius = 10
+	v.Move(mcdb.ChunkPos{}, radius)
+	start := d.SimulationDistance()
+	for _, sim := range []int32{start, start + 3, start + 1, start} {
+		d.SetSimulationDistance(sim)
+		held := heldChunks(sim, radius)
+		regiontest.Poll(t, "the zone to follow the distance", func() bool { return regiontest.LoadedChunks(d) == len(held) })
+		for x := range int32(radius) {
+			ticked := make(chan bool, 1)
+			pos := mcdb.ChunkPos{x, 0}
+			got := d.RunIfLoaded(pos, func(r *world.Region) {
+				ticking, _ := r.ChunkTicked(pos)
+				ticked <- ticking
+			}) && <-ticked
+			if want := x <= sim; got != want {
+				t.Errorf("distance %d: the chunk %d away ticks: %t, want %t", sim, x, got, want)
+			}
+		}
+	}
+}
+
 // TestUntickedTicketKeepsAsleep checks a chunk loaded only by a ticket that does not tick it
 // keeps its saved entities out of the world until something ticks it.
 func TestUntickedTicketKeepsAsleep(t *testing.T) {

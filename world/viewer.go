@@ -65,6 +65,8 @@ type Viewer struct {
 	// was seen.
 	lastCentre mcdb.ChunkPos
 	lastRadius int32
+	// lastSim is the radius of the simulation zone it was last given.
+	lastSim int32
 	// across is how many chunks wide the view is, 0 before the first Move; set by the viewer's
 	// region under d.mu.
 	across  int
@@ -92,10 +94,10 @@ type Viewer struct {
 	// out for: a new turn has it work the edge out again.
 	areasSeen uint64
 	// nextQueue and nextScratch are the zones planViewer worked out on an idle core for
-	// planCentre and planRadius, when planned; updateViewer takes them.
+	// planCentre, planRadius and planSim, when planned; updateViewer takes them.
 	nextQueue, nextScratch []mcdb.ChunkPos
 	planCentre             mcdb.ChunkPos
-	planRadius             int32
+	planRadius, planSim    int32
 	planned                bool
 }
 
@@ -326,12 +328,13 @@ func (r *Region) planViewer(i int) {
 	v.mu.Lock()
 	centre, radius, placed, removed := v.centre, v.radius, v.placed, v.removed
 	v.mu.Unlock()
-	if removed || !placed || centre == v.lastCentre && radius == v.lastRadius && v.queue != nil {
+	sim := min(r.d.SimulationDistance(), radius)
+	if removed || !placed || centre == v.lastCentre && radius == v.lastRadius && sim == v.lastSim && v.queue != nil {
 		return
 	}
 	v.nextQueue = chunksInRadius(v.nextQueue, centre, radius)
-	v.nextScratch = chunksSimulated(v.nextScratch, centre, min(r.d.conf.SimulationDistance, radius))
-	v.planCentre, v.planRadius, v.planned = centre, radius, true
+	v.nextScratch = chunksSimulated(v.nextScratch, centre, sim)
+	v.planCentre, v.planRadius, v.planSim, v.planned = centre, radius, sim, true
 }
 
 // updateViewer brings the viewer's zones up to date on its region's tick: a removed one
@@ -352,8 +355,8 @@ func (r *Region) updateViewer(v *Viewer) bool {
 		r.moveViewer(v, centre)
 		return false
 	}
-	sim := min(r.d.conf.SimulationDistance, radius)
-	if centre != v.lastCentre || radius != v.lastRadius || v.queue == nil || v.areasSeen != r.d.tickingAreas.turn.Load() {
+	sim := min(r.d.SimulationDistance(), radius)
+	if centre != v.lastCentre || radius != v.lastRadius || sim != v.lastSim || v.queue == nil || v.areasSeen != r.d.tickingAreas.turn.Load() {
 		r.rezone(v, centre, radius, sim)
 	}
 	v.planned = false
@@ -412,7 +415,7 @@ func (r *Region) rezone(v *Viewer, centre mcdb.ChunkPos, radius, sim int32) {
 		r.d.countPlayers()
 		r.d.mu.Unlock()
 	}
-	v.lastCentre, v.lastRadius = centre, radius
+	v.lastCentre, v.lastRadius, v.lastSim = centre, radius, sim
 	v.netMu.Lock()
 	for pos := range v.known {
 		if dist2(pos, centre) > int64(radius)*int64(radius) {
@@ -429,7 +432,7 @@ func (r *Region) rezone(v *Viewer, centre mcdb.ChunkPos, radius, sim int32) {
 		}
 	}
 	v.netMu.Unlock()
-	if v.planned && v.planCentre == centre && v.planRadius == radius {
+	if v.planned && v.planCentre == centre && v.planRadius == radius && v.planSim == sim {
 		v.queue, v.nextQueue = v.nextQueue, v.queue
 		v.scratch, v.nextScratch = v.nextScratch, v.scratch
 	} else {
@@ -477,7 +480,7 @@ func (v *Viewer) priority(pos mcdb.ChunkPos) priority {
 	switch {
 	case v.d.made.has(pos):
 		return prioSend.behind(0, dist)
-	case !v.readyDone && inSimulation(pos, v.lastCentre, v.d.conf.SimulationDistance):
+	case !v.readyDone && inSimulation(pos, v.lastCentre, v.d.SimulationDistance()):
 		return prioJoin.behind(int64(min(v.id, maxTurn)), dist) //nolint:gosec // at most maxTurn
 	case dist2(pos, v.lastCentre) <= groundDist2:
 		return prioGround.behind(v.turn.at, dist)

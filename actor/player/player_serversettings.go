@@ -6,6 +6,8 @@ import (
 	"time"
 
 	"github.com/helix-bedrock/helix/game/gamerule"
+	"github.com/helix-bedrock/helix/server/config"
+	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
 )
 
@@ -39,6 +41,23 @@ func (h *Host) Cheats() bool { return !h.noCheats.Load() }
 func (h *Host) SetCheats(on bool) {
 	h.noCheats.Store(!on)
 	h.Broadcast(&packet.SetCommandsEnabled{Enabled: on})
+}
+
+// SimulationDistance is how many chunks around each player are ticked, server.properties'
+// tick-distance until SetSimulationDistance changes it. Runs: anywhere.
+func (h *Host) SimulationDistance() int32 { return h.overworld.SimulationDistance() }
+
+// SetSimulationDistance changes how many chunks around each player are ticked, in every dimension,
+// held between [config.MinTickDistance] and [config.MaxTickDistance]. It lasts until the server
+// stops: server.properties decides again at the next start. Clients online keep the distance they
+// joined with for what they move themselves. Runs: anywhere.
+func (h *Host) SetSimulationDistance(chunks int32) {
+	chunks = min(max(chunks, config.MinTickDistance), config.MaxTickDistance)
+	for _, d := range [...]*world.Dimension{h.overworld, h.nether, h.end} {
+		if d != nil {
+			d.SetSimulationDistance(chunks)
+		}
+	}
 }
 
 // leftCheckEvery is how often SaveAll looks whether a player it waits for has left.

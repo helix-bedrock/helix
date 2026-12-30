@@ -202,6 +202,7 @@ Done. What is still found are small quirks of BDS, which are copied one at a tim
 - 🟡 `/place`: features and feature rules; structures and jigsaws still to come
 - ⬜ `/editor-allowlist`, `/gametest`, `/reload`, `/script`, `/scriptevent`, `/sendshowstoreoffer`, `/serveridentity`, `/wsserver` (most belong to scripts, the editor or tests)
 - ✅ Helix's own: `/tick` (query, rate, freeze, step, sprint) and `/debug` views for redstone order, blocks and regions
+- 🧪 Helix's own `/simdistance [chunks]`: shows or changes how many chunks around players are ticked, without a restart
 - ✅ Helix's own bans (BDS has none): `/ban`, `/unban`, `/banlist`, `/ipban` (addresses and CIDR ranges, IPv4 and IPv6), `/unbanip`, with an end time and a reason; `banned-players.json`, `banned-ips.json`; an owner's list of VPN ranges (`vpn-ranges-file`), no outside service
 - 🟡 Recording a world and going back in it (`/tick step -20`): new, still being fixed, also over several separate parts of the world; saved recordings (`/playback save`, `replay`, `load`, `delete`) are new too: 10x10 chunks, without players, sounds and particles
 

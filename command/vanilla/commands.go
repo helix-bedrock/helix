@@ -81,6 +81,7 @@ var all = []command.Spec{
 	packStackSpec,
 	allowlistSpec,
 	banSpec, unbanSpec, banListSpec, ipBanSpec, unbanIPSpec,
+	simDistanceSpec,
 	reloadConfigSpec, reloadPacketLimitsSpec,
 	damageSpec,
 	replaceItemSpec,
