@@ -69,7 +69,7 @@ jobs:
         if: hashFiles('go.mod') != ''
         with:
           go-version: stable
-      - uses: golangci/golangci-lint-action@v9
+      - uses: golangci/golangci-lint-action@v10
         if: hashFiles('go.mod') != ''
         with:
           version: latest
