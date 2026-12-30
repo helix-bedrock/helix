@@ -38,7 +38,8 @@ func (s *Host) spawnEggOf(typ string) string {
 // pickedActorItem is the item picking an entity gives, as BDS's fixed table by entity type
 // makes it: a boat or minecart gives its own item, an armor stand, painting or end crystal
 // its item, any other mob its spawn egg. Players, items, projectiles, item frames and leash
-// knots give nothing. With data, a chest boat or chest minecart carries its contents.
+// knots give nothing. With data, a chest boat or chest minecart carries its contents, unless
+// they are more than a client may be sent (item.ClientDataLimit; Helix's own rule).
 func (s *Host) pickedActorItem(owner any, withData bool) (ItemStack, bool) {
 	var (
 		name  string
@@ -90,6 +91,9 @@ func (s *Host) pickedActorItem(owner any, withData bool) (ItemStack, bool) {
 		stack.Tag = map[string]any{
 			nbtkey.Items:   items,
 			nbtkey.Display: map[string]any{nbtkey.Lore: []any{pickDataLore}},
+		}
+		if !stack.Fits() {
+			stack.Tag = nil
 		}
 	}
 	return stack, true
@@ -316,7 +320,9 @@ var itemOnlyTags = map[string]bool{
 // entity's save without its place and kind (a chest's partner and a bed's colour too)
 // becomes the item's whole tag, with "(+DATA)" as its lore. A container's items come along;
 // the client gets them as it gets a shulker box's (networkTag). Only creative players can
-// get such an item: the pick makes a new one only for them. Runs: owner of the chunk of pos.
+// get such an item: the pick makes a new one only for them. Data more than a client may be
+// sent (item.ClientDataLimit) stays behind: Helix's own rule, beyond BDS, whose item would
+// lock its holder out. Runs: owner of the chunk of pos.
 func withBlockData(r *world.Region, pos cube.Pos, s ItemStack) ItemStack {
 	be, ok := r.BlockEntity(pos)
 	if !ok {
@@ -337,8 +343,12 @@ func withBlockData(r *world.Region, pos cube.Pos, s ItemStack) ItemStack {
 		return s
 	}
 	tag[nbtkey.Display] = map[string]any{nbtkey.Lore: []any{pickDataLore}}
-	s.Tag = tag
-	return s
+	picked := s
+	picked.Tag = tag
+	if !picked.Fits() {
+		return s
+	}
+	return picked
 }
 
 // blockDataOf is the block entity data a block item carries: its tag without the item's own
