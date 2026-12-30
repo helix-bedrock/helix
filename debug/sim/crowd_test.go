@@ -52,11 +52,15 @@ func TestRates(t *testing.T) {
 	}
 }
 
-// TestDeal checks any first few players have about the mix's shares, and every role is played by 100.
+// TestDeal checks any first few players have about the mix's shares.
 func TestDeal(t *testing.T) {
 	roles, err := parseMix("")
 	if err != nil {
 		t.Fatal(err)
+	}
+	total := 0
+	for _, r := range roles {
+		total += r.share
 	}
 	for _, n := range []int{25, 100} {
 		got := make([]int, len(roles))
@@ -64,7 +68,7 @@ func TestDeal(t *testing.T) {
 			got[s.role]++
 		}
 		for i, r := range roles {
-			if want := r.share * n / 100; got[i] < want || got[i] > want+1 {
+			if want := r.share * n / total; got[i] < want || got[i] > want+1 {
 				t.Errorf("%d players: %d of role %s, want %d or one more", n, got[i], r.name, want)
 			}
 		}

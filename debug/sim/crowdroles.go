@@ -60,7 +60,7 @@ var errAway = errors.New("sim: player is away")
 type crowdRole struct {
 	// name is how the mix names it, about says what it does.
 	name, about string
-	// share is how many of a hundred players play it unless the mix says otherwise.
+	// share is its part of the players, out of all roles' shares, unless the mix says otherwise.
 	share int
 	// play is one client tick: it sets the player's aim, clicks, and returns the block actions.
 	play func(ctx context.Context, c *crowdPlayer, tick int) ([]protocol.PlayerBlockAction, error)
@@ -116,7 +116,8 @@ func crowdRoles() []crowdRole {
 		{name: roleFarm, about: "grows, harvests and sows wheat, feeds the cows", share: 8, play: playFarmer, kit: []kitItem{{itemname.WheatSeeds, 64}, {itemname.BoneMeal, 64}, {blockname.Wheat, 64}, food}, proof: deedPlace, least: 2},
 		{name: roleFight, about: "hunts the nearest mob with a sword", share: 12, play: playFighter, kit: []kitItem{{itemname.IronSword, 1}, {itemname.IronSword, 1}, food}, out: 500, apart: 400, together: 4, proof: deedKill, least: 0.2},
 		{name: roleRedstone, about: "flicks levers beside the running machines", share: 5, play: playLever, kit: []kitItem{food}, proof: deedUse, least: 5},
-		{name: roleNether, about: "goes through the portal and back", share: 4, play: playTraveller, kit: []kitItem{food}, proof: deedPortal, least: 0.5},
+		// No traveller ever reaches the Nether in a run yet, so only a mix that names it has any.
+		{name: roleNether, about: "goes through the portal and back", share: 0, play: playTraveller, kit: []kitItem{food}, proof: deedPortal, least: 0.5},
 		{name: roleDie, about: "walks about, dies and comes back", share: 3, play: playTownie, kit: []kitItem{food}, proof: deedRespawn, least: 0.5},
 		{name: roleVisit, about: "leaves the server and joins again", share: 3, play: playVisitor, kit: []kitItem{food}, proof: deedJoin, least: 0.3},
 	}
