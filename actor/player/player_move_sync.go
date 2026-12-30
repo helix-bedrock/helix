@@ -42,7 +42,10 @@ type actorMoves struct {
 	// seers is scratch for the players a move went over, to forget the ones gone.
 	seers []*world.Entity
 	// held is scratch for those of them a move was held back from.
-	held    []*world.Entity
+	held []*world.Entity
+	// built is scratch for the moves one send made, one for each Ticks and kind of move: the
+	// players that get the same move share its packet.
+	built   []builtMove
 	dropped int32
 	far     float32
 	// head is set for mobs, whose moves carry the head yaw.
@@ -93,8 +96,7 @@ func (m *actorMoves) sendMove(e *world.Entity, now bool) {
 	ground := e.OnGround()
 	// The move is built here and copied to the heap only once a player is sent it: most
 	// moves of an actor nobody near sees go nowhere.
-	delta := packet.MoveActorDelta{EntityRuntimeID: e.RuntimeID(), OnGround: ground}
-	pk := &delta
+	pk := &packet.MoveActorDelta{EntityRuntimeID: e.RuntimeID(), OnGround: ground}
 	if pos[0] != m.pos[0] {
 		pk.PositionX = protocol.Option(pos[0])
 	}
@@ -121,7 +123,6 @@ func (m *actorMoves) sendMove(e *world.Entity, now bool) {
 	}
 	tick := r.CurrentTick()
 	m.seers, m.held = m.seers[:0], m.held[:0]
-	var shared *packet.MoveActorDelta
 	e.EachSeer(func(p *world.Entity) {
 		m.seers = append(m.seers, p)
 		var ticks int64
@@ -136,22 +137,11 @@ func (m *actorMoves) sendMove(e *world.Entity, now bool) {
 			m.sentTo = make(map[*world.Entity]int64)
 		}
 		m.sentTo[p] = tick
-		out := pk
-		if m.missed[p] {
+		full := m.missed[p]
+		if full {
 			delete(m.missed, p)
-			out = m.fullMove(pk, pos, rot)
 		}
-		if ticks == 0 && out == pk {
-			if shared == nil {
-				shared = new(packet.MoveActorDelta)
-				*shared = delta
-			}
-			p.SendTo(shared)
-			return
-		}
-		moved := *out
-		moved.Ticks = uint64(ticks) //nolint:gosec // never negative
-		p.SendTo(&moved)
+		p.SendTo(m.packetFor(pk, ticks, full, pos, rot))
 	})
 	if len(m.held) != 0 && len(m.held) == len(m.seers) {
 		// Nobody got it: what they know stays as it was and the next tick looks again, also
@@ -179,6 +169,7 @@ func (m *actorMoves) miss() {
 func (m *actorMoves) forgetGone() {
 	defer clear(m.seers)
 	defer clear(m.held)
+	defer m.forgetBuilt()
 	if len(m.sentTo) <= len(m.seers) && len(m.missed) <= len(m.seers) {
 		return
 	}
@@ -194,15 +185,46 @@ func (m *actorMoves) forgetGone() {
 	}
 }
 
-// fullMove is pk with every field set, for a player that missed moves.
-func (m *actorMoves) fullMove(pk *packet.MoveActorDelta, pos mgl32.Vec3, rot world.Rotation) *packet.MoveActorDelta {
-	full := *pk
-	full.PositionX, full.PositionY, full.PositionZ = protocol.Option(pos[0]), protocol.Option(pos[1]), protocol.Option(pos[2])
-	full.RotationX, full.RotationY = protocol.Option(rot.Pitch), protocol.Option(rot.Yaw)
-	if m.head {
-		full.RotationYHead = protocol.Option(rot.HeadYaw)
+// builtMove is a move one send made: the packet of every player it goes to with these Ticks,
+// the move with every field set when full.
+type builtMove struct {
+	ticks int64
+	full  bool
+	pk    *packet.MoveActorDelta
+}
+
+// packetFor is the move a player gets with ticks: pk, or with every field set (fullMove) for a
+// player that missed moves. Each kind is made once a send: what is sent is never changed after,
+// so the players it is the same for share one packet.
+func (m *actorMoves) packetFor(pk *packet.MoveActorDelta, ticks int64, full bool, pos mgl32.Vec3, rot world.Rotation) *packet.MoveActorDelta {
+	for _, b := range m.built {
+		if b.ticks == ticks && b.full == full {
+			return b.pk
+		}
 	}
-	return &full
+	out := new(packet.MoveActorDelta)
+	*out = *pk
+	if full {
+		m.fullMove(out, pos, rot)
+	}
+	out.Ticks = uint64(ticks) //nolint:gosec // never negative
+	m.built = append(m.built, builtMove{ticks: ticks, full: full, pk: out})
+	return out
+}
+
+// forgetBuilt empties the moves of the last send, so the scratch keeps no packet alive.
+func (m *actorMoves) forgetBuilt() {
+	clear(m.built)
+	m.built = m.built[:0]
+}
+
+// fullMove sets every field of pk, for a player that missed moves.
+func (m *actorMoves) fullMove(pk *packet.MoveActorDelta, pos mgl32.Vec3, rot world.Rotation) {
+	pk.PositionX, pk.PositionY, pk.PositionZ = protocol.Option(pos[0]), protocol.Option(pos[1]), protocol.Option(pos[2])
+	pk.RotationX, pk.RotationY = protocol.Option(rot.Pitch), protocol.Option(rot.Yaw)
+	if m.head {
+		pk.RotationYHead = protocol.Option(rot.HeadYaw)
+	}
 }
 
 // moveTicks is BDS's count of ticks a move lasts for a player dist away.
