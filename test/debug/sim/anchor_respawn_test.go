@@ -87,6 +87,7 @@ func TestAnchorTakesBackFromAnyDimension(t *testing.T) {
 			return ok
 		}
 	}
+	was, told := over, 0
 	for i, c := range []struct {
 		// from is where the player dies, at the place it dies at, and to where it comes back.
 		name     string
@@ -105,7 +106,11 @@ func TestAnchorTakesBackFromAnyDimension(t *testing.T) {
 			p.Teleport(c.from, c.at, world.Rotation{})
 		})
 		eventually(t, "the player in "+c.name, in(c.from))
-		told := len(alpha.Received(packet.IDChangeDimension))
+		if c.from != was {
+			// The client hears of the trip there after the server made it.
+			told++
+			eventually(t, "the client told of the trip to "+c.name, func() bool { return len(alpha.Received(packet.IDChangeDimension)) == told })
+		}
 		dieAndRespawn(ctx, t, w, alpha)
 		eventually(t, "back from "+c.name, in(c.to))
 		var trips []int32
@@ -117,6 +122,7 @@ func TestAnchorTakesBackFromAnyDimension(t *testing.T) {
 		if len(trips) != len(c.trips) || len(trips) > 0 && trips[0] != c.trips[0] {
 			t.Errorf("%s: client taken to dimensions %v, want %v", c.name, trips, c.trips)
 		}
+		was, told = c.to, told+len(trips)
 		if got := charge(); got != c.left {
 			t.Errorf("%s: charge %d left, want %d", c.name, got, c.left)
 		}
