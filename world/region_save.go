@@ -106,7 +106,7 @@ func (r *Region) snapshot(c *Chunk, keepBlockEntities bool) *chunkSave {
 		s.col.BlockEntities, s.col.KeepBlockEntitiesAt = c.savedBlockEntities()
 	}
 	// Long queues take milliseconds to list: the worker does that, from a copy.
-	s.ticks, s.randomTicks, s.ownTicks = c.ticks.snapshot(), c.randomTicks.snapshot(), c.ownTicks.snapshot()
+	s.ticks, s.randomTicks, s.operatorTicks = c.ticks.snapshot(), c.randomTicks.snapshot(), c.operatorTicks.snapshot()
 	s.col.Tick, s.col.RandomTick = c.ticks.clock, c.randomTicks.clock
 	return s
 }

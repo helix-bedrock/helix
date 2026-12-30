@@ -340,7 +340,7 @@ func (w *World) openOverworld(typeName string, gt generator.Type, seed int64, fl
 	conf.EntityViewRadius2 = w.conf.EntityViewRadius2
 	conf.OverrunLogInterval, conf.SubChunkRate = w.conf.OverrunLogInterval, w.conf.SubChunkRate
 	// Command and structure blocks run whatever else floods their chunk with ticks.
-	conf.OwnTurn = uint64(attach.Operator)
+	conf.OperatorTicks = uint64(attach.Operator)
 	if !w.conf.OverwriteOperatorBlocks {
 		conf.Kept = uint64(attach.OperatorOnly)
 	}

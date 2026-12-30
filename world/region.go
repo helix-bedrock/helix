@@ -561,7 +561,7 @@ func (r *Region) release(pos mcdb.ChunkPos) {
 		c.r = nil
 		reuse := !r.d.saves.paused.Load()
 		c.ticks.release(reuse)
-		c.ownTicks.release(reuse)
+		c.operatorTicks.release(reuse)
 		c.randomTicks.release(reuse)
 		r.chunkDrops++
 	}
@@ -645,9 +645,9 @@ func (r *Region) arrive(pos mcdb.ChunkPos, col *chunk.Column, nc *NetChunk, how 
 		c.order = &storeOrder{}
 	}
 	c.border = borderBits(col.Extra[borderTag])
-	c.ticks, c.randomTicks, c.ownTicks = how.ticks.pending, how.ticks.random, how.ticks.own
+	c.ticks, c.randomTicks, c.operatorTicks = how.ticks.pending, how.ticks.random, how.ticks.operator
 	c.ticks.rebase(r.CurrentTick())
-	c.ownTicks.rebase(r.CurrentTick())
+	c.operatorTicks.rebase(r.CurrentTick())
 	r.chunks[pos] = c
 	r.joinLight(c)
 	resting := r.restWaking(pos)

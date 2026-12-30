@@ -16,12 +16,12 @@ import (
 
 // repeatingTicker asks again for every queued tick it is given, one tick later, the flood at
 // floodPriority so that it runs before everything else due with it, and counts the ticks of
-// the block at own.
+// the block at operator.
 type repeatingTicker struct {
 	regiontest.TickLog
-	own       cube.Pos
-	ownTicks  atomic.Int64
-	floodRuns atomic.Int64
+	operator     cube.Pos
+	operatorRuns atomic.Int64
+	floodRuns    atomic.Int64
 }
 
 const (
@@ -32,8 +32,8 @@ const (
 )
 
 func (k *repeatingTicker) QueuedTick(r *world.Region, pos cube.Pos, block uint32) {
-	if pos == k.own {
-		k.ownTicks.Add(1)
+	if pos == k.operator {
+		k.operatorRuns.Add(1)
 		r.ScheduleTick(pos, block, 1, 0)
 		return
 	}
@@ -41,11 +41,11 @@ func (k *repeatingTicker) QueuedTick(r *world.Region, pos cube.Pos, block uint32
 	r.ScheduleTick(pos, block, 1, floodPriority)
 }
 
-// TestOwnTurnTicks floods a chunk with more queued ticks a tick than its queue runs, next to a
-// repeating command block. In a world that gives operator blocks a turn of their own the
-// command block runs every tick while the flood takes its usual share; without one (as BDS) the
+// TestOperatorTicks floods a chunk with more queued ticks a tick than its queue runs, next to a
+// repeating command block. In a world that gives operator blocks their ticks apart the
+// command block runs every tick while the flood takes its usual share; without (as BDS) the
 // flood, always earlier, starves it.
-func TestOwnTurnTicks(t *testing.T) {
+func TestOperatorTicks(t *testing.T) {
 	reg := regtest.Vanilla(t)
 	blocks := reg.Blocks
 	stone, _ := blocks.Block(blockname.Stone)
@@ -54,12 +54,12 @@ func TestOwnTurnTicks(t *testing.T) {
 		flood  = 2 * queueShare // more than one queue runs a tick
 		passes = 40
 	)
-	for _, own := range []uint64{uint64(attach.Operator), 0} {
-		k := &repeatingTicker{own: cube.Pos{15, 2, 15}}
-		d := regiontest.OpenFlat(t, reg, func(c *world.Config) { c.Ticker, c.OwnTurn = k, own })
+	for _, apart := range []uint64{uint64(attach.Operator), 0} {
+		k := &repeatingTicker{operator: cube.Pos{15, 2, 15}}
+		d := regiontest.OpenFlat(t, reg, func(c *world.Config) { c.Ticker, c.OperatorTicks = k, apart })
 		hold := d.KeepLoaded(world.Box(-16, -16, 32, 32), true) // ticks run with their neighbours loaded
 		regiontest.Wait(t, d, mcdb.ChunkPos{}, func(r *world.Region) bool {
-			_, ok := r.Block(k.own, 0)
+			_, ok := r.Block(k.operator, 0)
 			return ok
 		})
 		regiontest.Run(d, mcdb.ChunkPos{}, func(r *world.Region) {
@@ -68,12 +68,12 @@ func TestOwnTurnTicks(t *testing.T) {
 				r.SetBlock(pos, 0, stone)
 				r.ScheduleTick(pos, stone, 1, floodPriority)
 			}
-			r.SetBlock(k.own, 0, repeating)
-			r.ScheduleTick(k.own, repeating, 1, 0)
+			r.SetBlock(k.operator, 0, repeating)
+			r.ScheduleTick(k.operator, repeating, 1, 0)
 		})
 		// The first tick counted is the one after the ticks above were asked for.
 		regiontest.WaitTicks(t, d, mcdb.ChunkPos{}, 1)
-		ran0, first := k.ownTicks.Load(), k.floodRuns.Load()
+		ran0, first := k.operatorRuns.Load(), k.floodRuns.Load()
 		most, last := int64(0), first
 		start := time.Now()
 		regiontest.Ticks(t, d, mcdb.ChunkPos{}, passes, func(*world.Region) {
@@ -81,50 +81,50 @@ func TestOwnTurnTicks(t *testing.T) {
 			most, last = max(most, n-last), n
 		})
 		took := time.Since(start)
-		ran := k.ownTicks.Load() - ran0
+		ran := k.operatorRuns.Load() - ran0
 		floods := last - first
-		t.Logf("own turn %x: command block ran %d times in %d ticks, flood %d, at most %d a tick (%v)", own, ran, passes, floods, most, took)
-		if own != 0 && ran < passes-1 {
-			t.Errorf("own turn: the command block ran %d times in %d ticks, want one a tick", ran, passes)
+		t.Logf("operator ticks %x: command block ran %d times in %d ticks, flood %d, at most %d a tick (%v)", apart, ran, passes, floods, most, took)
+		if apart != 0 && ran < passes-1 {
+			t.Errorf("operator ticks apart: the command block ran %d times in %d ticks, want one a tick", ran, passes)
 		}
-		if own == 0 && ran > passes/2 {
-			t.Errorf("no own turn: the command block ran %d times in %d ticks, want it starved as on BDS", ran, passes)
+		if apart == 0 && ran > passes/2 {
+			t.Errorf("no operator ticks apart: the command block ran %d times in %d ticks, want it starved as on BDS", ran, passes)
 		}
-		// The flood takes the queue's share and no more, own turn or not: a tick costs what it did.
+		// The flood takes the queue's share and no more, apart or not: a tick costs what it did.
 		if most > queueShare || floods < passes*queueShare*9/10 {
-			t.Errorf("own turn %x: %d flood ticks, at most %d a tick, want the queue's %d a tick", own, floods, most, queueShare)
+			t.Errorf("operator ticks %x: %d flood ticks, at most %d a tick, want the queue's %d a tick", apart, floods, most, queueShare)
 		}
 		hold.Release()
 	}
 }
 
-// TestOwnTurnTicksSaved saves a chunk with ticks waiting on both ticking queues and opens it
+// TestOperatorTicksSaved saves a chunk with ticks waiting on both ticking queues and opens it
 // again: each comes back to its own queue.
-func TestOwnTurnTicksSaved(t *testing.T) {
+func TestOperatorTicksSaved(t *testing.T) {
 	reg := regtest.Vanilla(t)
 	blocks := reg.Blocks
 	stone, _ := blocks.Block(blockname.Stone)
 	repeating, _ := blocks.Block(blockname.RepeatingCommandBlock)
 	dir := t.TempDir()
-	own, rest := cube.Pos{3, 2, 3}, cube.Pos{4, 2, 4}
+	operator, rest := cube.Pos{3, 2, 3}, cube.Pos{4, 2, 4}
 	const later = 1000 // ticks: long after the world is closed
-	edit := func(c *world.Config) { c.Ticker, c.OwnTurn = &regiontest.TickLog{}, uint64(attach.Operator) }
+	edit := func(c *world.Config) { c.Ticker, c.OperatorTicks = &regiontest.TickLog{}, uint64(attach.Operator) }
 	for round := range 2 {
 		d, db := regiontest.OpenFlatIn(t, reg, dir, edit)
 		hold := d.KeepLoaded(world.Box(-16, -16, 32, 32), true)
 		regiontest.Wait(t, d, mcdb.ChunkPos{}, func(r *world.Region) bool {
-			_, ok := r.Block(own, 0)
+			_, ok := r.Block(operator, 0)
 			return ok
 		})
 		regiontest.Run(d, mcdb.ChunkPos{}, func(r *world.Region) {
 			if round == 0 {
-				r.SetBlock(own, 0, repeating)
+				r.SetBlock(operator, 0, repeating)
 				r.SetBlock(rest, 0, stone)
-				r.ScheduleTick(own, repeating, later, 0)
+				r.ScheduleTick(operator, repeating, later, 0)
 				r.ScheduleTick(rest, stone, later, 0)
 			}
-			if !r.HasScheduledTick(own, repeating) || !r.HasScheduledTick(rest, stone) {
-				t.Errorf("round %d: command block tick waits %v, stone's %v", round, r.HasScheduledTick(own, repeating), r.HasScheduledTick(rest, stone))
+			if !r.HasScheduledTick(operator, repeating) || !r.HasScheduledTick(rest, stone) {
+				t.Errorf("round %d: command block tick waits %v, stone's %v", round, r.HasScheduledTick(operator, repeating), r.HasScheduledTick(rest, stone))
 			}
 		})
 		hold.Release()
