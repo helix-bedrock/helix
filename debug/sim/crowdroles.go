@@ -448,7 +448,7 @@ func playCrafter(_ context.Context, c *crowdPlayer, tick int) ([]protocol.Player
 		return nil, nil
 	}
 	c.job++
-	table := at.Add(cube.Pos{tableAside, 0, 0})
+	table := at.Add(craftTable)
 	switch c.job % 8 {
 	case 1:
 		return nil, c.open(at)

@@ -198,7 +198,7 @@ func (r *crowdRun) steps(ctx context.Context, rep *CrowdReport) error {
 // step lets players in up to n, waits until they have settled, and measures.
 func (r *crowdRun) step(ctx context.Context, n int) (CrowdStep, error) {
 	s := CrowdStep{Players: n}
-	if err := r.host.refill(); err != nil {
+	if err := r.host.refill(ctx); err != nil {
 		return s, err
 	}
 	start := time.Now()

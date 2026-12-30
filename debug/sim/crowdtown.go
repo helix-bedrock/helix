@@ -14,6 +14,7 @@ import (
 	"github.com/helix-bedrock/helix-data/itemname"
 	"github.com/helix-bedrock/helix-data/statename"
 	"github.com/helix-bedrock/helix/actor/player"
+	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/helix/world/generator"
 	"github.com/helix-bedrock/world/cube"
@@ -32,12 +33,17 @@ const (
 	// portalWidth and portalHeight are the inside of the town's portals.
 	portalWidth  = 2
 	portalHeight = 3
-	// tableAside is how far beside a crafter's chest its table stands.
-	tableAside = 2
+	// tableAside is how far beside a crafter's chest its table stands, furnaceAside its furnace,
+	// and lightAhead how far in front of it a glowstone lights the plot from below.
+	tableAside   = 2
+	furnaceAside = 4
+	lightAhead   = 4
 	// chestLogs is how many stacks of logs a crafter's chest is given, and cowsPerFarm how many
 	// cows each farm.
 	chestLogs   = 13
 	cowsPerFarm = 3
+	// furnaceFuelSlot is the slot of a furnace that burns.
+	furnaceFuelSlot = 1
 	// crowdNight is the time of day each step starts at, just before monsters come out.
 	crowdNight = 13000
 )
@@ -79,6 +85,64 @@ func (t town) plot(kind plotKind, nth int) cube.Pos {
 	return cube.Pos{p%plotRow*plotCell - townSide/2 + plotCell/2, t.floor, p/plotRow*plotCell - townSide/2 + plotCell/2}
 }
 
+// Where the blocks of a crafter's plot stand, from its chest: a furnace fed from a chest by a
+// hopper, so items move by themselves too.
+var (
+	craftTable   = cube.Pos{tableAside, 0, 0}
+	craftFurnace = cube.Pos{furnaceAside, 0, 0}
+	craftHopper  = craftFurnace.Add(cube.Pos{0, 1, 0})
+	craftFeed    = craftHopper.Add(cube.Pos{0, 1, 0})
+	craftLight   = cube.Pos{0, -1, lightAhead}
+)
+
+// townBlock is a block of the town and where it stands.
+type townBlock struct {
+	at    cube.Pos
+	state uint32
+}
+
+// crafts are the blocks of every crafter's plot, in the order they are placed.
+func (t town) crafts(b *registry.Blocks) ([]townBlock, error) {
+	layout := []struct {
+		at   cube.Pos
+		name string
+	}{
+		{cube.Pos{}, blockname.Chest}, {craftTable, blockname.CraftingTable}, {craftFurnace, blockname.Furnace},
+		{craftFeed, blockname.Chest}, {craftHopper, blockname.Hopper}, {craftLight, blockname.Glowstone},
+	}
+	n := plotCounts()[plotCraft]
+	out := make([]townBlock, 0, n*len(layout))
+	for i := range n {
+		p := t.plot(plotCraft, i)
+		for _, l := range layout {
+			s, ok := b.Block(l.name)
+			if !ok {
+				return nil, fmt.Errorf("sim: the town needs the block %q", l.name)
+			}
+			out = append(out, townBlock{p.Add(l.at), s})
+		}
+	}
+	return out, nil
+}
+
+// placeCrafts puts every crafter's plot up as it was built, over whatever stands there now.
+func (w *World) placeCrafts(ctx context.Context, t town) error {
+	crafts, err := t.crafts(w.Server.Registry().Blocks)
+	if err != nil {
+		return err
+	}
+	failed := 0
+	err = w.Do(ctx, mcdb.ChunkPos{0, 0}, func(r *world.Region) {
+		for _, c := range crafts {
+			failed += place(r, c.at, c.state)
+		}
+	})
+	if err == nil && failed > 0 {
+		err = fmt.Errorf("sim: %d blocks of the crafters' plots could not be placed", failed)
+	}
+	return err
+}
+
 // blockMiddle is the middle of a block's bottom.
 func blockMiddle(p cube.Pos) mgl32.Vec3 {
 	return mgl32.Vec3{float32(p[0]) + 0.5, float32(p[1]), float32(p[2]) + 0.5}
@@ -95,8 +159,7 @@ func (w *World) buildTown(ctx context.Context, t town) error {
 		}
 		return s
 	}
-	floor, dirt, glow, soil, wheat := state(blockname.StoneBricks), state(blockname.Dirt), state(blockname.Glowstone), state(blockname.Farmland), state(blockname.Wheat)
-	chest, furnace, hopper, table, obsidian := state(blockname.Chest), state(blockname.Furnace), state(blockname.Hopper), state(blockname.CraftingTable), state(blockname.Obsidian)
+	floor, dirt, soil, wheat, obsidian := state(blockname.StoneBricks), state(blockname.Dirt), state(blockname.Farmland), state(blockname.Wheat), state(blockname.Obsidian)
 	water, lever, wire := state(blockname.Water), state(blockname.Lever), state(blockname.RedstoneWire)
 	portal, ok := withState(b, blockname.Portal, statename.PortalAxis, "x")
 	clock, err := clockStates(b)
@@ -118,16 +181,6 @@ func (w *World) buildTown(ctx context.Context, t town) error {
 			}
 		}
 		counts := plotCounts()
-		for n := range counts[plotCraft] {
-			p := t.plot(plotCraft, n)
-			set(r, p, chest)
-			set(r, p.Add(cube.Pos{tableAside, 0, 0}), table)
-			// A furnace fed from a chest by a hopper, so items move by themselves too.
-			set(r, p.Add(cube.Pos{4, 0, 0}), furnace)
-			set(r, p.Add(cube.Pos{4, 2, 0}), chest)
-			set(r, p.Add(cube.Pos{4, 1, 0}), hopper)
-			set(r, p.Add(cube.Pos{0, -1, 4}), glow)
-		}
 		for n := range counts[plotFarm] {
 			p := t.plot(plotFarm, n)
 			for i := range fieldSide * fieldSide {
@@ -152,6 +205,9 @@ func (w *World) buildTown(ctx context.Context, t town) error {
 		}
 	})
 	if err != nil {
+		return err
+	}
+	if err := w.placeCrafts(ctx, t); err != nil {
 		return err
 	}
 	err = w.placeMachines(ctx, t, clock, set)
@@ -328,18 +384,24 @@ func (h *crowdHost) prepare(ctx context.Context) error {
 		fmt.Sprintf("/setworldspawn 0 %d 0", h.town.floor))
 }
 
-// refill makes a step start as the last one did: night, full chests, fuelled furnaces, cows.
-func (h *crowdHost) refill() error {
+// refill makes a step start as the last one did: night, the crafters' plots standing again
+// (creepers and players of the last step may have blown or broken them), full chests, fuelled
+// furnaces, cows.
+func (h *crowdHost) refill(ctx context.Context) error {
+	if err := h.w.placeCrafts(ctx, h.town); err != nil {
+		return err
+	}
 	lines := []string{fmt.Sprintf("/time set %d", crowdNight)}
 	n := plotCounts()
 	for i := range n[plotCraft] {
 		p := h.town.plot(plotCraft, i)
 		for slot := range chestLogs {
-			for _, at := range []cube.Pos{p, p.Add(cube.Pos{4, 2, 0})} {
+			for _, at := range []cube.Pos{p, p.Add(craftFeed)} {
 				lines = append(lines, fmt.Sprintf("/replaceitem block %d %d %d slot.container %d %s %d", at[0], at[1], at[2], slot, blockname.OakLog, stackFull))
 			}
 		}
-		lines = append(lines, fmt.Sprintf("/replaceitem block %d %d %d slot.container 1 %s %d", p[0]+4, p[1], p[2], itemname.Coal, stackFull))
+		fuel := p.Add(craftFurnace)
+		lines = append(lines, fmt.Sprintf("/replaceitem block %d %d %d slot.container %d %s %d", fuel[0], fuel[1], fuel[2], furnaceFuelSlot, itemname.Coal, stackFull))
 	}
 	if err := h.command(lines...); err != nil {
 		return err
