@@ -58,6 +58,9 @@ type Spec struct {
 	ShakeTicks int32
 	// TeleportOwner moves who threw it to where it lands.
 	TeleportOwner bool
+	// DimensionBound is minecraft:dimension_bound: no end or nether portal takes it (BDS 1.26.70
+	// lets every other projectile through, as any actor).
+	DimensionBound bool
 	// Bounce turns it back when it hits what it cannot damage.
 	Bounce bool
 	// HitSound is the sound it makes on hitting something, empty for none.

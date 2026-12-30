@@ -28,6 +28,7 @@ func (t *Projectile) saveEntity(e *world.Entity) (chunk.Entity, bool) {
 	data[nbtkey.Motion] = []float32{t.vel[0], t.vel[1], t.vel[2]}
 	data[nbtkey.Rotation] = []float32{t.rot.Yaw, t.rot.Pitch}
 	data[actorKeyIsGlobal] = nbtnum.Bool(t.global)
+	t.stay.save(data)
 	delete(data, projectileKeyInGround)
 	delete(data, projectileKeyPickup)
 	delete(data, projectileKeyStuckAt)
@@ -130,6 +131,7 @@ func (s *Host) loadProjectile(r *world.Region, at mcdb.ChunkPos, saved chunk.Ent
 		t.stuckPoint, t.pointKnown = mgl32.Vec3{float32(at[0]), float32(at[1]), float32(at[2])}, true
 	}
 	t.loadOwner(saved.Data)
+	t.stay.load(saved.Data)
 	// What Helix saved before.
 	if v, isByte := saved.Data[projectileKeyInGround].(uint8); isByte {
 		t.stuck = v != 0

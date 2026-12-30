@@ -282,6 +282,10 @@ func Parse(id, group string, data []byte) (Spec, error) {
 		AngleOffset: c.AngleOffset, SplashPotion: c.OnHit.Thrown != nil, SplashRange: splashRange,
 		DouseFire: c.OnHit.Douse != nil,
 	}
+	_, s.DimensionBound = d.Entity.Components[componentname.DimensionBound]
+	if _, inGroup := d.Entity.Groups[group][componentname.DimensionBound]; group != "" && inGroup {
+		s.DimensionBound = true
+	}
 	if rawPhysics, has := d.Entity.Components[componentname.Physics]; has {
 		on := physics{HasCollision: true, HasGravity: true}
 		if err := json.Unmarshal(rawPhysics, &on); err != nil {

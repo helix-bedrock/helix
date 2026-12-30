@@ -113,6 +113,8 @@ type Projectile struct {
 	spec   ProjectileSpec
 	entity *world.Entity
 	vel    mgl32.Vec3
+	// stay keeps it from going straight back through the nether portal it came out of.
+	stay portalStay
 	// pushable is its minecraft:pushable_by_entity while mobs push it (spec.PushableByEntity), which
 	// keeps the push sound's timer.
 	pushable state.PushableByEntity
@@ -370,7 +372,7 @@ func (t *Projectile) tick(e *world.Entity) {
 		t.depen.DropOneWay(shape.PhysicsBox(lo, hi))
 	}
 	t.fly(r, e)
-	if t.gone {
+	if t.gone || t.portal(r, e) {
 		return
 	}
 	lo, hi := t.box(e)
@@ -382,6 +384,30 @@ func (t *Projectile) tick(e *world.Entity) {
 		t.shown = true
 		t.sendFlags(e)
 	}
+}
+
+// portal sends the projectile through the end or nether portal its box is in, as BDS sends
+// any actor whose data has no minecraft:dimension_bound (measured on BDS 1.26.70: a thrown
+// splash potion goes, an arrow stays). It keeps its motion, owner and the rest of its save.
+// True if it went. Runs: its region.
+func (t *Projectile) portal(r *world.Region, e *world.Entity) bool {
+	if t.spec.DimensionBound {
+		return false
+	}
+	lo, hi := t.box(e)
+	trip, ok := t.s.stepPortal(r, e, lo, hi, &t.stay)
+	if !ok {
+		return false
+	}
+	saved, ok := t.saveEntity(e)
+	if !ok {
+		return false
+	}
+	s, id := t.s, t.spec.ID
+	at := s.leaveForDimension(e, &saved, trip)
+	t.gone = true
+	e.TravelTo(trip.to, at, func(r *world.Region) { s.loadProjectile(r, at, saved, id) })
+	return true
 }
 
 // depenetration returns its depenetration state (see depenKeeper).

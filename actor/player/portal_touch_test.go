@@ -6,6 +6,7 @@ import (
 	"github.com/go-gl/mathgl/mgl32"
 
 	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix-data/entityname"
 	"github.com/helix-bedrock/helix/game/portal"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
@@ -54,6 +55,23 @@ func TestEndPortalTouchBox(t *testing.T) {
 		onRegion(d, func(r *world.Region) { _, end = p.s.portalsAt(r, lo, hi) })
 		if end != c.touch {
 			t.Errorf("%s: in the end portal %v, want %v", c.name, end, c.touch)
+		}
+	}
+}
+
+// TestProjectilePortalsByData reads from the entity data which projectiles a portal takes, as
+// BDS 1.26.70 decides it: every one without minecraft:dimension_bound. Measured there: an arrow
+// stays on an end portal, a thrown splash potion goes through.
+func TestProjectilePortalsByData(t *testing.T) {
+	t.Parallel()
+	p, _ := meleeScene(t)
+	for id, bound := range map[string]bool{nameArrow: true, entityname.ThrownTrident: true, nameSplashPotion: false, nameSnowball: false} {
+		spec, ok := p.s.projectileSpec(id, "")
+		if !ok {
+			t.Fatalf("no projectile %s", id)
+		}
+		if spec.DimensionBound != bound {
+			t.Errorf("%s: dimension bound %v, want %v", id, spec.DimensionBound, bound)
 		}
 	}
 }
