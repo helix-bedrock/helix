@@ -167,9 +167,8 @@ func (s *Store[E]) SaveLogged() {
 // errBroken is Save's error while the file does not read.
 var errBroken = errors.New("the file does not read as a list; fix it and reload before it is saved")
 
-// Save writes the list to its file atomically: a temporary file in the same folder, synced,
-// then renamed over the file, so a crash leaves the old file or the new one. A file that does
-// not read is not overwritten.
+// Save writes the list to its file atomically (WriteAtomic). A file that does not read is not
+// overwritten.
 func (s *Store[E]) Save() error {
 	if s.Path == "" {
 		return nil
@@ -181,7 +180,17 @@ func (s *Store[E]) Save() error {
 	if err != nil {
 		return err
 	}
-	tmp, err := os.CreateTemp(filepath.Dir(s.Path), "."+filepath.Base(s.Path)+".*.tmp")
+	if err := WriteAtomic(s.Path, data); err != nil {
+		return err
+	}
+	s.stamp = StampOf(s.Path)
+	return nil
+}
+
+// WriteAtomic writes a settings file atomically: a temporary file in the same folder, synced,
+// then renamed over the file, so a crash leaves the old file or the new one.
+func WriteAtomic(path string, data []byte) error {
+	tmp, err := os.CreateTemp(filepath.Dir(path), "."+filepath.Base(path)+".*.tmp")
 	if err != nil {
 		return err
 	}
@@ -201,11 +210,7 @@ func (s *Store[E]) Save() error {
 	if err := os.Chmod(name, 0o644); err != nil { //nolint:gosec // a settings file others may read, as server.properties
 		return err
 	}
-	if err := os.Rename(name, s.Path); err != nil {
-		return err
-	}
-	s.stamp = StampOf(s.Path)
-	return nil
+	return os.Rename(name, path)
 }
 
 // encode is the file's JSON: the entries, then the invalid ones kept as they were.

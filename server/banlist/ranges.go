@@ -75,7 +75,12 @@ func NewRanges(path string, log *slog.Logger) *Ranges {
 func (r *Ranges) Path() string { return r.path }
 
 // Len is how many ranges the set has.
-func (r *Ranges) Len() int { return int(r.count.Load()) }
+func (r *Ranges) Len() int {
+	if r == nil {
+		return 0
+	}
+	return int(r.count.Load())
+}
 
 // Holds says one of the ranges holds addr. A nil set holds nothing.
 func (r *Ranges) Holds(addr netip.Addr) bool {
@@ -86,10 +91,10 @@ func (r *Ranges) Holds(addr netip.Addr) bool {
 	return ok
 }
 
-// Reload reads the file again. When it cannot be read that is logged and returned, and the last
+// Reload reads the file again; a nil set has none. When it cannot be read that is logged and returned, and the last
 // good set stays.
 func (r *Ranges) Reload() error {
-	if r.path == "" {
+	if r == nil || r.path == "" {
 		return nil
 	}
 	r.mu.Lock()
@@ -116,7 +121,7 @@ func (r *Ranges) reload() error {
 
 // ReloadIfChanged reloads the file when its size or time changed: one stat.
 func (r *Ranges) ReloadIfChanged() {
-	if r.path == "" {
+	if r == nil || r.path == "" {
 		return
 	}
 	r.mu.Lock()

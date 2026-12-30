@@ -64,6 +64,8 @@ type Server struct {
 	allowlist *allowlist.List
 	// bans are the ban lists and the VPN list.
 	bans *banlist.Lists
+	// vpnDownload fetches the owner's lists of VPN ranges on the web; it fetches nothing without.
+	vpnDownload *banlist.Download
 	// shared is what the worlds share: who is online in any of them, and the settings that change while they run.
 	shared   *player.Server
 	listener *network.Listener
@@ -116,6 +118,11 @@ func New(conf Config) (*Server, error) {
 	s.allowlist = allowlist.New(allowlist.Config{Path: conf.AllowlistFile, Log: conf.Log.With("part", "allowlist"), Trusted: conf.OnlineMode, On: conf.Allowlist})
 	s.bans = newBans(conf)
 	s.bans.Allowlisted = s.allowlist.Names
+	download, err := newVPNDownload(conf, s.bans)
+	if err != nil {
+		return nil, err
+	}
+	s.vpnDownload = download
 	s.shared = player.NewServer(player.ServerConfig{
 		ViewDistance: conf.ViewDistance, MaxPlayers: conf.MaxPlayers, OnMaxPlayers: s.updateStatus, Stop: s.Stop,
 		OnPanic: s.panicked, TracePackets: conf.TracePackets, Operators: s.operators, Allowlist: s.allowlist, Bans: s.bans,
@@ -241,6 +248,7 @@ func (s *Server) Run(ctx context.Context) (err error) {
 		}
 	}()
 	network.StartAuth(ctx, s.auth, s.log)
+	go s.vpnDownload.Run(ctx)
 	host, err := s.newHost()
 	if err != nil {
 		_ = s.listener.Close()
@@ -595,7 +603,28 @@ func newBans(conf Config) *banlist.Lists {
 		Players:   banlist.NewPlayers(banlist.PlayersConfig{Config: banlist.Config{Path: b.PlayersFile, Log: log}, Trusted: conf.OnlineMode}),
 		Addresses: banlist.NewAddresses(banlist.Config{Path: b.AddressesFile, Log: log}),
 		VPN:       banlist.NewRanges(b.VPNFile, log), VPNAllowlisted: b.VPNAllowlisted, Messages: b.Messages,
+		Downloaded: banlist.NewRanges(downloadedFile(b), log),
 	}
+}
+
+// downloadedFile is the file of the downloaded VPN lists; empty without lists to fetch.
+func downloadedFile(b BansConfig) string {
+	if len(b.VPNURLs) == 0 {
+		return ""
+	}
+	return b.VPNDownloadedFile
+}
+
+// newVPNDownload is the fetcher of conf's lists of VPN ranges into bans.Downloaded.
+func newVPNDownload(conf Config, bans *banlist.Lists) (*banlist.Download, error) {
+	b := conf.Bans
+	d, err := banlist.NewDownload(banlist.DownloadConfig{
+		URLs: b.VPNURLs, Every: b.VPNRefresh, MaxBytes: int64(b.VPNDownloadMB) << 20, Log: conf.Log.With("part", "bans"),
+	}, bans.Downloaded)
+	if err != nil {
+		return nil, fmt.Errorf("helix: vpn-list-urls: %w", err)
+	}
+	return d, nil
 }
 
 // Refuses implements network.Guests.

@@ -66,6 +66,11 @@ const (
 	// players may use one.
 	KeyVPNFile        Key = "vpn-ranges-file"
 	KeyVPNAllowlisted Key = "vpn-allowlisted"
+	// KeyVPNURLs are lists of VPN ranges on the web, KeyVPNRefresh how often they are fetched and
+	// KeyVPNDownloadMB their largest size.
+	KeyVPNURLs       Key = "vpn-list-urls"
+	KeyVPNRefresh    Key = "vpn-list-refresh"
+	KeyVPNDownloadMB Key = "vpn-list-max-mb"
 	// KeyBanMessage, KeyAddressBanMessage and KeyVPNMessage are what players kept out are told.
 	KeyBanMessage        Key = "ban-message"
 	KeyAddressBanMessage Key = "ip-ban-message"
@@ -185,6 +190,21 @@ show banned-ips.json.`, func(p Properties) *string { return p.AddressBanMessage 
 2001:db8::/32) a line, # a comment. Connections from them are turned away. Empty, the default, is
 none. Helix asks no outside service: the list is the owner's own. No list is complete, and one may
 hold the address of a player who uses no VPN.`, func(p Properties) *string { return p.VPNFile }),
+	{
+		key: KeyVPNURLs,
+		comment: `Lists of VPN ranges on the web in the format of vpn-ranges-file, https only, separated by commas,
+such as the vpn lists of github.com/X4BNet/lists_vpn (output/vpn/ipv4.txt and ipv6.txt; its datacenter
+lists hold ordinary hosting too). Empty, the default, fetches nothing. Else the server fetches them in
+the background, sends nothing about any player, and keeps them in vpn-ranges-downloaded.txt for the next
+start. A list that does not come, or far shorter than the last, keeps the last good one. No list is
+complete, and one may hold the address of a player who uses no VPN.`,
+		text: func(p Properties) string { return strings.Join(*p.VPNURLs, listSeparator) },
+		set:  func(p Properties, value string) error { *p.VPNURLs = splitList(value); return nil },
+	},
+	span(KeyVPNRefresh, "How often the lists of vpn-list-urls are fetched again.",
+		time.Hour, 30*24*time.Hour, func(p Properties) *time.Duration { return p.VPNRefresh }),
+	between(KeyVPNDownloadMB, "The most MB the lists of vpn-list-urls may have together; a larger download keeps the last good one.",
+		1, 1<<10, func(p Properties) *int { return p.VPNDownloadMB }),
 	toggle(KeyVPNAllowlisted, "Players allowlist.json names may join through an address of vpn-ranges-file.",
 		func(p Properties) *bool { return p.VPNAllowlisted }),
 	words(KeyVPNMessage, "What a player turned away for an address of vpn-ranges-file is told.",
@@ -376,4 +396,18 @@ func (p Properties) setSeed(value string) error {
 		*p.Seed = &seed
 	}
 	return nil
+}
+
+// listSeparator separates the values of a setting that is a list.
+const listSeparator = ","
+
+// splitList is the values of a list setting, spaces around them and empty ones left out.
+func splitList(value string) []string {
+	var out []string
+	for _, v := range strings.Split(value, listSeparator) {
+		if v = strings.TrimSpace(v); v != "" {
+			out = append(out, v)
+		}
+	}
+	return out
 }

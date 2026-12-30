@@ -198,6 +198,16 @@ type BansConfig struct {
 	VPNFile string
 	// VPNAllowlisted lets the players the allowlist names join through a VPN.
 	VPNAllowlisted bool
+	// VPNURLs are lists of VPN ranges on the web, https only, in the format of VPNFile. Empty, the
+	// default, fetches nothing; else the server fetches them in the background every VPNRefresh
+	// and keeps them in VPNDownloadedFile, which it reads at the next start without the network.
+	VPNURLs []string
+	// VPNRefresh is how often VPNURLs are fetched again.
+	VPNRefresh time.Duration
+	// VPNDownloadMB is the most MB the lists of VPNURLs may have together.
+	VPNDownloadMB int
+	// VPNDownloadedFile keeps the lists of VPNURLs.
+	VPNDownloadedFile string
 	// Messages are what players kept out are shown.
 	Messages banlist.Messages
 }
@@ -240,6 +250,7 @@ func DefaultConfig() Config {
 		AllowlistFile:     allowlist.FileName,
 		Bans: BansConfig{
 			PlayersFile: banlist.PlayersFileName, AddressesFile: banlist.AddressesFileName, Messages: banlist.DefaultMessages(),
+			VPNRefresh: banlist.DefaultDownloadEvery, VPNDownloadMB: banlist.DefaultDownloadMB, VPNDownloadedFile: banlist.DownloadedFileName,
 		},
 		PacketLimitsFile: network.PacketLimitsFileName,
 		NetherNet: NetherNetConfig{
@@ -282,7 +293,8 @@ func (c *Config) LoadProperties(path string) error {
 		PlaybackLength: &c.Playback.Length, PlaybackDistance: &c.Playback.Distance, PlaybackMemoryMB: &c.Playback.MemoryMB,
 		PlaybackSide: &c.Playback.Side, PlaybackSavedMB: &c.Playback.SavedMB, OverrunLogInterval: &c.OverrunLogInterval, PacketLimitLogInterval: &c.Network.PacketLimits.LogInterval,
 		OverwriteOperatorBlocks: &c.OverwriteOperatorBlocks,
-		VPNFile:                 &c.Bans.VPNFile, VPNAllowlisted: &c.Bans.VPNAllowlisted,
+		VPNFile:                 &c.Bans.VPNFile, VPNAllowlisted: &c.Bans.VPNAllowlisted, VPNURLs: &c.Bans.VPNURLs,
+		VPNRefresh: &c.Bans.VPNRefresh, VPNDownloadMB: &c.Bans.VPNDownloadMB,
 		BanMessage: &c.Bans.Messages.Player, AddressBanMessage: &c.Bans.Messages.Address, VPNMessage: &c.Bans.Messages.VPN,
 		CommandBurst: &c.Commands.Burst, CommandEvery: &c.Commands.Every, Log: c.Log,
 	}.Load(path)

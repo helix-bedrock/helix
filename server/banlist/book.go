@@ -269,6 +269,9 @@ type Lists struct {
 	Addresses *Addresses
 	// VPN is the owner's list of VPN and proxy ranges; it holds nothing when the owner set none.
 	VPN *Ranges
+	// Downloaded are the lists of VPN ranges the owner named on the web (Download); they hold
+	// nothing when the owner named none.
+	Downloaded *Ranges
 	// VPNAllowlisted lets the players the allowlist names join through a VPN.
 	VPNAllowlisted bool
 	// Allowlisted says the allowlist names a player joining; nil names nobody.
@@ -284,7 +287,7 @@ func (l *Lists) Screen(addr netip.Addr) (refused bool, message string) {
 	if b, ok := l.Addresses.Find(addr); ok {
 		return true, l.Messages.Text(l.Messages.Address, b.Terms)
 	}
-	if !l.VPNAllowlisted && l.VPN.Holds(addr) {
+	if !l.VPNAllowlisted && l.vpn(addr) {
 		return true, l.Messages.VPN
 	}
 	return false, ""
@@ -297,7 +300,7 @@ func (l *Lists) Login(id playerlist.Identity, addr netip.Addr, hasAddr bool) (re
 	if b, ok := l.Players.Find(id); ok {
 		return true, l.Messages.Text(l.Messages.Player, b.Terms)
 	}
-	if l.VPNAllowlisted && hasAddr && l.VPN.Holds(addr) && (l.Allowlisted == nil || !l.Allowlisted(id)) {
+	if l.VPNAllowlisted && hasAddr && l.vpn(addr) && (l.Allowlisted == nil || !l.Allowlisted(id)) {
 		return true, l.Messages.VPN
 	}
 	return false, ""
@@ -306,7 +309,7 @@ func (l *Lists) Login(id playerlist.Identity, addr netip.Addr, hasAddr bool) (re
 // Reload reads all three files again; the error joins those of the files that do not read, each
 // of which keeps its last good list.
 func (l *Lists) Reload() error {
-	return errors.Join(l.Players.Reload(), l.Addresses.Reload(), l.VPN.Reload())
+	return errors.Join(l.Players.Reload(), l.Addresses.Reload(), l.VPN.Reload(), l.Downloaded.Reload())
 }
 
 // ReloadIfChanged reloads the files that changed and takes out the bans that ended: a few stats,
@@ -315,4 +318,8 @@ func (l *Lists) ReloadIfChanged() {
 	l.Players.ReloadIfChanged()
 	l.Addresses.ReloadIfChanged()
 	l.VPN.ReloadIfChanged()
+	l.Downloaded.ReloadIfChanged()
 }
+
+// vpn says the owner's list or a downloaded one holds addr.
+func (l *Lists) vpn(addr netip.Addr) bool { return l.VPN.Holds(addr) || l.Downloaded.Holds(addr) }
