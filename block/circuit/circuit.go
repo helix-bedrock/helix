@@ -255,6 +255,10 @@ func NewTicker(reg *registry.Registry, attached *attach.Table, fall FallFunc, ne
 // joins.
 func (t *Ticker) SetSettings(s *Settings) { t.settings = s }
 
+// Settings returns the settings in use. Setting a new Config through them is safe while the
+// regions tick, unlike SetSettings, which is for before the world starts.
+func (t *Ticker) Settings() *Settings { return t.settings }
+
 // SetDispense sets what fires dispensers and droppers. Call it before any player
 // joins.
 func (t *Ticker) SetDispense(fn DispenseFunc) { t.dispense = fn }

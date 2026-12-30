@@ -124,7 +124,7 @@ func TestOverwriteOperatorBlocksSetting(t *testing.T) {
 	w := openWorld(t)
 	conf := circuit.DefaultConfig()
 	conf.Piston.OverwriteOperatorBlocks = true
-	w.circuits.SetSettings(circuit.NewSettings(conf))
+	w.circuits.Settings().Set(conf)
 	at := cube.Pos{8, surfaceY + 8, 8}
 	w.run(func(r *world.Region) {
 		place(r, at.Side(armWays[2]), w.state(t, blockname.CommandBlock, nil))
