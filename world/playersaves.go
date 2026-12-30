@@ -95,8 +95,8 @@ type chunkSave struct {
 	// whole has the store take it in one commit: items moved in it, between containers or one and
 	// the ground, and a store may otherwise write its containers ahead of the rest.
 	whole bool
-	// ticks and randomTicks are its queues until finish lists them in col.
-	ticks, randomTicks tickQueue
+	// ticks, randomTicks and ownTicks are its queues until finish lists them in col.
+	ticks, randomTicks, ownTicks tickQueue
 }
 
 // errSavesClosed is a save of what is left after Close.
@@ -115,10 +115,15 @@ func (s *chunkSave) finish() {
 	if s.ticks.size() > 0 {
 		s.col.ScheduledBlocks = s.ticks.save()
 	}
+	// Saved as one ticking queue, as BDS has it: the rest's backlog, if any, stays at its end.
+	if s.ownTicks.size() > 0 {
+		s.col.ScheduledBlocks = append(s.ownTicks.save(), s.col.ScheduledBlocks...)
+	}
 	if s.randomTicks.size() > 0 {
 		s.col.RandomTicks = s.randomTicks.save()
 	}
 	s.ticks.releaseCopy(reuse)
+	s.ownTicks.releaseCopy(reuse)
 	s.randomTicks.releaseCopy(reuse)
 }
 

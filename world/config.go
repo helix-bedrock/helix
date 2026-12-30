@@ -106,6 +106,11 @@ type Config struct {
 	// rest of what wrote goes on without it. Their own changes of state still go through. 0
 	// keeps none.
 	Kept uint64
+	// OwnTurn is the block flags ([registry.Properties].TypeFlags bits) of blocks whose queued
+	// ticks wait on a queue of their own in each chunk, with its own share of maxQueuedTicks a
+	// tick, so that no flood of other ticks keeps them from running. Among themselves they run in
+	// the order of the one queue. 0 gives none a turn of its own: all share one queue, as on BDS.
+	OwnTurn uint64
 	// ParallelMin is how many items a phase of Region.Parallel (mob AI and the like) needs
 	// before a crowded region spreads it over idle cores; 0 means DefaultParallelMin.
 	ParallelMin int

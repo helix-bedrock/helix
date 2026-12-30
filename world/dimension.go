@@ -217,11 +217,12 @@ type Chunk struct {
 	// ticks are drawn. Written by the region's planner, one job per chunk.
 	randomLayers  []uint8
 	randomVersion uint64
-	// ticks and randomTicks are the chunk's tick queues; ticksDirty means
+	// ticks and randomTicks are the chunk's tick queues, and ownTicks the ticking queue's
+	// blocks with a turn of their own (Config.OwnTurn), on ticks' clock; ticksDirty means
 	// they changed since the chunk was last saved, saved with its next
 	// save or when it unloads.
-	ticks, randomTicks tickQueue
-	ticksDirty         bool
+	ticks, randomTicks, ownTicks tickQueue
+	ticksDirty                   bool
 	// savedLive means the store holds live entities for this chunk, so it
 	// must be saved when it unloads even if none are left in it.
 	savedLive bool

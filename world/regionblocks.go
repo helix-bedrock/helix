@@ -185,13 +185,15 @@ func (r *Region) Forced(fn func()) {
 }
 
 // Keeps reports whether block is one only a forced write may replace (Config.Kept). Runs: any.
-func (r *Region) Keeps(block uint32) bool {
-	kept := r.d.conf.Kept
-	if kept == 0 {
+func (r *Region) Keeps(block uint32) bool { return r.d.flagged(block, r.d.conf.Kept) }
+
+// flagged reports whether block's type has any of the block flags in mask. Runs: any.
+func (d *Dimension) flagged(block uint32, mask uint64) bool {
+	if mask == 0 {
 		return false
 	}
-	t := r.d.conf.Blocks.PropertyTable()
-	return int(block) < len(t) && t[block].TypeFlags&kept != 0
+	t := d.conf.Blocks.PropertyTable()
+	return int(block) < len(t) && t[block].TypeFlags&mask != 0
 }
 
 // MayWrite reports whether SetBlock of block on layer at pos would pass the world's keep rule:
