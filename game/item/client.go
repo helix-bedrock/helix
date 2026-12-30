@@ -3,15 +3,11 @@ package item
 import (
 	"errors"
 
+	"github.com/helix-bedrock/helix/server/network"
 	"github.com/helix-bedrock/protocol/nbt"
 )
 
 const (
-	// ClientPacketLimit is the most bytes one packet a client sends may have once inflated.
-	// Measured on BDS 1.26.70: an item with 10,480,000 bytes of data in a client's equipment
-	// packet passes, one with 10,490,000 has the server close the connection (10 MiB).
-	ClientPacketLimit = 10 << 20
-
 	// copiesPerTransaction is how often one inventory transaction names the same stack: as
 	// the old and the new item of each of a move's two actions, and once more as the held item.
 	copiesPerTransaction = 2*2 + 1
@@ -25,7 +21,7 @@ const (
 	// batch (copiesPerBatch); an item over this would make that batch too large for the
 	// server, which then turns the client away every time it joins with the item in hand. A
 	// larger item is shown to clients without its data (Fits), and is kept whole on the server.
-	ClientDataLimit = ClientPacketLimit / copiesPerBatch
+	ClientDataLimit = network.ClientPacketLimit / copiesPerBatch
 
 	// userDataHeader is the bytes before an item's tag in the stack's user data: the length
 	// marker and the version.

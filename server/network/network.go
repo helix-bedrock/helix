@@ -28,7 +28,6 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/helix-bedrock/helix/game/item"
 	"github.com/helix-bedrock/helix/server/skin"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/conn"
@@ -50,6 +49,11 @@ type Transport interface {
 	// Close stops the transport.
 	Close() error
 }
+
+// ClientPacketLimit is the most bytes one packet a client sends may have once inflated.
+// Measured on BDS 1.26.70: an item with 10,480,000 bytes of data in a client's equipment packet
+// passes, one with 10,490,000 has the server close the connection (10 MiB).
+const ClientPacketLimit = 10 << 20
 
 // Config configures a [Listener]. Start from [DefaultConfig].
 type Config struct {
@@ -115,7 +119,7 @@ type Config struct {
 func DefaultConfig() Config {
 	return Config{
 		CompressionThreshold: 1,
-		MaxBatchSize:         item.ClientPacketLimit,
+		MaxBatchSize:         ClientPacketLimit,
 		ReadTimeout:          30 * time.Second,
 		LoginTimeout:         time.Minute,
 		PackTimeout:          5 * time.Minute,
