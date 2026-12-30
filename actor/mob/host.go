@@ -258,15 +258,12 @@ func (resolver) ItemNamed(name string) string {
 
 // HoldsItem reports a player holding one of the items in its main hand or offhand, for tempt
 // and the other goals that follow an item. Mobs hold nothing yet.
-func (resolver) HoldsItem(a behavior.Actor, items []string) bool {
+func (r resolver) HoldsItem(a behavior.Actor, items []string) bool {
 	p, ok := a.(PlayerInfo)
 	if !ok {
 		return false
 	}
-	var buf [2]string
-	held := p.Equipment(filtername.DomainMainHand, buf[:0])
-	held = p.Equipment(filtername.DomainOffhand, held)
-	for _, h := range held {
+	for _, h := range r.m.heldItems(p, filtername.DomainMainHand, filtername.DomainOffhand) {
 		if slices.Contains(items, h) {
 			return true
 		}
@@ -478,12 +475,23 @@ func (m *Mob) Carried(a behavior.Actor) (string, bool) {
 	if !ok {
 		return "", false
 	}
-	var buf [1]string
-	held := p.Equipment(filtername.DomainMainHand, buf[:0])
+	held := m.heldItems(p, filtername.DomainMainHand)
 	if len(held) == 0 || held[0] == "" {
 		return "", false
 	}
 	return held[0], true
+}
+
+// heldItems is what p holds in the slots of domains (filtername's Domain words), in the mob's
+// scratch list: it is good until the next call. The goals ask it of every player near on
+// every check, so it allocates nothing once the list has grown.
+func (m *Mob) heldItems(p PlayerInfo, domains ...string) []string {
+	held := m.heldScratch[:0]
+	for _, d := range domains {
+		held = p.Equipment(d, held)
+	}
+	m.heldScratch = held
+	return held
 }
 
 // target_when_pushed's hook (behavior.Pushable). BDS 1.26.60's push gives the

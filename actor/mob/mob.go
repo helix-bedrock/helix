@@ -433,6 +433,8 @@ type Mob struct {
 	// initOther is the "other" of the mob's init event, such as the mob it transformed from;
 	// nil after the first refresh.
 	initOther behavior.Actor
+	// heldScratch is heldItems' list of the items a player holds, kept for the next call.
+	heldScratch []string
 	// tickAI is set by TickPhysics when Publish and Tick should run this tick; noAITick and
 	// stillTick are what TickPhysics found for Tick (no_ai set, and not moving by itself).
 	tickAI, noAITick, stillTick bool

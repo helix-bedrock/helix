@@ -152,8 +152,7 @@ func (m *Mob) HeldItem(id behavior.ID) behavior.Item {
 	if !ok {
 		return behavior.Item{}
 	}
-	var buf [1]string
-	held := p.Equipment(filtername.DomainMainHand, buf[:0])
+	held := m.heldItems(p, filtername.DomainMainHand)
 	if len(held) == 0 || held[0] == "" {
 		return behavior.Item{}
 	}
