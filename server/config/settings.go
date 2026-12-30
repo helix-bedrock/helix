@@ -60,6 +60,8 @@ const (
 	KeyConnectTimeout Key = "connect-timeout"
 	// KeySignInTimeout is how long signing in to the signaling service may take.
 	KeySignInTimeout Key = "sign-in-timeout"
+	// KeyOverwriteOperatorBlocks lets the game write over blocks only an operator may break.
+	KeyOverwriteOperatorBlocks Key = "overwrite-operator-blocks"
 	// KeySubChunkRate is how many sub chunks a second a client may ask for.
 	KeySubChunkRate Key = "sub-chunk-requests-per-second"
 	// KeyDisableCustomSkins is a setting of BDS: only the game's own skins are let (skin.Policy.TrustedOnly).
@@ -164,6 +166,9 @@ that does.`,
 answered. A whole view of 32 chunks is about 100000. Lower protects against floods, higher fills
 large views faster.`,
 		1<<10, 1<<20, func(p Properties) *int { return p.SubChunkRate }),
+	toggle(KeyOverwriteOperatorBlocks, `Pistons, growing trees, portals, the End's podium and everything else besides operators,
+commands and structures may write over command, structure, allow, deny and border blocks, as on BDS. With
+false such a block stays where it is.`, func(p Properties) *bool { return p.OverwriteOperatorBlocks }),
 	toggle(KeyDisableCustomSkins, `Only skins made in the game's character creator or sold in its store are shown. A player with any
 other gets a plain skin.`, func(p Properties) *bool { return p.DisableCustomSkins }),
 	between(KeySkinKilobytes, `The largest skin in KiB a player may have, with its cape, model and animations. Everyone is sent

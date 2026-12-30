@@ -37,7 +37,15 @@ type testWorld struct {
 	open func(t *testing.T)
 }
 
+// openWorld is the test world, keeping the blocks only an operator may break as a Helix
+// server does by default.
 func openWorld(t *testing.T) *testWorld {
+	t.Helper()
+	return openWorldKeeping(t, uint64(attach.OperatorOnly))
+}
+
+// openWorldKeeping is openWorld with kept as world.Config.Kept.
+func openWorldKeeping(t *testing.T, kept uint64) *testWorld {
 	t.Helper()
 	reg := regtest.Vanilla(t)
 	db, err := mcdb.Config{Blocks: reg.Blocks}.Open(t.TempDir())
@@ -67,7 +75,7 @@ func openWorld(t *testing.T) *testWorld {
 		}
 		conf := world.DefaultConfig()
 		conf.Store, conf.Blocks, conf.Biomes, conf.Generator = db, reg.Blocks, reg.Biomes, flat
-		conf.Ticker = circuits
+		conf.Ticker, conf.Kept = circuits, kept
 		d, err := world.New(conf)
 		if err != nil {
 			t.Fatal(err)

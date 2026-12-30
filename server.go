@@ -127,6 +127,7 @@ func New(conf Config) (*Server, error) {
 		MobSpawning: conf.MobSpawning, Achievements: conf.Achievements, AllowCheats: conf.AllowCheats,
 		Workers: s.workers, SaveAllTimeout: conf.SaveAllTimeout, SprintTimeout: conf.SprintTimeout,
 		OverrunLogInterval: conf.OverrunLogInterval, SubChunkRate: conf.SubChunkRate,
+		OverwriteOperatorBlocks: conf.OverwriteOperatorBlocks,
 	})
 
 	nc := conf.Network

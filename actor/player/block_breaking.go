@@ -469,7 +469,7 @@ func vanillaBreakFinish(p *Player, pos cube.Pos) bool {
 		becomes = left
 	}
 	p.s.blockBrokenNearMobs(r, pos, p) // while the block is there to be told by
-	if !r.SetBlock(pos, 0, becomes) {
+	if !r.Overwrite(pos, 0, becomes) {
 		return false
 	}
 	r.UpdateNeighbours(pos)

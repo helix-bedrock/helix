@@ -158,6 +158,8 @@ type Region struct {
 	actorsByChunk, targetsByChunk, hearersByChunk, pushedByChunk chunkIndex
 	// blockWrites counts the blocks set in the region (BlockWrites).
 	blockWrites uint64
+	// forced counts the Forced calls running: while above 0, writes replace kept blocks too.
+	forced int
 	// leaving are the entities that moved out of the region's sections this
 	// tick, handed off at its end.
 	leaving []*Entity

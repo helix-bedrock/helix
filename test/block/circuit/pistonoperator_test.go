@@ -6,7 +6,6 @@ import (
 	"testing"
 
 	"github.com/helix-bedrock/helix-data/blockname"
-	"github.com/helix-bedrock/helix/block/circuit"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
 )
@@ -117,14 +116,11 @@ func TestPlacedOutPistonKeepsOperatorBlocks(t *testing.T) {
 	}
 }
 
-// TestOverwriteOperatorBlocksSetting checks the setting for owners who want BDS exactly: with
-// it on, a piston put down out clears a command block in its arm's cell.
+// TestOverwriteOperatorBlocksSetting checks the setting for owners who want BDS exactly: in a
+// world that keeps no blocks, a piston put down out clears a command block in its arm's cell.
 func TestOverwriteOperatorBlocksSetting(t *testing.T) {
 	t.Parallel()
-	w := openWorld(t)
-	conf := circuit.DefaultConfig()
-	conf.Piston.OverwriteOperatorBlocks = true
-	w.circuits.Settings().Set(conf)
+	w := openWorldKeeping(t, 0)
 	at := cube.Pos{8, surfaceY + 8, 8}
 	w.run(func(r *world.Region) {
 		place(r, at.Side(armWays[2]), w.state(t, blockname.CommandBlock, nil))

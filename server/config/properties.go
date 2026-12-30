@@ -63,6 +63,8 @@ type Properties struct {
 	SubChunkRate *int
 	// DisableCustomSkins is disable-custom-skins.
 	DisableCustomSkins *bool
+	// OverwriteOperatorBlocks is overwrite-operator-blocks.
+	OverwriteOperatorBlocks *bool
 	// SkinKilobytes is skin-max-kilobytes, SkinRate skin-change-kilobytes-per-second and
 	// SkinInterval skin-change-interval.
 	SkinKilobytes, SkinRate *int

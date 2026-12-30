@@ -142,6 +142,12 @@ type Config struct {
 	// the rest. Its zero value means [circuit.DefaultConfig], BDS's numbers. Change it
 	// while running with [Server.SetRedstone].
 	Redstone circuit.Config
+	// OverwriteOperatorBlocks lets everything besides operators, commands and structures write
+	// over the blocks only an operator may break (command, structure and world builder blocks),
+	// as BDS does: pistons, growing trees and mushrooms, portals and their platforms, the End's
+	// podium and gateways and the rest. Off, Helix's default, such a block stays and the rest
+	// of what wrote goes on without it.
+	OverwriteOperatorBlocks bool
 	// MaxPlayers is how many players may be online at once.
 	MaxPlayers int
 	// OnlineMode requires every player to be signed in to Xbox Live. With it off, the
@@ -250,7 +256,8 @@ func (c *Config) LoadProperties(path string) error {
 		SkinKilobytes:      &c.Network.Skins.Limits.Kilobytes, SkinRate: &c.Network.Skins.Pace.KilobytesPerSecond, SkinInterval: &c.Network.Skins.Pace.Interval,
 		PlaybackLength: &c.Playback.Length, PlaybackDistance: &c.Playback.Distance, PlaybackMemoryMB: &c.Playback.MemoryMB,
 		PlaybackSide: &c.Playback.Side, PlaybackSavedMB: &c.Playback.SavedMB, OverrunLogInterval: &c.OverrunLogInterval, PacketLimitLogInterval: &c.Network.PacketLimits.LogInterval,
-		CommandBurst: &c.Commands.Burst, CommandEvery: &c.Commands.Every, Log: c.Log,
+		OverwriteOperatorBlocks: &c.OverwriteOperatorBlocks,
+		CommandBurst:            &c.Commands.Burst, CommandEvery: &c.Commands.Every, Log: c.Log,
 	}.Load(path)
 }
 

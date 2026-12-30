@@ -54,7 +54,7 @@ func (t *Table) Edit(r *world.Region, pos cube.Pos, e Edit) {
 	oldMode, _ := t.Mode(block)
 	cb.edit(e)
 	if next, ok := t.State(block, e.Mode, e.Conditional); ok && next != block {
-		r.SetBlock(pos, 0, next)
+		r.Overwrite(pos, 0, next)
 		block = next
 	}
 	needed := !cb.auto

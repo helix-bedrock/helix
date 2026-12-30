@@ -267,8 +267,12 @@ func customNameAt(r *world.Region, pos cube.Pos) string {
 
 // FallBlock breaks a block that lost what held it: BDS's destroyBlock with drops,
 // through the Drops system. No player broke it, so no break or drops event fires.
-// With dotiledrops off it leaves nothing. Runs: on the region tick.
+// With dotiledrops off it leaves nothing. A block the world keeps (world.Config.Kept) stays,
+// dropping nothing. Runs: on the region tick.
 func (s *Host) FallBlock(r *world.Region, pos cube.Pos, block uint32) {
+	if !r.MayWrite(pos, 0, s.reg.Blocks.Air()) {
+		return
+	}
 	items, _ := s.game.sys.Drops(s, block, &loot.Context{Rand: r.Rand()})
 	items = s.blockEntityDrops(r, pos, items)
 	if !s.rules().DoTileDrops {

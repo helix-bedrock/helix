@@ -16,6 +16,7 @@ import (
 
 	"github.com/helix-bedrock/helix-data/itemname"
 	"github.com/helix-bedrock/helix/actor/player"
+	"github.com/helix-bedrock/helix/block/attach"
 	"github.com/helix-bedrock/helix/block/circuit"
 	"github.com/helix-bedrock/helix/block/fall"
 	"github.com/helix-bedrock/helix/block/farm"
@@ -98,6 +99,9 @@ type Config struct {
 	// OverrunLogInterval and SubChunkRate are world.Config's.
 	OverrunLogInterval time.Duration
 	SubChunkRate       int
+	// OverwriteOperatorBlocks is helix.Config's: off, every dimension keeps the blocks only an
+	// operator may break (world.Config.Kept).
+	OverwriteOperatorBlocks bool
 }
 
 // World is a server's open world. Its fields are set by Open and only read after it; before
@@ -335,6 +339,9 @@ func (w *World) openOverworld(typeName string, gt generator.Type, seed int64, fl
 	conf.Blocks, conf.Biomes, conf.SimulationDistance = w.conf.Registry.Blocks, w.conf.Registry.Biomes, w.conf.TickDistance
 	conf.EntityViewRadius2 = w.conf.EntityViewRadius2
 	conf.OverrunLogInterval, conf.SubChunkRate = w.conf.OverrunLogInterval, w.conf.SubChunkRate
+	if !w.conf.OverwriteOperatorBlocks {
+		conf.Kept = uint64(attach.OperatorOnly)
+	}
 	conf.Scheduler, conf.RandomTickSpeed = w.Scheduler, randomTickSpeed
 	if shield, ok := w.conf.Registry.Items.ByName(itemname.Shield); ok {
 		conf.ShieldID = int32(shield.ID)

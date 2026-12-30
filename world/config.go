@@ -100,6 +100,12 @@ type Config struct {
 	// every such change, so it must be cheap for blocks it does nothing for. Nil runs nothing.
 	// Runs: owner of the region.
 	BlockRemoved func(r *Region, pos cube.Pos, old uint32)
+	// Kept is the block flags ([registry.Properties].TypeFlags bits) of blocks that only a
+	// forced write ([Region.Forced], [Region.Overwrite]) may replace with a block of another
+	// type: every other SetBlock over one leaves the cell as it is and reports false, so the
+	// rest of what wrote goes on without it. Their own changes of state still go through. 0
+	// keeps none.
+	Kept uint64
 	// ParallelMin is how many items a phase of Region.Parallel (mob AI and the like) needs
 	// before a crowded region spreads it over idle cores; 0 means DefaultParallelMin.
 	ParallelMin int

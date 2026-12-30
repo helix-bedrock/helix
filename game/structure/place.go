@@ -162,8 +162,15 @@ func (pl *Placement) cellIn(i, cx, cz, layer int32) (cube.Pos, bool) {
 }
 
 // placeCell sets one cell as BDS places it, false when it left the world as it was: a void
-// cell, or a block the registry does not know. Runs: owner of the chunk.
-func (pl *Placement) placeCell(r *world.Region, site Site, i int32, pos cube.Pos) bool {
+// cell, or a block the registry does not know. A load writes over any block, those the world
+// keeps too (world.Region.Forced). Runs: owner of the chunk.
+func (pl *Placement) placeCell(r *world.Region, site Site, i int32, pos cube.Pos) (set bool) {
+	r.Forced(func() { set = pl.setCell(r, site, i, pos) })
+	return set
+}
+
+// setCell is placeCell. Runs: owner of the chunk.
+func (pl *Placement) setCell(r *world.Region, site Site, i int32, pos cube.Pos) bool {
 	t := pl.t
 	b0, ok := pl.block(t.Layers[0], i)
 	if !ok {

@@ -485,7 +485,7 @@ func (s *Host) takeBlocks(r *world.Region, e *Explosion, blocks []cube.Pos) []cu
 			smoke = append(smoke, pos)
 		}
 		b, ok := r.Block(pos, 0)
-		if !ok || b == air {
+		if !ok || b == air || !r.MayWrite(pos, 0, air) {
 			continue
 		}
 		drops = s.blastDrops(r, b, radius, pos, drops)

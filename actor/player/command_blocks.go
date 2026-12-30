@@ -112,15 +112,15 @@ func (h *Host) PlaceCommandBlock(r *world.Region, pos cube.Pos, id uint32) bool 
 	if h.farm != nil && h.farm.KeepsWater(id) {
 		// The water goes first and moves to the second layer, where the plant finds it.
 		if water, ok := h.reg.Blocks.Block(blockname.Water); ok {
-			r.SetBlock(pos, 0, water)
+			r.Overwrite(pos, 0, water)
 		}
 	}
-	if !r.SetBlock(pos, 0, id) {
+	if !r.Overwrite(pos, 0, id) {
 		return false
 	}
 	// A door set by a command gets its upper half too.
 	if up, isDoor := h.reg.Blocks.States(id)[statename.UpperBlockBit]; isDoor && up == nbtnum.Bool(false) && attach.Door.Of(h.reg.Blocks, id) {
-		r.SetBlock(pos.Add(cube.Pos{0, 1, 0}), 0, h.withState(id, statename.UpperBlockBit, nbtnum.Bool(true)))
+		r.Overwrite(pos.Add(cube.Pos{0, 1, 0}), 0, h.withState(id, statename.UpperBlockBit, nbtnum.Bool(true)))
 	}
 	return true
 }
@@ -134,7 +134,7 @@ func (h *Host) SettleCommandBlock(r *world.Region, pos cube.Pos) {
 		return
 	}
 	if facing, turns := h.attach.CommandTorch(r, pos, h.reg.Blocks.Name(b)); turns {
-		r.SetBlock(pos, 0, h.withState(b, statename.TorchFacingDirection, facing))
+		r.Overwrite(pos, 0, h.withState(b, statename.TorchFacingDirection, facing))
 	}
 }
 
@@ -195,7 +195,7 @@ func (h *Host) halfAlone(r *world.Region, pos cube.Pos, block uint32) bool {
 // Runs: owner of the chunk.
 func (h *Host) DestroyCommandBlock(r *world.Region, pos cube.Pos) {
 	if b, ok := r.Block(pos, 0); ok && b != h.reg.Blocks.Air() {
-		h.FallBlock(r, pos, b)
+		r.Forced(func() { h.FallBlock(r, pos, b) })
 	}
 }
 
@@ -232,11 +232,11 @@ func (h *Host) PasteBlock(r *world.Region, pos cube.Pos, c BlockCopy) bool {
 		h.replaceBlockEntity(r, pos, old, c.Block)
 	}
 	// The water goes first: a sea pickle or a coral fan set without it is dead.
-	r.SetBlock(pos, 1, c.Extra)
-	if !r.SetBlock(pos, 0, c.Block) {
+	r.Overwrite(pos, 1, c.Extra)
+	if !r.Overwrite(pos, 0, c.Block) {
 		return false
 	}
-	r.SetBlock(pos, 1, c.Extra)
+	r.Overwrite(pos, 1, c.Extra)
 	if c.data != nil {
 		saved := maps.Clone(c.data)
 		saved[nbtkey.X], saved[nbtkey.Y], saved[nbtkey.Z] = int32(pos[0]), int32(pos[1]), int32(pos[2]) //nolint:gosec // block coordinates fit int32
@@ -262,8 +262,8 @@ func (h *Host) PasteBlock(r *world.Region, pos cube.Pos, c BlockCopy) bool {
 // the chunk.
 func (h *Host) ClearCopied(r *world.Region, pos cube.Pos) {
 	r.TakeBlockEntity(pos)
-	r.SetBlock(pos, 1, h.reg.Blocks.Air())
-	r.SetBlock(pos, 0, h.reg.Blocks.Air())
+	r.Overwrite(pos, 1, h.reg.Blocks.Air())
+	r.Overwrite(pos, 0, h.reg.Blocks.Air())
 }
 
 // SameBlockData reports whether the block entities at a and b save the same fields, their

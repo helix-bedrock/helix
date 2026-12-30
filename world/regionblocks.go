@@ -163,25 +163,71 @@ func (r *Region) Biome(pos cube.Pos) (int16, bool) {
 // state changes, the Ticker's Placed runs for the new block. Neighbours
 // are not told; call UpdateNeighbours for that. It returns false, changing
 // nothing, if the chunk is not loaded in this region or the call is made
-// outside the region's tick. Runs: owner.
+// outside the region's tick, or if it would replace a block the world keeps (Config.Kept)
+// with one of another type outside Forced. Runs: owner.
 func (r *Region) SetBlock(pos cube.Pos, layer uint8, block uint32) bool {
-	return r.setBlock(pos, layer, block, true)
+	return r.write(pos, layer, block, true, false)
+}
+
+// Overwrite is SetBlock that replaces a block the world keeps as well: for what may change
+// any block, such as a command. Runs: owner.
+func (r *Region) Overwrite(pos cube.Pos, layer uint8, block uint32) bool {
+	return r.write(pos, layer, block, true, true)
+}
+
+// Forced runs fn with every write of the region replacing blocks the world keeps as well, as
+// Overwrite: for what may change any block and writes through code shared with the rest of
+// the game, such as a command loading a structure. Runs: owner.
+func (r *Region) Forced(fn func()) {
+	r.forced++
+	defer func() { r.forced-- }()
+	fn()
+}
+
+// Keeps reports whether block is one only a forced write may replace (Config.Kept). Runs: any.
+func (r *Region) Keeps(block uint32) bool {
+	kept := r.d.conf.Kept
+	if kept == 0 {
+		return false
+	}
+	t := r.d.conf.Blocks.PropertyTable()
+	return int(block) < len(t) && t[block].TypeFlags&kept != 0
+}
+
+// MayWrite reports whether SetBlock of block on layer at pos would pass the world's keep rule:
+// it puts no other type of block over one the world keeps, or it runs in Forced. For what
+// must know before it writes, such as what drops the block it takes. Runs: owner.
+func (r *Region) MayWrite(pos cube.Pos, layer uint8, block uint32) bool {
+	if r.forced > 0 {
+		return true
+	}
+	old, _ := r.Block(pos, layer)
+	if !r.Keeps(old) {
+		return true
+	}
+	was, _ := r.d.conf.Blocks.Type(old)
+	now, _ := r.d.conf.Blocks.Type(block)
+	return was == now
 }
 
 // SetState is SetBlock on layer 0 for a block that changes its own state, such as ice that cracks
 // one stage on: nothing new is put down, so the Ticker's Placed does not run, as BDS's onPlace.
 // Runs: owner.
 func (r *Region) SetState(pos cube.Pos, block uint32) bool {
-	return r.setBlock(pos, 0, block, false)
+	return r.write(pos, 0, block, false, false)
 }
 
-// setBlock is SetBlock, with placed for a block put down and without for a new state of the one there.
-func (r *Region) setBlock(pos cube.Pos, layer uint8, block uint32, placed bool) bool {
+// write is SetBlock, with placed for a block put down and without for a new state of the one
+// there, and with forced replacing kept blocks too (Overwrite).
+func (r *Region) write(pos cube.Pos, layer uint8, block uint32, placed, forced bool) bool {
 	c, ok := r.chunkAt(pos)
 	if !ok {
 		if pos[1] >= r.d.r[0] && pos[1] <= r.d.r[1] && r.ticking.Load() {
 			r.Reach(chunkAt(pos))
 		}
+		return false
+	}
+	if !forced && !r.MayWrite(pos, layer, block) {
 		return false
 	}
 	air := r.d.conf.Blocks.Air()

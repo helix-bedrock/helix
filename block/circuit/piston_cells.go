@@ -3,7 +3,6 @@ package circuit
 import (
 	"slices"
 
-	"github.com/helix-bedrock/helix/block/attach"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
 )
@@ -54,14 +53,11 @@ func (e *pistonEntity) moves(r *world.Region, pos cube.Pos, expanding bool) func
 // move goes on. It is all decided before anything moves, the piston carrying itself too, so
 // nothing is lost or doubled and no moving block is left without its piston. False when an
 // extend would set its arm over such a block or one that stays, which stops it as a block in
-// the way does. Helix's own rule, stricter than BDS, unless the settings let pistons
-// overwrite those blocks.
+// the way does. Helix's own rule, stricter than BDS, for the blocks the world keeps
+// (world.Config.Kept); a world that keeps none moves as BDS.
 func (e *pistonEntity) keepOperatorBlocks(r *world.Region, pos, front cube.Pos, expanding bool) bool {
 	t := e.t
 	e.kept = e.kept[:0]
-	if t.settings.Get().Piston.OverwriteOperatorBlocks {
-		return true
-	}
 	for {
 		stays, found := cube.Pos{}, false
 		for s := range e.moves(r, pos, expanding) {
@@ -81,23 +77,24 @@ func (e *pistonEntity) keepOperatorBlocks(r *world.Region, pos, front cube.Pos, 
 }
 
 // mayOverwrite reports whether a piston may clear or write over the cell at pos: it holds no
-// block only an operator may break, or the settings let pistons overwrite them.
+// block the world keeps.
 func (t *Ticker) mayOverwrite(r *world.Region, pos cube.Pos) bool {
-	return t.settings.Get().Piston.OverwriteOperatorBlocks || !t.operatorOnlyAt(r, pos)
+	return !t.operatorOnlyAt(r, pos)
 }
 
-// operatorOnlyAt reports whether the cell at pos holds a block only an operator may break,
-// in either layer, or a moving block that carries one.
+// operatorOnlyAt reports whether the cell at pos holds a block the world keeps
+// (world.Config.Kept: those only an operator may break), in either layer, or a moving block
+// that carries one.
 func (t *Ticker) operatorOnlyAt(r *world.Region, pos cube.Pos) bool {
 	for layer := range uint8(2) {
 		b, ok := r.Block(pos, layer)
-		if ok && attach.OperatorOnly.Of(t.blocks, b) {
+		if ok && r.Keeps(b) {
 			return true
 		}
 	}
 	if be, ok := r.BlockEntity(pos); ok {
 		if m, ok := be.(*movingEntity); ok {
-			return attach.OperatorOnly.Of(t.blocks, m.block) || attach.OperatorOnly.Of(t.blocks, m.liquid)
+			return r.Keeps(m.block) || r.Keeps(m.liquid)
 		}
 	}
 	return false
