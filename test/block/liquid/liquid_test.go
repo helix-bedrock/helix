@@ -4,6 +4,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/helix-bedrock/helix-data/statename"
+	"github.com/helix-bedrock/helix/block/connect"
 	"github.com/helix-bedrock/helix/block/liquid"
 	"github.com/helix-bedrock/helix/internal/regiontest"
 	"github.com/helix-bedrock/helix/internal/testwait"
@@ -172,14 +174,7 @@ func TestWaterBesideBlueIce(t *testing.T) {
 // front and sides but not out of the back: the block east of the stair is
 // only reached around the sides, so it ends up shallower than depth 1.
 func TestWaterloggedStairKeepsItsBack(t *testing.T) {
-	s := registry.NewSetup(nil, "minecraft")
-	if err := registry.Vanilla(s); err != nil {
-		t.Fatal(err)
-	}
-	reg, err := s.Freeze()
-	if err != nil {
-		t.Fatal(err)
-	}
+	reg := vanillaBlocks(t)
 	// The default oak stair: weirdo_direction 0 (back east), upright.
 	stair, ok := reg.Blocks.Block("minecraft:oak_stairs")
 	if !ok {
@@ -188,32 +183,8 @@ func TestWaterloggedStairKeepsItsBack(t *testing.T) {
 	if c := reg.Blocks.Properties(stair).LiquidClosed; c != 1<<cube.FaceEast|1<<cube.FaceDown {
 		t.Fatalf("stair closes faces %b", c)
 	}
-	db, err := mcdb.Config{Blocks: reg.Blocks}.Open(t.TempDir())
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = db.Close() }()
-	r, _ := mcdb.Overworld.Range()
-	flat, err := world.ParseFlat("", reg.Blocks, reg.Biomes, r)
-	if err != nil {
-		t.Fatal(err)
-	}
 	liq := liquid.New(reg.Blocks)
-	conf := world.DefaultConfig()
-	conf.Store, conf.Blocks, conf.Biomes, conf.Generator, conf.Ticker = db, reg.Blocks, reg.Biomes, flat, liq
-	d, err := world.New(conf)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = d.Close() }()
-	v := d.AddViewer(func(packet.Packet) {}, func() {})
-	defer v.Close()
-	v.Move(mcdb.ChunkPos{}, 2)
-	select {
-	case <-v.Ready():
-	case <-time.After(testwait.Limit):
-		t.Fatal("zone never loaded")
-	}
+	d := flatWorld(t, reg, liq)
 	source, _ := liq.Block(liquid.Water, 0)
 	at := cube.Pos{8, -60, 8}
 	run := func(fn func(*world.Region)) {
@@ -250,5 +221,120 @@ func TestWaterloggedStairKeepsItsBack(t *testing.T) {
 			t.Fatalf("depths west, north, south, east of the stair %v, want %v", got, want)
 		}
 		time.Sleep(100 * time.Millisecond)
+	}
+}
+
+// vanillaBlocks is the registry with every vanilla block.
+func vanillaBlocks(t *testing.T) *registry.Registry {
+	t.Helper()
+	s := registry.NewSetup(nil, "minecraft")
+	if err := registry.Vanilla(s); err != nil {
+		t.Fatal(err)
+	}
+	reg, err := s.Freeze()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return reg
+}
+
+// flatWorld is a flat overworld run by ticker, closed at the end of the test, with the
+// chunks around its origin loaded.
+func flatWorld(t *testing.T, reg *registry.Registry, ticker world.BlockTicker) *world.Dimension {
+	t.Helper()
+	db, err := mcdb.Config{Blocks: reg.Blocks}.Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = db.Close() })
+	r, _ := mcdb.Overworld.Range()
+	flat, err := world.ParseFlat("", reg.Blocks, reg.Biomes, r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	conf := world.DefaultConfig()
+	conf.Store, conf.Blocks, conf.Biomes, conf.Generator, conf.Ticker = db, reg.Blocks, reg.Biomes, flat, ticker
+	d, err := world.New(conf)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = d.Close() })
+	v := d.AddViewer(func(packet.Packet) {}, func() {})
+	t.Cleanup(v.Close)
+	v.Move(mcdb.ChunkPos{}, 2)
+	select {
+	case <-v.Ready():
+	case <-time.After(testwait.Limit):
+		t.Fatal("zone never loaded")
+	}
+	return d
+}
+
+// TestStairInFrontStopsTheSide lets a waterlogged stair pour out of both sides, high in the
+// air, and puts another stair in front of it. As on BDS, the water at the side that stair
+// closes dries up and the other side goes on, whatever kind the stair in front is.
+func TestStairInFrontStopsTheSide(t *testing.T) {
+	reg := vanillaBlocks(t)
+	table, err := connect.New(reg.Blocks)
+	if err != nil {
+		t.Fatal(err)
+	}
+	liq := liquid.New(reg.Blocks)
+	d := flatWorld(t, reg, connect.NewTicker(table, liq))
+	stair := func(name string, weirdo int32) uint32 {
+		id, ok := reg.Blocks.StateID(name, map[string]any{statename.Corner: "none", statename.UpsideDownBit: uint8(0), statename.WeirdoDirection: weirdo})
+		if !ok {
+			t.Fatalf("no state of %s", name)
+		}
+		return id
+	}
+	source, _ := liq.Block(liquid.Water, 0)
+	for i, c := range []struct {
+		name         string
+		weirdo       int32
+		north, south bool
+	}{
+		{"minecraft:oak_stairs", 2, true, false},
+		{"minecraft:oak_stairs", 3, false, true},
+		{"minecraft:stone_stairs", 2, true, false},
+		{"minecraft:stone_stairs", 3, false, true},
+	} {
+		at := cube.Pos{8, -40 + 8*i, 8}
+		// sides waits until the water north and south of the stair is as wanted and at rest,
+		// with no tick of its own to come that would look at the stair again.
+		sides := func(north, south bool) {
+			t.Helper()
+			deadline := time.Now().Add(testwait.Limit)
+			for {
+				var got [2]bool
+				rest := true
+				regiontest.Run(d, mcdb.ChunkPos{}, func(r *world.Region) {
+					for j, f := range [2]cube.Face{cube.FaceNorth, cube.FaceSouth} {
+						b, _ := r.Block(at.Side(f), 0)
+						_, _, got[j] = liq.Liquid(b)
+						rest = rest && !r.HasScheduledTick(at.Side(f), b)
+					}
+				})
+				if rest && got == [2]bool{north, south} {
+					return
+				}
+				if time.Now().After(deadline) {
+					t.Fatalf("%s %d: water north and south %v, want %v %v", c.name, c.weirdo, got, north, south)
+				}
+				time.Sleep(50 * time.Millisecond)
+			}
+		}
+		regiontest.Run(d, mcdb.ChunkPos{}, func(r *world.Region) {
+			r.SetBlock(at, 0, stair("minecraft:oak_stairs", 0))
+			r.SetBlock(at, 1, source)
+			r.ScheduleTick(at, source, liquid.TickDelay(liquid.Water, mcdb.Overworld), 0)
+		})
+		sides(true, true)
+		front := at.Side(cube.FaceWest)
+		regiontest.Run(d, mcdb.ChunkPos{}, func(r *world.Region) {
+			r.SetBlock(front, 0, stair(c.name, c.weirdo))
+			r.UpdateNeighbours(front)
+		})
+		sides(c.north, c.south)
 	}
 }

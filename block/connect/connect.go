@@ -215,14 +215,18 @@ func NewTicker(table *Table, next world.BlockTicker) *Ticker {
 	return &Ticker{BlockTicker: next, table: table}
 }
 
-// NeighbourChanged sets the block's new arms. The block's neighbours are not told:
-// arms do not change what connects to it. A wall waits a tick (wallChanged).
+// NeighbourChanged sets the block's new arms or a stair's new corner. As BDS, a stair tells
+// its neighbours, as its corner changes where its water flows; for new arms they are not
+// told: arms do not change what connects to the block. A wall waits a tick (wallChanged).
 func (t *Ticker) NeighbourChanged(r *world.Region, pos, from cube.Pos, block uint32, layer uint8) {
 	if layer == 0 && t.table.isWall(block) {
 		t.table.wallChanged(r, pos, block)
 	} else if layer == 0 {
 		if next := t.table.Connected(r, pos, block); next != block {
-			r.SetBlock(pos, 0, next)
+			_, stair := t.table.stair(next)
+			if r.SetBlock(pos, 0, next) && stair {
+				r.UpdateNeighbours(pos)
+			}
 			block = next
 		}
 	}
