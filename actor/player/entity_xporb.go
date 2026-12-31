@@ -241,27 +241,35 @@ func (o *XPOrb) remove(e *world.Entity) {
 
 // tick is BDS's orb tick: age, joining orbs, gravity, lava, moving, drag, and the
 // nearest player's pull.
-// think works out the orb's move from the blocks alone (see thought): gravity, lava's throw,
-// the push out of blocks and the collision.
+// think works out the orb's move from the blocks alone (see thought): the water's pull and
+// float, gravity, lava's throw, the push out of blocks and the collision.
 func (o *XPOrb) think(e *world.Entity) {
 	r := e.Region()
 	if r == nil || o.taken {
 		return
 	}
+	pos := e.Position()
 	vel := &o.body.Vel
-	vel[1] -= loose.Gravity
-	st := thought{ok: true}
-	if m, _ := liquid.MaterialAt(o.s.reg.Blocks, r, world.BlockAt(e.Position())); m == registry.MaterialLava {
+	middle := orbMiddle(pos)
+	o.body.Flow(o.s.reg.Blocks, r, middle)
+	gravity, inWater := o.body.Float(o.s.shapes(), r, middle)
+	if gravity {
+		vel[1] -= loose.Gravity
+	}
+	st := thought{ok: true, inWater: inWater}
+	if m, _ := liquid.MaterialAt(o.s.reg.Blocks, r, world.BlockAt(pos)); m == registry.MaterialLava {
 		vel[1] = xpOrbLavaUp
 		rnd := e.ThinkRand()
 		vel[0] = (rnd.Float32() - rnd.Float32()) * xpOrbLavaSide
 		vel[2] = (rnd.Float32() - rnd.Float32()) * xpOrbLavaSide
 		st.lava = true
 	}
-	middle, shapes := orbMiddle(e.Position()), o.s.shapes()
-	o.body.PushOut(shapes, r, e.Position(), middle)
-	*vel, st.stops = loose.Slowed(shapes, r, middle, xpOrbHalfWidth, *vel)
-	st.pos, st.hitY = o.collide(r, e.Position())
+	shapes := o.s.shapes()
+	o.body.PushOut(shapes, r, pos, middle)
+	if !inWater {
+		*vel, st.stops = loose.Slowed(shapes, r, middle, xpOrbHalfWidth, *vel)
+	}
+	st.pos, st.hitY = o.collide(r, pos)
 	o.next = st
 }
 
@@ -297,6 +305,7 @@ func (o *XPOrb) tick(e *world.Entity) {
 	if hitY {
 		vel[1] = 0
 	}
+	o.body.OnGround = onGround
 	if o.falling.Landed(pos[1]-e.Position()[1], onGround) {
 		o.s.postEntityGameEvent(r, gameevent.HitGround, pos, o)
 	}
@@ -313,6 +322,7 @@ func (o *XPOrb) tick(e *world.Entity) {
 	if st.stops {
 		*vel = mgl32.Vec3{}
 	}
+	o.body.Stick(o.s.shapes(), r, orbMiddle(e.Position()), st.inWater)
 	o.follow(r, e)
 }
 
