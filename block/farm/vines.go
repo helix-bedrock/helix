@@ -4,6 +4,7 @@ import (
 	"math"
 
 	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix-data/data"
 	"github.com/helix-bedrock/helix-data/itemname"
 	"github.com/helix-bedrock/helix-data/statename"
 	"github.com/helix-bedrock/helix/game/direction"
@@ -166,6 +167,36 @@ func (t *Ticker) vineAttached(r *world.Region, pos cube.Pos, bits int) int {
 		kept &^= bit
 	}
 	return kept
+}
+
+// vineMayPlace is VineBlock's mayPlace: the block where the vine goes must not already be
+// a vine, the face clicked must be a side (the placed state has its side bits), and the
+// block on that side must be cube shaped, of a material that blocks motion, and not
+// invisible bedrock. Leaves pass, as do glass and ice; air, water and plants do not.
+func (t *Ticker) vineMayPlace(r *world.Region, pos cube.Pos, bits int) bool {
+	if bits == 0 {
+		return false
+	}
+	if b, ok := r.Block(pos, 0); !ok || t.blocks.Name(b) == blockname.Vine {
+		return false
+	}
+	for i := range vineSides {
+		bit := 1 << i
+		if bits&bit == 0 {
+			continue
+		}
+		b, ok := r.Block(pos.Side(vineSideFace(i)), 0)
+		if !ok {
+			return false
+		}
+		props := t.blocks.Properties(b)
+		if t.blocks.Name(b) == blockname.InvisibleBedrock ||
+			props.TypeFlags&data.BlockPropertyCubeShaped == 0 ||
+			props.MaterialFlags&data.MaterialBlocksMotion == 0 {
+			return false
+		}
+	}
+	return true
 }
 
 // vineNeighbourChanged is VineBlock's neighbour change: it keeps only the sides that still

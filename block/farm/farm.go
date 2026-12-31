@@ -599,7 +599,7 @@ func (t *Ticker) MayPlace(r *world.Region, pos cube.Pos, block uint32) bool {
 	}
 	switch s := t.state(block); s.kind {
 	case kindVine:
-		return s.age != 0 && t.vineAttached(r, pos, int(s.age)) == int(s.age)
+		return t.vineMayPlace(r, pos, int(s.age))
 	case kindSmallDripleaf:
 		return s.facing != 0 || t.smallLeafMayPlace(r, pos)
 	}
