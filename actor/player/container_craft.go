@@ -394,7 +394,7 @@ func (p *Player) consumed(src slotRef, used ItemStack) uint8 {
 		return protocol.ItemStackResponseStatusItemAlreadyConsumedFromSlot
 	case used.Count > e.left:
 		return protocol.ItemStackResponseStatusConsumedTooMuchFromSlot
-	case !e.item.StacksWith(used):
+	case !e.item.StacksWith(used) || !e.item.HoldsSame(used):
 		return protocol.ItemStackResponseStatusMismatchSlotExpectedConsumedItem
 	}
 	e.left -= used.Count
@@ -462,6 +462,7 @@ func (p *Player) finishCraft() uint8 {
 	return protocol.ItemStackResponseStatusOK
 }
 
+// Recipes that keep an item's data (BDS's user data shapeless recipes) and what they do with
 // them: the result takes over all the data of the shulker box or storage item (a bundle) in
 // the grid, so what it holds and its name stay. Other items such recipes take, a harness or
 // a cushion, hand on nothing.

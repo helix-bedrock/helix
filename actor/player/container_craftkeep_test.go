@@ -5,6 +5,7 @@ import (
 
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/itemname"
+	"github.com/helix-bedrock/helix/game/container"
 	"github.com/helix-bedrock/helix/game/item"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
@@ -76,6 +77,56 @@ func TestDyeKeepsContents(t *testing.T) {
 	}
 	if !p.inventory.ui[28].Empty() {
 		t.Fatal("the old bundle is still there")
+	}
+}
+
+// TestCraftUsesWhatItCopied checks that a dyed or renamed bundle is made only from one that
+// holds what the result holds; a refused request moves nothing.
+func TestCraftUsesWhatItCopied(t *testing.T) {
+	p, d := apiWorld(t, func(*Setup) {})
+	craftGame(t, p, nil)
+	// In no region: only the items count here.
+	p.entity = d.NewEntity(world.EntityConfig{UniqueID: p.uniqueID, RuntimeID: p.runtimeID, Owner: p})
+	p.window.open, p.gameMode = true, GameModeSurvival
+	inside := func(n uint8) []ItemStack { return []ItemStack{{Name: itemname.Diamond, Count: n}} }
+	for name, c := range map[string]struct {
+		other []ItemStack
+		ok    bool
+	}{
+		"empty": {}, "fewer": {other: inside(6)}, "more": {other: inside(8)}, "same": {other: inside(7), ok: true},
+	} {
+		for _, anvil := range []bool{false, true} {
+			p.inventory = playerItems{}
+			p.inventory.ui[29] = p.s.freshStack(ItemStack{Name: itemname.RedDye, Count: 1})
+			p.window.kind = ContainerInventory
+			p.attributes.set(attrLevel, 30)
+			slot, from := byte(28), byte(protocol.ContainerCraftingInput)
+			head := protocol.StackRequestAction(&protocol.CraftRecipeStackRequestAction{RecipeNetworkID: keepID(t, p, itemname.Bundle, itemname.RedBundle), NumberOfCrafts: 1})
+			if anvil {
+				slot, from = container.AnvilFirst, protocol.ContainerAnvilInput
+				head = &protocol.CraftRecipeOptionalStackRequestAction{}
+				p.window.kind = ContainerAnvil
+			}
+			full := p.s.freshStack(ItemStack{Name: itemname.Bundle, Count: 1, Holds: inside(7), HoldsWeight: 7})
+			other := p.s.freshStack(ItemStack{Name: itemname.Bundle, Count: 1, Holds: c.other})
+			p.inventory.ui[slot], p.inventory.main[2] = full, other
+			swap := &protocol.SwapStackRequestAction{}
+			swap.Source, swap.Destination = slotInfo(from, slot, full.NetID), slotInfo(containerCombined, 2, other.NetID)
+			use := &protocol.ConsumeStackRequestAction{}
+			use.Count, use.Source = 1, slotInfo(from, slot, other.NetID)
+			actions := []protocol.StackRequestAction{head, swap, use}
+			if !anvil {
+				actions = append(actions, consume(p, 29))
+			}
+			actions = append(actions, take(1, slotInfo(containerCreatedOutput, createdOutputSlot, 0), slotInfo(containerCombined, 1, 0)))
+			res := p.stackRequest(protocol.ItemStackRequest{RequestID: 1, FilterStrings: []string{"mine"}, Actions: actions})
+			if ok := res.Status == protocol.ItemStackResponseStatusOK; ok != c.ok {
+				t.Errorf("%s, anvil %v: status %d", name, anvil, res.Status)
+			}
+			if !c.ok && (!p.inventory.ui[slot].Unchanged(full) || !p.inventory.main[2].Unchanged(other) || !p.inventory.main[1].Empty()) {
+				t.Errorf("%s, anvil %v: refused, but items moved", name, anvil)
+			}
+		}
 	}
 }
 

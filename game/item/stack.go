@@ -48,6 +48,7 @@ func (s Stack) Empty() bool { return s.Count == 0 || s.Name == "" }
 
 // StacksWith reports whether o can join s in one slot, as BDS matches
 // stacks: same item, aux value, block, data and blocks it may be placed on and break in adventure.
+// What a storage item holds does not count: compare it with HoldsSame where it matters.
 func (s Stack) StacksWith(o Stack) bool {
 	return s.Name == o.Name && s.Meta == o.Meta && sameBlock(s.Block, o.Block) && TagsEqual(s.Tag, o.Tag) &&
 		slices.Equal(s.CanPlaceOn(), o.CanPlaceOn()) && slices.Equal(s.CanDestroy(), o.CanDestroy())
@@ -60,12 +61,30 @@ func (s Stack) Recounts(was Stack) bool {
 	return was.NetID != 0 && !s.Empty() && !was.Empty() && s.StorageID == was.StorageID && s.StacksWith(was)
 }
 
-// Same reports whether two stacks are the same items, whatever their IDs.
+// HoldsSame reports whether two storage items hold the same in the same slots, whatever the
+// IDs of what they hold. Items that hold nothing hold the same.
+func (s Stack) HoldsSame(o Stack) bool {
+	for i := range max(len(s.Holds), len(o.Holds)) {
+		var a, b Stack
+		if i < len(s.Holds) {
+			a = s.Holds[i]
+		}
+		if i < len(o.Holds) {
+			b = o.Holds[i]
+		}
+		if !a.Same(b) {
+			return false
+		}
+	}
+	return true
+}
+
+// Same reports whether two stacks are the same items holding the same, whatever their IDs.
 func (a Stack) Same(b Stack) bool {
 	if a.Empty() || b.Empty() {
 		return a.Empty() && b.Empty()
 	}
-	return a.Count == b.Count && a.StacksWith(b)
+	return a.Count == b.Count && a.StacksWith(b) && a.HoldsSame(b)
 }
 
 // Unchanged reports whether two states of a slot are the same stack, unchanged, what a
