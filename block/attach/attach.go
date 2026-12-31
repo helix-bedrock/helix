@@ -205,7 +205,9 @@ func (t *Table) MayPlace(r *world.Region, pos cube.Pos, block uint32, clicked cu
 		b, ok := r.Block(pos.Side(cube.FaceDown), 0)
 		return ok && t.Holds(b, cube.FaceUp, Full)
 	}
-	if Button.Of(t.blocks, block) {
+	if name == blockname.Lever || Button.Of(t.blocks, block) {
+		// LeverBlock and ButtonBlock mayPlace: the neighbour behind the face clicked must give
+		// a full hold on the face towards the lever or button.
 		b, ok := r.Block(pos.Side(clicked.Opposite()), 0)
 		return ok && t.Holds(b, clicked, Full)
 	}
