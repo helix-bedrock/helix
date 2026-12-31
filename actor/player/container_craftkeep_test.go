@@ -130,6 +130,50 @@ func TestCraftUsesWhatItCopied(t *testing.T) {
 	}
 }
 
+// TestEnchantPriceStaysInItsSlot has a listener lower what an enchantment takes, and checks
+// that what is left of the lapis stays in its slot.
+func TestEnchantPriceStaysInItsSlot(t *testing.T) {
+	const lapis, asked = 9, 1
+	p, d := apiWorld(t, func(*Setup) {})
+	craftGame(t, p, func(s *Setup) {
+		_ = OnEnchant(s, func(e *EnchantEvent) { e.Lapis = asked }, Normal)
+	})
+	// In no region: only the items count here.
+	p.entity = d.NewEntity(world.EntityConfig{UniqueID: p.uniqueID, RuntimeID: p.runtimeID, Owner: p})
+	p.window.open, p.window.kind, p.gameMode = true, ContainerEnchantingTable, GameModeSurvival
+	for _, moved := range []byte{0, 1, lapis - 2} {
+		p.inventory = playerItems{}
+		p.attributes.set(attrLevel, 30)
+		sword := p.s.freshStack(ItemStack{Name: itemname.DiamondSword, Count: 1})
+		material := p.s.freshStack(ItemStack{Name: itemname.LapisLazuli, Count: lapis})
+		p.inventory.ui[enchantInputSlot], p.inventory.ui[enchantLapisSlot] = sword, material
+		p.enchant.options, p.enchant.input = vanillaEnchantOptions(p, sword, 15), sword.NetID
+		from := slotInfo(protocol.ContainerEnchantingMaterial, enchantLapisSlot, material.NetID)
+		use := func(count byte, source protocol.StackRequestSlotInfo) protocol.StackRequestAction {
+			a := &protocol.ConsumeStackRequestAction{}
+			a.Count, a.Source = count, source
+			return a
+		}
+		actions := []protocol.StackRequestAction{
+			&protocol.CraftRecipeStackRequestAction{RecipeNetworkID: p.enchant.options[1].NetworkID, NumberOfCrafts: 1},
+			use(1, slotInfo(protocol.ContainerEnchantingInput, enchantInputSlot, sword.NetID)), use(2, from),
+			take(1, slotInfo(containerCreatedOutput, createdOutputSlot, 0), slotInfo(containerCombined, 1, 0)),
+		}
+		left := lapis - asked
+		if moved > 0 {
+			actions = append(actions, take(moved, from, slotInfo(containerCombined, 2, 0)))
+			left = lapis
+		}
+		status := p.stackRequest(protocol.ItemStackRequest{RequestID: 1, Actions: actions}).Status
+		if ok := status == protocol.ItemStackResponseStatusOK; ok != (moved == 0) {
+			t.Errorf("%d moved: status %d", moved, status)
+		}
+		if got := int(p.inventory.ui[enchantLapisSlot].Count) + int(p.inventory.main[2].Count); got != left {
+			t.Errorf("%d moved: %d lapis, want %d", moved, got, left)
+		}
+	}
+}
+
 // TestDyeSeveralAtOnce checks the recipe book's craft of two boxes: boxes holding different
 // things are refused and stay, and results cannot be asked for before both are used.
 func TestDyeSeveralAtOnce(t *testing.T) {

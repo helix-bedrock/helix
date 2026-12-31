@@ -450,6 +450,9 @@ func (p *Player) finishCraft() uint8 {
 		if e.left != 0 && !e.upTo {
 			return protocol.ItemStackResponseStatusExpectedItemSlotNotFullyConsumed
 		}
+		if e.upTo && !p.restStays(e) {
+			return protocol.ItemStackResponseStatusMismatchSlotExpectedConsumedItem
+		}
 	}
 	for _, e := range c.anywhere {
 		if e.left != 0 {
@@ -460,6 +463,13 @@ func (p *Player) finishCraft() uint8 {
 		return protocol.ItemStackResponseStatusExpectedItemSlotNotFullyConsumed
 	}
 	return protocol.ItemStackResponseStatusOK
+}
+
+// restStays reports whether what the craft left of a slot's items is still in it, not moved
+// elsewhere by the same request: the slot's count is set once the request has passed.
+func (p *Player) restStays(e expectedSlot) bool {
+	ref, ok := p.slot(&p.requests.work, e.container, e.slot)
+	return ok && ref.stack.Count == e.left && (e.left == 0 || ref.stack.StacksWith(e.item))
 }
 
 // Recipes that keep an item's data (BDS's user data shapeless recipes) and what they do with
