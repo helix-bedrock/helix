@@ -77,6 +77,7 @@ func (o *Mob) tickTrades(r *world.Region) {
 		// BDS keeps offers whose saved table path is empty, and regenerates for another table.
 		if o.trades.Path == "" {
 			o.trades.Path = cfg.Table
+			o.setLastTier(o.s.tradeTables[cfg.Table])
 		} else {
 			o.generateTrades(cfg.Table)
 		}
@@ -120,12 +121,21 @@ func (o *Mob) generateTrades(path string) {
 		return
 	}
 	t.List, t.TierExp = table.Make(offerMaker{o})
-	maxTier := int32(max(len(table.Tiers)-1, 0)) //nolint:gosec // few tiers
-	o.m.SetMaxTradeTier(maxTier)
-	if o.m.TradeTier() > maxTier {
-		o.m.SetTradeTier(maxTier)
-	}
+	o.setLastTier(table)
 	o.syncTradeWants()
+}
+
+// setLastTier gives the mob the last tier of the table its offers are from, which is not saved:
+// without it the client shows no level and no trade raises it. A nil table changes nothing.
+func (o *Mob) setLastTier(table *trade.Table) {
+	if table == nil {
+		return
+	}
+	last := int32(max(len(table.Tiers)-1, 0)) //nolint:gosec // few tiers
+	o.m.SetMaxTradeTier(last)
+	if o.m.TradeTier() > last {
+		o.m.SetTradeTier(last)
+	}
 }
 
 // offerMaker is a mob its offers are made for (trade.Trader). Runs: the mob's region.
@@ -572,6 +582,7 @@ func (o *Mob) loadTrades(data map[string]any) {
 	resupplied, _ := data[tradeKeyResupplied].(uint8)
 	t.resupplied = resupplied != 0
 	o.trades = t
+	o.setLastTier(o.s.tradeTables[t.Path])
 	o.loadCured(data)
 	o.syncTradeWants()
 }

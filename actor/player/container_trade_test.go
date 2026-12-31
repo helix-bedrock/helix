@@ -53,6 +53,42 @@ func TestRestockOverReload(t *testing.T) {
 	})
 }
 
+// TestLevelsOverReload loads a villager back from its save, and one whose offers it kept without a table (a
+// cured one's): both have the levels of a new one, so the trade window shows them and trades raise them.
+func TestLevelsOverReload(t *testing.T) {
+	p, d := machineWorld(t)
+	p.s.setUpMobs()
+	var o *Mob
+	runIn(t, d, func(r *world.Region) {
+		var ok bool
+		if o, ok = p.s.newMob(entityname.VillagerV2, mgl32.Vec3{8, 0, 8}, 0, definition.InitSpawned, "minecraft:become_farmer"); !ok || !o.spawn(r, SpawnCommand) {
+			t.Error("no villager")
+		}
+	})
+	regiontest.Wait(t, d, mcdb.ChunkPos{}, func(*world.Region) bool { return o.trades != nil && len(o.trades.List) > 0 })
+	runIn(t, d, func(r *world.Region) {
+		last := o.m.MaxTradeTier()
+		if last == 0 {
+			t.Error("a new farmer has no levels")
+			return
+		}
+		saved := map[string]any{}
+		o.saveTrades(saved)
+		reload := func(what string) {
+			o.trades = nil
+			o.m.SetMaxTradeTier(0)
+			o.loadTrades(saved)
+			o.tickTrades(r)
+			if got := o.m.MaxTradeTier(); got != last {
+				t.Errorf("%s: last level %d, want %d", what, got, last)
+			}
+		}
+		reload("loaded")
+		saved[tradeKeyTablePath] = ""
+		reload("loaded without a table")
+	})
+}
+
 // TestTradeItems checks that every item of the trade tables is an item of today, and what the old names
 // with an aux value mean.
 func TestTradeItems(t *testing.T) {
