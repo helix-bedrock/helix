@@ -585,7 +585,8 @@ date. Where they and the lists above disagree, the lists are right.
   holds is refused (BDS clamps it), and a legacy transaction must be exactly one inventory slot
   plus one world drop.
 - **Item drops and pick-up (not yet tested in game):** Q and dropping from the inventory screen
-  throw items as BDS does. Items fall, float in water and lava, drift with the current, slow down on the block under them,
+  throw items as BDS does. Items fall, float in water and lava (in water only while a point 0.375 above their bottom is in a
+  source block: flowing water of any depth lets them sink, as measured on BDS 1.26.70), drift with the current, slow down on the block under them,
   join nearby stacks, vanish after 6000 ticks, and go to the offhand and inventory in BDS's order
   when touched, leaving what does not fit. Other players see the held item change. Plugins can decide
   who sees an item (others are sent nothing about it and cannot pick it up), show each player its own

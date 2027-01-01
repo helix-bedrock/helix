@@ -28,6 +28,8 @@ const (
 	flowDepths = 8
 	// FallingDepth is added to the depth of liquid that falls, so this and above is falling liquid.
 	FallingDepth = 8
+	// SourceDepth is the depth of a liquid's source block, the only one that fills its whole block.
+	SourceDepth = 0
 )
 
 // BlockReader reads blocks; *world.Region is one.
@@ -220,6 +222,19 @@ func MaterialAt(blocks *registry.Blocks, r *world.Region, pos cube.Pos) (materia
 
 // CachedMaterialAt is MaterialAt, finding the chunk through cc first.
 func CachedMaterialAt(blocks *registry.Blocks, r *world.Region, cc *world.ChunkCache, pos cube.Pos) (material uint8, falling bool) {
+	material, depth := CachedDepthAt(blocks, r, cc, pos)
+	return material, depth&FallingDepth != 0
+}
+
+// DepthAt is the material of the liquid at pos, 0 for none, and its depth (FallingDepth set when it falls), in
+// either block layer.
+func DepthAt(blocks *registry.Blocks, r *world.Region, pos cube.Pos) (material uint8, depth int32) {
+	var cc world.ChunkCache
+	return CachedDepthAt(blocks, r, &cc, pos)
+}
+
+// CachedDepthAt is DepthAt, finding the chunk through cc first.
+func CachedDepthAt(blocks *registry.Blocks, r *world.Region, cc *world.ChunkCache, pos cube.Pos) (material uint8, depth int32) {
 	for layer := uint8(0); layer < 2; layer++ {
 		b, ok := r.CachedBlock(cc, pos, layer)
 		if !ok {
@@ -227,9 +242,9 @@ func CachedMaterialAt(blocks *registry.Blocks, r *world.Region, cc *world.ChunkC
 		}
 		m := blocks.Properties(b).Material
 		if m == registry.MaterialWater || m == registry.MaterialLava {
-			depth, _ := blocks.States(b)[statename.LiquidDepth].(int32)
-			return m, depth&FallingDepth != 0
+			depth, _ = blocks.States(b)[statename.LiquidDepth].(int32)
+			return m, depth
 		}
 	}
-	return 0, false
+	return 0, 0
 }

@@ -508,7 +508,7 @@ func (i *ItemActor) think(e *world.Entity) {
 	}
 	pos, shapes := e.Position(), i.s.shapes()
 	i.body.Flow(i.s.reg.Blocks, r, pos)
-	gravity, inWater := i.body.Float(shapes, r, pos)
+	gravity, inWater := i.body.Float(shapes, r, loose.ItemProbe(pos))
 	// BDS looks from the bottom of the box; its position is half the box above that.
 	noClip := i.body.NoClip
 	i.body.PushOut(shapes, r, mgl32.Vec3{pos[0], pos[1] - ItemHalfSize, pos[2]}, pos)

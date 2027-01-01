@@ -37,7 +37,15 @@ const (
 	buoyancyTarget = 0.06
 	buoyancyAdd    = 0.0005
 	buoyancyRate   = 0.01
+	// itemProbeAboveBottom is how far above the bottom of a dropped item's box the point is that must be in a
+	// liquid for it to float, measured on BDS 1.26.70 (it turns at 0.372 to 0.378).
+	itemProbeAboveBottom = 0.375
 )
+
+// ItemProbe is the point of a dropped item whose middle is at middle that must be in a liquid for it to float.
+func ItemProbe(middle mgl32.Vec3) mgl32.Vec3 {
+	return middle.Add(mgl32.Vec3{0, itemProbeAboveBottom - HalfSize, 0})
+}
 
 // Body is what blocks move of a dropped item or an experience orb. Runs: owner of its entity.
 type Body struct {
@@ -78,13 +86,14 @@ func (b *Body) Flow(blocks *registry.Blocks, r liquid.BlockReader, pos mgl32.Vec
 	b.Vel = b.Vel.Add(liquid.Push(blocks, r, box, box))
 }
 
-// Float applies water's and lava's pull to the velocity. It returns
-// whether gravity applies and whether the item is in water.
-func (b *Body) Float(s shape.Shapes, r *world.Region, pos mgl32.Vec3) (gravity, inWater bool) {
-	at := world.BlockAt(pos)
-	k, falling := liquid.MaterialAt(s.Blocks, r, at)
-	if k == 0 || falling {
-		return true, k == registry.MaterialWater
+// Float applies water's and lava's pull to the velocity, for the liquid at probe. It returns
+// whether gravity applies and whether probe is in water. Water pulls only from a source block:
+// flowing water of any depth lets it sink, as measured on BDS 1.26.70; falling liquid never pulls.
+func (b *Body) Float(s shape.Shapes, r *world.Region, probe mgl32.Vec3) (gravity, inWater bool) {
+	k, depth := liquid.DepthAt(s.Blocks, r, world.BlockAt(probe))
+	inWater = k == registry.MaterialWater
+	if k == 0 || depth&liquid.FallingDepth != 0 || inWater && depth != liquid.SourceDepth {
+		return true, inWater
 	}
 	drag := float32(waterDrag)
 	if k == registry.MaterialLava {
@@ -92,7 +101,7 @@ func (b *Body) Float(s shape.Shapes, r *world.Region, pos mgl32.Vec3) (gravity, 
 	}
 	y := b.Vel[1] + buoyancyAdd
 	b.Vel = mgl32.Vec3{b.Vel[0] * drag, (buoyancyTarget-y)*buoyancyRate + y, b.Vel[2] * drag}
-	return false, k == registry.MaterialWater
+	return false, inWater
 }
 
 // Collide returns where the body, its middle at pos, ends up, clipping y, then x, then z against
