@@ -32,8 +32,6 @@ github.com/helix-bedrock/raknet v0.0.0-20261203184535-bc6f52a13018 h1:1viZX8G474
 github.com/helix-bedrock/raknet v0.0.0-20261203184535-bc6f52a13018/go.mod h1:yQ1PGHcnA4woFMDY+OWLn49Rwp81/oZzcceMTNYCRms=
 github.com/helix-bedrock/redstone v0.0.0-20261226193521-236d3544029a h1:p5i4N/9beW4s3+ke6rHLv1unLANa8SGuGdPSmrsOdI4=
 github.com/helix-bedrock/redstone v0.0.0-20261226193521-236d3544029a/go.mod h1:DHX0DtqUbmhrktDRhZDJPd2nEQ1wdkbpLEB3ur/TBIs=
-github.com/helix-bedrock/world v0.0.0-20261229182914-7d3d17f2afea h1:ZB2M6v2BXHYCsykWqKVw6veLxufvy1RJVvhMU+PHAhQ=
-github.com/helix-bedrock/world v0.0.0-20261229182914-7d3d17f2afea/go.mod h1:hoC8h2XyPSSFTEzoG0KK1zPU5IW+cSlANr6avgjumyc=
 github.com/helix-bedrock/world v0.0.0-20261231224951-54a18a5ea4b6 h1:/5ok8nYV1wSnI12q3GiBBgWFeOupfptKA4YvNhX/yjk=
 github.com/helix-bedrock/world v0.0.0-20261231224951-54a18a5ea4b6/go.mod h1:hoC8h2XyPSSFTEzoG0KK1zPU5IW+cSlANr6avgjumyc=
 github.com/helix-bedrock/worldgen v0.0.0-20261230072455-2be8265daf8d h1:vLTYCyUoEAAimLSLPx0WOVZxFNd5tio2i6B0Ou/UEdY=
