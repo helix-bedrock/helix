@@ -285,8 +285,9 @@ func (s *Host) pourInFront(r *world.Region, front cube.Pos, bucket ItemStack) bo
 }
 
 // machinePour is BDS's pouring with nobody holding the bucket: the liquid goes in at pos,
-// which a solid block refuses unless it holds water and water is poured. Not read: the
-// nether's rule for water, and items a replaced block drops.
+// which a solid block refuses unless it holds water and water is poured, and an end portal
+// or end gateway refuses always. Water in an ultra-warm dimension (the Nether) boils away
+// instead, once the target could take it. Not read: items a replaced block drops.
 func (s *Host) machinePour(r *world.Region, pos cube.Pos, liq bucketLiquid) bool {
 	blocks := s.reg.Blocks
 	block, ok := blocks.Block(liq.block)
@@ -295,6 +296,10 @@ func (s *Host) machinePour(r *world.Region, pos cube.Pos, liq bucketLiquid) bool
 	}
 	main, ok := r.Block(pos, 0)
 	if !ok {
+		return false
+	}
+	switch blocks.Name(main) {
+	case blockname.EndPortal, blockname.EndGateway:
 		return false
 	}
 	second, ok := r.Block(pos, 1)
@@ -308,6 +313,10 @@ func (s *Host) machinePour(r *world.Region, pos cube.Pos, liq bucketLiquid) bool
 	}
 	if props.SolidMaterial && (!water || !props.CanContainLiquid) {
 		return false
+	}
+	if water && world.UltraWarm(r.Dimension().ID()) {
+		evaporate(r, pos)
+		return true
 	}
 	layer := uint8(0)
 	if water && main != blocks.Air() && props.CanContainLiquid {
@@ -323,7 +332,7 @@ func (s *Host) machinePour(r *world.Region, pos cube.Pos, liq bucketLiquid) bool
 
 // machinePowderSnow is BDS's powder snow bucket in a dispenser, which takes the same path as
 // a water bucket: powder snow goes in at pos if the block there may be built over, as when a
-// player pours it (placePowderSnow). False if it may not go there.
+// player pours it (placePowderSnow), or over a nether portal. False if it may not go there.
 func (s *Host) machinePowderSnow(r *world.Region, pos cube.Pos) bool {
 	blocks := s.reg.Blocks
 	snow, ok := blocks.Block(blockname.PowderSnow)
@@ -331,7 +340,13 @@ func (s *Host) machinePowderSnow(r *world.Region, pos cube.Pos) bool {
 		return false
 	}
 	target, ok := r.Block(pos, 0)
-	return ok && s.game.replaceableIn(s, r, pos, target, snow) && s.placePowderSnow(r, pos, target, snow)
+	if !ok {
+		return false
+	}
+	if blocks.Name(target) != blockname.Portal && !s.game.replaceableIn(s, r, pos, target, snow) {
+		return false
+	}
+	return s.placePowderSnow(r, pos, target, snow)
 }
 
 // machineTarget is the container a dropper or crafter gives its items to instead of throwing

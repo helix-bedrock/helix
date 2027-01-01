@@ -177,6 +177,14 @@ func (p *Player) bucketTarget(r *world.Region, clicked cube.Pos, face int32, kin
 	return pos, false
 }
 
+// evaporate plays what water poured into an ultra-warm dimension does instead of going in:
+// the fizz sound at the block's middle and the water_evaporation_bucket_emitter particle at
+// its corner.
+func evaporate(r *world.Region, pos cube.Pos) {
+	playSound(r, pos, soundEvent{name: packet.SoundEventFizz, pos: blockCenter(pos), extra: -1}, nil)
+	r.SpawnParticle(particle.WaterEvaporationBucketEmitter, blockVec(pos))
+}
+
 // breakSnow breaks the snow layer at pos a bucket empties into, with its particles and no
 // drops.
 func (p *Player) breakSnow(r *world.Region, pos cube.Pos) {
@@ -208,7 +216,7 @@ func (p *Player) pourLiquid(r *world.Region, clicked cube.Pos, face int32, liq b
 		target, _ = r.Block(pos, 0)
 	}
 	tp := blocks.Properties(target)
-	boils := liq.kind == liquid.Water && r.Dimension() == p.s.nether
+	boils := liq.kind == liquid.Water && world.UltraWarm(r.Dimension().ID())
 	layer, pop := uint8(0), false
 	switch {
 	case boils:
@@ -226,8 +234,7 @@ func (p *Player) pourLiquid(r *world.Region, clicked cube.Pos, face int32, liq b
 		p.breakSnow(r, pos)
 	}
 	if boils {
-		playSound(r, pos, soundEvent{name: packet.SoundEventFizz, pos: blockCenter(pos), extra: -1}, nil)
-		r.SpawnParticle(particle.WaterEvaporationBucketEmitter, blockVec(pos))
+		evaporate(r, pos)
 		return pos, true, true
 	}
 	if pop {
