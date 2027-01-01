@@ -348,14 +348,18 @@ func (t *Projectile) movePacket(e *world.Entity) packet.Packet {
 	return nil
 }
 
-// tick is BDS's projectile tick: if stuck, whether the block still holds it; if not, what
-// lies along this tick's flight, in order, then the move, the turn, slowing and gravity.
+// tick is BDS's projectile tick: the portal check before its move, as BDS's entity inside step
+// runs before it; then if stuck, whether the block still holds it; if not, what lies along this
+// tick's flight, in order, then the move, the turn, slowing and gravity.
 func (t *Projectile) tick(e *world.Entity) {
 	r := e.Region()
 	if r == nil || t.gone {
 		return
 	}
 	if t.s.checkVoid(e); t.gone {
+		return
+	}
+	if t.portal(r, e) {
 		return
 	}
 	if t.settle {
@@ -372,7 +376,7 @@ func (t *Projectile) tick(e *world.Entity) {
 		t.depen.DropOneWay(shape.PhysicsBox(lo, hi))
 	}
 	t.fly(r, e)
-	if t.gone || t.portal(r, e) {
+	if t.gone {
 		return
 	}
 	lo, hi := t.box(e)
